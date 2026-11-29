@@ -17,6 +17,7 @@ internal class DjScratchReleaseLifecycle(
     interface Host {
         fun isCurrentMedia(deckId: String, mediaId: String): Boolean
         fun setScratchGain(deckId: String, gain: Float): Boolean
+        fun currentScratchGain(deckId: String): Float?
         fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean
     }
 
@@ -33,6 +34,8 @@ internal class DjScratchReleaseLifecycle(
     private var mediaId: String? = null
     private var generation: Long = -1L
     private var media3Silenced = false
+    private var priorScratchGain = 1f
+    private var rendererBaseGain = 1f
 
     @Synchronized
     fun begin(generation: Long, deckId: String, mediaId: String): Boolean {
@@ -61,10 +64,15 @@ internal class DjScratchReleaseLifecycle(
     ): Result {
         val deck = deckId ?: return Result.REJECTED
         val media = mediaId ?: return Result.REJECTED
+        val priorGain = host.currentScratchGain(deck)
         if (!host.isCurrentMedia(deck, media) || media3Silenced ||
+            priorGain == null || !priorGain.isFinite() || priorGain !in 0f..1f ||
+            !rendererContract.deckVolume.isFinite() || rendererContract.deckVolume !in 0f..1f ||
             !host.setScratchGain(deck, 0f)
         ) return abortInternal(host, generation + 1L)
 
+        priorScratchGain = priorGain
+        rendererBaseGain = rendererContract.deckVolume
         media3Silenced = true
         val result = transferCoordinator.transferAndHold(
             generation = generation,
@@ -133,9 +141,10 @@ internal class DjScratchReleaseLifecycle(
             !host.isCurrentMedia(deck, media)
         ) return abortInternal(host, generation + 1L)
 
-        val rendererGain = 1f - progress
+        val rendererGain = rendererBaseGain * (1f - progress)
+        val media3Gain = priorScratchGain * progress
         if (!transferCoordinator.setHeldRendererGain(generation, rendererGain) ||
-            !host.setScratchGain(deck, progress)
+            !host.setScratchGain(deck, media3Gain)
         ) return abortInternal(host, generation + 1L)
 
         if (progress < 1f) return Result.CROSSFADE_IN_PROGRESS
@@ -144,6 +153,8 @@ internal class DjScratchReleaseLifecycle(
         ) return abortInternal(host, generation + 1L)
 
         media3Silenced = false
+        priorScratchGain = 1f
+        rendererBaseGain = 1f
         deckId = null
         mediaId = null
         return Result.COMPLETE
@@ -162,7 +173,9 @@ internal class DjScratchReleaseLifecycle(
         val restoreGain = media3Silenced
         transferCoordinator.abort(nextGeneration)
         handoff.abort(nextGeneration)
-        if (deck != null && restoreGain) host.setScratchGain(deck, 1f)
+        if (deck != null && restoreGain) host.setScratchGain(deck, priorScratchGain)
+        priorScratchGain = 1f
+        rendererBaseGain = 1f
         generation = nextGeneration
         deckId = null
         mediaId = null
