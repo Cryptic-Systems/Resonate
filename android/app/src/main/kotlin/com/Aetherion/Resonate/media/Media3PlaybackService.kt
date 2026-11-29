@@ -1797,6 +1797,10 @@ class Media3PlaybackService : MediaSessionService() {
             standby.mediaItemCount == 0 ||
             standby.playbackState != Player.STATE_READY
         ) return false
+        // A normal crossfade takes ownership of both decks. Abort any scratch
+        // capture/held renderer before changing transition gains so a silenced
+        // Media3 deck cannot be stranded behind an orphaned release AudioTrack.
+        if (djScratchReleaseDeckId != null) abortDjScratchReleaseCapture()
         pendingCrossfadeDurationMs = null
         cancelCrossfade(
             clearOverlays = false,
