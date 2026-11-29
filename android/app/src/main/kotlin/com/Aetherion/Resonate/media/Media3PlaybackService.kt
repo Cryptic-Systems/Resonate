@@ -409,8 +409,10 @@ class Media3PlaybackService : MediaSessionService() {
         expectedMediaId: String,
         callback: (DjScratchReleaseLifecycle.Result) -> Unit,
     ): Boolean {
-        if (Looper.myLooper() != mainHandler.looper || scratchReleaseAbortPending || scratchReleaseTransferInFlight ||
+        if (Looper.myLooper() != mainHandler.looper || scratchReleaseAbortPending ||
+            scratchReleaseTransferInFlight || scratchReleaseDrainInFlight ||
             djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
+            djScratchReleaseOwnership.snapshot().phase != DjScratchReleaseTailOwnership.Phase.CAPTURING ||
             !::djScratchReleaseLifecycle.isInitialized
         ) return false
         scratchReleaseTransferInFlight = true
