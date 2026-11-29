@@ -29,6 +29,11 @@ import com.aetherion.resonate.dsp.DjScratchSpeedMapping
 import com.aetherion.resonate.dsp.DjScratchOutputRouteGeneration
 import com.aetherion.resonate.dsp.DjScratchReleaseTailOwnership
 import com.aetherion.resonate.dsp.DjScratchReleaseTailBuffer
+import com.aetherion.resonate.dsp.DjScratchReleaseLifecycle
+import com.aetherion.resonate.dsp.DjScratchReleaseTransferCoordinator
+import com.aetherion.resonate.dsp.DjScratchPcmReleaseRenderer
+import com.aetherion.resonate.dsp.DjScratchPcmReleaseRendererAdapter
+import java.nio.ByteBuffer
 import com.aetherion.resonate.dsp.DspEngineRegistry
 import com.Aetherion.Resonate.R
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -108,6 +113,24 @@ class Media3PlaybackService : MediaSessionService() {
     private val timestampedSinksByDeck = ConcurrentHashMap<String, TimestampedDjAudioSink>()
     private val scratchOutputRouteGeneration = DjScratchOutputRouteGeneration()
     private val djScratchReleaseOwnership = DjScratchReleaseTailOwnership()
+    private lateinit var djScratchReleaseLifecycle: DjScratchReleaseLifecycle
+    private lateinit var djScratchReleaseScratchBuffer: ByteBuffer
+    private val djScratchReleaseHost = object : DjScratchReleaseLifecycle.Host {
+        override fun isCurrentMedia(deckId: String, mediaId: String): Boolean =
+            playerForPhysicalDeck(deckId)?.currentMediaItem?.mediaId == mediaId
+
+        override fun setScratchGain(deckId: String, gain: Float): Boolean =
+            setDjScratchGain(deckId, gain)
+
+        override fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean {
+            val player = playerForPhysicalDeck(deckId) ?: return false
+            if (player.currentMediaItem?.mediaId != expectedMediaId ||
+                !player.isCurrentMediaItemSeekable || positionMs < 0L
+            ) return false
+            player.seekTo(positionMs)
+            return true
+        }
+    }
     private var djScratchReleaseGeneration = 0L
     private var djScratchReleaseDeckId: String? = null
     private var djScratchReleaseMediaId: String? = null
@@ -251,8 +274,11 @@ class Media3PlaybackService : MediaSessionService() {
         if (nextGeneration <= 0L ||
             !DspEngineSinkHook.beginReleaseTailCapture(deckId)
         ) return false
-        if (!djScratchReleaseOwnership.beginCapture(nextGeneration, expectedMediaId, output)) {
+        if (!djScratchReleaseOwnership.beginCapture(nextGeneration, expectedMediaId, output) ||
+            !djScratchReleaseLifecycle.begin(nextGeneration, deckId, expectedMediaId)
+        ) {
             DspEngineSinkHook.abortReleaseTailCapture(deckId)
+            djScratchReleaseOwnership.abort(nextGeneration + 1L)
             return false
         }
         djScratchReleaseGeneration = nextGeneration
@@ -282,16 +308,25 @@ class Media3PlaybackService : MediaSessionService() {
     /** Discard capture/ownership on route, media, transport or service invalidation. */
     internal fun abortDjScratchReleaseCapture() {
         val deck = djScratchReleaseDeckId
-        if (deck != null) DspEngineSinkHook.abortReleaseTailCapture(deck)
-        val phase = djScratchReleaseOwnership.snapshot().phase
-        if (phase !in setOf(
-                DjScratchReleaseTailOwnership.Phase.IDLE,
-                DjScratchReleaseTailOwnership.Phase.DRAINED,
-                DjScratchReleaseTailOwnership.Phase.ABORTED,
-            )
-        ) {
-            djScratchReleaseGeneration += 1L
-            djScratchReleaseOwnership.abort(djScratchReleaseGeneration)
+        if (deck != null) {
+            DspEngineSinkHook.abortReleaseTailCapture(deck)
+            djScratchReleaseGeneration = maxOf(djScratchReleaseGeneration + 1L, 1L)
+            if (::djScratchReleaseLifecycle.isInitialized) {
+                djScratchReleaseLifecycle.abort(djScratchReleaseHost, djScratchReleaseGeneration)
+            } else {
+                djScratchReleaseOwnership.abort(djScratchReleaseGeneration)
+            }
+        } else {
+            val phase = djScratchReleaseOwnership.snapshot().phase
+            if (phase !in setOf(
+                    DjScratchReleaseTailOwnership.Phase.IDLE,
+                    DjScratchReleaseTailOwnership.Phase.DRAINED,
+                    DjScratchReleaseTailOwnership.Phase.ABORTED,
+                )
+            ) {
+                djScratchReleaseGeneration += 1L
+                djScratchReleaseOwnership.abort(djScratchReleaseGeneration)
+            }
         }
         djScratchReleaseDeckId = null
         djScratchReleaseMediaId = null
@@ -439,6 +474,7 @@ class Media3PlaybackService : MediaSessionService() {
         // Manual deck promotion changes which physical deck owns the live
         // transport. Retire both platter commands before swapping player roles;
         // a drag cancelled by the UI must never keep scratching the old deck.
+        abortDjScratchReleaseCapture()
         djScratchMailboxes.values.forEach { it.clear() }
         activePlayer = target
         standbyPlayer = outgoing
@@ -469,6 +505,7 @@ class Media3PlaybackService : MediaSessionService() {
             crossfadeStatus in setOf("starting", "fading")
         ) return false
         val player = playerForPhysicalDeck(deckId) ?: return false
+        if (djScratchReleaseDeckId == deckId) abortDjScratchReleaseCapture()
         clearDjDeckLoopInternal(deckId)
         djScratchMailboxes[deckId]?.clear()
         val peerDeckId = if (deckId == "A") "B" else "A"
@@ -1127,6 +1164,17 @@ class Media3PlaybackService : MediaSessionService() {
         activeDeckId = "A"
         DspEngineRegistry.setActiveDeck(activeDeckId)
         DspEngineSinkHook.activateDeck(activeDeckId)
+        val releaseRenderer = DjScratchPcmReleaseRenderer(
+            DjScratchPcmReleaseRenderer.AndroidTrackFactory(this),
+        ) { scratchOutputRouteGeneration.snapshot() }
+        val releaseCoordinator = DjScratchReleaseTransferCoordinator(
+            djScratchReleaseOwnership,
+            DjScratchPcmReleaseRendererAdapter(releaseRenderer),
+        )
+        djScratchReleaseLifecycle = DjScratchReleaseLifecycle(releaseCoordinator)
+        djScratchReleaseScratchBuffer = ByteBuffer.allocateDirect(
+            DjScratchReleaseTailBuffer.MAX_CAPACITY_FRAMES * 2 * Short.SIZE_BYTES,
+        )
         // Media3 is the sole system-media publisher. Use Resonate's monochrome
         // status-bar mark; track artwork remains the large media-card artwork.
         setMediaNotificationProvider(
@@ -1366,6 +1414,16 @@ class Media3PlaybackService : MediaSessionService() {
                 // bypass the Flutter bridge. A canonical pause must silence the
                 // standby deck even when it is only preparing and no fade clock
                 // is active.
+                if (!playWhenReady) {
+                    val physicalDeckId = when {
+                        deck === activePlayer -> activeDeckId
+                        deck === standbyPlayer -> standbyDeckId()
+                        else -> null
+                    }
+                    if (physicalDeckId != null && djScratchReleaseDeckId == physicalDeckId) {
+                        abortDjScratchReleaseCapture()
+                    }
+                }
                 if (deck === activePlayer && !playWhenReady) {
                     val deckId = activeDeckId
                     val isIndependentDeckPause =
@@ -2189,6 +2247,7 @@ class Media3PlaybackService : MediaSessionService() {
         isDestroyed = true
         cancelCrossfade(reason = "service_destroyed")
         cancelCrossfadeGainRestore()
+        abortDjScratchReleaseCapture()
         djLoops.values.forEach { it.boundaryMessage?.cancel() }
         djLoops.clear()
         djScratchMailboxes.values.forEach { it.clear() }
