@@ -62,6 +62,9 @@ class DjScratchReleaseLifecycleTest {
             return true
         }
 
+        override fun currentScratchGain(deckId: String): Float? =
+            if (deckId == "A") scratchGain else null
+
         override fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean {
             if (!isCurrentMedia(deckId, expectedMediaId)) return false
             seeks++
