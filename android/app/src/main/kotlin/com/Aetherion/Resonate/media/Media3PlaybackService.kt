@@ -121,16 +121,16 @@ class Media3PlaybackService : MediaSessionService() {
     private lateinit var djScratchReleaseScratchBuffer: ByteBuffer
     private val djScratchReleaseHost = object : DjScratchReleaseLifecycle.Host {
         override fun isCurrentMedia(deckId: String, mediaId: String): Boolean =
-            runOnMainBlocking { playerForPhysicalDeck(deckId)?.currentMediaItem?.mediaId == mediaId }
+            runOnMainBlocking { !isDestroyed && playerForPhysicalDeck(deckId)?.currentMediaItem?.mediaId == mediaId }
 
         override fun setScratchGain(deckId: String, gain: Float): Boolean =
-            runOnMainBlocking { setDjScratchGain(deckId, gain) }
+            runOnMainBlocking { !isDestroyed && setDjScratchGain(deckId, gain) }
 
         override fun restoreScratchGain(deckId: String, gain: Float): Boolean =
-            runOnMainBlocking { restoreDjScratchGain(deckId, gain) }
+            runOnMainBlocking { !isDestroyed && restoreDjScratchGain(deckId, gain) }
 
         override fun currentScratchGain(deckId: String): Float? =
-            runOnMainBlocking { djScratchGainByDeck[deckId] }
+            runOnMainBlocking { if (isDestroyed) null else djScratchGainByDeck[deckId] }
 
         override fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean =
             runOnMainBlocking {
