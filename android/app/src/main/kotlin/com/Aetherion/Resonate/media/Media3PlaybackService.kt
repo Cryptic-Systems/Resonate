@@ -8,6 +8,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -153,6 +154,7 @@ class Media3PlaybackService : MediaSessionService() {
     @Volatile private var scratchReleaseTransferThread: Thread? = null
     @Volatile private var scratchReleaseAbortPending = false
     @Volatile private var scratchReleaseAbortGeneration = -1L
+    private var scratchReleaseRampRunnable: Runnable? = null
     private val scratchAudioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
@@ -466,26 +468,58 @@ class Media3PlaybackService : MediaSessionService() {
         if (observation.sequence <= seekSequence) {
             return DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT
         }
-        return djScratchReleaseLifecycle.observePostSeekPcm(
+        val result = djScratchReleaseLifecycle.observePostSeekPcm(
             host = djScratchReleaseHost,
             mediaId = expectedMediaId,
             presentationTimeUs = observation.presentationTimeUs,
         )
+        if (result == DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS &&
+            scratchReleaseRampRunnable == null
+        ) startDjScratchReleaseCrossfadeRamp()
+        return result
     }
 
     /** Advance the complementary renderer/Media3 gain ramp after PCM alignment. */
     internal fun advanceDjScratchReleaseCrossfade(progress: Float): DjScratchReleaseLifecycle.Result {
         val result = djScratchReleaseLifecycle.advanceCrossfade(djScratchReleaseHost, progress)
-        if (result == DjScratchReleaseLifecycle.Result.COMPLETE) {
-            djScratchReleaseDeckId = null
-            djScratchReleaseMediaId = null
-            djScratchReleaseSeekTimestampSequence = null
-        } else if (result == DjScratchReleaseLifecycle.Result.ABORTED) {
+        if (result == DjScratchReleaseLifecycle.Result.COMPLETE ||
+            result == DjScratchReleaseLifecycle.Result.ABORTED
+        ) {
+            scratchReleaseRampRunnable?.let(mainHandler::removeCallbacks)
+            scratchReleaseRampRunnable = null
             djScratchReleaseDeckId = null
             djScratchReleaseMediaId = null
             djScratchReleaseSeekTimestampSequence = null
         }
         return result
+    }
+
+    /** Service-owned 240 ms gain ramp after the timestamp gate confirms alignment. */
+    private fun startDjScratchReleaseCrossfadeRamp() {
+        if (Looper.myLooper() != mainHandler.looper || scratchReleaseRampRunnable != null) return
+        val generation = djScratchReleaseGeneration
+        val startedAtMs = SystemClock.elapsedRealtime()
+        val durationMs = 240L
+        val ramp = object : Runnable {
+            override fun run() {
+                if (isDestroyed || generation != djScratchReleaseGeneration ||
+                    djScratchReleaseDeckId == null
+                ) {
+                    scratchReleaseRampRunnable = null
+                    return
+                }
+                val progress = ((SystemClock.elapsedRealtime() - startedAtMs).toFloat() /
+                    durationMs.toFloat()).coerceIn(0f, 1f)
+                val result = advanceDjScratchReleaseCrossfade(progress)
+                if (result == DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS && progress < 1f) {
+                    mainHandler.postDelayed(this, 16L)
+                } else {
+                    scratchReleaseRampRunnable = null
+                }
+            }
+        }
+        scratchReleaseRampRunnable = ramp
+        mainHandler.post(ramp)
     }
 
     /** Discard capture/ownership on route, media, transport or service invalidation. */
@@ -503,6 +537,8 @@ class Media3PlaybackService : MediaSessionService() {
         djScratchReleaseDeckId = null
         djScratchReleaseMediaId = null
         djScratchReleaseSeekTimestampSequence = null
+        scratchReleaseRampRunnable?.let(mainHandler::removeCallbacks)
+        scratchReleaseRampRunnable = null
 
         if (!shouldAbortLifecycle) return
         scratchReleaseAbortPending = true
