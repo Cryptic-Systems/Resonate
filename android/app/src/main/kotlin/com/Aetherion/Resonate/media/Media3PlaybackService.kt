@@ -345,40 +345,81 @@ class Media3PlaybackService : MediaSessionService() {
         deckId: String,
         expectedMediaId: String,
     ): DjScratchReleaseLifecycle.Result {
+        if (Looper.myLooper() == mainHandler.looper) return DjScratchReleaseLifecycle.Result.REJECTED
         if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
             !::djScratchReleaseLifecycle.isInitialized
         ) return DjScratchReleaseLifecycle.Result.REJECTED
 
-        val player = playerForPhysicalDeck(deckId) ?: run {
+        val initial = runOnMainBlocking {
+            val player = playerForPhysicalDeck(deckId) ?: return@runOnMainBlocking null
+            val output = scratchOutputContractOnMain(deckId) ?: return@runOnMainBlocking null
+            if (player.currentMediaItem?.mediaId != expectedMediaId) return@runOnMainBlocking null
+            Triple(output, player.volume.coerceIn(0f, 1f), player.audioSessionId)
+        } ?: run {
             abortDjScratchReleaseCapture()
             return DjScratchReleaseLifecycle.Result.ABORTED
         }
-        val output = scratchOutputContract(deckId) ?: run {
+
+        // Sealing waits for any in-flight post-DSP writer, so it belongs on this worker.
+        val tail = sealDjScratchReleaseCapture(deckId, expectedMediaId)
+            ?: return DjScratchReleaseLifecycle.Result.ABORTED
+        val currentOutput = runOnMainBlocking {
+            val player = playerForPhysicalDeck(deckId) ?: return@runOnMainBlocking null
+            if (player.currentMediaItem?.mediaId != expectedMediaId ||
+                player.audioSessionId != initial.third
+            ) return@runOnMainBlocking null
+            scratchOutputContractOnMain(deckId)
+        }
+        if (currentOutput == null || currentOutput != initial.first || Thread.currentThread().isInterrupted) {
             abortDjScratchReleaseCapture()
             return DjScratchReleaseLifecycle.Result.ABORTED
         }
-        val tail = sealDjScratchReleaseCapture(deckId, expectedMediaId) ?: 
-            return DjScratchReleaseLifecycle.Result.ABORTED
         val rendererContract = DjScratchPcmReleaseRenderer.Contract(
-            sampleRate = output.sampleRate,
-            channelCount = output.channelCount,
-            audioSessionId = output.audioSessionId,
-            routeDeviceId = output.routeDeviceId,
-            routeGeneration = output.routeGeneration,
-            deckVolume = player.volume.coerceIn(0f, 1f),
-            processingChainId = output.processingChainId,
+            sampleRate = currentOutput.sampleRate,
+            channelCount = currentOutput.channelCount,
+            audioSessionId = currentOutput.audioSessionId,
+            routeDeviceId = currentOutput.routeDeviceId,
+            routeGeneration = currentOutput.routeGeneration,
+            deckVolume = initial.second,
+            processingChainId = currentOutput.processingChainId,
         )
         val result = djScratchReleaseLifecycle.transferSealedTail(
             host = djScratchReleaseHost,
-            output = output,
+            output = currentOutput,
             rendererContract = rendererContract,
             tail = tail,
             scratchBuffer = djScratchReleaseScratchBuffer,
         )
-        if (result != DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE) {
-            abortDjScratchReleaseCapture()
-        }
+        if (result != DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE) abortDjScratchReleaseCapture()
         return result
+    }
+
+    internal fun transferDjScratchReleaseTailAsync(
+        deckId: String,
+        expectedMediaId: String,
+        callback: (DjScratchReleaseLifecycle.Result) -> Unit,
+    ): Boolean {
+        if (Looper.myLooper() != mainHandler.looper || scratchReleaseTransferInFlight ||
+            djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
+            !::djScratchReleaseLifecycle.isInitialized
+        ) return false
+        scratchReleaseTransferInFlight = true
+        val task = scratchReleaseExecutor.submit {
+            val result = try {
+                transferDjScratchReleaseTail(deckId, expectedMediaId)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                DjScratchReleaseLifecycle.Result.ABORTED
+            } catch (_: Throwable) {
+                DjScratchReleaseLifecycle.Result.ABORTED
+            } finally {
+                scratchReleaseTransferInFlight = false
+                scratchReleaseTransferFuture = null
+            }
+            mainHandler.post { if (!isDestroyed) callback(result) }
+        }
+        scratchReleaseTransferFuture = task
+        return true
     }
 
     /**
