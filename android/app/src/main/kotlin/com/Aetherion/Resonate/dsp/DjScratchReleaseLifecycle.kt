@@ -5,8 +5,8 @@ import java.nio.ByteBuffer
 /**
  * Control-plane orchestration for the final scratch-to-Media3 ownership handoff.
  *
- * All methods are called from the service control thread, never from an
- * AudioProcessor callback. Capture/sealing remains owned by DspEngineSinkHook;
+ * Control-plane methods are called from the service looper or its dedicated
+ * release worker, never from an AudioProcessor callback. Capture/sealing remains owned by DspEngineSinkHook;
  * this class enforces the silence barrier, one seek, timestamp alignment and
  * complementary gain ramp around the already route-verified tail renderer.
  */
