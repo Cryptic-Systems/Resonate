@@ -54,12 +54,19 @@ class DjScratchReleaseLifecycleTest {
         var lastSeekMs = -1L
         var failGain = false
         var failSeek = false
+        var transitionOwnsGain = false
 
         override fun isCurrentMedia(deckId: String, mediaId: String): Boolean =
             deckId == "A" && currentMediaId == mediaId
 
         override fun setScratchGain(deckId: String, gain: Float): Boolean {
-            if (failGain || deckId != "A") return false
+            if (failGain || transitionOwnsGain || deckId != "A") return false
+            scratchGain = gain
+            return true
+        }
+
+        override fun restoreScratchGain(deckId: String, gain: Float): Boolean {
+            if (deckId != "A" || !gain.isFinite() || gain !in 0f..1f) return false
             scratchGain = gain
             return true
         }
@@ -228,6 +235,33 @@ class DjScratchReleaseLifecycleTest {
         )
 
         assertEquals(0, f.host.seeks)
+        assertEquals(1f, f.host.scratchGain, 0f)
+        assertTrue(f.renderer.closed)
+        assertEquals(DjScratchReleaseHandoff.Phase.ABORTED, f.lifecycle.snapshot().phase)
+    }
+
+
+    @Test
+    fun crossfadeGainOwnershipCannotBlockScratchAbortRestoration() {
+        val f = fixture()
+        transfer(f)
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.requestRelease(f.host, 1_234_000L),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            f.lifecycle.observePostSeekPcm(f.host, "track-1", 1_234_000L),
+        )
+
+        // A normal deck transition takes ownership after the release is aligned.
+        // The scratch ramp must abort, but cleanup must still restore its factor.
+        f.host.transitionOwnsGain = true
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.ABORTED,
+            f.lifecycle.advanceCrossfade(f.host, 0.5f),
+        )
+
         assertEquals(1f, f.host.scratchGain, 0f)
         assertTrue(f.renderer.closed)
         assertEquals(DjScratchReleaseHandoff.Phase.ABORTED, f.lifecycle.snapshot().phase)
