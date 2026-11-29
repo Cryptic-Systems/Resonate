@@ -18,20 +18,26 @@ internal class DjScratchReleaseTransferCoordinator(
         fun open(contract: DjScratchPcmReleaseRenderer.Contract, media3OutputSilenced: Boolean): Boolean
         fun render(tail: DjScratchReleaseTailBuffer, scratchBuffer: ByteBuffer): Boolean
         fun awaitDrain(): Boolean
+        fun setGain(gain: Float): Boolean
+        fun isOpenOnVerifiedRoute(): Boolean
         fun close()
         val framesAccepted: Long
     }
 
     enum class Result {
         DRAINED,
+        TAIL_HELD,
         REJECTED,
         ABORTED,
     }
+
+    private var heldGeneration: Long? = null
 
     /** Cancel an in-flight or sealed transfer on transport/route invalidation. */
     @Synchronized
     fun abort(nextGeneration: Long): Boolean {
         renderer.close()
+        heldGeneration = null
         return ownership.abort(nextGeneration)
     }
 
@@ -50,7 +56,63 @@ internal class DjScratchReleaseTransferCoordinator(
         tail: DjScratchReleaseTailBuffer,
         scratchBuffer: ByteBuffer,
         media3OutputSilenced: Boolean,
+    ): Result = transfer(generation, mediaId, consumerId, output, rendererContract,
+        tail, scratchBuffer, media3OutputSilenced, keepRendererOpen = false)
+
+    /** Render and drain the tail but retain its verified AudioTrack for alignment and crossfade. */
+    @Synchronized
+    fun transferAndHold(
+        generation: Long,
+        mediaId: String,
+        consumerId: String,
+        output: DjScratchReleaseTailOwnership.OutputContract,
+        rendererContract: DjScratchPcmReleaseRenderer.Contract,
+        tail: DjScratchReleaseTailBuffer,
+        scratchBuffer: ByteBuffer,
+        media3OutputSilenced: Boolean,
+    ): Result = transfer(generation, mediaId, consumerId, output, rendererContract,
+        tail, scratchBuffer, media3OutputSilenced, keepRendererOpen = true)
+
+    /** Change gain only while the retained renderer and its generation remain valid. */
+    @Synchronized
+    fun setHeldRendererGain(generation: Long, gain: Float): Boolean {
+        if (heldGeneration != generation || ownership.snapshot().generation != generation ||
+            ownership.snapshot().phase != DjScratchReleaseTailOwnership.Phase.DRAINED ||
+            !renderer.isOpenOnVerifiedRoute()
+        ) {
+            renderer.close()
+            heldGeneration = null
+            return false
+        }
+        val changed = renderer.setGain(gain)
+        if (!changed) {
+            renderer.close()
+            heldGeneration = null
+        }
+        return changed
+    }
+
+    /** Close after Media3 has taken over, or during cancellation. */
+    @Synchronized
+    fun closeHeldRenderer(generation: Long): Boolean {
+        if (heldGeneration != generation) return false
+        renderer.close()
+        heldGeneration = null
+        return true
+    }
+
+    private fun transfer(
+        generation: Long,
+        mediaId: String,
+        consumerId: String,
+        output: DjScratchReleaseTailOwnership.OutputContract,
+        rendererContract: DjScratchPcmReleaseRenderer.Contract,
+        tail: DjScratchReleaseTailBuffer,
+        scratchBuffer: ByteBuffer,
+        media3OutputSilenced: Boolean,
+        keepRendererOpen: Boolean,
     ): Result {
+        if (heldGeneration != null) return Result.REJECTED
         val state = ownership.snapshot()
         if (!media3OutputSilenced ||
             state.generation != generation ||
@@ -94,9 +156,19 @@ internal class DjScratchReleaseTransferCoordinator(
             return Result.ABORTED
         }
 
-        renderer.close()
         return if (ownership.snapshot().phase == DjScratchReleaseTailOwnership.Phase.DRAINED) {
-            Result.DRAINED
+            if (keepRendererOpen) {
+                if (!renderer.isOpenOnVerifiedRoute()) {
+                    renderer.close()
+                    ownership.abort(generation + 1L)
+                    return Result.ABORTED
+                }
+                heldGeneration = generation
+                Result.TAIL_HELD
+            } else {
+                renderer.close()
+                Result.DRAINED
+            }
         } else {
             ownership.abort(generation + 1L)
             Result.ABORTED
