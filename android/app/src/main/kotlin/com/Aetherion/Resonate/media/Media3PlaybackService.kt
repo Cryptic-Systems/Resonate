@@ -308,6 +308,44 @@ class Media3PlaybackService : MediaSessionService() {
         return tail
     }
 
+    /**
+     * Freeze the platter's media-time cursor and issue the single seek owned by
+     * DjScratchReleaseHandoff. The caller must first complete the sealed-tail
+     * transfer, which establishes the Media3 silence barrier.
+     */
+    internal fun requestDjScratchRelease(deckId: String, expectedMediaId: String, cursorMediaTimeUs: Long): DjScratchReleaseLifecycle.Result {
+        if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
+            !djScratchReleaseOwnership.snapshot().let {
+                it.mediaId == expectedMediaId &&
+                    it.generation == djScratchReleaseGeneration &&
+                    it.phase == DjScratchReleaseTailOwnership.Phase.DRAINED
+            }
+        ) return DjScratchReleaseLifecycle.Result.REJECTED
+        return djScratchReleaseLifecycle.requestRelease(djScratchReleaseHost, cursorMediaTimeUs)
+    }
+
+    /**
+     * Feed post-seek source PTS from the timestamp processor into the release
+     * alignment gate. Decoder-ahead timestamps are ignored until one falls
+     * within the handoff's 20 ms tolerance of the frozen cursor.
+     */
+    internal fun observeDjScratchReleasePcm(deckId: String, expectedMediaId: String): DjScratchReleaseLifecycle.Result {
+        if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId) {
+            return DjScratchReleaseLifecycle.Result.REJECTED
+        }
+        val presentationTimeUs = DspEngineSinkHook.latestScratchSourcePresentationTimeUs(deckId)
+            ?: return DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT
+        return djScratchReleaseLifecycle.observePostSeekPcm(
+            host = djScratchReleaseHost,
+            mediaId = expectedMediaId,
+            presentationTimeUs = presentationTimeUs,
+        )
+    }
+
+    /** Advance the complementary renderer/Media3 gain ramp after PCM alignment. */
+    internal fun advanceDjScratchReleaseCrossfade(progress: Float): DjScratchReleaseLifecycle.Result =
+        djScratchReleaseLifecycle.advanceCrossfade(djScratchReleaseHost, progress)
+
     /** Discard capture/ownership on route, media, transport or service invalidation. */
     internal fun abortDjScratchReleaseCapture() {
         val deck = djScratchReleaseDeckId
