@@ -28,6 +28,7 @@ import com.aetherion.resonate.dsp.DjScratchControlMailbox
 import com.aetherion.resonate.dsp.DjScratchSpeedMapping
 import com.aetherion.resonate.dsp.DjScratchOutputRouteGeneration
 import com.aetherion.resonate.dsp.DjScratchReleaseTailOwnership
+import com.aetherion.resonate.dsp.DjScratchReleaseTailBuffer
 import com.aetherion.resonate.dsp.DspEngineRegistry
 import com.Aetherion.Resonate.R
 import androidx.media3.session.DefaultMediaNotificationProvider
