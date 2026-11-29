@@ -861,6 +861,8 @@ class Media3PlaybackClient {
   }
 
   /// Publishes signed platter velocity to the deck's native timestamped PCM renderer.
+  /// Native production rendering remains fail-closed until the complete audible
+  /// release path and physical-device validation authorize the feature gate.
   Future<void> setDjScratchControl({
     required String deckId,
     required String expectedMediaId,
