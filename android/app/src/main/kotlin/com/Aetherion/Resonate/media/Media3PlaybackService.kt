@@ -143,9 +143,9 @@ class Media3PlaybackService : MediaSessionService() {
             }
     }
     private var djScratchReleaseGeneration = 0L
-    private var djScratchReleaseDeckId: String? = null
-    private var djScratchReleaseMediaId: String? = null
-    private var djScratchReleaseSeekTimestampSequence: Long? = null
+    @Volatile private var djScratchReleaseDeckId: String? = null
+    @Volatile private var djScratchReleaseMediaId: String? = null
+    @Volatile private var djScratchReleaseSeekTimestampSequence: Long? = null
     private val scratchReleaseExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ResonateScratchRelease").apply { isDaemon = true }
     }
