@@ -107,6 +107,53 @@ void main() {
       );
     });
 
+    test('forwards scratch release lifecycle commands to native Media3', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('test.resonate/scratch-release-adapter');
+      final calls = <MethodCall>[];
+      channel.setMockMethodCallHandler((call) async {
+        calls.add(call);
+        switch (call.method) {
+          case 'beginDjScratchReleaseCapture':
+            return true;
+          case 'transferDjScratchReleaseTail':
+            return 'READY_FOR_RELEASE';
+          case 'requestDjScratchRelease':
+            return 'WAITING_FOR_PCM_ALIGNMENT';
+          default:
+            return false;
+        }
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final adapter = Media3MusicProviderAdapter(
+        client: Media3PlaybackClient(methodChannel: channel),
+      );
+      final releaseBackend = adapter as PlaybackDjScratchReleaseBackend;
+      await releaseBackend.beginDjScratchReleaseCapture(
+        deckId: 'B',
+        expectedMediaId: 'track-b',
+      );
+      await releaseBackend.transferDjScratchReleaseTail(
+        deckId: 'B',
+        expectedMediaId: 'track-b',
+      );
+      await releaseBackend.requestDjScratchRelease(
+        deckId: 'B',
+        expectedMediaId: 'track-b',
+        cursor: const Duration(milliseconds: 7200),
+      );
+
+      expect(calls.map((call) => call.method), [
+        'beginDjScratchReleaseCapture',
+        'transferDjScratchReleaseTail',
+        'requestDjScratchRelease',
+      ]);
+    });
+
     test('crossfade preload rejects an unplayable selected queue occurrence', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       const channel = MethodChannel('test.resonate/preload-unplayable');
