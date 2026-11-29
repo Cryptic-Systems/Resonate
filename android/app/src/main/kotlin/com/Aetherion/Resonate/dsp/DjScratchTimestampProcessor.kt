@@ -113,6 +113,7 @@ internal class DjScratchTimestampProcessor(
         // DSP processor. Other formats are passed through without metadata.
         lastConsumedTimestamp = null
         lastOutputMediaTimeUs = null
+        latestSourceObservation = null
         configured = true
         DspEngineSinkHook.trackScratchProcessor(this, deckId)
         pcmRing = if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT &&
