@@ -868,6 +868,67 @@ void main() {
       expect(args['expectedMediaId'], 'track-b');
     });
 
+    test('sends scratch release capture, asynchronous transfer and cursor handoff', () async {
+      final calls = <MethodCall>[];
+      channel.setMockMethodCallHandler((call) async {
+        calls.add(call);
+        switch (call.method) {
+          case 'beginDjScratchReleaseCapture':
+            return true;
+          case 'transferDjScratchReleaseTail':
+            return 'READY_FOR_RELEASE';
+          case 'requestDjScratchRelease':
+            return 'WAITING_FOR_PCM_ALIGNMENT';
+          default:
+            return false;
+        }
+      });
+
+      await client.beginDjScratchReleaseCapture(
+        deckId: 'A',
+        expectedMediaId: 'scratch-track-a',
+      );
+      await client.transferDjScratchReleaseTail(
+        deckId: 'A',
+        expectedMediaId: 'scratch-track-a',
+      );
+      await client.requestDjScratchRelease(
+        deckId: 'A',
+        expectedMediaId: 'scratch-track-a',
+        cursor: const Duration(milliseconds: 18425),
+      );
+
+      expect(calls.map((call) => call.method), [
+        'beginDjScratchReleaseCapture',
+        'transferDjScratchReleaseTail',
+        'requestDjScratchRelease',
+      ]);
+      final beginArgs = Map<Object?, Object?>.from(calls[0].arguments as Map);
+      expect(beginArgs['deckId'], 'A');
+      expect(beginArgs['expectedMediaId'], 'scratch-track-a');
+      final transferArgs = Map<Object?, Object?>.from(calls[1].arguments as Map);
+      expect(transferArgs['deckId'], 'A');
+      expect(transferArgs['expectedMediaId'], 'scratch-track-a');
+      final releaseArgs = Map<Object?, Object?>.from(calls[2].arguments as Map);
+      expect(releaseArgs['cursorMediaTimeUs'], 18425000);
+      expect(releaseArgs['expectedMediaId'], 'scratch-track-a');
+    });
+
+    test('rejects a failed native scratch release transfer result', () async {
+      channel.setMockMethodCallHandler((call) async => 'ABORTED');
+      await expectLater(
+        client.transferDjScratchReleaseTail(
+          deckId: 'B',
+          expectedMediaId: 'scratch-track-b',
+        ),
+        throwsA(isA<PlatformException>().having(
+          (error) => error.code,
+          'code',
+          'DJ_SCRATCH_RELEASE_FAILED',
+        )),
+      );
+    });
+
     test('rejects invalid deck identities, queue indices and mixer values', () async {
       await expectLater(client.playDjDeck('C'), throwsArgumentError);
       await expectLater(client.clearDjDeck(''), throwsArgumentError);
