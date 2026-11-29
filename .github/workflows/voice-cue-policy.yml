@@ -71,6 +71,20 @@ on:
       - "lib/screens/home_screen.dart"
       - "lib/screens/dj_experience_shell.dart"
       - "test/services/workspace_lifecycle_coordinator_test.dart"
+      - "lib/services/playback_backend.dart"
+      - "lib/services/media3_playback_client.dart"
+      - "lib/services/media3_music_provider_adapter.dart"
+      - "test/services/media3_playback_client_test.dart"
+      - "test/services/media3_music_provider_adapter_test.dart"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseLifecycle.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseTransferCoordinator.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchPcmReleaseRenderer.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchTimestampProcessor.kt"
+      - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseLifecycleTest.kt"
+      - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseTransferCoordinatorTest.kt"
+      - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchTimestampProcessorTest.kt"
   workflow_dispatch:
 
 permissions:
