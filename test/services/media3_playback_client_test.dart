@@ -292,12 +292,12 @@ void main() {
     });
 
     tearDown(() {
-      channel.setMockMethodCallHandler(null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     });
 
     test('sends a validated playback pitch to native Media3', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -311,7 +311,7 @@ void main() {
 
     test('sends independent deck speed and pitch atomically to native Media3', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -342,7 +342,7 @@ void main() {
 
     test('sends validated independent deck speeds to native Media3', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -365,7 +365,7 @@ void main() {
 
     test('sends validated auxiliary sample playback and gain commands', () async {
       final calls = <MethodCall>[];
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
         return true;
       });
@@ -408,7 +408,7 @@ void main() {
 
     test('sends and clears a validated deck EQ overlay', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -465,7 +465,7 @@ void main() {
 
     test('sends a validated playback speed to native Media3', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -478,7 +478,7 @@ void main() {
     });
 
     test('rejects a queue command explicitly refused by native Media3', () async {
-      channel.setMockMethodCallHandler((call) async => false);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => false);
 
       await expectLater(
         client.setQueue(
@@ -502,7 +502,7 @@ void main() {
 
     test('sends live queue reconciliation as a single native command', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -529,7 +529,7 @@ void main() {
 
     test('forwards large live queues without an arbitrary client limit', () async {
       List<Object?>? forwarded;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         forwarded = (call.arguments as Map)['items'] as List<Object?>;
         return true;
       });
@@ -550,7 +550,7 @@ void main() {
     test('forwards large initial and preload queues without arbitrary limits', () async {
       List<Object?>? forwarded;
       String? forwardedMethod;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         forwardedMethod = call.method;
         forwarded = (call.arguments as Map)['items'] as List<Object?>;
         return true;
@@ -577,7 +577,7 @@ void main() {
 
     test('forwards DJ phrase-alignment position to the native preload deck', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -604,7 +604,7 @@ void main() {
 
     test('forwards guarded standby cue identity and position', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -640,7 +640,7 @@ void main() {
     });
 
     test('rejects a volume command when native gain policy declines it', () async {
-      channel.setMockMethodCallHandler((call) async => false);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => false);
 
       await expectLater(
         client.setVolume(0.5),
@@ -653,7 +653,7 @@ void main() {
     });
 
     test('does not report crossfade cancellation success when service refuses', () async {
-      channel.setMockMethodCallHandler((call) async => false);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => false);
 
       await expectLater(
         client.cancelCrossfade(),
@@ -777,12 +777,12 @@ void main() {
     });
 
     tearDown(() {
-      channel.setMockMethodCallHandler(null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     });
 
     test('sends isolated deck queue, transport, cue, tempo and mixer commands', () async {
       final calls = <MethodCall>[];
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
         return true;
       });
@@ -844,7 +844,7 @@ void main() {
 
     test('sends and clears native A/B loop ranges with track identity', () async {
       final calls = <MethodCall>[];
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
         return true;
       });
@@ -870,7 +870,7 @@ void main() {
 
     test('sends scratch release capture, asynchronous transfer and cursor handoff', () async {
       final calls = <MethodCall>[];
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
         switch (call.method) {
           case 'beginDjScratchReleaseCapture':
@@ -915,7 +915,7 @@ void main() {
     });
 
     test('rejects a failed native scratch release transfer result', () async {
-      channel.setMockMethodCallHandler((call) async => 'ABORTED');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => 'ABORTED');
       await expectLater(
         client.transferDjScratchReleaseTail(
           deckId: 'B',
@@ -1005,10 +1005,10 @@ void main() {
     const channel = MethodChannel('resonate/media3_test_audition');
     late Media3PlaybackClient client;
     setUp(() { client = Media3PlaybackClient(methodChannel: channel); });
-    tearDown(() { channel.setMockMethodCallHandler(null); });
+    tearDown(() { TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null); });
     test('sends both cues and a bounded blend duration', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async { captured = call; return true; });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async { captured = call; return true; });
       final outUri = Uri.file('/music/outgoing.flac');
       final inUri = Uri.file('/music/incoming.flac');
       await client.previewTransition(
