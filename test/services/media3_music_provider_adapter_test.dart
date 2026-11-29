@@ -111,7 +111,8 @@ void main() {
       TestWidgetsFlutterBinding.ensureInitialized();
       const channel = MethodChannel('test.resonate/scratch-release-adapter');
       final calls = <MethodCall>[];
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
         switch (call.method) {
           case 'beginDjScratchReleaseCapture':
