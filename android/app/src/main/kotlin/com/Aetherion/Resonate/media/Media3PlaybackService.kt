@@ -156,6 +156,7 @@ class Media3PlaybackService : MediaSessionService() {
     @Volatile private var scratchReleaseAbortGeneration = -1L
     private var scratchReleaseRampRunnable: Runnable? = null
     private var scratchReleaseAlignmentRunnable: Runnable? = null
+    private var scratchReleaseRequestTimeoutRunnable: Runnable? = null
     private val scratchAudioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
@@ -468,7 +469,23 @@ class Media3PlaybackService : MediaSessionService() {
                 }
             }
             scratchReleaseTransferInFlight = false
-            mainHandler.post { if (!isDestroyed) callback(result) }
+            mainHandler.post {
+                if (!isDestroyed) {
+                    if (result == DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE) {
+                        val expectedGeneration = djScratchReleaseGeneration
+                        val timeout = Runnable {
+                            if (!isDestroyed && expectedGeneration == djScratchReleaseGeneration &&
+                                djScratchReleaseDeckId == deckId &&
+                                djScratchReleaseSeekTimestampSequence == null
+                            ) abortDjScratchReleaseCapture()
+                        }
+                        scratchReleaseRequestTimeoutRunnable?.let(mainHandler::removeCallbacks)
+                        scratchReleaseRequestTimeoutRunnable = timeout
+                        mainHandler.postDelayed(timeout, 2_000L)
+                    }
+                    callback(result)
+                }
+            }
         }
         return true
     }
@@ -487,13 +504,19 @@ class Media3PlaybackService : MediaSessionService() {
             }
         ) return DjScratchReleaseLifecycle.Result.REJECTED
         val observation = DspEngineSinkHook.scratchSourceTimestampObservation(deckId)
-            ?: return DjScratchReleaseLifecycle.Result.REJECTED
+            ?: run {
+                abortDjScratchReleaseCapture()
+                return DjScratchReleaseLifecycle.Result.ABORTED
+            }
         djScratchReleaseSeekTimestampSequence = observation.sequence
         val result = djScratchReleaseLifecycle.requestRelease(djScratchReleaseHost, cursorMediaTimeUs)
         if (result == DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT) {
+            scratchReleaseRequestTimeoutRunnable?.let(mainHandler::removeCallbacks)
+            scratchReleaseRequestTimeoutRunnable = null
             startDjScratchReleaseAlignmentPolling()
         } else {
             djScratchReleaseSeekTimestampSequence = null
+            if (result == DjScratchReleaseLifecycle.Result.ABORTED) abortDjScratchReleaseCapture()
         }
         return result
     }
@@ -630,6 +653,8 @@ class Media3PlaybackService : MediaSessionService() {
         scratchReleaseRampRunnable = null
         scratchReleaseAlignmentRunnable?.let(mainHandler::removeCallbacks)
         scratchReleaseAlignmentRunnable = null
+        scratchReleaseRequestTimeoutRunnable?.let(mainHandler::removeCallbacks)
+        scratchReleaseRequestTimeoutRunnable = null
 
         if (!shouldAbortLifecycle) return
         scratchReleaseAbortPending = true
