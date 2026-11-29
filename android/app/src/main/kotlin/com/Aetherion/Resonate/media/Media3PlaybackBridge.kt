@@ -720,6 +720,74 @@ class Media3PlaybackBridge(
                     if (accepted) result.success(true)
                     else result.error("DJ_DECK_SEEK_REJECTED", "The deck identity changed or the requested position is invalid.", null)
                 }
+                "beginDjScratchReleaseCapture" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and expected media ID are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance
+                        ?.beginDjScratchReleaseCapture(deckId!!, expectedMediaId) == true
+                    if (accepted) result.success(true)
+                    else result.error("DJ_SCRATCH_RELEASE_REJECTED", "The deck is not eligible for a scratch release capture.", null)
+                }
+                "transferDjScratchReleaseTail" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and expected media ID are required.", null)
+                        return
+                    }
+                    val service = Media3PlaybackService.instance
+                    if (service == null || !service.transferDjScratchReleaseTailAsync(deckId!!, expectedMediaId) { outcome ->
+                            if (outcome == com.aetherion.resonate.dsp.DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE) {
+                                result.success(outcome.name)
+                            } else {
+                                result.error("DJ_SCRATCH_RELEASE_FAILED", outcome.name, null)
+                            }
+                        }
+                    ) {
+                        result.error("DJ_SCRATCH_RELEASE_BUSY", "The scratch release transfer could not be scheduled.", null)
+                    }
+                }
+                "requestDjScratchRelease" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    val cursorMediaTimeUs = call.argument<Number>("cursorMediaTimeUs")?.toLong()
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank() ||
+                        cursorMediaTimeUs == null || cursorMediaTimeUs < 0L
+                    ) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck, media ID and nonnegative cursor time are required.", null)
+                        return
+                    }
+                    val outcome = Media3PlaybackService.instance?.requestDjScratchRelease(
+                        deckId!!, expectedMediaId, cursorMediaTimeUs,
+                    )
+                    if (outcome == null) result.error("DJ_SCRATCH_RELEASE_UNAVAILABLE", "The native release lifecycle is unavailable.", null)
+                    else result.success(outcome.name)
+                }
+                "observeDjScratchReleasePcm" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and expected media ID are required.", null)
+                        return
+                    }
+                    val outcome = Media3PlaybackService.instance?.observeDjScratchReleasePcm(deckId!!, expectedMediaId)
+                    if (outcome == null) result.error("DJ_SCRATCH_RELEASE_UNAVAILABLE", "The native release lifecycle is unavailable.", null)
+                    else result.success(outcome.name)
+                }
+                "advanceDjScratchReleaseCrossfade" -> {
+                    val progress = call.argument<Number>("progress")?.toFloat()
+                    if (progress == null || !progress.isFinite() || progress !in 0f..1f) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE_PROGRESS", "Progress must be finite and between zero and one.", null)
+                        return
+                    }
+                    val outcome = Media3PlaybackService.instance?.advanceDjScratchReleaseCrossfade(progress)
+                    if (outcome == null) result.error("DJ_SCRATCH_RELEASE_UNAVAILABLE", "The native release lifecycle is unavailable.", null)
+                    else result.success(outcome.name)
+                }
                 "setDjScratchControl" -> {
                     val deckId = call.argument<String>("deckId")
                     val expectedMediaId = call.argument<String>("expectedMediaId")
