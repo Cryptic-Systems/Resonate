@@ -145,11 +145,13 @@ class Media3PlaybackService : MediaSessionService() {
     @Volatile private var djScratchReleaseDeckId: String? = null
     @Volatile private var djScratchReleaseMediaId: String? = null
     @Volatile private var djScratchReleaseSeekTimestampSequence: Long? = null
-    private val scratchReleaseExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
+    private val scratchReleaseExecutor: ExecutorService = Executors.newFixedThreadPool(2) { task ->
         Thread(task, "ResonateScratchRelease").apply { isDaemon = true }
     }
     @Volatile private var scratchReleaseTransferInFlight = false
     @Volatile private var scratchReleaseTransferThread: Thread? = null
+    @Volatile private var scratchReleaseDrainThread: Thread? = null
+    @Volatile private var scratchReleaseDrainInFlight = false
     @Volatile private var scratchReleaseAbortPending = false
     @Volatile private var scratchReleaseAbortGeneration = -1L
     private var scratchReleaseRampRunnable: Runnable? = null
@@ -295,7 +297,7 @@ class Media3PlaybackService : MediaSessionService() {
     internal fun beginDjScratchReleaseCapture(deckId: String, expectedMediaId: String): Boolean {
         if (!djDualDeckMode || deckId !in setOf("A", "B") || expectedMediaId.isBlank() ||
             crossfadeStatus in setOf("starting", "fading") ||
-            djScratchReleaseDeckId != null || scratchReleaseAbortPending
+            djScratchReleaseDeckId != null || scratchReleaseAbortPending || scratchReleaseDrainInFlight
         ) return false
         val player = playerForPhysicalDeck(deckId) ?: return false
         if (!player.isPlaying || player.currentMediaItem?.mediaId != expectedMediaId) return false
@@ -351,6 +353,7 @@ class Media3PlaybackService : MediaSessionService() {
     ): DjScratchReleaseLifecycle.Result {
         if (Looper.myLooper() == mainHandler.looper) return DjScratchReleaseLifecycle.Result.REJECTED
         if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
+            djScratchReleaseOwnership.snapshot().phase != DjScratchReleaseTailOwnership.Phase.CAPTURING ||
             !::djScratchReleaseLifecycle.isInitialized
         ) return DjScratchReleaseLifecycle.Result.REJECTED
 
@@ -430,6 +433,38 @@ class Media3PlaybackService : MediaSessionService() {
                 if (Thread.currentThread().isInterrupted) Thread.interrupted()
                 scratchReleaseTransferInFlight = false
                 scratchReleaseTransferThread = null
+            }
+            if (result == DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE) {
+                val generation = djScratchReleaseGeneration
+                scratchReleaseDrainInFlight = true
+                scratchReleaseExecutor.execute {
+                    scratchReleaseDrainThread = Thread.currentThread()
+                    val drainResult = try {
+                        djScratchReleaseLifecycle.awaitRendererDrain(djScratchReleaseHost)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        DjScratchReleaseLifecycle.Result.ABORTED
+                    } catch (_: Throwable) {
+                        DjScratchReleaseLifecycle.Result.ABORTED
+                    } finally {
+                        scratchReleaseDrainInFlight = false
+                        scratchReleaseDrainThread = null
+                    }
+                    mainHandler.post {
+                        if (isDestroyed || generation != djScratchReleaseGeneration ||
+                            djScratchReleaseDeckId != deckId
+                        ) return@post
+                        when (drainResult) {
+                            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS -> {
+                                scratchReleaseAlignmentRunnable?.let(mainHandler::removeCallbacks)
+                                scratchReleaseAlignmentRunnable = null
+                                if (scratchReleaseRampRunnable == null) startDjScratchReleaseCrossfadeRamp()
+                            }
+                            DjScratchReleaseLifecycle.Result.ABORTED -> abortDjScratchReleaseCapture()
+                            else -> Unit
+                        }
+                    }
+                }
             }
             mainHandler.post { if (!isDestroyed) callback(result) }
         }
@@ -600,6 +635,7 @@ class Media3PlaybackService : MediaSessionService() {
         // Interrupt any blocking AudioTrack write/drain. Cleanup itself is
         // serialized behind that transfer so lifecycle locks never block main.
         scratchReleaseTransferThread?.interrupt()
+        scratchReleaseDrainThread?.interrupt()
         if (::djScratchReleaseLifecycle.isInitialized) {
             runCatching {
                 scratchReleaseExecutor.execute {
