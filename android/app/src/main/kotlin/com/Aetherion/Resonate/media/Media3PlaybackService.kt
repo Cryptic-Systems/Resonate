@@ -122,6 +122,9 @@ class Media3PlaybackService : MediaSessionService() {
         override fun setScratchGain(deckId: String, gain: Float): Boolean =
             setDjScratchGain(deckId, gain)
 
+        override fun restoreScratchGain(deckId: String, gain: Float): Boolean =
+            restoreDjScratchGain(deckId, gain)
+
         override fun currentScratchGain(deckId: String): Float? =
             djScratchGainByDeck[deckId]
 
@@ -790,6 +793,21 @@ class Media3PlaybackService : MediaSessionService() {
         if (!djDualDeckMode || deckId !in setOf("A", "B") ||
             !gain.isFinite() || gain !in 0f..1f ||
             crossfadeStatus in setOf("starting", "fading")
+        ) return false
+        djScratchGainByDeck[deckId] = gain
+        applyDeckVolumes()
+        return true
+    }
+
+    /**
+     * Recovery-only restoration of the previous scratch factor. A deck
+     * crossfade may own the current envelope, but it must not prevent cleanup
+     * from removing stale scratch attenuation. applyDeckVolumes composes the
+     * restored factor with the transition's existing gain policy.
+     */
+    private fun restoreDjScratchGain(deckId: String, gain: Float): Boolean {
+        if (!djDualDeckMode || deckId !in setOf("A", "B") ||
+            !gain.isFinite() || gain !in 0f..1f
         ) return false
         djScratchGainByDeck[deckId] = gain
         applyDeckVolumes()
