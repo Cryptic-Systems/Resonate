@@ -939,7 +939,9 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _jogAccumulatedRadians += deltaRadians;
     _jogLastAngle = angle;
     // One platter revolution previews a bounded 1.8-second seek adjustment.
-    // This remains a one-shot transport seek, not reverse PCM scratching.
+    // This remains a one-shot transport seek, not reverse PCM scratching. The
+    // optional native release lifecycle is intentionally not armed by this UI
+    // until continuous bidirectional PCM is validated on physical devices.
     final next = DjConsoleJogSeekPolicy.jogSeekPreviewPosition(
       start: start,
       accumulatedRadians: _jogAccumulatedRadians,
