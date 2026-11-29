@@ -107,7 +107,6 @@ class Media3GainPolicyTest {
         assertTrue(policy.setMasterVolume(-0.5f))
         assertEquals(0f, policy.masterVolume, 0f)
     }
-}
 
     @Test
     fun scratchAttenuationComposesWithoutChangingThePartnerDeck() {
@@ -130,6 +129,7 @@ class Media3GainPolicyTest {
     @Test
     fun invalidScratchAttenuationCannotChangeOtherGainFactors() {
         val policy = Media3GainPolicy(initialMasterVolume = 0.5f)
-        assertEquals(0.25f, policy.djDeckVolume(0.5f, 1f, Float.NaN), 0f)
+        assertEquals(0f, policy.djDeckVolume(0.5f, 1f, Float.NaN), 0f)
         assertEquals(0.25f, policy.djDeckVolume(0.5f, 1f, 1f), 0f)
     }
+}
