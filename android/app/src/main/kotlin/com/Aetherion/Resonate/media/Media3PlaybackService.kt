@@ -145,7 +145,7 @@ class Media3PlaybackService : MediaSessionService() {
     @Volatile private var djScratchReleaseDeckId: String? = null
     @Volatile private var djScratchReleaseMediaId: String? = null
     @Volatile private var djScratchReleaseSeekTimestampSequence: Long? = null
-    private val scratchReleaseExecutor: ExecutorService = Executors.newFixedThreadPool(2) { task ->
+    private val scratchReleaseExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ResonateScratchRelease").apply { isDaemon = true }
     }
     @Volatile private var scratchReleaseTransferInFlight = false
@@ -442,7 +442,16 @@ class Media3PlaybackService : MediaSessionService() {
                 scratchReleaseExecutor.execute {
                     scratchReleaseDrainThread = Thread.currentThread()
                     val drainResult = try {
-                        djScratchReleaseLifecycle.awaitRendererDrain(djScratchReleaseHost)
+                        if (scratchReleaseAbortPending ||
+                            generation != djScratchReleaseGeneration ||
+                            djScratchReleaseDeckId != deckId
+                        ) {
+                            val cleanupGeneration = maxOf(scratchReleaseAbortGeneration, generation + 1L)
+                            djScratchReleaseReleaseLifecycleAbort(cleanupGeneration)
+                            DjScratchReleaseLifecycle.Result.ABORTED
+                        } else {
+                            djScratchReleaseLifecycle.awaitRendererDrain(djScratchReleaseHost)
+                        }
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                         DjScratchReleaseLifecycle.Result.ABORTED
@@ -632,6 +641,15 @@ class Media3PlaybackService : MediaSessionService() {
         }
         scratchReleaseRampRunnable = ramp
         mainHandler.post(ramp)
+    }
+
+    private fun djScratchReleaseReleaseLifecycleAbort(generation: Long) {
+        if (!::djScratchReleaseLifecycle.isInitialized) {
+            djScratchReleaseOwnership.abort(generation)
+            return
+        }
+        djScratchReleaseLifecycle.abort(djScratchReleaseHost, generation)
+        if (scratchReleaseAbortGeneration <= generation) scratchReleaseAbortPending = false
     }
 
     /** Discard capture/ownership on route, media, transport or service invalidation. */
