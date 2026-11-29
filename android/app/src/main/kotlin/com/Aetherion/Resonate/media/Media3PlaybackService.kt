@@ -150,6 +150,7 @@ class Media3PlaybackService : MediaSessionService() {
     }
     @Volatile private var scratchReleaseTransferInFlight = false
     @Volatile private var scratchReleaseTransferFuture: Future<*>? = null
+    @Volatile private var scratchReleaseTransferThread: Thread? = null
     private val scratchAudioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
@@ -405,6 +406,7 @@ class Media3PlaybackService : MediaSessionService() {
         ) return false
         scratchReleaseTransferInFlight = true
         val task = scratchReleaseExecutor.submit {
+            scratchReleaseTransferThread = Thread.currentThread()
             val result = try {
                 transferDjScratchReleaseTail(deckId, expectedMediaId)
             } catch (_: InterruptedException) {
@@ -415,6 +417,7 @@ class Media3PlaybackService : MediaSessionService() {
             } finally {
                 scratchReleaseTransferInFlight = false
                 scratchReleaseTransferFuture = null
+                scratchReleaseTransferThread = null
             }
             mainHandler.post { if (!isDestroyed) callback(result) }
         }
