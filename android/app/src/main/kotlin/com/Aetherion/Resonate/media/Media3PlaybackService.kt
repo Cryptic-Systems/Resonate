@@ -43,6 +43,9 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 // Manual scratch must remain unavailable until the PCM/media-clock handoff is complete.
 private const val ENABLE_DJ_SCRATCH_AUDIO = false
@@ -117,30 +120,36 @@ class Media3PlaybackService : MediaSessionService() {
     private lateinit var djScratchReleaseScratchBuffer: ByteBuffer
     private val djScratchReleaseHost = object : DjScratchReleaseLifecycle.Host {
         override fun isCurrentMedia(deckId: String, mediaId: String): Boolean =
-            playerForPhysicalDeck(deckId)?.currentMediaItem?.mediaId == mediaId
+            runOnMainBlocking { playerForPhysicalDeck(deckId)?.currentMediaItem?.mediaId == mediaId }
 
         override fun setScratchGain(deckId: String, gain: Float): Boolean =
-            setDjScratchGain(deckId, gain)
+            runOnMainBlocking { setDjScratchGain(deckId, gain) }
 
         override fun restoreScratchGain(deckId: String, gain: Float): Boolean =
-            restoreDjScratchGain(deckId, gain)
+            runOnMainBlocking { restoreDjScratchGain(deckId, gain) }
 
         override fun currentScratchGain(deckId: String): Float? =
-            djScratchGainByDeck[deckId]
+            runOnMainBlocking { djScratchGainByDeck[deckId] }
 
-        override fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean {
-            val player = playerForPhysicalDeck(deckId) ?: return false
-            if (player.currentMediaItem?.mediaId != expectedMediaId ||
-                !player.isCurrentMediaItemSeekable || positionMs < 0L
-            ) return false
-            player.seekTo(positionMs)
-            return true
-        }
+        override fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean =
+            runOnMainBlocking {
+                val player = playerForPhysicalDeck(deckId) ?: return@runOnMainBlocking false
+                if (player.currentMediaItem?.mediaId != expectedMediaId ||
+                    !player.isCurrentMediaItemSeekable || positionMs < 0L
+                ) return@runOnMainBlocking false
+                player.seekTo(positionMs)
+                true
+            }
     }
     private var djScratchReleaseGeneration = 0L
     private var djScratchReleaseDeckId: String? = null
     private var djScratchReleaseMediaId: String? = null
     private var djScratchReleaseSeekTimestampSequence: Long? = null
+    private val scratchReleaseExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ResonateScratchRelease").apply { isDaemon = true }
+    }
+    @Volatile private var scratchReleaseTransferInFlight = false
+    @Volatile private var scratchReleaseTransferFuture: Future<*>? = null
     private val scratchAudioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
@@ -152,6 +161,13 @@ class Media3PlaybackService : MediaSessionService() {
             abortDjScratchReleaseCapture()
         }
     }
+    private fun <T> runOnMainBlocking(action: () -> T): T {
+        if (Looper.myLooper() == mainHandler.looper) return action()
+        val task = java.util.concurrent.FutureTask(action)
+        check(mainHandler.post(task)) { "Media3 service looper is unavailable" }
+        return task.get()
+    }
+
     private fun standbyDeckId(): String = if (activeDeckId == "A") "B" else "A"
     // ExoPlayer focus handling is opt-in at the migration boundary. The legacy
     // audio_session owner remains untouched until an explicit provider cutover.
@@ -235,7 +251,10 @@ class Media3PlaybackService : MediaSessionService() {
      * AudioTrack and Android's currently selected route; unresolved or changing
      * output routes are not eligible for ownership transfer.
      */
-    internal fun scratchOutputContract(deckId: String): DjScratchReleaseTailOwnership.OutputContract? {
+    internal fun scratchOutputContract(deckId: String): DjScratchReleaseTailOwnership.OutputContract? =
+        runOnMainBlocking { scratchOutputContractOnMain(deckId) }
+
+    private fun scratchOutputContractOnMain(deckId: String): DjScratchReleaseTailOwnership.OutputContract? {
         if (deckId != "A" && deckId != "B") return null
         val player = when {
             !::activePlayer.isInitialized -> null
@@ -297,8 +316,10 @@ class Media3PlaybackService : MediaSessionService() {
     /** Seal the captured tail and publish its frame count to the ownership ledger. */
     internal fun sealDjScratchReleaseCapture(deckId: String, expectedMediaId: String): DjScratchReleaseTailBuffer? {
         if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId) return null
-        val player = playerForPhysicalDeck(deckId)
-        if (player?.currentMediaItem?.mediaId != expectedMediaId) {
+        val currentMediaMatches = runOnMainBlocking {
+            playerForPhysicalDeck(deckId)?.currentMediaItem?.mediaId == expectedMediaId
+        }
+        if (!currentMediaMatches) {
             abortDjScratchReleaseCapture()
             return null
         }
