@@ -309,6 +309,54 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     /**
+     * Complete the capture-to-renderer ownership transfer for one release.
+     *
+     * This is a control-plane operation and must never be called from an
+     * AudioProcessor callback. It seals the bounded post-DSP tail, revalidates
+     * the exact AudioTrack/session/route contract, then silences Media3 through
+     * the canonical gain owner before the independent renderer is opened.
+     */
+    internal fun transferDjScratchReleaseTail(
+        deckId: String,
+        expectedMediaId: String,
+    ): DjScratchReleaseLifecycle.Result {
+        if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
+            !::djScratchReleaseLifecycle.isInitialized
+        ) return DjScratchReleaseLifecycle.Result.REJECTED
+
+        val player = playerForPhysicalDeck(deckId) ?: run {
+            abortDjScratchReleaseCapture()
+            return DjScratchReleaseLifecycle.Result.ABORTED
+        }
+        val output = scratchOutputContract(deckId) ?: run {
+            abortDjScratchReleaseCapture()
+            return DjScratchReleaseLifecycle.Result.ABORTED
+        }
+        val tail = sealDjScratchReleaseCapture(deckId, expectedMediaId) ?: 
+            return DjScratchReleaseLifecycle.Result.ABORTED
+        val rendererContract = DjScratchPcmReleaseRenderer.Contract(
+            sampleRate = output.sampleRate,
+            channelCount = output.channelCount,
+            audioSessionId = output.audioSessionId,
+            routeDeviceId = output.routeDeviceId,
+            routeGeneration = output.routeGeneration,
+            deckVolume = player.volume.coerceIn(0f, 1f),
+            processingChainId = output.processingChainId,
+        )
+        val result = djScratchReleaseLifecycle.transferSealedTail(
+            host = djScratchReleaseHost,
+            output = output,
+            rendererContract = rendererContract,
+            tail = tail,
+            scratchBuffer = djScratchReleaseScratchBuffer,
+        )
+        if (result != DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE) {
+            abortDjScratchReleaseCapture()
+        }
+        return result
+    }
+
+    /**
      * Freeze the platter's media-time cursor and issue the single seek owned by
      * DjScratchReleaseHandoff. The caller must first complete the sealed-tail
      * transfer, which establishes the Media3 silence barrier.
