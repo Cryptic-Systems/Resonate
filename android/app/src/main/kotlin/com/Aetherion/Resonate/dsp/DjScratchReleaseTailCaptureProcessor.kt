@@ -67,6 +67,14 @@ internal class DjScratchReleaseTailCaptureProcessor(
         return buffer.takeIf { it.availableFrames > 0 }
     }
 
+    /** Discard an untransferred capture when media, route or transport ownership changes. */
+    fun abortCapture() {
+        val active = activeBuffer.getAndSet(null)
+        while (writers.get() != 0) Thread.yield()
+        active?.seal()
+        sealedBuffer.set(null)
+    }
+
     fun sealedTail(): DjScratchReleaseTailBuffer? =
         sealedBuffer.get()?.takeIf { it.isSealed && it.remainingFrames > 0 }
 

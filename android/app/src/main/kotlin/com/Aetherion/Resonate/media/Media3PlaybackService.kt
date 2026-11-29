@@ -106,13 +106,19 @@ class Media3PlaybackService : MediaSessionService() {
     // release-tail splice boundary; ExoPlayer currentPosition may be decoder-ahead.
     private val timestampedSinksByDeck = ConcurrentHashMap<String, TimestampedDjAudioSink>()
     private val scratchOutputRouteGeneration = DjScratchOutputRouteGeneration()
+    private val djScratchReleaseOwnership = DjScratchReleaseTailOwnership()
+    private var djScratchReleaseGeneration = 0L
+    private var djScratchReleaseDeckId: String? = null
+    private var djScratchReleaseMediaId: String? = null
     private val scratchAudioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
+            abortDjScratchReleaseCapture()
         }
 
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
+            abortDjScratchReleaseCapture()
         }
     }
     private fun standbyDeckId(): String = if (activeDeckId == "A") "B" else "A"
@@ -227,6 +233,69 @@ class Media3PlaybackService : MediaSessionService() {
         )
     }
 
+    /**
+     * Begin a bounded post-DSP release-tail capture for the exact physical deck
+     * and media occurrence. This is capture preparation only: it does not mute
+     * Media3, transfer AudioTrack ownership, seek, or enable audible scratching.
+     */
+    internal fun beginDjScratchReleaseCapture(deckId: String, expectedMediaId: String): Boolean {
+        if (!djDualDeckMode || deckId !in setOf("A", "B") || expectedMediaId.isBlank() ||
+            crossfadeStatus in setOf("starting", "fading") ||
+            djScratchReleaseDeckId != null
+        ) return false
+        val player = playerForPhysicalDeck(deckId) ?: return false
+        if (!player.isPlaying || player.currentMediaItem?.mediaId != expectedMediaId) return false
+        val output = scratchOutputContract(deckId) ?: return false
+        val nextGeneration = djScratchReleaseGeneration + 1L
+        if (nextGeneration <= 0L ||
+            !DspEngineSinkHook.beginReleaseTailCapture(deckId)
+        ) return false
+        if (!djScratchReleaseOwnership.beginCapture(nextGeneration, expectedMediaId, output)) {
+            DspEngineSinkHook.abortReleaseTailCapture(deckId)
+            return false
+        }
+        djScratchReleaseGeneration = nextGeneration
+        djScratchReleaseDeckId = deckId
+        djScratchReleaseMediaId = expectedMediaId
+        return true
+    }
+
+    /** Seal the captured tail and publish its frame count to the ownership ledger. */
+    internal fun sealDjScratchReleaseCapture(deckId: String, expectedMediaId: String): DjScratchReleaseTailBuffer? {
+        if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId) return null
+        val player = playerForPhysicalDeck(deckId)
+        if (player?.currentMediaItem?.mediaId != expectedMediaId) {
+            abortDjScratchReleaseCapture()
+            return null
+        }
+        val tail = DspEngineSinkHook.sealReleaseTailCapture(deckId)
+        if (tail == null || !tail.isSealed || !tail.hasValidTimestamps ||
+            !djScratchReleaseOwnership.seal(djScratchReleaseGeneration, tail.availableFrames)
+        ) {
+            abortDjScratchReleaseCapture()
+            return null
+        }
+        return tail
+    }
+
+    /** Discard capture/ownership on route, media, transport or service invalidation. */
+    internal fun abortDjScratchReleaseCapture() {
+        val deck = djScratchReleaseDeckId
+        if (deck != null) DspEngineSinkHook.abortReleaseTailCapture(deck)
+        val phase = djScratchReleaseOwnership.snapshot().phase
+        if (phase !in setOf(
+                DjScratchReleaseTailOwnership.Phase.IDLE,
+                DjScratchReleaseTailOwnership.Phase.DRAINED,
+                DjScratchReleaseTailOwnership.Phase.ABORTED,
+            )
+        ) {
+            djScratchReleaseGeneration += 1L
+            djScratchReleaseOwnership.abort(djScratchReleaseGeneration)
+        }
+        djScratchReleaseDeckId = null
+        djScratchReleaseMediaId = null
+    }
+
     private fun applyDeckVolumes() {
         if (!::activePlayer.isInitialized) return
         val standby = standbyPlayer
@@ -294,6 +363,7 @@ class Media3PlaybackService : MediaSessionService() {
             !DspEngineRegistry.clearDjDeckFilter("B")) return false
         clearDjDeckLoopInternal("A")
         clearDjDeckLoopInternal("B")
+        abortDjScratchReleaseCapture()
         djScratchMailboxes.values.forEach { it.clear() }
         djDualDeckMode = false
         djDeckGainA = 1f
@@ -1231,6 +1301,7 @@ class Media3PlaybackService : MediaSessionService() {
                 lastMediaTransitionReason = reason
                 lastMediaTransitionElapsedRealtimeMs = android.os.SystemClock.elapsedRealtime()
                 if (physicalDeckId != null) {
+                    if (djScratchReleaseDeckId == physicalDeckId) abortDjScratchReleaseCapture()
                     // A MediaItem transition retires platter ownership even when
                     // the next queue occurrence has the same mediaId (Repeat One,
                     // duplicate playlist entries, or a repeated URI). Media ID alone

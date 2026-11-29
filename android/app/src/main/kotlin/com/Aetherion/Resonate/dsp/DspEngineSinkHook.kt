@@ -134,6 +134,12 @@ object DspEngineSinkHook {
     internal fun sealedReleaseTail(deckId: String): DjScratchReleaseTailBuffer? =
         releaseTailProcessorsByDeck[deckId]?.lastOrNull()?.sealedTail()
 
+    /** Discard a capture that can no longer be transferred safely. */
+    @JvmStatic
+    internal fun abortReleaseTailCapture(deckId: String) {
+        releaseTailProcessorsByDeck[deckId]?.forEach { it.abortCapture() }
+    }
+
     /** Latest scratch pipeline counters; no PCM data is exposed or retained here. */
     @JvmStatic
     fun scratchDiagnostics(deckId: String): Map<String, Any?> {
