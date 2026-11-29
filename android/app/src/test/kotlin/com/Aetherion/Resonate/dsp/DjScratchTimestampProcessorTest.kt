@@ -189,6 +189,77 @@ class DjScratchTimestampProcessorTest {
     }
 
     @Test
+    fun sourceTimestampObservationPublishesMonotonicSequenceAndExactPts() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 48_000, channelCount = 2, encoderDelayFrames = 0)
+        val processor = DjScratchTimestampProcessor(ledger)
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val first = stereoPcm()
+        ledger.record(first, 1_000_000L)
+        processor.queueInput(first)
+        val firstObservation = processor.sourceTimestampObservation()!!
+
+        val second = stereoPcm()
+        ledger.record(second, 1_000_042L)
+        processor.queueInput(second)
+        val secondObservation = processor.sourceTimestampObservation()!!
+
+        assertEquals(1L, firstObservation.sequence)
+        assertEquals(1_000_000L, firstObservation.presentationTimeUs)
+        assertEquals(2L, secondObservation.sequence)
+        assertEquals(1_000_042L, secondObservation.presentationTimeUs)
+    }
+
+    @Test
+    fun flushClearsObservationButDoesNotReuseSequenceAcrossSeekBoundary() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 48_000, channelCount = 2, encoderDelayFrames = 0)
+        val processor = DjScratchTimestampProcessor(ledger)
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val beforeSeek = stereoPcm()
+        ledger.record(beforeSeek, 3_000_000L)
+        processor.queueInput(beforeSeek)
+        assertEquals(1L, processor.sourceTimestampObservation()?.sequence)
+
+        processor.flush()
+        assertNull(processor.sourceTimestampObservation())
+
+        val afterSeek = stereoPcm()
+        ledger.record(afterSeek, 2_000_000L)
+        processor.queueInput(afterSeek)
+        val observation = processor.sourceTimestampObservation()!!
+
+        assertEquals(2L, observation.sequence)
+        assertEquals(2_000_000L, observation.presentationTimeUs)
+    }
+
+    @Test
+    fun untimestampedBlockCannotMasqueradeAsFreshPostSeekObservation() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 48_000, channelCount = 2, encoderDelayFrames = 0)
+        val processor = DjScratchTimestampProcessor(ledger)
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val timestamped = stereoPcm()
+        ledger.record(timestamped, 4_000_000L)
+        processor.queueInput(timestamped)
+        val baseline = processor.sourceTimestampObservation()!!
+
+        val untimestamped = stereoPcm()
+        processor.queueInput(untimestamped)
+
+        val latest = processor.sourceTimestampObservation()!!
+        assertEquals(baseline.sequence, latest.sequence)
+        assertEquals(baseline.presentationTimeUs, latest.presentationTimeUs)
+        assertEquals(1L, processor.diagnosticsSnapshot()["timestampMisses"])
+    }
+
+    @Test
     fun unsupportedPcmLayoutDoesNotAllocateScratchHistory() {
         val processor = DjScratchTimestampProcessor(DjScratchTimestampLedger())
         processor.configure(AudioProcessor.AudioFormat(48_000, 6, C.ENCODING_PCM_16BIT))
