@@ -155,6 +155,7 @@ class Media3PlaybackService : MediaSessionService() {
     @Volatile private var scratchReleaseAbortPending = false
     @Volatile private var scratchReleaseAbortGeneration = -1L
     private var scratchReleaseRampRunnable: Runnable? = null
+    private var scratchReleaseAlignmentRunnable: Runnable? = null
     private val scratchAudioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
@@ -446,7 +447,9 @@ class Media3PlaybackService : MediaSessionService() {
             ?: return DjScratchReleaseLifecycle.Result.REJECTED
         djScratchReleaseSeekTimestampSequence = observation.sequence
         val result = djScratchReleaseLifecycle.requestRelease(djScratchReleaseHost, cursorMediaTimeUs)
-        if (result != DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT) {
+        if (result == DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT) {
+            startDjScratchReleaseAlignmentPolling()
+        } else {
             djScratchReleaseSeekTimestampSequence = null
         }
         return result
@@ -494,6 +497,49 @@ class Media3PlaybackService : MediaSessionService() {
         return result
     }
 
+    /** Poll the atomic sink observation on main until a fresh aligned block arrives. */
+    private fun startDjScratchReleaseAlignmentPolling() {
+        if (Looper.myLooper() != mainHandler.looper || scratchReleaseAlignmentRunnable != null) return
+        val generation = djScratchReleaseGeneration
+        val startedAtMs = SystemClock.elapsedRealtime()
+        val timeoutMs = 3_000L
+        val poll = object : Runnable {
+            override fun run() {
+                if (isDestroyed || generation != djScratchReleaseGeneration ||
+                    djScratchReleaseDeckId == null
+                ) {
+                    scratchReleaseAlignmentRunnable = null
+                    return
+                }
+                val result = djScratchReleaseAlignmentResult()
+                when (result) {
+                    DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+                    DjScratchReleaseLifecycle.Result.COMPLETE,
+                    DjScratchReleaseLifecycle.Result.ABORTED,
+                    DjScratchReleaseLifecycle.Result.REJECTED -> {
+                        scratchReleaseAlignmentRunnable = null
+                    }
+                    else -> {
+                        if (SystemClock.elapsedRealtime() - startedAtMs >= timeoutMs) {
+                            scratchReleaseAlignmentRunnable = null
+                            abortDjScratchReleaseCapture()
+                        } else {
+                            mainHandler.postDelayed(this, 8L)
+                        }
+                    }
+                }
+            }
+        }
+        scratchReleaseAlignmentRunnable = poll
+        mainHandler.post(poll)
+    }
+
+    private fun djScratchReleaseAlignmentResult(): DjScratchReleaseLifecycle.Result {
+        val deck = djScratchReleaseDeckId ?: return DjScratchReleaseLifecycle.Result.REJECTED
+        val media = djScratchReleaseMediaId ?: return DjScratchReleaseLifecycle.Result.REJECTED
+        return observeDjScratchReleasePcm(deck, media)
+    }
+
     /** Service-owned 240 ms gain ramp after the timestamp gate confirms alignment. */
     private fun startDjScratchReleaseCrossfadeRamp() {
         if (Looper.myLooper() != mainHandler.looper || scratchReleaseRampRunnable != null) return
@@ -539,6 +585,8 @@ class Media3PlaybackService : MediaSessionService() {
         djScratchReleaseSeekTimestampSequence = null
         scratchReleaseRampRunnable?.let(mainHandler::removeCallbacks)
         scratchReleaseRampRunnable = null
+        scratchReleaseAlignmentRunnable?.let(mainHandler::removeCallbacks)
+        scratchReleaseAlignmentRunnable = null
 
         if (!shouldAbortLifecycle) return
         scratchReleaseAbortPending = true
