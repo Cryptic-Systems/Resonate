@@ -491,29 +491,38 @@ class Media3PlaybackService : MediaSessionService() {
     /** Discard capture/ownership on route, media, transport or service invalidation. */
     internal fun abortDjScratchReleaseCapture() {
         val deck = djScratchReleaseDeckId
-        if (deck != null) {
-            DspEngineSinkHook.abortReleaseTailCapture(deck)
-            djScratchReleaseGeneration = maxOf(djScratchReleaseGeneration + 1L, 1L)
-            if (::djScratchReleaseLifecycle.isInitialized) {
-                djScratchReleaseLifecycle.abort(djScratchReleaseHost, djScratchReleaseGeneration)
-            } else {
-                djScratchReleaseOwnership.abort(djScratchReleaseGeneration)
-            }
-        } else {
-            val phase = djScratchReleaseOwnership.snapshot().phase
-            if (phase !in setOf(
-                    DjScratchReleaseTailOwnership.Phase.IDLE,
-                    DjScratchReleaseTailOwnership.Phase.DRAINED,
-                    DjScratchReleaseTailOwnership.Phase.ABORTED,
-                )
-            ) {
-                djScratchReleaseGeneration += 1L
-                djScratchReleaseOwnership.abort(djScratchReleaseGeneration)
-            }
-        }
+        val phase = djScratchReleaseOwnership.snapshot().phase
+        val shouldAbortLifecycle = deck != null || phase !in setOf(
+            DjScratchReleaseTailOwnership.Phase.IDLE,
+            DjScratchReleaseTailOwnership.Phase.DRAINED,
+            DjScratchReleaseTailOwnership.Phase.ABORTED,
+        )
+        val nextGeneration = maxOf(djScratchReleaseGeneration + 1L, 1L)
+        djScratchReleaseGeneration = nextGeneration
+        if (deck != null) DspEngineSinkHook.abortReleaseTailCapture(deck)
         djScratchReleaseDeckId = null
         djScratchReleaseMediaId = null
         djScratchReleaseSeekTimestampSequence = null
+
+        if (!shouldAbortLifecycle) return
+        scratchReleaseAbortPending = true
+        scratchReleaseAbortGeneration = nextGeneration
+        // Interrupt any blocking AudioTrack write/drain. Cleanup itself is
+        // serialized behind that transfer so lifecycle locks never block main.
+        scratchReleaseTransferThread?.interrupt()
+        if (::djScratchReleaseLifecycle.isInitialized) {
+            runCatching {
+                scratchReleaseExecutor.execute {
+                    djScratchReleaseLifecycle.abort(djScratchReleaseHost, nextGeneration)
+                    if (scratchReleaseAbortGeneration == nextGeneration) {
+                        scratchReleaseAbortPending = false
+                    }
+                }
+            }
+        } else {
+            djScratchReleaseOwnership.abort(nextGeneration)
+            scratchReleaseAbortPending = false
+        }
     }
 
     private fun applyDeckVolumes() {
@@ -2482,6 +2491,10 @@ class Media3PlaybackService : MediaSessionService() {
         previewIncomingPlayer = null
         DspEngineSinkHook.forgetDeck("preview_out")
         DspEngineSinkHook.forgetDeck("preview_in")
+        // abortDjScratchReleaseCapture has already interrupted the worker and
+        // queued renderer ownership cleanup; graceful shutdown lets that cleanup
+        // run after the current bounded transfer unwinds.
+        scratchReleaseExecutor.shutdown()
         if (instance === this) instance = null
         super.onDestroy()
     }
