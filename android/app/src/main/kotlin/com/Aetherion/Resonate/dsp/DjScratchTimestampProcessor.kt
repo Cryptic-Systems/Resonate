@@ -85,6 +85,13 @@ internal class DjScratchTimestampProcessor(
     internal fun releaseTailTimestampUs(): Long? =
         lastOutputMediaTimeUs ?: lastConsumedTimestamp?.presentationTimeUs
 
+    /** Latest source-media PTS observed at the post-DSP release boundary. */
+    internal fun latestSourcePresentationTimeUs(): Long? =
+        lastConsumedTimestamp?.presentationTimeUs
+
+    /** Current scratch cursor, if a rendered scratch block has established one. */
+    internal fun scratchCursorMediaTimeUs(): Long? = cursorMediaTimeUs
+
     internal fun pcmRingForTest(): DjScratchPcmRingBuffer? = pcmRing
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
