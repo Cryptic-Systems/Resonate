@@ -431,7 +431,6 @@ class Media3PlaybackService : MediaSessionService() {
             } finally {
                 // Do not leak cancellation to the next task on this executor.
                 if (Thread.currentThread().isInterrupted) Thread.interrupted()
-                scratchReleaseTransferInFlight = false
                 scratchReleaseTransferThread = null
             }
             if (result == DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE) {
@@ -466,6 +465,7 @@ class Media3PlaybackService : MediaSessionService() {
                     }
                 }
             }
+            scratchReleaseTransferInFlight = false
             mainHandler.post { if (!isDestroyed) callback(result) }
         }
         return true
