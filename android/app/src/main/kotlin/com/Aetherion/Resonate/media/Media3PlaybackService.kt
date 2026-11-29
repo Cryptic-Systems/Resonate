@@ -806,7 +806,7 @@ class Media3PlaybackService : MediaSessionService() {
      * restored factor with the transition's existing gain policy.
      */
     private fun restoreDjScratchGain(deckId: String, gain: Float): Boolean {
-        if (!djDualDeckMode || deckId !in setOf("A", "B") ||
+        if (deckId !in setOf("A", "B") ||
             !gain.isFinite() || gain !in 0f..1f
         ) return false
         djScratchGainByDeck[deckId] = gain
