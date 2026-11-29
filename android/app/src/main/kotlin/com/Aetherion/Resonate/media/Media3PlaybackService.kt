@@ -151,6 +151,8 @@ class Media3PlaybackService : MediaSessionService() {
     @Volatile private var scratchReleaseTransferInFlight = false
     @Volatile private var scratchReleaseTransferFuture: Future<*>? = null
     @Volatile private var scratchReleaseTransferThread: Thread? = null
+    @Volatile private var scratchReleaseAbortPending = false
+    @Volatile private var scratchReleaseAbortGeneration = -1L
     private val scratchAudioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
@@ -292,7 +294,7 @@ class Media3PlaybackService : MediaSessionService() {
     internal fun beginDjScratchReleaseCapture(deckId: String, expectedMediaId: String): Boolean {
         if (!djDualDeckMode || deckId !in setOf("A", "B") || expectedMediaId.isBlank() ||
             crossfadeStatus in setOf("starting", "fading") ||
-            djScratchReleaseDeckId != null
+            djScratchReleaseDeckId != null || scratchReleaseAbortPending
         ) return false
         val player = playerForPhysicalDeck(deckId) ?: return false
         if (!player.isPlaying || player.currentMediaItem?.mediaId != expectedMediaId) return false
