@@ -633,11 +633,23 @@ class _LifecycleHomeState extends State<_LifecycleHome>
 
   @override
   void didHaveMemoryPressure() {
-    unawaited(ResonateDiagnostics.record('app_memory_pressure', {
-      'songId': context.read<MusicProvider>().currentSong?.id,
-      'isPlaying': context.read<MusicProvider>().isPlaying,
-      'lifecycleState': WidgetsBinding.instance.lifecycleState?.name,
-    }));
+    try {
+      final music = context.read<MusicProvider>();
+      unawaited(ResonateDiagnostics.record('app_memory_pressure', {
+        'songId': music.currentSong?.id,
+        'isPlaying': music.isPlaying,
+        'lifecycleState': WidgetsBinding.instance.lifecycleState?.name,
+      }));
+      // Optional background DJ analysis yields immediately; active playback
+      // and its DSP pipeline are deliberately left untouched.
+      context.read<DjModeProvider>().onMemoryPressure();
+    } catch (error, stack) {
+      unawaited(ResonateDiagnostics.recordCrash(
+        error,
+        stack,
+        source: 'memory_pressure_handler',
+      ));
+    }
   }
 
   @override
