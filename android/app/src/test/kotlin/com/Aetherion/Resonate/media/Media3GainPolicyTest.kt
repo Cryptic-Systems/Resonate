@@ -108,3 +108,28 @@ class Media3GainPolicyTest {
         assertEquals(0f, policy.masterVolume, 0f)
     }
 }
+
+    @Test
+    fun scratchAttenuationComposesWithoutChangingThePartnerDeck() {
+        val policy = Media3GainPolicy(initialMasterVolume = 0.8f)
+        assertEquals(0.24f, policy.djDeckVolume(0.5f, 0.75f, 0.8f), 0.0001f)
+        assertEquals(0.4f, policy.djDeckVolume(0.5f, 1f, 1f), 0.0001f)
+        assertEquals(0f, policy.djDeckVolume(0.5f, 1f, 0f), 0f)
+    }
+
+    @Test
+    fun scratchAttenuationAlsoComposesWithNormalActiveAndStandbyVolumes() {
+        val policy = Media3GainPolicy(initialMasterVolume = 0.6f)
+        policy.setCrossfadeGains(active = 0.5f, standby = 0.75f)
+
+        assertEquals(0.15f, policy.activeVolume(scratchGain = 0.5f), 0.0001f)
+        assertEquals(0.45f, policy.standbyVolume(scratchGain = 1f), 0.0001f)
+        assertEquals(0f, policy.activeVolume(scratchGain = 0f), 0f)
+    }
+
+    @Test
+    fun invalidScratchAttenuationCannotChangeOtherGainFactors() {
+        val policy = Media3GainPolicy(initialMasterVolume = 0.5f)
+        assertEquals(0.25f, policy.djDeckVolume(0.5f, 1f, Float.NaN), 0f)
+        assertEquals(0.25f, policy.djDeckVolume(0.5f, 1f, 1f), 0f)
+    }

@@ -125,6 +125,9 @@ class Media3PlaybackService : MediaSessionService() {
     // All Media3 output gain changes pass through one policy. Future leveling,
     // preamp, sleep fade and focus-duck factors belong in this composition point.
     private val gainPolicy = Media3GainPolicy()
+    // Per-physical-deck scratch handoff attenuation is composed here, never by
+    // writing ExoPlayer.volume from the scratch transport path.
+    private val djScratchGainByDeck = mutableMapOf("A" to 1f, "B" to 1f)
 
     // Native audio underrun telemetry is counter-only: no PCM/audio content is
     // captured. Counts are cumulative for the lifetime of this service.
@@ -237,12 +240,18 @@ class Media3PlaybackService : MediaSessionService() {
             val standbyGain = if (standbyId == "A") deckAGain else deckBGain
             val activeChannelGain = if (activeId == "A") djDeckGainA else djDeckGainB
             val standbyChannelGain = if (standbyId == "A") djDeckGainA else djDeckGainB
-            activePlayer.volume = gainPolicy.djDeckVolume(activeGain, activeChannelGain)
-            standby.volume = gainPolicy.djDeckVolume(standbyGain, standbyChannelGain)
+            activePlayer.volume = gainPolicy.djDeckVolume(
+                activeGain, activeChannelGain, djScratchGainByDeck[activeId] ?: 1f,
+            )
+            standby.volume = gainPolicy.djDeckVolume(
+                standbyGain, standbyChannelGain, djScratchGainByDeck[standbyId] ?: 1f,
+            )
             return
         }
-        activePlayer.volume = gainPolicy.activeVolume()
-        standby?.let { it.volume = gainPolicy.standbyVolume() }
+        activePlayer.volume = gainPolicy.activeVolume(djScratchGainByDeck[activeDeckId] ?: 1f)
+        standby?.let {
+            it.volume = gainPolicy.standbyVolume(djScratchGainByDeck[standbyDeckId()] ?: 1f)
+        }
     }
 
     /** Enter the persistent two-deck policy without changing the canonical queue. */
@@ -264,6 +273,8 @@ class Media3PlaybackService : MediaSessionService() {
         djCrossfaderPosition = 0.5f
         djDeckGainA = 1f
         djDeckGainB = 1f
+        djScratchGainByDeck["A"] = 1f
+        djScratchGainByDeck["B"] = 1f
         standby.setAudioAttributes(audioAttributes(), false)
         standby.setHandleAudioBecomingNoisy(false)
         standby.pause()
@@ -287,6 +298,8 @@ class Media3PlaybackService : MediaSessionService() {
         djDualDeckMode = false
         djDeckGainA = 1f
         djDeckGainB = 1f
+        djScratchGainByDeck["A"] = 1f
+        djScratchGainByDeck["B"] = 1f
         val retiringDeckId = standbyDeckId()
         val standby = standbyPlayer
         standbyPlayer = null
@@ -491,6 +504,8 @@ class Media3PlaybackService : MediaSessionService() {
         val player = playerForPhysicalDeck(deckId) ?: return false
         clearDjDeckLoopInternal(deckId)
         djScratchMailboxes[deckId]?.clear()
+        djScratchGainByDeck[deckId] = 1f
+        applyDeckVolumes()
         val wasCanonical = player === activePlayer
         val peerDeckId = if (deckId == "A") "B" else "A"
         val peer = playerForPhysicalDeck(peerDeckId)
@@ -540,6 +555,23 @@ class Media3PlaybackService : MediaSessionService() {
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * Set the scratch handoff attenuation for one physical deck.
+     *
+     * This is deliberately only a gain primitive: it does not enable scratch
+     * rendering. The service's canonical gain composer remains the sole owner
+     * of ExoPlayer.volume, so master/channel/crossfader changes remain intact.
+     */
+    fun setDjScratchGain(deckId: String, gain: Float): Boolean {
+        if (!djDualDeckMode || deckId !in setOf("A", "B") ||
+            !gain.isFinite() || gain !in 0f..1f ||
+            crossfadeStatus in setOf("starting", "fading")
+        ) return false
+        djScratchGainByDeck[deckId] = gain
+        applyDeckVolumes()
+        return true
     }
 
     /** Publish validated platter control to the scratch renderer for one physical deck. */
