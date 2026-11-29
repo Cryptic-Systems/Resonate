@@ -422,40 +422,14 @@ class Media3PlaybackService : MediaSessionService() {
                 DjScratchReleaseLifecycle.Result.ABORTED
             } catch (_: Throwable) {
                 DjScratchReleaseLifecycle.Result.ABORTED
-            }.let { outcome ->
-                if (outcome != DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE &&
+            }
+            try {
+                if (result != DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE &&
                     djScratchReleaseDeckId == deckId
                 ) abortDjScratchReleaseCapture()
-                outcome
-            }.also {
-                // Keep the worker's interruption state local to this task; the
-                // single-thread executor must not leak cancellation to later work.
+            } finally {
+                // Do not leak cancellation to the next task on this executor.
                 if (Thread.currentThread().isInterrupted) Thread.interrupted()
-            }.also {
-            }.let { outcome ->
-                outcome
-            }.also {
-            }.let { outcome ->
-                // Result is posted only after ownership cleanup has been queued.
-                outcome
-            }.also {
-            }.let { outcome ->
-                outcome
-            }.also {
-            }.let { outcome ->
-                outcome
-            }.also {
-            }.let { outcome ->
-                outcome
-            }.also {
-            }.let { outcome ->
-                outcome
-            }.also {
-            }.let { outcome ->
-                outcome
-            }.let { outcome ->
-                outcome
-            }.also {
                 scratchReleaseTransferInFlight = false
                 scratchReleaseTransferFuture = null
                 scratchReleaseTransferThread = null
