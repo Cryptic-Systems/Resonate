@@ -39,6 +39,8 @@ internal class DjScratchReleaseLifecycle(
     private var media3Silenced = false
     private var priorScratchGain = 1f
     private var rendererBaseGain = 1f
+    private var postSeekPcmAligned = false
+    private var rendererTailDrained = false
 
     @Synchronized
     fun begin(generation: Long, deckId: String, mediaId: String): Boolean {
@@ -49,6 +51,8 @@ internal class DjScratchReleaseLifecycle(
         this.deckId = deckId
         this.mediaId = mediaId
         media3Silenced = false
+        postSeekPcmAligned = false
+        rendererTailDrained = false
         return true
     }
 
@@ -77,6 +81,8 @@ internal class DjScratchReleaseLifecycle(
         priorScratchGain = priorGain
         rendererBaseGain = rendererContract.deckVolume
         media3Silenced = true
+        postSeekPcmAligned = false
+        rendererTailDrained = false
         val result = transferCoordinator.transferAndHold(
             generation = generation,
             mediaId = media,
@@ -124,7 +130,34 @@ internal class DjScratchReleaseLifecycle(
         if (mediaId != expectedMedia || !host.isCurrentMedia(deck, expectedMedia)) {
             return abortInternal(host, generation + 1L)
         }
-        return if (handoff.observePostSeekPcm(generation, expectedMedia, presentationTimeUs)) {
+        if (!postSeekPcmAligned &&
+            handoff.observePostSeekPcm(generation, expectedMedia, presentationTimeUs)
+        ) {
+            postSeekPcmAligned = true
+        }
+        return if (postSeekPcmAligned && rendererTailDrained) {
+            Result.CROSSFADE_IN_PROGRESS
+        } else {
+            Result.WAITING_FOR_PCM_ALIGNMENT
+        }
+    }
+
+    /**
+     * Wait for the independent renderer's queued tail to reach the hardware
+     * playback head. This is called on a worker while the main looper issues
+     * the catch-up seek and observes post-seek PCM.
+     */
+    @Synchronized
+    fun awaitRendererDrain(host: Host): Result {
+        val deck = deckId ?: return Result.REJECTED
+        val media = mediaId ?: return Result.REJECTED
+        if (!media3Silenced || !host.isCurrentMedia(deck, media) ||
+            !transferCoordinator.awaitHeldRendererDrain(generation)
+        ) return abortInternal(host, generation + 1L)
+        rendererTailDrained = true
+        return if (postSeekPcmAligned &&
+            handoff.snapshot().phase == DjScratchReleaseHandoff.Phase.CROSSFADE_READY
+        ) {
             Result.CROSSFADE_IN_PROGRESS
         } else {
             Result.WAITING_FOR_PCM_ALIGNMENT
@@ -140,6 +173,7 @@ internal class DjScratchReleaseLifecycle(
         val deck = deckId ?: return Result.REJECTED
         val media = mediaId ?: return Result.REJECTED
         if (!progress.isFinite() || progress !in 0f..1f ||
+            !postSeekPcmAligned || !rendererTailDrained ||
             handoff.snapshot().phase != DjScratchReleaseHandoff.Phase.CROSSFADE_READY ||
             !host.isCurrentMedia(deck, media)
         ) return abortInternal(host, generation + 1L)
@@ -158,6 +192,8 @@ internal class DjScratchReleaseLifecycle(
         media3Silenced = false
         priorScratchGain = 1f
         rendererBaseGain = 1f
+        postSeekPcmAligned = false
+        rendererTailDrained = false
         deckId = null
         mediaId = null
         return Result.COMPLETE
@@ -179,6 +215,8 @@ internal class DjScratchReleaseLifecycle(
         if (deck != null && restoreGain) host.restoreScratchGain(deck, priorScratchGain)
         priorScratchGain = 1f
         rendererBaseGain = 1f
+        postSeekPcmAligned = false
+        rendererTailDrained = false
         generation = nextGeneration
         deckId = null
         mediaId = null
