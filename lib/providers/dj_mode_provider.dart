@@ -15,6 +15,11 @@ import 'music_provider.dart';
 /// When [isEnabled] is false (default), every feature gate is off and
 /// [MusicProvider] playback / crossfade behavior is unchanged.
 class DjModeProvider extends ChangeNotifier {
+  // Automatic lifecycle scans are small resumable batches. Manual/settings
+  // scans may use a larger explicit budget, but events must not launch a full
+  // library decode pass in one foreground/background session.
+  static const int _eventIdleScanSongBudget = 12;
+
   DjModeProvider({required this.music, DjAnalysisService? analysis})
       : _analysis = analysis ?? DjAnalysisService() {
     _idle = DjIdleAnalysisService(
@@ -224,10 +229,10 @@ class DjModeProvider extends ChangeNotifier {
     // Start the Android foreground service while the Activity is visible.
     // Once started, the current serial scan may continue after backgrounding.
     if (!_loaded || !_appForeground || !_isAnalysisStillIdle()) return;
-    // One resumable pass covers the complete library. Each completed track is
-    // persisted before advancing, so a process stop resumes by skipping it.
+    // Keep automatic work to a small resumable batch. Further opportunities
+    // can continue the library scan without monopolizing the process.
     unawaited(_idle.startIfNeeded(
-      maxSongs: 1 << 30,
+      maxSongs: _eventIdleScanSongBudget,
       maxWaveformChunks: 2,
       isStillIdle: _isAnalysisStillIdle,
     ));
@@ -270,11 +275,20 @@ class DjModeProvider extends ChangeNotifier {
         reason: reason,
       ));
       unawaited(_idle.startIfNeeded(
-        maxSongs: 1 << 30,
+        maxSongs: _eventIdleScanSongBudget,
         maxWaveformChunks: 2,
         isStillIdle: _isAnalysisStillIdle,
       ));
     });
+  }
+
+  /// Android memory pressure is a hard stop for optional library analysis.
+  /// The in-flight native decode is cooperatively cancelled and no new event
+  /// batch is scheduled until a later ordinary analysis opportunity.
+  void onMemoryPressure() {
+    _eventScanDebounce?.cancel();
+    _eventScanDebounce = null;
+    _idle.stop();
   }
 
   void _onMusicChanged() {
