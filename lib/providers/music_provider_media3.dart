@@ -4,6 +4,8 @@ part of 'music_provider.dart';
 /// Every method here reads and writes the same session; just_audio is not a
 /// fallback once the handoff has been committed.
 extension MusicProviderMedia3 on MusicProvider {
+  // The optional scratch-release backend is deliberately not invoked by normal
+  // transport; jog gestures remain one-shot seeks until audible scratch is validated.
   Future<void> _preloadNextForMedia3Crossfade() async {
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive ||
