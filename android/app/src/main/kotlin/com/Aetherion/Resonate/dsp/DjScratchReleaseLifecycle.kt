@@ -147,20 +147,30 @@ internal class DjScratchReleaseLifecycle(
      * playback head. This is called on a worker while the main looper issues
      * the catch-up seek and observes post-seek PCM.
      */
-    @Synchronized
     fun awaitRendererDrain(host: Host): Result {
-        val deck = deckId ?: return Result.REJECTED
-        val media = mediaId ?: return Result.REJECTED
-        if (!media3Silenced || !host.isCurrentMedia(deck, media) ||
-            !transferCoordinator.awaitHeldRendererDrain(generation)
-        ) return abortInternal(host, generation + 1L)
-        rendererTailDrained = true
-        return if (postSeekPcmAligned &&
-            handoff.snapshot().phase == DjScratchReleaseHandoff.Phase.CROSSFADE_READY
-        ) {
-            Result.CROSSFADE_IN_PROGRESS
-        } else {
-            Result.WAITING_FOR_PCM_ALIGNMENT
+        val snapshot = synchronized(this) {
+            val deck = deckId ?: return Result.REJECTED
+            val media = mediaId ?: return Result.REJECTED
+            if (!media3Silenced || !host.isCurrentMedia(deck, media)) {
+                return abortInternal(host, generation + 1L)
+            }
+            Triple(generation, deck, media)
+        }
+
+        // Do not hold the lifecycle monitor during the hardware wait: the main
+        // looper must remain free to observe fresh post-seek PCM concurrently.
+        val drained = transferCoordinator.awaitHeldRendererDrain(snapshot.first)
+        return synchronized(this) {
+            if (generation != snapshot.first || deckId != snapshot.second ||
+                mediaId != snapshot.third
+            ) return@synchronized Result.ABORTED
+            if (!drained || !host.isCurrentMedia(snapshot.second, snapshot.third)) {
+                return@synchronized abortInternal(host, generation + 1L)
+            }
+            rendererTailDrained = true
+            if (postSeekPcmAligned &&
+                handoff.snapshot().phase == DjScratchReleaseHandoff.Phase.CROSSFADE_READY
+            ) Result.CROSSFADE_IN_PROGRESS else Result.WAITING_FOR_PCM_ALIGNMENT
         }
     }
 
