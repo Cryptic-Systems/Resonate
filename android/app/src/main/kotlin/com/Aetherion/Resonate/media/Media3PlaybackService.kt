@@ -137,6 +137,7 @@ class Media3PlaybackService : MediaSessionService() {
     private var djScratchReleaseGeneration = 0L
     private var djScratchReleaseDeckId: String? = null
     private var djScratchReleaseMediaId: String? = null
+    private var djScratchReleaseSeekTimestampSequence: Long? = null
     private val scratchAudioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
@@ -369,7 +370,14 @@ class Media3PlaybackService : MediaSessionService() {
                     it.phase == DjScratchReleaseTailOwnership.Phase.DRAINED
             }
         ) return DjScratchReleaseLifecycle.Result.REJECTED
-        return djScratchReleaseLifecycle.requestRelease(djScratchReleaseHost, cursorMediaTimeUs)
+        val observation = DspEngineSinkHook.scratchSourceTimestampObservation(deckId)
+            ?: return DjScratchReleaseLifecycle.Result.REJECTED
+        djScratchReleaseSeekTimestampSequence = observation.sequence
+        val result = djScratchReleaseLifecycle.requestRelease(djScratchReleaseHost, cursorMediaTimeUs)
+        if (result != DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT) {
+            djScratchReleaseSeekTimestampSequence = null
+        }
+        return result
     }
 
     /**
@@ -381,12 +389,17 @@ class Media3PlaybackService : MediaSessionService() {
         if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId) {
             return DjScratchReleaseLifecycle.Result.REJECTED
         }
-        val presentationTimeUs = DspEngineSinkHook.latestScratchSourcePresentationTimeUs(deckId)
+        val observation = DspEngineSinkHook.scratchSourceTimestampObservation(deckId)
             ?: return DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT
+        val seekSequence = djScratchReleaseSeekTimestampSequence
+            ?: return DjScratchReleaseLifecycle.Result.REJECTED
+        if (observation.sequence <= seekSequence) {
+            return DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT
+        }
         return djScratchReleaseLifecycle.observePostSeekPcm(
             host = djScratchReleaseHost,
             mediaId = expectedMediaId,
-            presentationTimeUs = presentationTimeUs,
+            presentationTimeUs = observation.presentationTimeUs,
         )
     }
 
@@ -396,9 +409,11 @@ class Media3PlaybackService : MediaSessionService() {
         if (result == DjScratchReleaseLifecycle.Result.COMPLETE) {
             djScratchReleaseDeckId = null
             djScratchReleaseMediaId = null
+            djScratchReleaseSeekTimestampSequence = null
         } else if (result == DjScratchReleaseLifecycle.Result.ABORTED) {
             djScratchReleaseDeckId = null
             djScratchReleaseMediaId = null
+            djScratchReleaseSeekTimestampSequence = null
         }
         return result
     }
@@ -428,6 +443,7 @@ class Media3PlaybackService : MediaSessionService() {
         }
         djScratchReleaseDeckId = null
         djScratchReleaseMediaId = null
+        djScratchReleaseSeekTimestampSequence = null
     }
 
     private fun applyDeckVolumes() {
