@@ -42,9 +42,9 @@ internal class DjScratchReleaseTransferCoordinator(
     }
 
     /**
-     * Transfers a sealed tail exactly once, renders it on the same verified
-     * route/session, waits until hardware playback has consumed it, then retires
-     * ownership. Any partial failure closes output and aborts the generation.
+     * Transfers a sealed tail exactly once on the same verified route/session.
+     * One-shot transfers wait for hardware drain; held transfers only queue PCM
+     * and expose a separate drain wait so Media3 can seek concurrently.
      */
     @Synchronized
     fun transferAndDrain(
@@ -59,7 +59,7 @@ internal class DjScratchReleaseTransferCoordinator(
     ): Result = transfer(generation, mediaId, consumerId, output, rendererContract,
         tail, scratchBuffer, media3OutputSilenced, keepRendererOpen = false)
 
-    /** Render and drain the tail but retain its verified AudioTrack for alignment and crossfade. */
+    /** Queue the tail and retain its verified AudioTrack while Media3 seeks in parallel. */
     @Synchronized
     fun transferAndHold(
         generation: Long,
