@@ -26,6 +26,17 @@ internal class DjScratchTimestampProcessor(
     @Volatile
     private var lastOutputMediaTimeUs: Long? = null
 
+    internal data class SourceTimestampObservation(
+        val sequence: Long,
+        val presentationTimeUs: Long,
+    )
+
+    // Published as one immutable value so the control thread cannot combine a
+    // new sequence with an old PTS while the sink callback is advancing.
+    @Volatile
+    private var latestSourceObservation: SourceTimestampObservation? = null
+    private var sourceTimestampSequence = 0L
+
     // Immutable control snapshot sampled once per input block on the audio thread.
     @Volatile
     private var latestControlSnapshot: DjScratchControlMailbox.Snapshot? = null
@@ -87,7 +98,10 @@ internal class DjScratchTimestampProcessor(
 
     /** Latest source-media PTS observed at the post-DSP release boundary. */
     internal fun latestSourcePresentationTimeUs(): Long? =
-        lastConsumedTimestamp?.presentationTimeUs
+        latestSourceObservation?.presentationTimeUs
+
+    internal fun sourceTimestampObservation(): SourceTimestampObservation? =
+        latestSourceObservation
 
     /** Current scratch cursor, if a rendered scratch block has established one. */
     internal fun scratchCursorMediaTimeUs(): Long? = cursorMediaTimeUs
@@ -145,6 +159,11 @@ internal class DjScratchTimestampProcessor(
         )
         lastConsumedTimestamp = timestamp
         if (timestamp != null) {
+            sourceTimestampSequence += 1L
+            latestSourceObservation = SourceTimestampObservation(
+                sequence = sourceTimestampSequence,
+                presentationTimeUs = timestamp.presentationTimeUs,
+            )
             timestampMatches.incrementAndGet()
             pcmRing?.append(inputBuffer, timestamp.presentationTimeUs)
         } else {
@@ -187,6 +206,7 @@ internal class DjScratchTimestampProcessor(
     override fun onFlush() {
         lastConsumedTimestamp = null
         lastOutputMediaTimeUs = null
+        latestSourceObservation = null
         latestControlSnapshot = null
         pcmRing?.clear()
         ringAvailableFrames = 0
@@ -199,6 +219,7 @@ internal class DjScratchTimestampProcessor(
         DspEngineSinkHook.forgetScratchProcessor(this)
         lastConsumedTimestamp = null
         lastOutputMediaTimeUs = null
+        latestSourceObservation = null
         latestControlSnapshot = null
         pcmRing?.clear()
         pcmRing = null
