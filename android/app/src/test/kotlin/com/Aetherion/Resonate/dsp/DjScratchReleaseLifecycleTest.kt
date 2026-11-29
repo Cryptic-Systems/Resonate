@@ -13,6 +13,7 @@ class DjScratchReleaseLifecycleTest {
         override var framesAccepted = 0L
             private set
         var open = false
+        var openAllowed = true
         var closed = false
         var gain = 0f
 
@@ -20,7 +21,7 @@ class DjScratchReleaseLifecycleTest {
             contract: DjScratchPcmReleaseRenderer.Contract,
             media3OutputSilenced: Boolean,
         ): Boolean {
-            open = media3OutputSilenced
+            open = media3OutputSilenced && openAllowed
             gain = contract.deckVolume
             return open
         }
@@ -52,6 +53,7 @@ class DjScratchReleaseLifecycleTest {
         var seeks = 0
         var lastSeekMs = -1L
         var failGain = false
+        var failSeek = false
 
         override fun isCurrentMedia(deckId: String, mediaId: String): Boolean =
             deckId == "A" && currentMediaId == mediaId
@@ -66,7 +68,7 @@ class DjScratchReleaseLifecycleTest {
             if (deckId == "A") scratchGain else null
 
         override fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean {
-            if (!isCurrentMedia(deckId, expectedMediaId)) return false
+            if (failSeek || !isCurrentMedia(deckId, expectedMediaId)) return false
             seeks++
             lastSeekMs = positionMs
             return true
@@ -193,6 +195,42 @@ class DjScratchReleaseLifecycleTest {
         )
         assertEquals(0.65f, f.host.scratchGain, 0.0001f)
         assertTrue(f.renderer.closed)
+    }
+
+
+    @Test
+    fun rendererOpenFailureAbortsAndRestoresCanonicalGain() {
+        val f = fixture()
+        assertTrue(f.lifecycle.begin(1L, "A", "track-1"))
+        f.renderer.openAllowed = false
+
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.ABORTED,
+            f.lifecycle.transferSealedTail(
+                f.host, f.output, f.rendererContract, f.tail, ByteBuffer.allocateDirect(32),
+            ),
+        )
+
+        assertEquals(1f, f.host.scratchGain, 0f)
+        assertTrue(f.renderer.closed)
+        assertEquals(DjScratchReleaseTailOwnership.Phase.ABORTED, f.ownership.snapshot().phase)
+    }
+
+    @Test
+    fun failedSeekClosesHeldRendererAndRestoresCanonicalGain() {
+        val f = fixture()
+        transfer(f)
+        f.host.failSeek = true
+
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.ABORTED,
+            f.lifecycle.requestRelease(f.host, 1_234_000L),
+        )
+
+        assertEquals(0, f.host.seeks)
+        assertEquals(1f, f.host.scratchGain, 0f)
+        assertTrue(f.renderer.closed)
+        assertEquals(DjScratchReleaseHandoff.Phase.ABORTED, f.lifecycle.snapshot().phase)
     }
 
     @Test
