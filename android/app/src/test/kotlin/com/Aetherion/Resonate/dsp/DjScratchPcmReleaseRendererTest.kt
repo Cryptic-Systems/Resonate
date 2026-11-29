@@ -112,6 +112,39 @@ class DjScratchPcmReleaseRendererTest {
         assertEquals(0L, renderer.framesAcceptedByOutput)
     }
 
+    @Test fun drainedRendererRemainsOpenForRouteCheckedGainHandoff() {
+        val writes = mutableListOf<ByteArray>()
+        val fake = FakeTrack(actualRouteId = 7, writes = writes)
+        var generation = 4L
+        val renderer = DjScratchPcmReleaseRenderer(
+            trackFactory = { fake },
+            routeGeneration = { generation },
+        )
+        assertTrue(renderer.open(contract(), media3OutputSilenced = true))
+        val tail = DjScratchReleaseTailBuffer(2, 8, 48_000)
+        val pcm = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
+        pcm.putShort(1).putShort(2).flip()
+        tail.append(pcm, presentationTimeUs = 1_000_000L, sampleRate = 48_000)
+        tail.seal()
+        assertTrue(renderer.renderSealedTail(tail, ByteBuffer.allocateDirect(8)))
+        assertTrue(renderer.awaitPlaybackDrain(timeoutMs = 100L))
+
+        // Drain is not close: the same AudioTrack can now be faded under the
+        // aligned Media3 stream without an output-device/session transition.
+        assertTrue(renderer.isOpenOnVerifiedRoute())
+        assertTrue(renderer.setOutputGain(0.25f))
+        assertEquals(0.25f, fake.currentVolume)
+        assertTrue(renderer.setOutputGain(0f))
+        assertEquals(0f, fake.currentVolume)
+        assertFalse(renderer.setOutputGain(Float.NaN))
+        assertTrue(renderer.isOpenOnVerifiedRoute())
+
+        generation = 5L
+        assertFalse(renderer.setOutputGain(0.5f))
+        assertTrue(fake.released)
+        assertFalse(renderer.isOpenOnVerifiedRoute())
+    }
+
     @Test fun matchingRouteUnmutesOnlyAfterRouteCheckAndWritesPartialChunks() {
         val writes = mutableListOf<ByteArray>()
         val fake = FakeTrack(actualRouteId = 7, writes = writes)
