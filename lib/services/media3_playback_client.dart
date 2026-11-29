@@ -791,6 +791,75 @@ class Media3PlaybackClient {
     });
   }
 
+  /// Starts bounded post-DSP tail capture for a physical deck before scratch release.
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    await _invokeAccepted('beginDjScratchReleaseCapture', <String, Object>{
+      'deckId': deckId,
+      'expectedMediaId': expectedMediaId,
+    });
+  }
+
+  /// Transfers the sealed PCM tail asynchronously; native code performs the
+  /// AudioTrack write/drain on its dedicated control worker.
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    final outcome = await _methodChannel.invokeMethod<String>(
+      'transferDjScratchReleaseTail',
+      <String, Object>{
+        'deckId': deckId,
+        'expectedMediaId': expectedMediaId,
+      },
+    );
+    if (outcome != 'READY_FOR_RELEASE') {
+      throw PlatformException(
+        code: 'DJ_SCRATCH_RELEASE_FAILED',
+        message: 'Native scratch release did not establish a ready handoff.',
+        details: outcome,
+      );
+    }
+  }
+
+  /// Seeks once to the frozen platter cursor. Native service then waits for a
+  /// fresh, timestamp-aligned post-seek PCM block and owns the gain ramp.
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty || cursor.isNegative) {
+      throw ArgumentError('Scratch release requires a track identity and nonnegative cursor.');
+    }
+    final outcome = await _methodChannel.invokeMethod<String>(
+      'requestDjScratchRelease',
+      <String, Object>{
+        'deckId': deckId,
+        'expectedMediaId': expectedMediaId,
+        'cursorMediaTimeUs': cursor.inMicroseconds,
+      },
+    );
+    if (outcome != 'WAITING_FOR_PCM_ALIGNMENT') {
+      throw PlatformException(
+        code: 'DJ_SCRATCH_RELEASE_REJECTED',
+        message: 'Native scratch release did not accept the seek handoff.',
+        details: outcome,
+      );
+    }
+  }
+
   /// Publishes signed platter velocity to the deck's native timestamped PCM renderer.
   Future<void> setDjScratchControl({
     required String deckId,
