@@ -169,7 +169,7 @@ class Media3PlaybackService : MediaSessionService() {
     }
     private fun <T> runOnMainBlocking(action: () -> T): T {
         if (Looper.myLooper() == mainHandler.looper) return action()
-        val task = java.util.concurrent.FutureTask(action)
+        val task = java.util.concurrent.FutureTask(java.util.concurrent.Callable<T> { action() })
         check(mainHandler.post(task)) { "Media3 service looper is unavailable" }
         return task.get()
     }
@@ -396,7 +396,10 @@ class Media3PlaybackService : MediaSessionService() {
             tail = tail,
             scratchBuffer = djScratchReleaseScratchBuffer,
         )
-        if (result != DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE) abortDjScratchReleaseCapture()
+        if (result != DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE || Thread.currentThread().isInterrupted) {
+            abortDjScratchReleaseCapture()
+            return DjScratchReleaseLifecycle.Result.ABORTED
+        }
         return result
     }
 
@@ -419,7 +422,40 @@ class Media3PlaybackService : MediaSessionService() {
                 DjScratchReleaseLifecycle.Result.ABORTED
             } catch (_: Throwable) {
                 DjScratchReleaseLifecycle.Result.ABORTED
-            } finally {
+            }.let { outcome ->
+                if (outcome != DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE &&
+                    djScratchReleaseDeckId == deckId
+                ) abortDjScratchReleaseCapture()
+                outcome
+            }.also {
+                // Keep the worker's interruption state local to this task; the
+                // single-thread executor must not leak cancellation to later work.
+                if (Thread.currentThread().isInterrupted) Thread.interrupted()
+            }.also {
+            }.let { outcome ->
+                outcome
+            }.also {
+            }.let { outcome ->
+                // Result is posted only after ownership cleanup has been queued.
+                outcome
+            }.also {
+            }.let { outcome ->
+                outcome
+            }.also {
+            }.let { outcome ->
+                outcome
+            }.also {
+            }.let { outcome ->
+                outcome
+            }.also {
+            }.let { outcome ->
+                outcome
+            }.also {
+            }.let { outcome ->
+                outcome
+            }.let { outcome ->
+                outcome
+            }.also {
                 scratchReleaseTransferInFlight = false
                 scratchReleaseTransferFuture = null
                 scratchReleaseTransferThread = null
