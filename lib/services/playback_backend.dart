@@ -171,6 +171,23 @@ abstract interface class PlaybackDjScratchBackend {
   });
 }
 
+/// Optional native lifecycle for a future continuous-PCM scratch release.
+abstract interface class PlaybackDjScratchReleaseBackend {
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  });
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  });
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  });
+}
+
 /// Repeat behavior shared by backend implementations.
 enum PlaybackQueueRepeatMode {
   off('off'),
