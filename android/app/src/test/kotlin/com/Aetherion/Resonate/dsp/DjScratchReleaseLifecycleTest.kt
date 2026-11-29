@@ -144,8 +144,12 @@ class DjScratchReleaseLifecycleTest {
             f.lifecycle.observePostSeekPcm(f.host, "track-1", 2_400_000L),
         )
         assertEquals(
-            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
             f.lifecycle.observePostSeekPcm(f.host, "track-1", 2_350_000L),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            f.lifecycle.awaitRendererDrain(f.host),
         )
         assertEquals(
             DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
@@ -161,6 +165,24 @@ class DjScratchReleaseLifecycleTest {
         assertTrue(f.renderer.closed)
         assertEquals(DjScratchReleaseHandoff.Phase.COMPLETE, f.lifecycle.snapshot().phase)
         assertEquals(1, f.host.seeks)
+    }
+
+    @Test
+    fun hardwareDrainMayCompleteBeforePostSeekPcmAlignment() {
+        val f = fixture()
+        transfer(f)
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.awaitRendererDrain(f.host),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.requestRelease(f.host, 1_500_000L),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            f.lifecycle.observePostSeekPcm(f.host, "track-1", 1_500_000L),
+        )
     }
 
     @Test
@@ -250,11 +272,15 @@ class DjScratchReleaseLifecycleTest {
             f.lifecycle.requestRelease(f.host, 1_234_000L),
         )
         assertEquals(
-            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
             f.lifecycle.observePostSeekPcm(f.host, "track-1", 1_234_000L),
         )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            f.lifecycle.awaitRendererDrain(f.host),
+        )
 
-        // A normal deck transition takes ownership after the release is aligned.
+        // A normal deck transition takes ownership after both release barriers.
         // The scratch ramp must abort, but cleanup must still restore its factor.
         f.host.transitionOwnsGain = true
         assertEquals(
