@@ -1,0 +1,172 @@
+package com.aetherion.resonate.dsp
+
+import java.nio.ByteBuffer
+
+/**
+ * Control-plane orchestration for the final scratch-to-Media3 ownership handoff.
+ *
+ * All methods are called from the service control thread, never from an
+ * AudioProcessor callback. Capture/sealing remains owned by DspEngineSinkHook;
+ * this class enforces the silence barrier, one seek, timestamp alignment and
+ * complementary gain ramp around the already route-verified tail renderer.
+ */
+internal class DjScratchReleaseLifecycle(
+    private val transferCoordinator: DjScratchReleaseTransferCoordinator,
+    private val handoff: DjScratchReleaseHandoff = DjScratchReleaseHandoff(),
+) {
+    interface Host {
+        fun isCurrentMedia(deckId: String, mediaId: String): Boolean
+        fun setScratchGain(deckId: String, gain: Float): Boolean
+        fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean
+    }
+
+    enum class Result {
+        READY_FOR_RELEASE,
+        WAITING_FOR_PCM_ALIGNMENT,
+        CROSSFADE_IN_PROGRESS,
+        COMPLETE,
+        REJECTED,
+        ABORTED,
+    }
+
+    private var deckId: String? = null
+    private var mediaId: String? = null
+    private var generation: Long = -1L
+    private var media3Silenced = false
+
+    @Synchronized
+    fun begin(generation: Long, deckId: String, mediaId: String): Boolean {
+        if (deckId !in setOf("A", "B") || mediaId.isBlank() ||
+            !handoff.begin(generation, mediaId)
+        ) return false
+        this.generation = generation
+        this.deckId = deckId
+        this.mediaId = mediaId
+        media3Silenced = false
+        return true
+    }
+
+    /**
+     * Establish Media3 silence through the canonical deck-gain owner before
+     * transferring the sealed tail to the exact route-bound renderer.
+     */
+    @Synchronized
+    fun transferSealedTail(
+        host: Host,
+        output: DjScratchReleaseTailOwnership.OutputContract,
+        rendererContract: DjScratchPcmReleaseRenderer.Contract,
+        tail: DjScratchReleaseTailBuffer,
+        scratchBuffer: ByteBuffer,
+        consumerId: String = "resonate-scratch-release",
+    ): Result {
+        val deck = deckId ?: return Result.REJECTED
+        val media = mediaId ?: return Result.REJECTED
+        if (!host.isCurrentMedia(deck, media) || media3Silenced ||
+            !host.setScratchGain(deck, 0f)
+        ) return abortInternal(host, generation + 1L)
+
+        media3Silenced = true
+        val result = transferCoordinator.transferAndHold(
+            generation = generation,
+            mediaId = media,
+            consumerId = consumerId,
+            output = output,
+            rendererContract = rendererContract,
+            tail = tail,
+            scratchBuffer = scratchBuffer,
+            media3OutputSilenced = true,
+        )
+        if (result != DjScratchReleaseTransferCoordinator.Result.TAIL_HELD ||
+            !host.isCurrentMedia(deck, media)
+        ) return abortInternal(host, generation + 1L)
+        return Result.READY_FOR_RELEASE
+    }
+
+    /** Freeze the platter cursor and issue the only permitted Media3 seek. */
+    @Synchronized
+    fun requestRelease(host: Host, cursorMediaTimeUs: Long): Result {
+        val deck = deckId ?: return Result.REJECTED
+        val media = mediaId ?: return Result.REJECTED
+        if (!media3Silenced || !host.isCurrentMedia(deck, media) || cursorMediaTimeUs < 0L) {
+            return abortInternal(host, generation + 1L)
+        }
+        // ExoPlayer seeks in milliseconds. Align the state machine to the exact
+        // quantized seek target rather than a sub-millisecond cursor value.
+        val targetUs = (cursorMediaTimeUs / 1_000L) * 1_000L
+        val target = handoff.requestRelease(generation, media, targetUs)
+            ?: return abortInternal(host, generation + 1L)
+        if (!host.seekTo(deck, target / 1_000L, media) ||
+            !handoff.markSeekIssued(generation, media)
+        ) return abortInternal(host, generation + 1L)
+        return Result.WAITING_FOR_PCM_ALIGNMENT
+    }
+
+    /** Called with source-media PTS observed at the post-DSP timestamp boundary. */
+    @Synchronized
+    fun observePostSeekPcm(
+        host: Host,
+        mediaId: String,
+        presentationTimeUs: Long,
+    ): Result {
+        val deck = deckId ?: return Result.REJECTED
+        val expectedMedia = this.mediaId ?: return Result.REJECTED
+        if (mediaId != expectedMedia || !host.isCurrentMedia(deck, expectedMedia)) {
+            return abortInternal(host, generation + 1L)
+        }
+        return if (handoff.observePostSeekPcm(generation, expectedMedia, presentationTimeUs)) {
+            Result.CROSSFADE_IN_PROGRESS
+        } else {
+            Result.WAITING_FOR_PCM_ALIGNMENT
+        }
+    }
+
+    /**
+     * Apply a linear, complementary crossfade only after timestamp alignment.
+     * Media3 gain is always set through Host's canonical gain composer.
+     */
+    @Synchronized
+    fun advanceCrossfade(host: Host, progress: Float): Result {
+        val deck = deckId ?: return Result.REJECTED
+        val media = mediaId ?: return Result.REJECTED
+        if (!progress.isFinite() || progress !in 0f..1f ||
+            handoff.snapshot().phase != DjScratchReleaseHandoff.Phase.CROSSFADE_READY ||
+            !host.isCurrentMedia(deck, media)
+        ) return abortInternal(host, generation + 1L)
+
+        val rendererGain = 1f - progress
+        if (!transferCoordinator.setHeldRendererGain(generation, rendererGain) ||
+            !host.setScratchGain(deck, progress)
+        ) return abortInternal(host, generation + 1L)
+
+        if (progress < 1f) return Result.CROSSFADE_IN_PROGRESS
+        if (!transferCoordinator.closeHeldRenderer(generation) ||
+            !handoff.complete(generation, media)
+        ) return abortInternal(host, generation + 1L)
+
+        media3Silenced = false
+        deckId = null
+        mediaId = null
+        return Result.COMPLETE
+    }
+
+    /** Transport, route, media or service lifecycle invalidation. */
+    @Synchronized
+    fun abort(host: Host, nextGeneration: Long): Result =
+        abortInternal(host, maxOf(nextGeneration, generation + 1L))
+
+    @Synchronized
+    fun snapshot(): DjScratchReleaseHandoff.State = handoff.snapshot()
+
+    private fun abortInternal(host: Host, nextGeneration: Long): Result {
+        val deck = deckId
+        val restoreGain = media3Silenced
+        transferCoordinator.abort(nextGeneration)
+        handoff.abort(nextGeneration)
+        if (deck != null && restoreGain) host.setScratchGain(deck, 1f)
+        generation = nextGeneration
+        deckId = null
+        mediaId = null
+        media3Silenced = false
+        return Result.ABORTED
+    }
+}
