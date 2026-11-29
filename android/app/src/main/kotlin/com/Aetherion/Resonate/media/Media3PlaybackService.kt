@@ -447,7 +447,7 @@ class Media3PlaybackService : MediaSessionService() {
                             djScratchReleaseDeckId != deckId
                         ) {
                             val cleanupGeneration = maxOf(scratchReleaseAbortGeneration, generation + 1L)
-                            djScratchReleaseReleaseLifecycleAbort(cleanupGeneration)
+                            abortScratchReleaseLifecycle(cleanupGeneration)
                             DjScratchReleaseLifecycle.Result.ABORTED
                         } else {
                             djScratchReleaseLifecycle.awaitRendererDrain(djScratchReleaseHost)
