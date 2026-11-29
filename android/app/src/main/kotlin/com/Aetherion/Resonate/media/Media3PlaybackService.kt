@@ -46,7 +46,6 @@ import kotlin.math.sin
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.Future
 
 // Manual scratch must remain unavailable until the PCM/media-clock handoff is complete.
 private const val ENABLE_DJ_SCRATCH_AUDIO = false
@@ -150,7 +149,6 @@ class Media3PlaybackService : MediaSessionService() {
         Thread(task, "ResonateScratchRelease").apply { isDaemon = true }
     }
     @Volatile private var scratchReleaseTransferInFlight = false
-    @Volatile private var scratchReleaseTransferFuture: Future<*>? = null
     @Volatile private var scratchReleaseTransferThread: Thread? = null
     @Volatile private var scratchReleaseAbortPending = false
     @Volatile private var scratchReleaseAbortGeneration = -1L
@@ -413,7 +411,7 @@ class Media3PlaybackService : MediaSessionService() {
             !::djScratchReleaseLifecycle.isInitialized
         ) return false
         scratchReleaseTransferInFlight = true
-        val task = scratchReleaseExecutor.submit {
+        scratchReleaseExecutor.submit {
             scratchReleaseTransferThread = Thread.currentThread()
             val result = try {
                 transferDjScratchReleaseTail(deckId, expectedMediaId)
@@ -431,12 +429,10 @@ class Media3PlaybackService : MediaSessionService() {
                 // Do not leak cancellation to the next task on this executor.
                 if (Thread.currentThread().isInterrupted) Thread.interrupted()
                 scratchReleaseTransferInFlight = false
-                scratchReleaseTransferFuture = null
                 scratchReleaseTransferThread = null
             }
             mainHandler.post { if (!isDestroyed) callback(result) }
         }
-        scratchReleaseTransferFuture = task
         return true
     }
 
