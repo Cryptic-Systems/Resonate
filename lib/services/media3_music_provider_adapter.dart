@@ -11,7 +11,7 @@ import 'playback_snapshot.dart';
 /// Resonate's Song/queue model into immutable Media3 descriptors and forwards
 /// the native state stream. MusicProvider can migrate its transport boundary
 /// through this facade without exposing Media3 implementation details.
-class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackDjScratchBackend {
+class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackDjScratchBackend, PlaybackDjScratchReleaseBackend {
   Media3MusicProviderAdapter({Media3PlaybackClient? client})
       : _client = client ?? Media3PlaybackClient();
 
@@ -428,6 +428,35 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
   @override
   Future<void> clearDjDeckLoop({required String deckId}) =>
       _client.clearDjDeckLoop(deckId: deckId);
+
+  @override
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.beginDjScratchReleaseCapture(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.transferDjScratchReleaseTail(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  }) => _client.requestDjScratchRelease(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+        cursor: cursor,
+      );
 
   @override
   Future<void> setDjScratchControl({
