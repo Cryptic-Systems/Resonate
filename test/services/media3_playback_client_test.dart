@@ -914,6 +914,24 @@ void main() {
       expect(releaseArgs['expectedMediaId'], 'scratch-track-a');
     });
 
+    test('validates scratch release media identity and cursor before native calls', () async {
+      await expectLater(
+        client.beginDjScratchReleaseCapture(
+          deckId: 'A',
+          expectedMediaId: ' ',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.requestDjScratchRelease(
+          deckId: 'B',
+          expectedMediaId: 'track-b',
+          cursor: const Duration(milliseconds: -1),
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects a failed native scratch release transfer result', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => 'ABORTED');
       await expectLater(
