@@ -183,9 +183,38 @@ internal class DjScratchPcmReleaseRenderer(
     }
 
     /**
+     * Change renderer gain without changing ownership or recreating AudioTrack.
+     * This is the control-plane primitive used for the later Media3 crossfade.
+     * Every change is guarded by the original route identity and generation.
+     */
+    fun setOutputGain(gain: Float): Boolean {
+        if (!gain.isFinite() || gain !in 0f..1f) return false
+        val output = track ?: return false
+        val contract = openedContract ?: return false
+        if (!routeStillMatches(output, contract)) {
+            close()
+            return false
+        }
+        return try {
+            output.setVolume(gain)
+            routeStillMatches(output, contract).also { if (!it) close() }
+        } catch (_: Throwable) {
+            close()
+            false
+        }
+    }
+
+    /** True only while the exact route-bound AudioTrack remains owned here. */
+    fun isOpenOnVerifiedRoute(): Boolean {
+        val output = track ?: return false
+        val contract = openedContract ?: return false
+        return routeStillMatches(output, contract).also { if (!it) close() }
+    }
+
+    /**
      * Waits on the control thread until every frame accepted by AudioTrack has
-     * actually passed its playback head. Closing immediately after write()
-     * would stop the track and can truncate its queued hardware buffer.
+     * actually passed its playback head. A successful drain deliberately keeps
+     * AudioTrack alive so a caller can align Media3 and crossfade ownership.
      */
     fun awaitPlaybackDrain(timeoutMs: Long? = null): Boolean {
         val output = track ?: return false
