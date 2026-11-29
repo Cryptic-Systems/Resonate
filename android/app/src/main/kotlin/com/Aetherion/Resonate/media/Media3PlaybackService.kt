@@ -391,8 +391,17 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     /** Advance the complementary renderer/Media3 gain ramp after PCM alignment. */
-    internal fun advanceDjScratchReleaseCrossfade(progress: Float): DjScratchReleaseLifecycle.Result =
-        djScratchReleaseLifecycle.advanceCrossfade(djScratchReleaseHost, progress)
+    internal fun advanceDjScratchReleaseCrossfade(progress: Float): DjScratchReleaseLifecycle.Result {
+        val result = djScratchReleaseLifecycle.advanceCrossfade(djScratchReleaseHost, progress)
+        if (result == DjScratchReleaseLifecycle.Result.COMPLETE) {
+            djScratchReleaseDeckId = null
+            djScratchReleaseMediaId = null
+        } else if (result == DjScratchReleaseLifecycle.Result.ABORTED) {
+            djScratchReleaseDeckId = null
+            djScratchReleaseMediaId = null
+        }
+        return result
+    }
 
     /** Discard capture/ownership on route, media, transport or service invalidation. */
     internal fun abortDjScratchReleaseCapture() {
