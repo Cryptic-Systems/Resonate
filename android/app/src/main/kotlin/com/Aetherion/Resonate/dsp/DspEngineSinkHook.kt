@@ -124,6 +124,13 @@ object DspEngineSinkHook {
     internal fun latestScratchSourcePresentationTimeUs(deckId: String): Long? =
         scratchProcessorsByDeck[deckId]?.lastOrNull()?.latestSourcePresentationTimeUs()
 
+    /** Atomic sequence/PTS pair used to reject stale decoder output after seek. */
+    @JvmStatic
+    internal fun scratchSourceTimestampObservation(
+        deckId: String,
+    ): DjScratchTimestampProcessor.SourceTimestampObservation? =
+        scratchProcessorsByDeck[deckId]?.lastOrNull()?.sourceTimestampObservation()
+
     /** Cursor time represented by the most recently rendered scratch PCM block. */
     @JvmStatic
     internal fun scratchCursorMediaTimeUs(deckId: String): Long? =
