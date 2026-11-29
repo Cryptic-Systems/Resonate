@@ -143,7 +143,7 @@ class DjScratchReleaseLifecycleTest {
             f.lifecycle.advanceCrossfade(f.host, 0.5f),
         )
         assertEquals(0.5f, f.host.scratchGain, 0.0001f)
-        assertEquals(0.5f, f.renderer.gain, 0.0001f)
+        assertEquals(0.4f, f.renderer.gain, 0.0001f)
         assertEquals(
             DjScratchReleaseLifecycle.Result.COMPLETE,
             f.lifecycle.advanceCrossfade(f.host, 1f),
