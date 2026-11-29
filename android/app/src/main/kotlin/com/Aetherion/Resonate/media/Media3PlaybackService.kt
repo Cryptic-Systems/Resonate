@@ -122,6 +122,9 @@ class Media3PlaybackService : MediaSessionService() {
         override fun setScratchGain(deckId: String, gain: Float): Boolean =
             setDjScratchGain(deckId, gain)
 
+        override fun currentScratchGain(deckId: String): Float? =
+            djScratchGainByDeck[deckId]
+
         override fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean {
             val player = playerForPhysicalDeck(deckId) ?: return false
             if (player.currentMediaItem?.mediaId != expectedMediaId ||
