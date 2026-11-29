@@ -15,6 +15,7 @@ class DjScratchReleaseTransferCoordinatorTest {
         var drainAllowed = true
         var opened = false
         var closed = false
+        var drainCalls = 0
 
         override fun open(
             contract: DjScratchPcmReleaseRenderer.Contract,
@@ -35,7 +36,10 @@ class DjScratchReleaseTransferCoordinatorTest {
             return true
         }
 
-        override fun awaitDrain(): Boolean = drainAllowed
+        override fun awaitDrain(): Boolean {
+            drainCalls++
+            return drainAllowed
+        }
         override fun setGain(gain: Float): Boolean = opened && gain.isFinite() && gain in 0f..1f
         override fun isOpenOnVerifiedRoute(): Boolean = opened && !closed
         override fun close() { closed = true }
@@ -120,6 +124,9 @@ class DjScratchReleaseTransferCoordinatorTest {
         )
         assertEquals(DjScratchReleaseTailOwnership.Phase.DRAINED, f.ownership.snapshot().phase)
         assertFalse(f.renderer.closed)
+        assertEquals(0, f.renderer.drainCalls)
+        assertTrue(f.coordinator.awaitHeldRendererDrain(1L))
+        assertEquals(1, f.renderer.drainCalls)
         assertTrue(f.coordinator.setHeldRendererGain(1L, 0.3f))
         assertFalse(f.coordinator.setHeldRendererGain(2L, 0.2f))
         assertTrue(f.renderer.closed)
@@ -136,9 +143,27 @@ class DjScratchReleaseTransferCoordinatorTest {
                 f.tail, ByteBuffer.allocateDirect(32), media3OutputSilenced = true,
             ),
         )
+        assertTrue(f.coordinator.awaitHeldRendererDrain(1L))
         assertTrue(f.coordinator.closeHeldRenderer(1L))
         assertTrue(f.renderer.closed)
         assertFalse(f.coordinator.setHeldRendererGain(1L, 0f))
+    }
+
+    @Test
+    fun heldTransferCanQueueTailBeforeHardwareDrainCompletes() {
+        val f = fixture()
+        f.renderer.drainAllowed = false
+        assertEquals(
+            DjScratchReleaseTransferCoordinator.Result.TAIL_HELD,
+            f.coordinator.transferAndHold(
+                1L, "media-1", "release-renderer", f.output, f.rendererContract,
+                f.tail, ByteBuffer.allocateDirect(32), media3OutputSilenced = true,
+            ),
+        )
+        assertEquals(0, f.renderer.drainCalls)
+        assertFalse(f.coordinator.awaitHeldRendererDrain(1L))
+        assertTrue(f.renderer.closed)
+        assertEquals(DjScratchReleaseTailOwnership.Phase.ABORTED, f.ownership.snapshot().phase)
     }
 
     @Test
