@@ -119,6 +119,16 @@ object DspEngineSinkHook {
     internal fun releaseTailPcmFormat(deckId: String): Pair<Int, Int>? =
         releaseTailProcessorsByDeck[deckId]?.lastOrNull()?.configuredPcmFormat()
 
+    /** Latest source-media timestamp at the timestamp processor for release alignment. */
+    @JvmStatic
+    internal fun latestScratchSourcePresentationTimeUs(deckId: String): Long? =
+        scratchProcessorsByDeck[deckId]?.lastOrNull()?.latestSourcePresentationTimeUs()
+
+    /** Cursor time represented by the most recently rendered scratch PCM block. */
+    @JvmStatic
+    internal fun scratchCursorMediaTimeUs(deckId: String): Long? =
+        scratchProcessorsByDeck[deckId]?.lastOrNull()?.scratchCursorMediaTimeUs()
+
     /** Start a bounded post-DSP PCM capture on the selected physical deck. */
     @JvmStatic
     internal fun beginReleaseTailCapture(deckId: String): Boolean =
