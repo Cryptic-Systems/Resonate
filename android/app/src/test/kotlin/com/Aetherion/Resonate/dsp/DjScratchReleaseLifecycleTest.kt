@@ -179,6 +179,20 @@ class DjScratchReleaseLifecycleTest {
     }
 
     @Test
+    fun abortRestoresPriorScratchAttenuationRatherThanAssumingUnity() {
+        val f = fixture()
+        f.host.scratchGain = 0.65f
+        transfer(f)
+        f.host.currentMediaId = "replacement"
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.ABORTED,
+            f.lifecycle.requestRelease(f.host, 1_000_000L),
+        )
+        assertEquals(0.65f, f.host.scratchGain, 0.0001f)
+        assertTrue(f.renderer.closed)
+    }
+
+    @Test
     fun seekIsIssuedOnlyOncePerReleaseGeneration() {
         val f = fixture()
         transfer(f)
