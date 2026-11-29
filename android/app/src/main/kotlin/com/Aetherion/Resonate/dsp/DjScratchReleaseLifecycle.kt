@@ -17,6 +17,9 @@ internal class DjScratchReleaseLifecycle(
     interface Host {
         fun isCurrentMedia(deckId: String, mediaId: String): Boolean
         fun setScratchGain(deckId: String, gain: Float): Boolean
+        /** Restore the prior factor even when a crossfade currently owns the ramp. */
+        fun restoreScratchGain(deckId: String, gain: Float): Boolean =
+            setScratchGain(deckId, gain)
         fun currentScratchGain(deckId: String): Float?
         fun seekTo(deckId: String, positionMs: Long, expectedMediaId: String): Boolean
     }
@@ -173,7 +176,7 @@ internal class DjScratchReleaseLifecycle(
         val restoreGain = media3Silenced
         transferCoordinator.abort(nextGeneration)
         handoff.abort(nextGeneration)
-        if (deck != null && restoreGain) host.setScratchGain(deck, priorScratchGain)
+        if (deck != null && restoreGain) host.restoreScratchGain(deck, priorScratchGain)
         priorScratchGain = 1f
         rendererBaseGain = 1f
         generation = nextGeneration
