@@ -145,6 +145,8 @@ class Media3PlaybackService : MediaSessionService() {
     @Volatile private var djScratchReleaseDeckId: String? = null
     @Volatile private var djScratchReleaseMediaId: String? = null
     @Volatile private var djScratchReleaseSeekTimestampSequence: Long? = null
+    // One worker serializes transfer, hardware-drain monitoring and abort cleanup;
+    // the main looper remains independent for the seek and timestamp-alignment poll.
     private val scratchReleaseExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ResonateScratchRelease").apply { isDaemon = true }
     }
