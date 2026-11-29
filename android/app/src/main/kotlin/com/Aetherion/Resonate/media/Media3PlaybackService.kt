@@ -345,7 +345,7 @@ class Media3PlaybackService : MediaSessionService() {
     fun setDjDeckChannelGain(deckId: String, gain: Float): Boolean {
         if (!djDualDeckMode || deckId !in setOf("A", "B") ||
             !gain.isFinite() || gain !in 0f..1f ||
-            crossfadeStatus in setOf("starting", "fading")
+            (gain < 1f && crossfadeStatus in setOf("starting", "fading"))
         ) return false
         if (deckId == "A") djDeckGainA = gain else djDeckGainB = gain
         applyDeckVolumes()
