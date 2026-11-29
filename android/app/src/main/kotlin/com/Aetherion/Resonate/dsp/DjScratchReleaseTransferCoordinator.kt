@@ -73,6 +73,27 @@ internal class DjScratchReleaseTransferCoordinator(
     ): Result = transfer(generation, mediaId, consumerId, output, rendererContract,
         tail, scratchBuffer, media3OutputSilenced, keepRendererOpen = true)
 
+    /** Wait for the retained tail to leave hardware while Media3 seeks in parallel. */
+    @Synchronized
+    fun awaitHeldRendererDrain(generation: Long): Boolean {
+        if (heldGeneration != generation || ownership.snapshot().generation != generation ||
+            ownership.snapshot().phase != DjScratchReleaseTailOwnership.Phase.DRAINED ||
+            !renderer.isOpenOnVerifiedRoute()
+        ) {
+            renderer.close()
+            heldGeneration = null
+            ownership.abort(generation + 1L)
+            return false
+        }
+        val drained = renderer.awaitDrain() && renderer.isOpenOnVerifiedRoute()
+        if (!drained) {
+            renderer.close()
+            heldGeneration = null
+            ownership.abort(generation + 1L)
+        }
+        return drained
+    }
+
     /** Change gain only while the retained renderer and its generation remain valid. */
     @Synchronized
     fun setHeldRendererGain(generation: Long, gain: Float): Boolean {
@@ -145,8 +166,11 @@ internal class DjScratchReleaseTransferCoordinator(
         val opened = renderer.open(rendererContract, media3OutputSilenced)
         val rendered = opened && renderer.render(tail, scratchBuffer)
         val accepted = (renderer.framesAccepted - startFrames).coerceAtLeast(0L)
+        // A held transfer only queues the bounded tail into AudioTrack. The
+        // service starts the Media3 catch-up seek immediately, while a second
+        // worker waits for the hardware playback head to consume this tail.
         val fullyDrained = rendered && accepted == state.remainingFrames.toLong() &&
-            tail.remainingFrames == 0 && renderer.awaitDrain()
+            tail.remainingFrames == 0 && (keepRendererOpen || renderer.awaitDrain())
 
         if (!fullyDrained || accepted > Int.MAX_VALUE ||
             !ownership.recordDrainedFrames(generation, consumerId, accepted.toInt())
