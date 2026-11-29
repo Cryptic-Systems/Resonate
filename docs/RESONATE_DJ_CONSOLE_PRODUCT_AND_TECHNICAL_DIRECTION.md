@@ -539,7 +539,7 @@ The processor exposes this as a capture-only timestamp, resets it on configure/f
 
 The service now owns the bounded capture-to-renderer-to-Media3 release sequence behind typed native bridge commands. The release transfer no longer performs blocking PCM writes or playback-head waits on Android's main looper:
 
-- A dedicated two-thread control executor performs the sealed PCM16 transfer and independently waits for the held renderer's hardware playback head. ExoPlayer state, seek and gain mutations are marshalled to the service looper.
+- A dedicated single-thread control executor performs the sealed PCM16 transfer and then waits for the held renderer's hardware playback head; the Android main looper remains free to issue the seek and observe PCM concurrently. ExoPlayer state, seek and gain mutations are marshalled to the service looper.
 - The renderer queues the captured tail and remains open. Media3's single catch-up seek is issued immediately after the queue transfer is accepted, while the second worker waits for the tail to finish playing. This removes the previous ordering in which the service waited for the tail to drain before starting the seek.
 - The lifecycle tracks two independent barriers: a fresh post-seek source-PTS observation within the handoff tolerance, and successful hardware drain of the held release tail. Neither barrier alone can start the complementary renderer/Media3 gain ramp.
 - Once both barriers are satisfied, the service owns a bounded 240 ms gain ramp and closes the held renderer only after Media3 has regained the deck. The post-seek observer polls at 8 ms intervals with a 3 s timeout; a 2 s request timeout prevents a completed tail transfer from leaving a muted deck if the caller never issues the catch-up seek.
