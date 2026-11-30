@@ -912,6 +912,21 @@ class Media3PlaybackRuntime {
         );
       });
 
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Scratch readiness requires a physical deck and media identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjScratchReadinessBackend) return false;
+        return (backend as PlaybackDjScratchReadinessBackend).isDjScratchControlReady(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+        );
+      });
+
   Future<void> setDjScratchControl({
     required String deckId,
     required String expectedMediaId,
