@@ -183,6 +183,61 @@ extension MusicProviderDjHandoff on MusicProvider {
     }
   }
 
+  /// Prepare the bounded post-DSP PCM tail before a future live scratch gesture.
+  /// This API is intentionally separate from jog seeking; callers must not arm
+  /// it unless the native continuous-PCM renderer is active and validated.
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runDjDeckCommand<void>(
+        'scratch_capture_begin_$deckId',
+        (session) async {
+          if (session is! PlaybackDjScratchReleaseSession) {
+            throw UnsupportedError('The active playback session does not expose scratch release capture.');
+          }
+          await session.beginDjScratchReleaseCapture(
+            deckId: deckId,
+            expectedMediaId: expectedMediaId,
+          );
+        },
+      );
+
+  /// Transfer the sealed PCM tail to the verified route-bound release renderer.
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runDjDeckCommand<void>(
+        'scratch_capture_transfer_$deckId',
+        (session) async {
+          if (session is! PlaybackDjScratchReleaseSession) {
+            throw UnsupportedError('The active playback session does not expose scratch release transfer.');
+          }
+          await session.transferDjScratchReleaseTail(
+            deckId: deckId,
+            expectedMediaId: expectedMediaId,
+          );
+        },
+      );
+
+  /// Return the native deck to the frozen platter cursor after tail transfer.
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  }) => _runDjDeckCommand<void>(
+        'scratch_release_$deckId',
+        (session) async {
+          if (session is! PlaybackDjScratchReleaseSession) {
+            throw UnsupportedError('The active playback session does not expose scratch release handoff.');
+          }
+          await session.requestDjScratchRelease(
+            deckId: deckId,
+            expectedMediaId: expectedMediaId,
+            cursor: cursor,
+          );
+        },
+      );
+
   Future<void> enableDjDualDeckMode() async {
     _djDualDeckModeRequested = true;
     try {
