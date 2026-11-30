@@ -249,26 +249,34 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
     required String eventId,
     bool confirmed = true,
     List<VoiceCueOrigin>? allowedOrigins,
-    int priority = 30,
+    int? priority,
     DateTime? expiresAt,
     String? semanticGroupOverride,
-  }) {
-    final request = _QueuedVoiceCue(
-      cueId: cueId, origin: origin, eventId: eventId, confirmed: confirmed,
-      allowedOrigins: allowedOrigins, priority: priority,
-      expiresAt: expiresAt ?? DateTime.now().add(const Duration(seconds: 20)),
-      semanticGroupOverride: semanticGroupOverride, sequence: _queueSequence++,
-    );
+  }) async {
     if (!_hasFlutterServicesBinding()) {
       _logBlocked(cueId, 'Flutter services binding is not ready');
-      request.result.complete(false);
-      return request.result.future;
+      return false;
     }
     if (_settingsChangeInFlight || !_originAllowedInWorkspace(origin)) {
       _logBlocked(cueId, 'preference update or workspace gate rejected cue');
-      request.result.complete(false);
-      return request.result.future;
+      return false;
     }
+    try {
+      await _ensureManifest();
+    } catch (error) {
+      _logBlocked(cueId, 'manifest unavailable: $error');
+      return false;
+    }
+    final entry = _manifest?[cueId];
+    final manifestPriority = entry?['queuePriority'] is int
+        ? entry!['queuePriority'] as int
+        : 30;
+    final request = _QueuedVoiceCue(
+      cueId: cueId, origin: origin, eventId: eventId, confirmed: confirmed,
+      allowedOrigins: allowedOrigins, priority: priority ?? manifestPriority,
+      expiresAt: expiresAt ?? DateTime.now().add(const Duration(seconds: 20)),
+      semanticGroupOverride: semanticGroupOverride, sequence: _queueSequence++,
+    );
     _enqueue(request);
     return request.result.future;
   }
