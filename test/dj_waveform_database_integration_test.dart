@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:resonate/dj_engine/analysis/dj_waveform_chunk.dart';
+import 'package:resonate/models/dj_analysis.dart';
 import 'package:resonate/services/database_helper.dart';
 
 void main() {
@@ -473,6 +474,42 @@ void main() {
     expect(row['key_mode'], 'minor');
     expect(row['key_confidence'], 0);
     await legacy.close();
+  });
+
+  test('cancelled DJ metadata transactions roll back writes', () async {
+    var profileChecks = 0;
+    await helper.upsertDjProfileJson(
+      songId: 'cancelled-profile',
+      fingerprint: 'fingerprint',
+      durationMs: 12000,
+      analyzedAt: DateTime.utc(2026, 1, 1),
+      analysisVersion: 11,
+      profileJson: '{}',
+      shouldCommit: () => ++profileChecks < 4,
+    );
+
+    expect(await db.query(
+      'song_dj_profiles',
+      where: 'song_id = ?',
+      whereArgs: ['cancelled-profile'],
+    ), isEmpty);
+
+    var analysisChecks = 0;
+    await helper.upsertDjAnalysis(
+      const DjAnalysis(
+        songId: 'cancelled-analysis',
+        keyRoot: 2,
+        keyMode: 'major',
+        keyConfidence: 0.8,
+      ),
+      shouldCommit: () => ++analysisChecks < 4,
+    );
+
+    expect(await db.query(
+      'song_dj_analysis',
+      where: 'song_id = ?',
+      whereArgs: ['cancelled-analysis'],
+    ), isEmpty);
   });
 
 }
