@@ -1081,12 +1081,11 @@ class Media3PlaybackService : MediaSessionService() {
         val mailbox = djScratchMailboxes[deckId] ?: return false
         val route = scratchActualOutputRoute(deckId) ?: return false
         val contract = scratchOutputContract(deckId) ?: return false
-        return route.sessionId == player.audioSessionId &&
-            contract.sessionId == route.sessionId &&
+        return route.audioSessionId == player.audioSessionId &&
+            contract.audioSessionId == route.audioSessionId &&
             contract.routeDeviceId == route.routeDeviceId &&
             contract.sampleRate == route.sampleRate &&
-            contract.channelCount == route.channelCount &&
-            mailbox.snapshot().mediaId == expectedMediaId
+            contract.channelCount == route.channelCount
     }
 
     /** Publish validated platter control to the scratch renderer for one physical deck. */
