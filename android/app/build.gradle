@@ -15,6 +15,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
 
         externalNativeBuild {
             cmake {
@@ -32,21 +33,8 @@ android {
         buildConfig true
     }
 
-    flavorDimensions "deployment"
-    productFlavors {
-        production {
-            dimension "deployment"
-            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "false"
-            manifestPlaceholders = [appLabel: "Resonate"]
-        }
-        scratchTest {
-            dimension "deployment"
-            applicationIdSuffix ".scratchtest"
-            versionNameSuffix "-scratch-test"
-            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
-            manifestPlaceholders = [appLabel: "Resonate Scratch Test"]
-        }
-    }
+    // Standard APKs on this development branch are used for scratch device validation.
+    // The protected production branch retains its independent closed gate.
 
     externalNativeBuild {
         cmake {
