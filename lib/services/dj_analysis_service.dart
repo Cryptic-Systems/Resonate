@@ -428,7 +428,7 @@ class DjAnalysisService {
     final enrichedProfile = psychicAnalysis == null
         ? profile
         : profile.copyWith(psychicAnalysis: psychicAnalysis);
-    await saveProfile(enrichedProfile, shouldCommit: () => !cancelled());
+    await saveProfile(enrichedProfile, shouldCommit: () => !(isCancelled?.call() ?? false));
 
     final bpm = profile.beatGrid.bpm ?? legacy?.bpm ?? 0;
     final bpmConfidence = profile.hasTempo
