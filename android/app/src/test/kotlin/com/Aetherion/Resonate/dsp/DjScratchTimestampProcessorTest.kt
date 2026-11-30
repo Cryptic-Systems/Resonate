@@ -88,11 +88,11 @@ class DjScratchTimestampProcessorTest {
     }
 
     @Test
-    fun activeMailboxRemainsPassThroughWhileAudibleScratchGateIsClosed() {
+    fun activeMailboxRemainsPassThroughWhenRenderingIsExplicitlyDisabled() {
         val ledger = DjScratchTimestampLedger()
         ledger.configure(sampleRate = 1_000, channelCount = 1, encoderDelayFrames = 0)
         val mailbox = DjScratchControlMailbox()
-        val processor = DjScratchTimestampProcessor(ledger, mailbox)
+        val processor = DjScratchTimestampProcessor(ledger, mailbox, enableScratchRendering = false)
         processor.configure(AudioProcessor.AudioFormat(1_000, 1, C.ENCODING_PCM_16BIT))
         processor.flush()
 
