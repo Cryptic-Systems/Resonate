@@ -40,6 +40,7 @@ internal class DjScratchReleaseLifecycle(
     private var priorScratchGain = 1f
     private var rendererBaseGain = 1f
     private var postSeekPcmAligned = false
+    private var audibleClockReachedTarget = false
     private var rendererTailDrained = false
 
     @Synchronized
@@ -52,6 +53,7 @@ internal class DjScratchReleaseLifecycle(
         this.mediaId = mediaId
         media3Silenced = false
         postSeekPcmAligned = false
+        audibleClockReachedTarget = false
         rendererTailDrained = false
         return true
     }
@@ -82,6 +84,7 @@ internal class DjScratchReleaseLifecycle(
         rendererBaseGain = rendererContract.deckVolume
         media3Silenced = true
         postSeekPcmAligned = false
+        audibleClockReachedTarget = false
         rendererTailDrained = false
         val result = transferCoordinator.transferAndHold(
             generation = generation,
@@ -124,6 +127,7 @@ internal class DjScratchReleaseLifecycle(
         host: Host,
         mediaId: String,
         presentationTimeUs: Long,
+        audibleMediaPositionUs: Long? = null,
     ): Result {
         val deck = deckId ?: return Result.REJECTED
         val expectedMedia = this.mediaId ?: return Result.REJECTED
@@ -135,7 +139,13 @@ internal class DjScratchReleaseLifecycle(
         ) {
             postSeekPcmAligned = true
         }
-        return if (postSeekPcmAligned && rendererTailDrained) {
+        val targetPositionUs = handoff.snapshot().targetPositionUs
+        if (postSeekPcmAligned && targetPositionUs != null &&
+            audibleMediaPositionUs != null && audibleMediaPositionUs >= targetPositionUs
+        ) {
+            audibleClockReachedTarget = true
+        }
+        return if (postSeekPcmAligned && audibleClockReachedTarget && rendererTailDrained) {
             Result.CROSSFADE_IN_PROGRESS
         } else {
             Result.WAITING_FOR_PCM_ALIGNMENT
@@ -168,7 +178,7 @@ internal class DjScratchReleaseLifecycle(
                 return@synchronized abortInternal(host, generation + 1L)
             }
             rendererTailDrained = true
-            if (postSeekPcmAligned &&
+            if (postSeekPcmAligned && audibleClockReachedTarget &&
                 handoff.snapshot().phase == DjScratchReleaseHandoff.Phase.CROSSFADE_READY
             ) Result.CROSSFADE_IN_PROGRESS else Result.WAITING_FOR_PCM_ALIGNMENT
         }
@@ -183,7 +193,7 @@ internal class DjScratchReleaseLifecycle(
         val deck = deckId ?: return Result.REJECTED
         val media = mediaId ?: return Result.REJECTED
         if (!progress.isFinite() || progress !in 0f..1f ||
-            !postSeekPcmAligned || !rendererTailDrained ||
+            !postSeekPcmAligned || !audibleClockReachedTarget || !rendererTailDrained ||
             handoff.snapshot().phase != DjScratchReleaseHandoff.Phase.CROSSFADE_READY ||
             !host.isCurrentMedia(deck, media)
         ) return abortInternal(host, generation + 1L)
@@ -203,6 +213,7 @@ internal class DjScratchReleaseLifecycle(
         priorScratchGain = 1f
         rendererBaseGain = 1f
         postSeekPcmAligned = false
+        audibleClockReachedTarget = false
         rendererTailDrained = false
         deckId = null
         mediaId = null
@@ -226,6 +237,7 @@ internal class DjScratchReleaseLifecycle(
         priorScratchGain = 1f
         rendererBaseGain = 1f
         postSeekPcmAligned = false
+        audibleClockReachedTarget = false
         rendererTailDrained = false
         generation = nextGeneration
         deckId = null
