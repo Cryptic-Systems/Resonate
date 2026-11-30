@@ -148,8 +148,14 @@ class DjScratchReleaseLifecycleTest {
             f.lifecycle.observePostSeekPcm(f.host, "track-1", 2_350_000L),
         )
         assertEquals(
-            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
             f.lifecycle.awaitRendererDrain(f.host),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            f.lifecycle.observePostSeekPcm(
+                f.host, "track-1", 2_350_000L, audibleMediaPositionUs = 2_345_000L,
+            ),
         )
         assertEquals(
             DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
@@ -180,8 +186,40 @@ class DjScratchReleaseLifecycleTest {
             f.lifecycle.requestRelease(f.host, 1_500_000L),
         )
         assertEquals(
-            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
             f.lifecycle.observePostSeekPcm(f.host, "track-1", 1_500_000L),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            f.lifecycle.observePostSeekPcm(
+                f.host, "track-1", 1_500_000L, audibleMediaPositionUs = 1_500_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun waitsUntilAudibleSinkClockReachesSeekTargetEvenAfterPcmAndTailDrain() {
+        val f = fixture()
+        transfer(f)
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.requestRelease(f.host, 1_000_000L),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.observePostSeekPcm(
+                f.host, "track-1", 1_000_000L, audibleMediaPositionUs = 950_000L,
+            ),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.awaitRendererDrain(f.host),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            f.lifecycle.observePostSeekPcm(
+                f.host, "track-1", 1_000_000L, audibleMediaPositionUs = 1_000_000L,
+            ),
         )
     }
 
@@ -276,11 +314,17 @@ class DjScratchReleaseLifecycleTest {
             f.lifecycle.observePostSeekPcm(f.host, "track-1", 1_234_000L),
         )
         assertEquals(
-            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
             f.lifecycle.awaitRendererDrain(f.host),
         )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            f.lifecycle.observePostSeekPcm(
+                f.host, "track-1", 1_234_000L, audibleMediaPositionUs = 1_234_000L,
+            ),
+        )
 
-        // A normal deck transition takes ownership after both release barriers.
+        // A normal deck transition takes ownership after all release barriers.
         // The scratch ramp must abort, but cleanup must still restore its factor.
         f.host.transitionOwnsGain = true
         assertEquals(
