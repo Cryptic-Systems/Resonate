@@ -840,6 +840,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   final Stopwatch _jogClock = Stopwatch();
   late final DjScratchGestureCommandLane _scratchCommandLane;
   int _scratchPreparationToken = 0;
+  bool _scratchPreparationPending = false;
   int? _scratchGeneration;
   bool _scratchNativeReady = false;
   DjConsoleScratchSample? _latestScratchSample;
@@ -852,6 +853,13 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   @override
   void initState() {
     super.initState();
+    _scratchCommandLane = DjScratchGestureCommandLane(
+      send: (command) => widget.onScratchCommand(command),
+      onError: (error, stackTrace) {
+        debugPrint('DJ scratch command failed: $error');
+        unawaited(widget.onScratchAbort());
+      },
+    );
     // A 1.8-second revolution approximates a 33⅓ RPM record. Rotation is
     // decorative during playback; touch-drag is a separate one-shot seek.
     _platterRotation = AnimationController(
@@ -971,6 +979,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _platterRotation.stop();
     _latestScratchSample = null;
     final preparationToken = ++_scratchPreparationToken;
+    _scratchPreparationPending = true;
     unawaited(_prepareNativeScratch(preparationToken, widget.expectedSongId!));
     setState(() {});
   }
@@ -979,10 +988,14 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     var captureStarted = false;
     try {
       final ready = await widget.onScratchReady();
-      if (!ready || !mounted || token != _scratchPreparationToken ||
-          _jogSongId != mediaId || _jogStartPosition == null) return;
+      if (!mounted || token != _scratchPreparationToken) return;
+      if (!ready || _jogSongId != mediaId || _jogStartPosition == null) {
+        _scratchPreparationPending = false;
+        return;
+      }
       await widget.onScratchBeginCapture();
       captureStarted = true;
+      _scratchPreparationPending = false;
       if (!mounted || token != _scratchPreparationToken ||
           _jogSongId != mediaId || _jogStartPosition == null) {
         await widget.onScratchAbort();
@@ -1005,6 +1018,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       }
     } catch (error) {
       debugPrint('Native DJ scratch preparation was rejected: $error');
+      _scratchPreparationPending = false;
       if (captureStarted) unawaited(widget.onScratchAbort());
     }
   }
@@ -1056,8 +1070,9 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
 
   void _invalidateNativeScratch() {
     final shouldAbort = _scratchNativeReady || _scratchGeneration != null ||
-        _scratchPreparationToken > 0;
+        _scratchPreparationPending;
     _scratchPreparationToken++;
+    _scratchPreparationPending = false;
     _scratchNativeReady = false;
     _scratchGeneration = null;
     _latestScratchSample = null;
