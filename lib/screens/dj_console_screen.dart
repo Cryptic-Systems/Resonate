@@ -843,6 +843,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   bool _scratchPreparationPending = false;
   int? _scratchGeneration;
   bool _scratchNativeReady = false;
+  bool _scratchCommandFailed = false;
   DjConsoleScratchSample? _latestScratchSample;
   Duration? _jogStartPosition;
   Duration? _jogPreviewPosition;
@@ -856,6 +857,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _scratchCommandLane = DjScratchGestureCommandLane(
       send: (command) => widget.onScratchCommand(command),
       onError: (error, stackTrace) {
+        _scratchCommandFailed = true;
         debugPrint('DJ scratch command failed: $error');
         unawaited(widget.onScratchAbort());
       },
@@ -1001,6 +1003,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         await widget.onScratchAbort();
         return;
       }
+      _scratchCommandFailed = false;
       final generation = _scratchCommandLane.begin(
         deckId: widget.deck, expectedMediaId: mediaId,
       );
@@ -1114,6 +1117,9 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
           anchor: target,
         );
         await _scratchCommandLane.waitUntilIdle();
+        if (_scratchCommandFailed) {
+          throw StateError('Native scratch release command failed.');
+        }
         _scratchNativeReady = false;
         _scratchGeneration = null;
       } else {
@@ -1122,9 +1128,23 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       }
     } catch (error) {
       _invalidateNativeScratch();
+      // If native release fails, abort its generation first, then recover with
+      // the established single-seek path while this same track is still valid.
+      try {
+        if (widget.jogSeekEnabled && widget.isPlaying && widget.active &&
+            expectedSongId != null && expectedSongId == widget.expectedSongId) {
+          await widget.onJogSeek(target);
+        }
+      } catch (fallbackError) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Platter handoff and seek recovery failed: $fallbackError')),
+        );
+        return;
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Platter handoff was not applied: $error')),
+        SnackBar(content: Text('Native platter handoff was cancelled; used the standard seek path.')),
       );
     }
   }
