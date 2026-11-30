@@ -44,11 +44,16 @@ the audible sink clock, and hardware playback-head drain before its 240 ms
 return ramp. Route, media, transport, and service invalidations abort the
 handoff and restore the prior deck gain.
 
-The typed Flutter backend, runtime, provider session, and MusicProvider now
-expose the native platter-control and release commands. The jog-wheel widget is
-not yet wired to those commands: it remains a bounded one-shot seek preview.
-This separation is deliberate. Capture and release orchestration alone do not
-produce audible scratching, and the native scratch-rendering feature gate
+The typed Flutter backend, runtime, provider session, and MusicProvider expose
+the native platter-control and release commands. The jog-wheel widget now uses
+the deterministic signed-velocity gesture mapper for its preview cursor, including
+angle-wrap handling, timestamp validation, spike rejection, and track-boundary
+clamping. A single release still commits the preview as one bounded Media3 seek.
+A latest-value-wins command coalescer is available for a future native live-control
+connection, but the widget does not yet publish high-frequency commands to the
+native scratch path. This separation is deliberate: the native control method
+still fails closed, and capture/release orchestration alone does not produce
+audible scratching. The native scratch-rendering feature gate
 (ENABLE_DJ_SCRATCH_AUDIO) remains closed. The timestamped PCM renderer must
 be enabled only after its live bidirectional cursor is integrated and validated
 on physical devices for latency, reverse audio, crackle, underruns, route
