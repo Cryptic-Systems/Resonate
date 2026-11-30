@@ -80,17 +80,17 @@ jobs:
 
       - name: Android DSP unit tests
         working-directory: android
-        run: ./gradlew app:testProductionDebugUnitTest app:testScratchTestDebugUnitTest --no-daemon
+        run: ./gradlew app:testDebugUnitTest --no-daemon
 
       - name: Build release APK
-        run: flutter build apk --release --flavor production --no-shrink
+        run: flutter build apk --release --no-shrink
 
       - name: Verify release APK and enforce size budget
         env:
           APK_SIZE_LIMIT_MB: "100"
         run: |
           set -euo pipefail
-          apk="build/app/outputs/flutter-apk/app-production-release.apk"
+          apk="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$apk"
           size_bytes="$(stat -c '%s' "$apk")"
           size_mb="$(awk -v bytes="$size_bytes" 'BEGIN { printf "%.2f", bytes / 1048576 }')"
@@ -111,16 +111,3 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-      - name: Build internal scratch-test APK
-        run: flutter build apk --debug --flavor scratchTest --no-shrink
-
-      - name: Verify internal scratch-test APK
-        run: test -s build/app/outputs/flutter-apk/app-scratchTest-debug.apk
-
-      - name: Upload internal scratch-test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: resonate-internal-scratch-test-apk
-          path: build/app/outputs/flutter-apk/app-scratchTest-debug.apk
-          retention-days: 14
-          if-no-files-found: error
