@@ -28,6 +28,26 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
+    flavorDimensions "deployment"
+    productFlavors {
+        production {
+            dimension "deployment"
+            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "false"
+            manifestPlaceholders = [appLabel: "Resonate"]
+        }
+        scratchTest {
+            dimension "deployment"
+            applicationIdSuffix ".scratchtest"
+            versionNameSuffix "-scratch-test"
+            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
+            manifestPlaceholders = [appLabel: "Resonate Scratch Test"]
+        }
+    }
+
     externalNativeBuild {
         cmake {
             path "src/main/cpp/CMakeLists.txt"

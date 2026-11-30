@@ -559,3 +559,22 @@ The physical platter gesture is now connected to the typed native readiness, cap
 - The command-lane regression suite now explicitly verifies that a failed release is surfaced to the controller while the idle barrier still settles, allowing recovery rather than a stuck gesture.
 
 **No audible scratch is claimed:** readiness remains false while `ENABLE_DJ_SCRATCH_AUDIO` is closed, and the production PCM rendering gate remains disabled. This integration establishes guarded command plumbing and failure recovery only. Before enabling either gate, verify the complete native transfer/seek/alignment/crossfade on physical Android devices, including reverse audio, latency, crackle, underruns, route changes, interruption recovery and gain continuity. CI and the algorithm/unit tests are necessary but do not substitute for that validation.
+
+
+### 2026-11-30 — isolated audible scratch test build
+
+A dedicated Android `scratchTestDebug` product flavor now opens both the
+native DJ scratch-control gate and the timestamp processor's bidirectional PCM
+render gate. It is isolated by the `.scratchtest` application ID suffix and
+a distinct launcher label. The `production` flavor explicitly compiles both
+gates closed; the runtime gate also requires a debug build, so
+`scratchTestRelease` cannot enable audible scratching.
+
+CI now tests both flavor gates, continues to build and upload the production
+release APK, and separately builds/uploads the internal scratch-test APK.
+The internal build retains the existing runtime requirements for a stable
+AudioTrack route/session, PCM16 output, valid timestamp history, exact deck/media
+identity, and the complete release-tail/seek/alignment handoff. This is the
+first build in which the jog-console native path can actually render forward
+and reverse PCM. It is ready for physical-device validation only after CI
+passes; no device-level audio quality or latency result is implied.

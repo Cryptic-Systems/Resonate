@@ -1,6 +1,7 @@
 package com.aetherion.resonate.dsp
 
 import androidx.media3.common.C
+import com.Aetherion.Resonate.BuildConfig
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import java.nio.ByteBuffer
@@ -17,7 +18,8 @@ internal class DjScratchTimestampProcessor(
     private val ledger: DjScratchTimestampLedger,
     private val controlMailbox: DjScratchControlMailbox = DjScratchControlMailbox(),
     private val deckId: String = "A",
-    private val enableScratchRendering: Boolean = ENABLE_SCRATCH_RENDERING,
+    private val enableScratchRendering: Boolean =
+        BuildConfig.ENABLE_DJ_SCRATCH_TESTING && BuildConfig.DEBUG,
 ) : BaseAudioProcessor() {
     @Volatile
     private var lastConsumedTimestamp: DjScratchPcmTimestamp? = null
@@ -51,12 +53,6 @@ internal class DjScratchTimestampProcessor(
     @Volatile private var configured = false
     @Volatile private var ringAvailableFrames = 0
     @Volatile private var cursorMediaTimeUs: Long? = null
-    // Keep audible scratch disabled until timestamp provenance, speed mapping,
-    // and release-to-Media3 catch-up are validated end to end on devices.
-    private companion object {
-        const val ENABLE_SCRATCH_RENDERING = false
-    }
-
     private val renderPolicy = DjScratchRenderPolicy()
     private val pcmBlocks = AtomicLong()
     private val timestampMatches = AtomicLong()
@@ -71,6 +67,7 @@ internal class DjScratchTimestampProcessor(
         return mapOf(
             "processorPresent" to true,
             "configured" to configured,
+            "scratchRenderingEnabled" to enableScratchRendering,
             "deckId" to deckId,
             "pcmBlocks" to pcmBlocks.get(),
             "timestampMatches" to timestampMatches.get(),

@@ -37,6 +37,7 @@ import com.aetherion.resonate.dsp.DjScratchPcmReleaseRendererAdapter
 import java.nio.ByteBuffer
 import com.aetherion.resonate.dsp.DspEngineRegistry
 import com.Aetherion.Resonate.R
+import com.Aetherion.Resonate.BuildConfig
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -47,8 +48,10 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-// Manual scratch must remain unavailable until the PCM/media-clock handoff is complete.
-private const val ENABLE_DJ_SCRATCH_AUDIO = false
+// Audible scratch is enabled only in the isolated scratchTest debug variant.
+// Production flavors and every non-debug build remain hard-disabled.
+private val ENABLE_DJ_SCRATCH_AUDIO =
+    BuildConfig.ENABLE_DJ_SCRATCH_TESTING && BuildConfig.DEBUG
 
 /**
  * Media3 playback service with active/standby decks. The provider owns the
@@ -215,6 +218,7 @@ class Media3PlaybackService : MediaSessionService() {
             "lastUnderrunElapsedSinceFeedMs" to lastUnderrunElapsedSinceFeedMs,
             "lastUnderrunElapsedRealtimeMs" to lastUnderrunElapsedRealtimeMs,
             "scratchOutputRouteGeneration" to scratchOutputRouteGeneration.snapshot(),
+            "scratchAudioEnabled" to ENABLE_DJ_SCRATCH_AUDIO,
             "scratchOutputContractA" to scratchOutputContract("A")?.let { contract ->
                 mapOf("sampleRate" to contract.sampleRate, "channelCount" to contract.channelCount,
                     "pcmEncoding" to contract.pcmEncoding, "audioSessionId" to contract.audioSessionId,
