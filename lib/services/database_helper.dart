@@ -164,18 +164,26 @@ class DatabaseHelper {
       await _createDjWaveformTables(db);
     }
     if (oldVersion < 10) {
-      // Inspect the schema instead of swallowing every ALTER TABLE error.
-      // This safely handles a partially applied migration while still
-      // surfacing genuine database failures.
-      final columns = await db.rawQuery('PRAGMA table_info($tableSongDjAnalysis)');
-      final hasKeyConfidence = columns.any(
-        (column) => column['name'] == columnDjKeyConfidence,
+      // Older or test-created databases may not have the optional analysis
+      // table yet. Only migrate it when it exists; don't hide actual ALTER
+      // failures for a table that is present.
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [tableSongDjAnalysis],
       );
-      if (!hasKeyConfidence) {
-        await db.execute(
-          'ALTER TABLE $tableSongDjAnalysis ADD COLUMN '
-          '$columnDjKeyConfidence REAL NOT NULL DEFAULT 0',
+      if (tables.isNotEmpty) {
+        final columns = await db.rawQuery(
+          'PRAGMA table_info($tableSongDjAnalysis)',
         );
+        final hasKeyConfidence = columns.any(
+          (column) => column['name'] == columnDjKeyConfidence,
+        );
+        if (!hasKeyConfidence) {
+          await db.execute(
+            'ALTER TABLE $tableSongDjAnalysis ADD COLUMN '
+            '$columnDjKeyConfidence REAL NOT NULL DEFAULT 0',
+          );
+        }
       }
     }
   }
