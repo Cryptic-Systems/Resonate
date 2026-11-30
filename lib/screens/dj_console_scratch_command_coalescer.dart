@@ -1,3 +1,5 @@
+import 'dart:async';
+
 /// A single-flight, latest-value-wins lane for high-frequency platter updates.
 ///
 /// At most one native command is in flight and one newest snapshot is pending.
@@ -29,7 +31,7 @@ class DjScratchCommandCoalescer<T> {
     _hasPending = true;
     if (!_sending) {
       _sending = true;
-      _drain();
+      unawaited(_drain());
     }
   }
 
