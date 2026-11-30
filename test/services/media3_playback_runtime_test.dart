@@ -274,6 +274,11 @@ void main() {
       expect(backend.scratchReadinessCalls, isEmpty);
     });
 
+    test('forwards explicit scratch release cancellation', () async {
+      await runtime.abortDjScratchReleaseCapture();
+      expect(backend.scratchReleaseCalls, ['abort']);
+    });
+
     test('forwards validated scratch release lifecycle commands in order', () async {
       await runtime.beginDjScratchReleaseCapture(
         deckId: 'B', expectedMediaId: 'track-b',
