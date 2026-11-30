@@ -58,3 +58,8 @@ audible scratching. The native scratch-rendering feature gate
 be enabled only after its live bidirectional cursor is integrated and validated
 on physical devices for latency, reverse audio, crackle, underruns, route
 changes, transport preemption, and release continuity.
+
+
+## Jog-console command integration
+
+The physical jog gesture now queries the native readiness handshake before arming PCM-tail capture. A ready result is scoped to the current deck/media identity and gesture token; capture must complete before the coalesced live-control lane is opened. Signed velocity/cursor samples use the single-flight latest-value-wins lane. Release replaces pending movement, waits for the lane's idle barrier, sends the native inactive control, transfers the sealed tail, and requests the native seek/alignment handoff. Pointer cancellation, pause, deck promotion, track replacement, stale preparation, command failure, and widget disposal invalidate the lane and invoke the native abort endpoint. If readiness is false (as it remains while `ENABLE_DJ_SCRATCH_AUDIO` is closed), the console retains its existing single bounded Media3 seek on release. The feature gate is intentionally unchanged; this wiring is not evidence of audible scratch readiness or physical-device validation.
