@@ -30,4 +30,27 @@ void main() {
     expect(profile.keyMode, isNull);
     expect(profile.keyConfidence, 0);
   });
+
+  test('non-finite, out-of-range, and invalid-mode key evidence is rejected', () {
+    for (final confidence in <double>[double.nan, double.infinity, 1.01]) {
+      final profile = analyzer.build(DjAnalysis(
+        songId: 'invalid-key-confidence',
+        keyRoot: 7,
+        keyMode: 'minor',
+        keyConfidence: confidence,
+      ));
+      expect(profile.keyRoot, isNull);
+      expect(profile.keyMode, isNull);
+      expect(profile.keyConfidence, 0);
+    }
+
+    final invalidMode = analyzer.build(const DjAnalysis(
+      songId: 'invalid-key-mode',
+      keyRoot: 7,
+      keyMode: 'unknown',
+      keyConfidence: 0.9,
+    ));
+    expect(invalidMode.keyRoot, isNull);
+    expect(invalidMode.keyMode, isNull);
+  });
 }
