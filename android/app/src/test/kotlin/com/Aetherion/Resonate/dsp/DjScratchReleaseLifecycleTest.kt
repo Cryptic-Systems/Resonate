@@ -224,6 +224,51 @@ class DjScratchReleaseLifecycleTest {
     }
 
     @Test
+    fun acceptsAudibleClockAtMaximumAllowedOvershoot() {
+        val f = fixture()
+        transfer(f)
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.requestRelease(f.host, 1_000_000L),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.observePostSeekPcm(
+                f.host, "track-1", 1_000_000L, audibleMediaPositionUs = 1_080_000L,
+            ),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.awaitRendererDrain(f.host),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
+            f.lifecycle.observePostSeekPcm(
+                f.host, "track-1", 1_000_000L, audibleMediaPositionUs = 1_080_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun abortsWhenAudibleClockHasPassedTheHandoffWindow() {
+        val f = fixture()
+        transfer(f)
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            f.lifecycle.requestRelease(f.host, 1_000_000L),
+        )
+        assertEquals(
+            DjScratchReleaseLifecycle.Result.ABORTED,
+            f.lifecycle.observePostSeekPcm(
+                f.host, "track-1", 1_000_000L, audibleMediaPositionUs = 1_080_001L,
+            ),
+        )
+        assertEquals(1f, f.host.scratchGain, 0f)
+        assertTrue(f.renderer.closed)
+        assertEquals(DjScratchReleaseHandoff.Phase.ABORTED, f.lifecycle.snapshot().phase)
+    }
+
+    @Test
     fun refusesSeekUntilSealedTailHasTransferredAndMedia3IsSilenced() {
         val f = fixture()
         assertTrue(f.lifecycle.begin(1L, "A", "track-1"))
