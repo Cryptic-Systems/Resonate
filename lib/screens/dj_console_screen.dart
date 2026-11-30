@@ -24,6 +24,7 @@ import 'dj_console_duration_policy.dart';
 import 'dj_console_tempo_policy.dart';
 import 'dj_console_manual_controls_policy.dart';
 import 'dj_console_jog_seek_policy.dart';
+import 'dj_console_scratch_gesture.dart';
 import 'dj_console_overlay_policy.dart';
 import 'dj_console_waveform_status.dart';
 import 'dj_waveform_viewport_policy.dart';
@@ -800,8 +801,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   double _filterCutoffHz = 1000.0;
   bool _filterDragging = false;
   final List<bool> _eqDragging = <bool>[false, false, false];
-  double? _jogLastAngle;
-  double _jogAccumulatedRadians = 0;
+  final DjConsoleScratchGesture _scratchGesture = DjConsoleScratchGesture();
+  final Stopwatch _jogClock = Stopwatch();
   Duration? _jogStartPosition;
   Duration? _jogPreviewPosition;
   String? _jogSongId;
@@ -911,11 +912,19 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         widget.expectedSongId == null || widget.duration <= Duration.zero) {
       return;
     }
-    _jogLastAngle = math.atan2(
+    final angle = math.atan2(
       localPosition.dy - center.dy,
       localPosition.dx - center.dx,
     );
-    _jogAccumulatedRadians = 0;
+    _jogClock
+      ..reset()
+      ..start();
+    _scratchGesture.begin(
+      angleRadians: angle,
+      timestamp: Duration.zero,
+      position: widget.position,
+      duration: widget.duration,
+    );
     _jogStartPosition = widget.position;
     _jogPreviewPosition = widget.position;
     _jogSongId = widget.expectedSongId;
@@ -924,30 +933,24 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   }
 
   void _updateJog(Offset localPosition, Offset center) {
-    final previous = _jogLastAngle;
     final start = _jogStartPosition;
-    if (previous == null || start == null || _jogSongId != widget.expectedSongId) {
+    if (start == null || _jogSongId != widget.expectedSongId ||
+        !_scratchGesture.isActive) {
       return;
     }
     final angle = math.atan2(
       localPosition.dy - center.dy,
       localPosition.dx - center.dx,
     );
-    final deltaRadians = DjConsoleJogSeekPolicy.normalizedAngleDelta(
-      angle - previous,
+    final sample = _scratchGesture.update(
+      angleRadians: angle,
+      timestamp: _jogClock.elapsed,
     );
-    _jogAccumulatedRadians += deltaRadians;
-    _jogLastAngle = angle;
-    // One platter revolution previews a bounded 1.8-second seek adjustment.
-    // This remains a one-shot transport seek, not reverse PCM scratching. The
-    // optional native release lifecycle is intentionally not armed by this UI
-    // until continuous bidirectional PCM is validated on physical devices.
-    final next = DjConsoleJogSeekPolicy.jogSeekPreviewPosition(
-      start: start,
-      accumulatedRadians: _jogAccumulatedRadians,
-      duration: widget.duration,
-    );
-    setState(() => _jogPreviewPosition = next);
+    if (sample == null) return;
+    // The deterministic signed-velocity mapper supplies a bounded cursor.
+    // Until native PCM scratching is enabled, this cursor is only a preview
+    // and is committed as one Media3 seek when the gesture ends.
+    setState(() => _jogPreviewPosition = sample.anchor);
   }
 
   void _cancelJog() {
@@ -964,8 +967,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   }
 
   void _clearJog() {
-    _jogLastAngle = null;
-    _jogAccumulatedRadians = 0;
+    _scratchGesture.end();
+    _jogClock.stop();
     _jogStartPosition = null;
     _jogPreviewPosition = null;
     _jogSongId = null;
