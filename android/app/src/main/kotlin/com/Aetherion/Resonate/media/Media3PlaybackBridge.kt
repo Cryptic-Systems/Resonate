@@ -788,6 +788,23 @@ class Media3PlaybackBridge(
                     if (outcome == null) result.error("DJ_SCRATCH_RELEASE_UNAVAILABLE", "The native release lifecycle is unavailable.", null)
                     else result.success(outcome.name)
                 }
+                "isDjScratchControlReady" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error(
+                            "INVALID_DJ_SCRATCH_READINESS_QUERY",
+                            "A physical deck and expected media identity are required.",
+                            null,
+                        )
+                        return
+                    }
+                    result.success(
+                        Media3PlaybackService.instance?.isDjScratchControlReady(
+                            deckId!!, expectedMediaId,
+                        ) == true,
+                    )
+                }
                 "setDjScratchControl" -> {
                     val deckId = call.argument<String>("deckId")
                     val expectedMediaId = call.argument<String>("expectedMediaId")
