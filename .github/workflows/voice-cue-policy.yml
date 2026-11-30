@@ -163,4 +163,4 @@ jobs:
           --reporter expanded
 
       - name: Run Android Kotlin and DSP unit tests
-        run: cd android && bash ./gradlew :app:testDebugUnitTest
+        run: cd android && bash ./gradlew :app:testProductionDebugUnitTest :app:testScratchTestDebugUnitTest
