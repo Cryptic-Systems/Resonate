@@ -65,7 +65,10 @@ class DjAnalysis {
 
   bool get hasUsableKey =>
       keyRoot != null && keyRoot! >= 0 && keyRoot! <= 11 &&
-      keyMode != null && keyConfidence >= 0.35;
+      (keyMode == 'major' || keyMode == 'minor') &&
+      keyConfidence.isFinite &&
+      keyConfidence >= 0.35 &&
+      keyConfidence <= 1.0;
 
   bool get hasUsableEnergy => energy != null && energy! >= 0 && energy! <= 1;
 
