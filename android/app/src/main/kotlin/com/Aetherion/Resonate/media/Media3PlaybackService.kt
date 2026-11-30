@@ -552,6 +552,7 @@ class Media3PlaybackService : MediaSessionService() {
             host = djScratchReleaseHost,
             mediaId = expectedMediaId,
             presentationTimeUs = observation.presentationTimeUs,
+            audibleMediaPositionUs = scratchAudibleMediaPositionUs(deckId),
         )
         if (result == DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS &&
             scratchReleaseRampRunnable == null
