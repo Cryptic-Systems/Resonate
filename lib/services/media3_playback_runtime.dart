@@ -859,6 +859,59 @@ class Media3PlaybackRuntime {
         );
       });
 
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Scratch capture requires a physical deck and track identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjScratchReleaseBackend) {
+          throw UnsupportedError('The active backend does not support scratch release capture.');
+        }
+        await (backend as PlaybackDjScratchReleaseBackend).beginDjScratchReleaseCapture(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+        );
+      });
+
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Scratch transfer requires a physical deck and track identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjScratchReleaseBackend) {
+          throw UnsupportedError('The active backend does not support scratch release transfer.');
+        }
+        await (backend as PlaybackDjScratchReleaseBackend).transferDjScratchReleaseTail(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+        );
+      });
+
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty || cursor.isNegative) {
+          throw ArgumentError('Scratch release requires a physical deck, track identity and nonnegative cursor.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjScratchReleaseBackend) {
+          throw UnsupportedError('The active backend does not support scratch release handoff.');
+        }
+        await (backend as PlaybackDjScratchReleaseBackend).requestDjScratchRelease(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+          cursor: cursor,
+        );
+      });
+
   Future<void> setDjScratchControl({
     required String deckId,
     required String expectedMediaId,
