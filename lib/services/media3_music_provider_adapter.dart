@@ -459,6 +459,10 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
       );
 
   @override
+  Future<void> abortDjScratchReleaseCapture() =>
+      _client.abortDjScratchReleaseCapture();
+
+  @override
   Future<bool> isDjScratchControlReady({
     required String deckId,
     required String expectedMediaId,
