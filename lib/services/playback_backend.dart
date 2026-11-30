@@ -194,6 +194,7 @@ abstract interface class PlaybackDjScratchReleaseBackend {
     required String expectedMediaId,
     required Duration cursor,
   });
+  Future<void> abortDjScratchReleaseCapture();
 }
 
 /// Repeat behavior shared by backend implementations.
