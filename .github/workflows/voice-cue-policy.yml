@@ -49,6 +49,8 @@ on:
     branches: [dj-workspace-development, resonate-voice-audit]
     paths:
       - "lib/services/voice_cue_router.dart"
+      - "lib/services/voice_cue_event_matcher.dart"
+      - "test/services/voice_cue_event_matcher_test.dart"
       - "test/services/voice_cue_router_test.dart"
       - "test/services/voice_cue_manifest_test.dart"
       - "test/services/voice_cue_integration_compile_test.dart"
