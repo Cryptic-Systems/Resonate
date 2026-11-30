@@ -2,6 +2,10 @@ package com.aetherion.resonate.dsp
 
 import java.nio.ByteBuffer
 
+// Do not begin the return crossfade if the actual sink playback head has
+// already advanced materially beyond the requested catch-up seek position.
+private const val SCRATCH_AUDIBLE_CLOCK_MAX_OVERSHOOT_US = 80_000L
+
 /**
  * Control-plane orchestration for the final scratch-to-Media3 ownership handoff.
  *
@@ -141,9 +145,20 @@ internal class DjScratchReleaseLifecycle(
         }
         val targetPositionUs = handoff.snapshot().targetPositionUs
         if (postSeekPcmAligned && targetPositionUs != null &&
-            audibleMediaPositionUs != null && audibleMediaPositionUs >= targetPositionUs
+            audibleMediaPositionUs != null
         ) {
-            audibleClockReachedTarget = true
+            if (audibleMediaPositionUs > targetPositionUs &&
+                audibleMediaPositionUs - targetPositionUs >
+                    SCRATCH_AUDIBLE_CLOCK_MAX_OVERSHOOT_US
+            ) {
+                // The playback head has passed the handoff window. Restoring
+                // Media3 at this point would splice the tail behind audible
+                // playback and create a discontinuity, so fail closed.
+                return abortInternal(host, generation + 1L)
+            }
+            if (audibleMediaPositionUs >= targetPositionUs) {
+                audibleClockReachedTarget = true
+            }
         }
         return if (postSeekPcmAligned && audibleClockReachedTarget && rendererTailDrained) {
             Result.CROSSFADE_IN_PROGRESS
