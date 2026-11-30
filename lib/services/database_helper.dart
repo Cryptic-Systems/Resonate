@@ -667,8 +667,13 @@ class DatabaseHelper {
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
+        // Roll back if cancellation raced with the SQLite write.
+        if (shouldCommit != null && !shouldCommit()) {
+          throw StateError('DJ profile write cancelled before transaction commit');
+        }
       });
     } catch (e) {
+      if (shouldCommit != null && !shouldCommit()) return;
       _markDatabaseFailure('database_operation', e);
       print('Error upserting dj profile: $e');
     }
@@ -735,8 +740,13 @@ class DatabaseHelper {
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
+        // Roll back if cancellation raced with the SQLite write.
+        if (shouldCommit != null && !shouldCommit()) {
+          throw StateError('DJ analysis write cancelled before transaction commit');
+        }
       });
     } catch (e) {
+      if (shouldCommit != null && !shouldCommit()) return;
       _markDatabaseFailure('database_operation', e);
       print('Error upserting dj analysis: $e');
     }
