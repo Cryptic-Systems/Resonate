@@ -860,6 +860,11 @@ class Media3PlaybackClient {
     }
   }
 
+  /// Aborts a pending capture/release generation after gesture cancellation or identity loss.
+  Future<void> abortDjScratchReleaseCapture() async {
+    await _invokeAccepted('abortDjScratchReleaseCapture', const <String, Object>{});
+  }
+
   /// Queries the native continuous-PCM route before a jog gesture can use it.
   /// The native service returns false while the production scratch gate is closed.
   Future<bool> isDjScratchControlReady({
