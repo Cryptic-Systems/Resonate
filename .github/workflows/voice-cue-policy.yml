@@ -2,9 +2,11 @@ name: Voice Cue Policy CI
 
 on:
   push:
-    branches: [resonate-voice-audit]
+    branches: [resonate-voice-audit, voice-feedback-event-routing]
     paths:
       - "lib/services/voice_cue_router.dart"
+      - "lib/services/voice_cue_event_matcher.dart"
+      - "test/services/voice_cue_event_matcher_test.dart"
       - "test/services/voice_cue_router_test.dart"
       - "test/services/voice_cue_manifest_test.dart"
       - "test/services/voice_cue_integration_compile_test.dart"
@@ -44,7 +46,7 @@ on:
       - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseTransferCoordinatorTest.kt"
       - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchTimestampProcessorTest.kt"
   pull_request:
-    branches: [dj-workspace-development]
+    branches: [dj-workspace-development, resonate-voice-audit]
     paths:
       - "lib/services/voice_cue_router.dart"
       - "test/services/voice_cue_router_test.dart"
@@ -124,6 +126,7 @@ jobs:
         run: >-
           flutter analyze
           lib/services/voice_cue_router.dart
+          lib/services/voice_cue_event_matcher.dart
           lib/services/voice_cue_service.dart
           lib/services/workspace_lifecycle_coordinator.dart
           lib/providers/audio_visualization_provider.dart
@@ -135,6 +138,7 @@ jobs:
           lib/screens/voice_feedback_settings_screen.dart
           lib/services/companion_command_executor.dart
           test/services/voice_cue_router_test.dart
+          test/services/voice_cue_event_matcher_test.dart
           test/services/voice_cue_manifest_test.dart
           test/services/voice_cue_integration_compile_test.dart
           test/services/workspace_lifecycle_coordinator_test.dart
@@ -148,6 +152,7 @@ jobs:
         run: >-
           flutter test
           test/services/voice_cue_router_test.dart
+          test/services/voice_cue_event_matcher_test.dart
           test/services/voice_cue_manifest_test.dart
           test/services/voice_cue_integration_compile_test.dart
           test/services/workspace_lifecycle_coordinator_test.dart
