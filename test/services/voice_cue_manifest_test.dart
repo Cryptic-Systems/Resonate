@@ -120,6 +120,12 @@ void main() {
     expect(smoothHandoff['queuePriority'], isA<int>());
     expect(smoothHandoff['repeatCooldownMs'], isA<int>());
     expect(generic['eventTypes'], contains('transition_completed'));
+    final incomingPrepared = assets
+        .cast<Map<String, dynamic>>()
+        .firstWhere((entry) => entry['id'] ==
+            'deck_console_workspace.console_incoming_prepared');
+    expect(incomingPrepared['eventTypes'], contains('incoming_track_prepared'));
+    expect(incomingPrepared['eventMatchPriority'], 100);
   });
 
 }
