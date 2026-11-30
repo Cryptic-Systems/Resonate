@@ -506,6 +506,10 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
         cursor: cursor,
       );
 
+  @override
+  Future<void> abortDjScratchReleaseCapture() =>
+      _runtime.abortDjScratchReleaseCapture();
+
   void _ensureAlive() {
     if (_disposed) throw StateError('Media3ProviderSession is disposed.');
   }
