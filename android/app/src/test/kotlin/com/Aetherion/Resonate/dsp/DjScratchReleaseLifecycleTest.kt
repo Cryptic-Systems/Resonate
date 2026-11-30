@@ -238,7 +238,7 @@ class DjScratchReleaseLifecycleTest {
             ),
         )
         assertEquals(
-            DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT,
+            DjScratchReleaseLifecycle.Result.CROSSFADE_IN_PROGRESS,
             f.lifecycle.awaitRendererDrain(f.host),
         )
         assertEquals(
