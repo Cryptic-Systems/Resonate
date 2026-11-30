@@ -134,6 +134,25 @@ abstract interface class PlaybackDjScratchSession {
   });
 }
 
+/// Optional native lifecycle for the continuous-PCM scratch release handoff.
+/// The UI must not invoke this until an active scratch gesture has actually
+/// driven the PCM cursor; capture/transfer alone is not a scratch operation.
+abstract interface class PlaybackDjScratchReleaseSession {
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  });
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  });
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  });
+}
+
 /// Optional explicit snapshot refresh for lifecycle/focus reconciliation.
 abstract interface class PlaybackStateRefreshSession {
   Future<void> refreshState();
