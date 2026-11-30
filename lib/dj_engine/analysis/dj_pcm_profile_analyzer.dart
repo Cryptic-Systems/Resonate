@@ -550,7 +550,13 @@ class DjPcmProfileAnalyzer {
 
     for (final sample in samples) {
       final f = sample.features;
-      if (f.keyRoot == null || f.keyMode == null || f.keyConfidence <= 0) {
+      if (f.keyRoot == null ||
+          f.keyRoot! < 0 ||
+          f.keyRoot! > 11 ||
+          (f.keyMode != 'major' && f.keyMode != 'minor') ||
+          !f.keyConfidence.isFinite ||
+          f.keyConfidence <= 0 ||
+          f.keyConfidence > 1.0) {
         continue;
       }
       final k = '\${f.keyRoot}:\${f.keyMode}';
@@ -629,7 +635,16 @@ class DjPcmProfileAnalyzer {
   }
 
   List<DjTimePoint> _detectHarmonicChanges(List<_FeatureSample> samples) {
-    final ordered = samples.where((s) => s.features.keyRoot != null && s.features.keyConfidence > 0.3).toList()..sort((a, b) => a.window.startMs.compareTo(b.window.startMs));
+    final ordered = samples.where((s) {
+      final f = s.features;
+      return f.keyRoot != null &&
+          f.keyRoot! >= 0 &&
+          f.keyRoot! <= 11 &&
+          (f.keyMode == 'major' || f.keyMode == 'minor') &&
+          f.keyConfidence.isFinite &&
+          f.keyConfidence >= 0.35 &&
+          f.keyConfidence <= 1.0;
+    }).toList()..sort((a, b) => a.window.startMs.compareTo(b.window.startMs));
     if (ordered.length < 2) return const [];
     final changes = <DjTimePoint>[];
     for (var i = 1; i < ordered.length; i++) {

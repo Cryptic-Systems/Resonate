@@ -2,9 +2,9 @@ name: Resonate CI
 
 on:
   push:
-    branches: [Resonate-True-Apk, resonate-voice-audit]
+    branches: [Resonate-True-Apk, resonate-voice-audit, analyzer-scanner-hardening]
   pull_request:
-    branches: [Resonate-True-Apk]
+    branches: [Resonate-True-Apk, resonate-voice-audit]
   workflow_dispatch:
 
 permissions:

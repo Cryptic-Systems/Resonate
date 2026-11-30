@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:resonate/dj_engine/analysis/dj_waveform_chunk.dart';
+import 'package:resonate/models/dj_analysis.dart';
 import 'package:resonate/services/database_helper.dart';
 
 void main() {
@@ -440,6 +441,75 @@ void main() {
     expect(oldManifest['completed_indices_json'], '[]');
     expect(await db.query('song_dj_profiles'), hasLength(2));
     expect(await db.query('song_dj_analysis'), isEmpty);
+  });
+
+  test('version 9 migration adds key confidence once and preserves legacy rows', () async {
+    final legacy = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    await legacy.execute(
+      'CREATE TABLE song_dj_analysis (song_id TEXT PRIMARY KEY, '
+      'key_root INTEGER, key_mode TEXT)',
+    );
+    await legacy.insert('song_dj_analysis', {
+      'song_id': 'legacy-key',
+      'key_root': 5,
+      'key_mode': 'minor',
+    });
+
+    await helper.upgradeForTesting(legacy, 9, 10);
+    // Re-running the migration must not fail or duplicate the column.
+    await helper.upgradeForTesting(legacy, 9, 10);
+
+    final columns = await legacy.rawQuery(
+      'PRAGMA table_info(song_dj_analysis)',
+    );
+    expect(
+      columns.where((column) => column['name'] == 'key_confidence'),
+      hasLength(1),
+    );
+    final row = (await legacy.query('song_dj_analysis')).single;
+    expect(row['key_root'], 5);
+    expect(row['key_mode'], 'minor');
+    expect(row['key_confidence'], 0);
+    await legacy.close();
+  });
+
+  test('cancelled DJ metadata transactions roll back writes', () async {
+    var profileChecks = 0;
+    await helper.upsertDjProfileJson(
+      songId: 'cancelled-profile',
+      fingerprint: 'fingerprint',
+      durationMs: 12000,
+      analyzedAt: DateTime.utc(2026, 1, 1),
+      analysisVersion: 11,
+      profileJson: '{}',
+      shouldCommit: () => ++profileChecks < 4,
+    );
+
+    expect(await db.query(
+      'song_dj_profiles',
+      where: 'song_id = ?',
+      whereArgs: ['cancelled-profile'],
+    ), isEmpty);
+
+    var analysisChecks = 0;
+    await helper.upsertDjAnalysis(
+      const DjAnalysis(
+        songId: 'cancelled-analysis',
+        keyRoot: 2,
+        keyMode: 'major',
+        keyConfidence: 0.8,
+      ),
+      shouldCommit: () => ++analysisChecks < 4,
+    );
+
+    expect(await db.query(
+      'song_dj_analysis',
+      where: 'song_id = ?',
+      whereArgs: ['cancelled-analysis'],
+    ), isEmpty);
   });
 
 }

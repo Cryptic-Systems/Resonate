@@ -6,6 +6,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/dj_engine/dj_engine.dart';
 
 void main() {
+  test('profile key is usable only with valid root mode and finite confidence', () {
+    const valid = DjTrackProfile(
+      songId: 'valid-key',
+      keyRoot: 9,
+      keyMode: 'minor',
+      keyConfidence: 0.72,
+    );
+    expect(valid.hasKey, isTrue);
+
+    for (final confidence in <double>[
+      0.0,
+      0.34,
+      double.nan,
+      double.infinity,
+      1.01,
+    ]) {
+      final profile = DjTrackProfile(
+        songId: 'invalid-key',
+        keyRoot: 9,
+        keyMode: 'minor',
+        keyConfidence: confidence,
+      );
+      expect(profile.hasKey, isFalse, reason: 'confidence=$confidence');
+    }
+
+    const invalidMode = DjTrackProfile(
+      songId: 'invalid-mode',
+      keyRoot: 9,
+      keyMode: 'unknown',
+      keyConfidence: 0.9,
+    );
+    const invalidRoot = DjTrackProfile(
+      songId: 'invalid-root',
+      keyRoot: 12,
+      keyMode: 'major',
+      keyConfidence: 0.9,
+    );
+    expect(invalidMode.hasKey, isFalse);
+    expect(invalidRoot.hasKey, isFalse);
+  });
+
   test('PCM profile analyzer is codec-agnostic at the decoded PCM boundary', () {
     final analyzer = const DjPcmProfileAnalyzer();
     final profile = analyzer.analyze(
