@@ -77,7 +77,7 @@ internal class DjScratchReleaseTransferCoordinator(
     @Synchronized
     fun awaitHeldRendererDrain(generation: Long): Boolean {
         if (heldGeneration != generation || ownership.snapshot().generation != generation ||
-            ownership.snapshot().phase != DjScratchReleaseTailOwnership.Phase.DRAINED ||
+            ownership.snapshot().phase != DjScratchReleaseTailOwnership.Phase.QUEUED ||
             !renderer.isOpenOnVerifiedRoute()
         ) {
             renderer.close()
@@ -86,12 +86,13 @@ internal class DjScratchReleaseTransferCoordinator(
             return false
         }
         val drained = renderer.awaitDrain() && renderer.isOpenOnVerifiedRoute()
-        if (!drained) {
+        if (!drained || !ownership.markHardwareDrained(generation, ownership.snapshot().consumerId.orEmpty())) {
             renderer.close()
             heldGeneration = null
             ownership.abort(generation + 1L)
+            return false
         }
-        return drained
+        return true
     }
 
     /** Change gain only while the retained renderer and its generation remain valid. */
@@ -169,18 +170,28 @@ internal class DjScratchReleaseTransferCoordinator(
         // A held transfer only queues the bounded tail into AudioTrack. The
         // service starts the Media3 catch-up seek immediately, while a second
         // worker waits for the hardware playback head to consume this tail.
-        val fullyDrained = rendered && accepted == state.remainingFrames.toLong() &&
-            tail.remainingFrames == 0 && (keepRendererOpen || renderer.awaitDrain())
+        val fullyQueued = rendered && accepted == state.remainingFrames.toLong() &&
+            tail.remainingFrames == 0
 
-        if (!fullyDrained || accepted > Int.MAX_VALUE ||
+        if (!fullyQueued || accepted > Int.MAX_VALUE ||
             !ownership.recordDrainedFrames(generation, consumerId, accepted.toInt())
         ) {
             renderer.close()
             ownership.abort(generation + 1L)
             return Result.ABORTED
         }
+        if (!keepRendererOpen &&
+            (!renderer.awaitDrain() || !ownership.markHardwareDrained(generation, consumerId))
+        ) {
+            renderer.close()
+            ownership.abort(generation + 1L)
+            return Result.ABORTED
+        }
 
-        return if (ownership.snapshot().phase == DjScratchReleaseTailOwnership.Phase.DRAINED) {
+        return if (ownership.snapshot().phase ==
+            (if (keepRendererOpen) DjScratchReleaseTailOwnership.Phase.QUEUED
+             else DjScratchReleaseTailOwnership.Phase.DRAINED)
+        ) {
             if (keepRendererOpen) {
                 if (!renderer.isOpenOnVerifiedRoute()) {
                     renderer.close()
