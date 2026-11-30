@@ -627,20 +627,27 @@ class DatabaseHelper {
     required DateTime analyzedAt,
     required int analysisVersion,
     required String profileJson,
+    bool Function()? shouldCommit,
   }) async {
+    if (shouldCommit != null && !shouldCommit()) return;
     try {
-      await (await database).insert(
-        tableSongDjProfiles,
-        {
-          columnDjProfileSongId: songId,
-          columnDjProfileFingerprint: fingerprint,
-          columnDjProfileDurationMs: durationMs,
-          columnDjProfileAnalyzedAt: analyzedAt.toIso8601String(),
-          columnDjProfileAnalysisVersion: analysisVersion,
-          columnDjProfileJson: profileJson,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      final db = await database;
+      if (shouldCommit != null && !shouldCommit()) return;
+      await db.transaction((txn) async {
+        if (shouldCommit != null && !shouldCommit()) return;
+        await txn.insert(
+          tableSongDjProfiles,
+          {
+            columnDjProfileSongId: songId,
+            columnDjProfileFingerprint: fingerprint,
+            columnDjProfileDurationMs: durationMs,
+            columnDjProfileAnalyzedAt: analyzedAt.toIso8601String(),
+            columnDjProfileAnalysisVersion: analysisVersion,
+            columnDjProfileJson: profileJson,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      });
     } catch (e) {
       _markDatabaseFailure('database_operation', e);
       print('Error upserting dj profile: $e');
@@ -675,31 +682,40 @@ class DatabaseHelper {
     }
   }
 
-  Future<void> upsertDjAnalysis(DjAnalysis analysis) async {
+  Future<void> upsertDjAnalysis(
+    DjAnalysis analysis, {
+    bool Function()? shouldCommit,
+  }) async {
+    if (shouldCommit != null && !shouldCommit()) return;
     try {
-      await (await database).insert(
-        tableSongDjAnalysis,
-        {
-          columnDjSongId: analysis.songId,
-          columnDjBpm: analysis.bpm,
-          columnDjBpmConfidence: analysis.bpmConfidence,
-          columnDjBeatOffsetMs: analysis.beatOffsetMs,
-          columnDjKeyRoot: analysis.keyRoot,
-          columnDjKeyMode: analysis.keyMode,
-          columnDjKeyConfidence: analysis.keyConfidence,
-          columnDjAnalyzedAt: analysis.analyzedAt?.toIso8601String(),
-          columnDjAnalysisVersion: analysis.analysisVersion,
-          columnDjBpmSource: analysis.bpmSource,
-          columnDjFileSizeBytes: analysis.fileSizeBytes,
-          columnDjDurationMs: analysis.durationMs,
-          columnDjEnergy: analysis.energy,
-          columnDjLoudness: analysis.loudness,
-          columnDjIntroHintMs: analysis.introHintMs,
-          columnDjOutroHintMs: analysis.outroHintMs,
-          columnDjSectionHint: analysis.sectionHint,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      final db = await database;
+      if (shouldCommit != null && !shouldCommit()) return;
+      await db.transaction((txn) async {
+        if (shouldCommit != null && !shouldCommit()) return;
+        await txn.insert(
+          tableSongDjAnalysis,
+          {
+            columnDjSongId: analysis.songId,
+            columnDjBpm: analysis.bpm,
+            columnDjBpmConfidence: analysis.bpmConfidence,
+            columnDjBeatOffsetMs: analysis.beatOffsetMs,
+            columnDjKeyRoot: analysis.keyRoot,
+            columnDjKeyMode: analysis.keyMode,
+            columnDjKeyConfidence: analysis.keyConfidence,
+            columnDjAnalyzedAt: analysis.analyzedAt?.toIso8601String(),
+            columnDjAnalysisVersion: analysis.analysisVersion,
+            columnDjBpmSource: analysis.bpmSource,
+            columnDjFileSizeBytes: analysis.fileSizeBytes,
+            columnDjDurationMs: analysis.durationMs,
+            columnDjEnergy: analysis.energy,
+            columnDjLoudness: analysis.loudness,
+            columnDjIntroHintMs: analysis.introHintMs,
+            columnDjOutroHintMs: analysis.outroHintMs,
+            columnDjSectionHint: analysis.sectionHint,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      });
     } catch (e) {
       _markDatabaseFailure('database_operation', e);
       print('Error upserting dj analysis: $e');
