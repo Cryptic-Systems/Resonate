@@ -116,5 +116,33 @@ void main() {
       expect(sent, hasLength(1));
       lane.dispose();
     });
+    test('reports a failed release while allowing the idle barrier to settle', () async {
+      final sent = <DjScratchGestureCommand>[];
+      final errors = <Object>[];
+      final lane = DjScratchGestureCommandLane(
+        send: (command) async {
+          sent.add(command);
+          if (!command.active) throw StateError('release rejected');
+        },
+        onError: (error, _) => errors.add(error),
+      );
+      final generation = lane.begin(deckId: 'A', expectedMediaId: 'track');
+      lane.release(
+        generation: generation,
+        deckId: 'A',
+        expectedMediaId: 'track',
+        anchor: const Duration(seconds: 4),
+      );
+
+      await lane.waitUntilIdle();
+
+      expect(sent, hasLength(1));
+      expect(sent.single.active, isFalse);
+      expect(errors, hasLength(1));
+      expect(errors.single, isA<StateError>());
+      expect(lane.isSending, isFalse);
+      lane.dispose();
+    });
+
   });
 }
