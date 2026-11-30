@@ -359,6 +359,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
           cueId: request.cueId, origin: request.origin, eventId: request.eventId,
           confirmed: request.confirmed, allowedOrigins: request.allowedOrigins,
           semanticGroupOverride: request.semanticGroupOverride, priority: request.priority,
+          expiresAt: request.expiresAt,
         );
         if (!request.result.isCompleted) request.result.complete(started);
         if (started) {
@@ -382,6 +383,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
     List<VoiceCueOrigin>? allowedOrigins,
     String? semanticGroupOverride,
     int priority = 30,
+    required DateTime expiresAt,
   }) async {
     if (!_hasFlutterServicesBinding()) {
       _logBlocked(cueId, 'Flutter services binding is not ready');
@@ -502,7 +504,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
         semanticGroup: group,
         voiceFeedbackEnabled: true,
         confirmed: confirmed,
-        expiresAt: DateTime.now().add(const Duration(seconds: 20)),
+        expiresAt: expiresAt,
         allowedOrigins: origins,
       ));
       if (!decision.allowed) {
@@ -519,6 +521,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin) ||
           _settingsChangeInFlight ||
+          !DateTime.now().isBefore(expiresAt) ||
           !await isEnabled()) {
         _router.release(eventId: eventId, semanticGroup: group);
         reservedGroup = null;
@@ -538,6 +541,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin) ||
           _settingsChangeInFlight ||
+          !DateTime.now().isBefore(expiresAt) ||
           !await isEnabled()) {
         _speaking = false;
         _speakingOrigin = null;
