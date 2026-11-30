@@ -48,10 +48,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-// Audible scratch is enabled only in the isolated scratchTest debug variant.
-// Production flavors and every non-debug build remain hard-disabled.
-private val ENABLE_DJ_SCRATCH_AUDIO =
-    BuildConfig.ENABLE_DJ_SCRATCH_TESTING && BuildConfig.DEBUG
+// Standard APKs on this development branch enable audible scratch validation.
+// The protected production branch retains its independent closed gate.
+private val ENABLE_DJ_SCRATCH_AUDIO = BuildConfig.ENABLE_DJ_SCRATCH_TESTING
 
 /**
  * Media3 playback service with active/standby decks. The provider owns the
