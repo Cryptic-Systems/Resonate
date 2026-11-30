@@ -912,6 +912,14 @@ class Media3PlaybackRuntime {
         );
       });
 
+  Future<void> abortDjScratchReleaseCapture() => _run(() async {
+        final backend = _backend;
+        if (backend is! PlaybackDjScratchReleaseBackend) {
+          throw UnsupportedError('The active backend does not support scratch release abort.');
+        }
+        await (backend as PlaybackDjScratchReleaseBackend).abortDjScratchReleaseCapture();
+      });
+
   Future<bool> isDjScratchControlReady({
     required String deckId,
     required String expectedMediaId,
