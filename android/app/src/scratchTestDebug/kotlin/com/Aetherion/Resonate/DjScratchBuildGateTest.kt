@@ -3,7 +3,7 @@ package com.Aetherion.Resonate
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class DjScratchBuildGateTest {
+class InternalScratchBuildGateTest {
     @Test
     fun dedicatedDebugVariantEnablesAudibleScratchForDeviceValidation() {
         assertTrue(BuildConfig.DEBUG)
