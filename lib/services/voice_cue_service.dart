@@ -188,6 +188,10 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
         } catch (_) {}
         _speaking = false;
         _speakingOrigin = null;
+        _activePriority = 0;
+        final finished = _activePlaybackFinished;
+        if (finished != null && !finished.isCompleted) finished.complete();
+        _activePlaybackFinished = null;
         await _setMusicDucked(false);
         _router.resetSession();
       }
