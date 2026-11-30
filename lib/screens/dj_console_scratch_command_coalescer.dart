@@ -18,11 +18,19 @@ class DjScratchCommandCoalescer<T> {
   bool _hasPending = false;
   bool _sending = false;
   bool _disposed = false;
+  Completer<void>? _idleCompleter;
   int _generation = 0;
 
   int get generation => _generation;
   bool get isSending => _sending;
   bool get hasPending => _hasPending;
+
+  /// Completes after the current in-flight command and newest pending snapshot
+  /// have both settled. A dispatched platform call is never treated as canceled.
+  Future<void> waitUntilIdle() {
+    if (!_sending && !_hasPending) return Future<void>.value();
+    return (_idleCompleter ??= Completer<void>()).future;
+  }
 
   /// Replaces any not-yet-sent value with the newest snapshot.
   void submit(T value) {
@@ -31,6 +39,7 @@ class DjScratchCommandCoalescer<T> {
     _hasPending = true;
     if (!_sending) {
       _sending = true;
+      _idleCompleter ??= Completer<void>();
       unawaited(_drain());
     }
   }
@@ -67,6 +76,10 @@ class DjScratchCommandCoalescer<T> {
     if (!_disposed && _hasPending && !_sending) {
       _sending = true;
       await _drain();
+      return;
     }
+    final idle = _idleCompleter;
+    _idleCompleter = null;
+    if (idle != null && !idle.isCompleted) idle.complete();
   }
 }
