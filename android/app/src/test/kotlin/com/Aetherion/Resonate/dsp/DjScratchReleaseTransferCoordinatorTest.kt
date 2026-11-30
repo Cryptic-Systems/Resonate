@@ -122,11 +122,12 @@ class DjScratchReleaseTransferCoordinatorTest {
                 f.tail, ByteBuffer.allocateDirect(32), media3OutputSilenced = true,
             ),
         )
-        assertEquals(DjScratchReleaseTailOwnership.Phase.DRAINED, f.ownership.snapshot().phase)
+        assertEquals(DjScratchReleaseTailOwnership.Phase.QUEUED, f.ownership.snapshot().phase)
         assertFalse(f.renderer.closed)
         assertEquals(0, f.renderer.drainCalls)
         assertTrue(f.coordinator.awaitHeldRendererDrain(1L))
         assertEquals(1, f.renderer.drainCalls)
+        assertEquals(DjScratchReleaseTailOwnership.Phase.DRAINED, f.ownership.snapshot().phase)
         assertTrue(f.coordinator.setHeldRendererGain(1L, 0.3f))
         assertFalse(f.coordinator.setHeldRendererGain(2L, 0.2f))
         assertTrue(f.renderer.closed)
