@@ -860,6 +860,26 @@ class Media3PlaybackClient {
     }
   }
 
+  /// Queries the native continuous-PCM route before a jog gesture can use it.
+  /// The native service returns false while the production scratch gate is closed.
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    return await _methodChannel.invokeMethod<bool>(
+          'isDjScratchControlReady',
+          <String, Object>{
+            'deckId': deckId,
+            'expectedMediaId': expectedMediaId,
+          },
+        ) ==
+        true;
+  }
+
   /// Publishes signed platter velocity to the deck's native timestamped PCM renderer.
   /// Native production rendering remains fail-closed until the complete audible
   /// release path and physical-device validation authorize the feature gate.
