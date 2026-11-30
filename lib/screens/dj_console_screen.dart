@@ -23,7 +23,6 @@ import 'dj_console_deck_tempo_control.dart';
 import 'dj_console_duration_policy.dart';
 import 'dj_console_tempo_policy.dart';
 import 'dj_console_manual_controls_policy.dart';
-import 'dj_console_jog_seek_policy.dart';
 import 'dj_console_scratch_gesture.dart';
 import 'dj_console_overlay_policy.dart';
 import 'dj_console_waveform_status.dart';
