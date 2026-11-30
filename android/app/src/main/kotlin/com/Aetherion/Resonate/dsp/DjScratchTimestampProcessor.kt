@@ -19,7 +19,7 @@ internal class DjScratchTimestampProcessor(
     private val controlMailbox: DjScratchControlMailbox = DjScratchControlMailbox(),
     private val deckId: String = "A",
     private val enableScratchRendering: Boolean =
-        BuildConfig.ENABLE_DJ_SCRATCH_TESTING && BuildConfig.DEBUG,
+        BuildConfig.ENABLE_DJ_SCRATCH_TESTING,
 ) : BaseAudioProcessor() {
     @Volatile
     private var lastConsumedTimestamp: DjScratchPcmTimestamp? = null
