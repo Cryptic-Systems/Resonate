@@ -1,11 +1,11 @@
 package com.Aetherion.Resonate
 
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ProductionScratchBuildGateTest {
+class ScratchBuildGateTest {
     @Test
-    fun productionDebugVariantKeepsAudibleScratchDisabled() {
-        assertFalse(BuildConfig.ENABLE_DJ_SCRATCH_TESTING)
+    fun standardBranchBuildEnablesAudibleScratchForDeviceValidation() {
+        assertTrue(BuildConfig.ENABLE_DJ_SCRATCH_TESTING)
     }
 }
