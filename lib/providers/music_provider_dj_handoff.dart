@@ -183,6 +183,20 @@ extension MusicProviderDjHandoff on MusicProvider {
     }
   }
 
+  /// Query the native continuous-PCM route before the jog gesture uses it.
+  /// A false result preserves the existing preview-and-seek behavior.
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    final session = _media3ProviderSession;
+    if (session is! PlaybackDjScratchReadinessSession) return false;
+    return (session as PlaybackDjScratchReadinessSession).isDjScratchControlReady(
+      deckId: deckId,
+      expectedMediaId: expectedMediaId,
+    );
+  }
+
   /// Publish signed platter velocity to the native timestamped PCM control path.
   /// The native renderer remains fail-closed until its production gate is enabled.
   Future<void> setDjScratchControl({
