@@ -16,6 +16,7 @@ internal class DjScratchReleaseTailOwnership {
         SEALED,
         TRANSFERRED,
         DRAINING,
+        QUEUED,
         DRAINED,
         ABORTED,
     }
@@ -149,8 +150,18 @@ internal class DjScratchReleaseTailOwnership {
         val remaining = state.remainingFrames - frames
         state = state.copy(
             remainingFrames = remaining,
-            phase = if (remaining == 0) Phase.DRAINED else Phase.DRAINING,
+            phase = if (remaining == 0) Phase.QUEUED else Phase.DRAINING,
         )
+        return true
+    }
+
+    /** Confirm the queued frames have actually passed the hardware playback head. */
+    @Synchronized
+    fun markHardwareDrained(generation: Long, consumerId: String): Boolean {
+        if (!matches(generation) || state.phase != Phase.QUEUED ||
+            consumerId != state.consumerId || state.remainingFrames != 0
+        ) return false
+        state = state.copy(phase = Phase.DRAINED)
         return true
     }
 
