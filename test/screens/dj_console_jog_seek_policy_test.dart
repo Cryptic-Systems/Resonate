@@ -77,6 +77,61 @@ void main() {
       );
     });
 
+
+    test('one revolution per 1.8 seconds maps to forward 1x velocity', () {
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: math.pi * 2,
+          elapsed: const Duration(milliseconds: 1800),
+        ),
+        closeTo(1.0, 0.000001),
+      );
+    });
+
+    test('reverse platter movement maps to negative velocity', () {
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: -math.pi,
+          elapsed: const Duration(milliseconds: 900),
+        ),
+        closeTo(-1.0, 0.000001),
+      );
+    });
+
+    test('faster platter movement preserves signed velocity up to 4x', () {
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: math.pi * 2,
+          elapsed: const Duration(milliseconds: 450),
+        ),
+        closeTo(4.0, 0.000001),
+      );
+    });
+
+    test('invalid timing and over-range touch spikes fail closed', () {
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: math.pi,
+          elapsed: Duration.zero,
+        ),
+        isNull,
+      );
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: math.pi * 2,
+          elapsed: const Duration(milliseconds: 400),
+        ),
+        isNull,
+      );
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: double.infinity,
+          elapsed: const Duration(seconds: 1),
+        ),
+        isNull,
+      );
+    });
+
     test('non-finite input cannot produce an invalid target', () {
       expect(
         DjConsoleJogSeekPolicy.targetPosition(
