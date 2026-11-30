@@ -148,3 +148,15 @@ The coordinator should enforce:
 6. Device-test with music active, screen off, Bluetooth, interruptions, and crossfade.
 
 This routing is a filename-derived proposal. Confirm each clip's exact spoken delivery and timing during the listening audit before production wiring.
+
+
+## Event-aware selection and queue policy
+
+Manifest entries may declare exact `eventTypes`, `eventMatchPriority`, `queuePriority`, and `repeatCooldownMs`. Runtime selection is exact (not fuzzy): candidates must match the event type and the active origin's manifest route. Higher match priority wins; ties prefer the narrower event list. A missing match uses the caller's explicitly supplied fallback cue.
+
+Examples wired in this integration:
+
+- Automatic `transition_outro_intro` → `voice_dj_smooth_handoff`; `voice_dj_nice_transition` is only the fallback.
+- Manual `incoming_track_prepared` → `console_incoming_prepared`; `console_standby_ready` is only the fallback.
+
+Voice requests are serialized in a bounded queue (24 pending). The manifest assigns queue priority by cue category; queued cues are ordered highest-first and expire if stale. A priority-90+ cue can preempt lower-priority speech. Per-cue cooldowns and semantic-group cooldowns suppress repetitive feedback, especially transition praise. A cue that has started keeps its event reservation; a cue that never starts releases it.
