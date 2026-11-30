@@ -756,8 +756,7 @@
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_smooth_handoff.mp3",
       "runtimeEnabled": true,
       "eventTypes": [
-        "transition_outro_intro",
-        "transition_completed"
+        "transition_outro_intro"
       ],
       "eventMatchPriority": 100,
       "queuePriority": 35,
