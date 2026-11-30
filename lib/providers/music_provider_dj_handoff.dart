@@ -937,10 +937,12 @@ extension MusicProviderDjHandoff on MusicProvider {
       );
       _publishServiceState();
       notifyListeners();
-      unawaited(VoiceCueService.instance.speak(
-        cueId: 'deck_console_workspace.console_standby_ready',
+      unawaited(VoiceCueService.instance.speakForEvent(
+        eventType: 'incoming_track_prepared',
         origin: VoiceCueOrigin.djManual,
         eventId: 'manual_standby_ready_${incomingSong.id}_${incomingQueueIndex}_${DateTime.now().microsecondsSinceEpoch}',
+        semanticGroup: 'incoming_preparation',
+        fallbackCueId: 'deck_console_workspace.console_standby_ready',
         confirmed: true,
       ));
     } catch (error) {
