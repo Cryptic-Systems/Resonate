@@ -105,4 +105,21 @@ void main() {
       expect(file.lengthSync(), greaterThan(0), reason: 'Empty source archive: $path');
     }
   });
+  test('manifest has exact event matches and explicit queue/repeat policies', () {
+    final smoothHandoff = assets
+        .cast<Map<String, dynamic>>()
+        .firstWhere((entry) => entry['id'] ==
+            'dj_transition_performance.voice_dj_smooth_handoff');
+    final generic = assets
+        .cast<Map<String, dynamic>>()
+        .firstWhere((entry) => entry['id'] ==
+            'dj_transition_performance.voice_dj_nice_transition');
+
+    expect(smoothHandoff['eventTypes'], contains('transition_outro_intro'));
+    expect(smoothHandoff['eventMatchPriority'], greaterThan(generic['eventMatchPriority'] as int));
+    expect(smoothHandoff['queuePriority'], isA<int>());
+    expect(smoothHandoff['repeatCooldownMs'], isA<int>());
+    expect(generic['eventTypes'], contains('transition_completed'));
+  });
+
 }
