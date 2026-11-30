@@ -24,6 +24,7 @@ import 'dj_console_duration_policy.dart';
 import 'dj_console_tempo_policy.dart';
 import 'dj_console_manual_controls_policy.dart';
 import 'dj_console_scratch_gesture.dart';
+import 'dj_console_scratch_gesture_command_lane.dart';
 import 'dj_console_overlay_policy.dart';
 import 'dj_console_waveform_status.dart';
 import 'dj_waveform_viewport_policy.dart';
@@ -569,6 +570,33 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                   position: target,
                   expectedMediaId: deck!.mediaId!,
                 ),
+                onScratchReady: () => music.isDjScratchControlReady(
+                  deckId: id, expectedMediaId: deck!.mediaId!,
+                ),
+                onScratchBeginCapture: () => music.beginDjScratchReleaseCapture(
+                  deckId: id, expectedMediaId: deck!.mediaId!,
+                ),
+                onScratchCommand: (command) async {
+                  await music.setDjScratchControl(
+                    deckId: command.deckId,
+                    expectedMediaId: command.expectedMediaId,
+                    active: command.active,
+                    velocity: command.velocity,
+                    anchor: command.anchor,
+                  );
+                  if (!command.active) {
+                    await music.transferDjScratchReleaseTail(
+                      deckId: command.deckId,
+                      expectedMediaId: command.expectedMediaId,
+                    );
+                    await music.requestDjScratchRelease(
+                      deckId: command.deckId,
+                      expectedMediaId: command.expectedMediaId,
+                      cursor: command.anchor,
+                    );
+                  }
+                },
+                onScratchAbort: music.abortDjScratchReleaseCapture,
                 loopActive: deck?.loopActive == true,
                 loopStart: deck?.loopStart,
                 loopEnd: deck?.loopEnd,
@@ -736,6 +764,10 @@ class _ConsoleDeck extends StatefulWidget {
     required this.onFilterChanged,
     required this.jogSeekEnabled,
     required this.onJogSeek,
+    required this.onScratchReady,
+    required this.onScratchBeginCapture,
+    required this.onScratchCommand,
+    required this.onScratchAbort,
     required this.loopActive,
     required this.loopStart,
     required this.loopEnd,
@@ -767,6 +799,10 @@ class _ConsoleDeck extends StatefulWidget {
   final double filterCutoffHz;
   final Future<void> Function(int type, double cutoffHz) onFilterChanged;
   final Future<void> Function(Duration position) onJogSeek;
+  final Future<bool> Function() onScratchReady;
+  final Future<void> Function() onScratchBeginCapture;
+  final Future<void> Function(DjScratchGestureCommand command) onScratchCommand;
+  final Future<void> Function() onScratchAbort;
   final bool loopActive;
   final Duration? loopStart, loopEnd;
   final Future<void> Function(Duration start, Duration end)? onSetLoopRange;
@@ -802,6 +838,11 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   final List<bool> _eqDragging = <bool>[false, false, false];
   final DjConsoleScratchGesture _scratchGesture = DjConsoleScratchGesture();
   final Stopwatch _jogClock = Stopwatch();
+  late final DjScratchGestureCommandLane _scratchCommandLane;
+  int _scratchPreparationToken = 0;
+  int? _scratchGeneration;
+  bool _scratchNativeReady = false;
+  DjConsoleScratchSample? _latestScratchSample;
   Duration? _jogStartPosition;
   Duration? _jogPreviewPosition;
   String? _jogSongId;
@@ -928,7 +969,44 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _jogPreviewPosition = widget.position;
     _jogSongId = widget.expectedSongId;
     _platterRotation.stop();
+    _latestScratchSample = null;
+    final preparationToken = ++_scratchPreparationToken;
+    unawaited(_prepareNativeScratch(preparationToken, widget.expectedSongId!));
     setState(() {});
+  }
+
+  Future<void> _prepareNativeScratch(int token, String mediaId) async {
+    var captureStarted = false;
+    try {
+      final ready = await widget.onScratchReady();
+      if (!ready || !mounted || token != _scratchPreparationToken ||
+          _jogSongId != mediaId || _jogStartPosition == null) return;
+      await widget.onScratchBeginCapture();
+      captureStarted = true;
+      if (!mounted || token != _scratchPreparationToken ||
+          _jogSongId != mediaId || _jogStartPosition == null) {
+        await widget.onScratchAbort();
+        return;
+      }
+      final generation = _scratchCommandLane.begin(
+        deckId: widget.deck, expectedMediaId: mediaId,
+      );
+      _scratchGeneration = generation;
+      _scratchNativeReady = true;
+      final sample = _latestScratchSample;
+      if (sample != null) {
+        _scratchCommandLane.update(
+          generation: generation,
+          deckId: widget.deck,
+          expectedMediaId: mediaId,
+          velocity: sample.velocity,
+          anchor: sample.anchor,
+        );
+      }
+    } catch (error) {
+      debugPrint('Native DJ scratch preparation was rejected: $error');
+      if (captureStarted) unawaited(widget.onScratchAbort());
+    }
   }
 
   void _updateJog(Offset localPosition, Offset center) {
@@ -946,6 +1024,17 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       timestamp: _jogClock.elapsed,
     );
     if (sample == null) return;
+    _latestScratchSample = sample;
+    final generation = _scratchGeneration;
+    if (_scratchNativeReady && generation != null) {
+      _scratchCommandLane.update(
+        generation: generation,
+        deckId: widget.deck,
+        expectedMediaId: _jogSongId!,
+        velocity: sample.velocity,
+        anchor: sample.anchor,
+      );
+    }
     // The deterministic signed-velocity mapper supplies a bounded cursor.
     // Until native PCM scratching is enabled, this cursor is only a preview
     // and is committed as one Media3 seek when the gesture ends.
@@ -965,7 +1054,19 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _clearJog();
   }
 
-  void _clearJog() {
+  void _invalidateNativeScratch() {
+    final shouldAbort = _scratchNativeReady || _scratchGeneration != null ||
+        _scratchPreparationToken > 0;
+    _scratchPreparationToken++;
+    _scratchNativeReady = false;
+    _scratchGeneration = null;
+    _latestScratchSample = null;
+    _scratchCommandLane.invalidate();
+    if (shouldAbort) unawaited(widget.onScratchAbort());
+  }
+
+  void _clearJog({bool invalidateNative = true}) {
+    if (invalidateNative) _invalidateNativeScratch();
     _scratchGesture.end();
     _jogClock.stop();
     _jogStartPosition = null;
@@ -977,19 +1078,38 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     if (_jogStartPosition == null) return;
     final target = _jogPreviewPosition ?? _jogStartPosition!;
     final expectedSongId = _jogSongId;
+    final nativeReady = _scratchNativeReady;
+    final generation = _scratchGeneration;
     final stillEligible = widget.jogSeekEnabled && widget.isPlaying &&
         widget.active && expectedSongId != null &&
         expectedSongId == widget.expectedSongId;
-    _clearJog();
+    _clearJog(invalidateNative: false);
     _syncPlatterMotion();
     if (mounted) setState(() {});
-    if (!stillEligible) return;
+    if (!stillEligible) {
+      _invalidateNativeScratch();
+      return;
+    }
     try {
-      await widget.onJogSeek(target);
+      if (nativeReady && generation != null && expectedSongId != null) {
+        _scratchCommandLane.release(
+          generation: generation,
+          deckId: widget.deck,
+          expectedMediaId: expectedSongId,
+          anchor: target,
+        );
+        await _scratchCommandLane.waitUntilIdle();
+        _scratchNativeReady = false;
+        _scratchGeneration = null;
+      } else {
+        _invalidateNativeScratch();
+        await widget.onJogSeek(target);
+      }
     } catch (error) {
+      _invalidateNativeScratch();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Platter seek was not applied: $error')),
+        SnackBar(content: Text('Platter handoff was not applied: $error')),
       );
     }
   }
@@ -1315,6 +1435,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
 
   @override
   void dispose() {
+    _scratchPreparationToken++;
+    _scratchCommandLane.dispose();
     _platterRotation.dispose();
     super.dispose();
   }
