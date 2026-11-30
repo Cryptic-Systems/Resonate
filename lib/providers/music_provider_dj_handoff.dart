@@ -280,6 +280,17 @@ extension MusicProviderDjHandoff on MusicProvider {
         },
       );
 
+  Future<void> abortDjScratchReleaseCapture() => _runDjDeckCommand<void>(
+        'scratch_capture_abort',
+        (session) async {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchReleaseSession) {
+            throw UnsupportedError('The active playback session does not expose scratch release abort.');
+          }
+          await scratchSession.abortDjScratchReleaseCapture();
+        },
+      );
+
   Future<void> enableDjDualDeckMode() async {
     _djDualDeckModeRequested = true;
     try {
