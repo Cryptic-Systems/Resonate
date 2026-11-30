@@ -36,8 +36,20 @@ Media3-silence rejection, route mismatch, and hardware-drain failure.
 
 ## Current implementation boundary
 
-The coordinator and its tests are implemented, but the Media3 service does not
-yet invoke the coordinator. The caller must still establish and verify actual
-Media3 silence, connect the route/clock contract and capture lifecycle, and
-coordinate the aligned return to Media3. The scratch feature gate remains
-closed. Physical-device testing is required before enabling manual scratch.
+The Media3 service now owns the capture-to-renderer release lifecycle. It
+validates the actual AudioTrack route and session, captures the bounded
+post-DSP tail, transfers it on a dedicated worker, silences Media3 through the
+canonical gain policy, issues one catch-up seek, and waits for fresh source PCM,
+the audible sink clock, and hardware playback-head drain before its 240 ms
+return ramp. Route, media, transport, and service invalidations abort the
+handoff and restore the prior deck gain.
+
+The typed Flutter backend, runtime, provider session, and MusicProvider now
+expose the native platter-control and release commands. The jog-wheel widget is
+not yet wired to those commands: it remains a bounded one-shot seek preview.
+This separation is deliberate. Capture and release orchestration alone do not
+produce audible scratching, and the native scratch-rendering feature gate
+(ENABLE_DJ_SCRATCH_AUDIO) remains closed. The timestamped PCM renderer must
+be enabled only after its live bidirectional cursor is integrated and validated
+on physical devices for latency, reverse audio, crackle, underruns, route
+changes, transport preemption, and release continuity.
