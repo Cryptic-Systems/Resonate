@@ -33,6 +33,44 @@ void main() {
       lane.dispose();
     });
 
+    test('waitUntilIdle waits for the serialized release handoff', () async {
+      final releaseStarted = Completer<void>();
+      final finishRelease = Completer<void>();
+      final sent = <DjScratchGestureCommand>[];
+      final lane = DjScratchGestureCommandLane(send: (command) async {
+        sent.add(command);
+        if (!command.active) {
+          releaseStarted.complete();
+          await finishRelease.future;
+        }
+      });
+      final generation = lane.begin(deckId: 'A', expectedMediaId: 'track');
+      lane.update(
+        generation: generation,
+        deckId: 'A',
+        expectedMediaId: 'track',
+        velocity: 1.25,
+        anchor: const Duration(seconds: 2),
+      );
+      lane.release(
+        generation: generation,
+        deckId: 'A',
+        expectedMediaId: 'track',
+        anchor: const Duration(seconds: 3),
+      );
+      final idle = lane.waitUntilIdle();
+      await releaseStarted.future;
+      var completed = false;
+      idle.then((_) => completed = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(completed, isFalse);
+      finishRelease.complete();
+      await idle;
+      expect(completed, isTrue);
+      expect(sent.last.active, isFalse);
+      lane.dispose();
+    });
+
     test('rejects stale generation and mismatched deck or media identity', () async {
       final sent = <DjScratchGestureCommand>[];
       final lane = DjScratchGestureCommandLane(send: (command) async => sent.add(command));
