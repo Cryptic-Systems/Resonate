@@ -86,6 +86,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
   int _queueSequence = 0;
   bool _drainingQueue = false;
   int _activePriority = 0;
+  int _cueGeneration = 0;
   Completer<void>? _activePlaybackFinished;
   Map<String, Map<String, dynamic>>? _manifest;
   bool _speaking = false;
@@ -328,7 +329,12 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       if (!lowest.result.isCompleted) lowest.result.complete(false);
     }
     _queue.add(request);
-    if (request.priority >= 90 && _speaking && _activePriority < request.priority) {
+    if (request.priority >= 90 &&
+        (_speaking || _requestInFlight) &&
+        _activePriority < request.priority) {
+      // Invalidate preparation as well as stop audible playback. Without this
+      // token, a cue interrupted while loading its asset could start afterward.
+      _cueGeneration++;
       unawaited(_player?.stop() ?? Future<void>.value());
     }
     unawaited(_drainQueue());
@@ -398,11 +404,14 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       return false;
     }
     _requestInFlight = true;
+    _activePriority = priority;
+    final cueGeneration = _cueGeneration;
     final generation = _generation;
     final workspaceGeneration = _workspaceGeneration;
     String? reservedGroup;
     try {
       if (!await isEnabled() || generation != _generation ||
+          cueGeneration != _cueGeneration ||
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin)) {
         _logBlocked(cueId, 'disabled or request became stale before manifest load');
@@ -410,6 +419,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       }
       await _ensureManifest();
       if (generation != _generation ||
+          cueGeneration != _cueGeneration ||
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin) ||
           _settingsChangeInFlight ||
@@ -505,6 +515,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       await _configureVoicePlayer(player);
       await player.setAudioSource(AudioSource.asset(assetPath));
       if (generation != _generation ||
+          cueGeneration != _cueGeneration ||
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin) ||
           _settingsChangeInFlight ||
@@ -523,6 +534,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       _activePriority = priority;
       await _setMusicDucked(true);
       if (generation != _generation ||
+          cueGeneration != _cueGeneration ||
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin) ||
           _settingsChangeInFlight ||
@@ -570,6 +582,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       return false;
     } finally {
       _requestInFlight = false;
+      if (!_speaking) _activePriority = 0;
     }
   }
 
