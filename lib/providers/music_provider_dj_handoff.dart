@@ -183,6 +183,30 @@ extension MusicProviderDjHandoff on MusicProvider {
     }
   }
 
+  /// Publish signed platter velocity to the native timestamped PCM control path.
+  /// The native renderer remains fail-closed until its production gate is enabled.
+  Future<void> setDjScratchControl({
+    required String deckId,
+    required String expectedMediaId,
+    required bool active,
+    required double velocity,
+    required Duration anchor,
+  }) => _runDjDeckCommand<void>(
+        'scratch_control_$deckId',
+        (session) async {
+          if (session is! PlaybackDjScratchSession) {
+            throw UnsupportedError('The active playback session does not expose native scratch control.');
+          }
+          await session.setDjScratchControl(
+            deckId: deckId,
+            expectedMediaId: expectedMediaId,
+            active: active,
+            velocity: velocity,
+            anchor: anchor,
+          );
+        },
+      );
+
   /// Prepare the bounded post-DSP PCM tail before a future live scratch gesture.
   /// This API is intentionally separate from jog seeking; callers must not arm
   /// it unless the native continuous-PCM renderer is active and validated.
