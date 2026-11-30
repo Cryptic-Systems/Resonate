@@ -293,7 +293,7 @@ class DjAutoSelectService {
     }
     if (a.hasUsableKey) {
       availableWeight += 0.25;
-      confidence += 0.25 * 0.70;
+      confidence += 0.25 * a.keyConfidence;
     }
     if (a.hasUsableEnergy) {
       availableWeight += 0.20;
@@ -323,8 +323,12 @@ class DjAutoSelectService {
         b.keyRoot!,
         b.keyMode!,
       );
-      weighted += harmonic * 0.25;
-      weight += 0.25;
+      final keyConfidence = math.min(a.keyConfidence, b.keyConfidence)
+          .clamp(0.0, 1.0)
+          .toDouble();
+      final keyWeight = 0.25 * keyConfidence;
+      weighted += harmonic * keyWeight;
+      weight += keyWeight;
     }
 
     if (a.hasUsableEnergy && b.hasUsableEnergy) {
