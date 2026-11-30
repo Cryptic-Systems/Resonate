@@ -900,7 +900,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         oldWidget.channelGain != widget.channelGain) {
       _channelGain = widget.channelGain.clamp(0.0, 1.0).toDouble();
     }
-    if (_jogStartPosition != null &&
+    if ((_jogStartPosition != null || _scratchNativeReady || _scratchPreparationPending) &&
         (!widget.jogSeekEnabled || !widget.active || !widget.isPlaying ||
             oldWidget.expectedSongId != widget.expectedSongId ||
             oldWidget.waveformSourceKey != widget.waveformSourceKey ||
@@ -1451,6 +1451,9 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   @override
   void dispose() {
     _scratchPreparationToken++;
+    if (_scratchNativeReady || _scratchPreparationPending) {
+      unawaited(widget.onScratchAbort());
+    }
     _scratchCommandLane.dispose();
     _platterRotation.dispose();
     super.dispose();
