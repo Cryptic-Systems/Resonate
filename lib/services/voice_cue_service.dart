@@ -298,7 +298,11 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       _logBlocked(fallbackCueId, 'event manifest unavailable: $error');
       return false;
     }
-    final match = _eventMatcher.select(entries: _manifest!.values, eventType: eventType);
+    final match = _eventMatcher.select(
+      entries: _manifest!.values,
+      eventType: eventType,
+      origin: origin.name,
+    );
     final cueId = match?['id'] is String ? match!['id'] as String : fallbackCueId;
     final manifestPriority = match?['queuePriority'] is int ? match!['queuePriority'] as int : 30;
     return speak(
