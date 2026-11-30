@@ -283,7 +283,11 @@ class DjExecutionPlanner {
         beat.beatsPerPhrase < 1 ||
         beat.beatsPerPhrase > 64 ||
         (profile.keyRoot != null &&
-            (profile.keyRoot! < 0 || profile.keyRoot! > 11)) ||
+            (profile.keyRoot! < 0 ||
+                profile.keyRoot! > 11 ||
+                (profile.keyMode != 'major' && profile.keyMode != 'minor'))) ||
+        (profile.keyRoot == null &&
+            (profile.keyMode != null || profile.keyConfidence != 0)) ||
         !unit(profile.keyConfidence) ||
         !unit(spectrum.bass) ||
         !unit(spectrum.mids) ||
