@@ -78,6 +78,9 @@ class DjScratchCommandCoalescer<T> {
       await _drain();
       return;
     }
+    // A concurrent submit may already have started the next drain. Keep the
+    // shared idle future pending until that newer drain also settles.
+    if (_sending || _hasPending) return;
     final idle = _idleCompleter;
     _idleCompleter = null;
     if (idle != null && !idle.isCompleted) idle.complete();
