@@ -268,6 +268,7 @@ class DjAnalysisService {
               beatOffsetMs: estimate.beatOffsetMs,
               keyRoot: estimate.keyRoot,
               keyMode: estimate.keyMode,
+              keyConfidence: estimate.keyConfidence,
               analyzedAt: DateTime.now(),
               analysisVersion: DjAnalysis.currentVersion,
               bpmSource: estimate.source,
