@@ -7,6 +7,7 @@ void main() {
   test('selects event-specific cue instead of a generic transition fallback', () {
     final selected = matcher.select(
       eventType: 'transition_outro_intro',
+      origin: 'playerAuto',
       entries: [
         {
           'id': 'generic.nice_transition',
@@ -87,6 +88,34 @@ void main() {
         ],
       ),
       isNull,
+    );
+  });
+
+  test('does not select a cue forbidden in the event origin', () {
+    expect(
+      matcher.select(
+        eventType: 'phrase_alignment_started',
+        origin: 'playerAuto',
+        entries: [
+          {
+            'id': 'manual_only',
+            'runtimeEnabled': true,
+            'eventTypes': ['phrase_alignment_started'],
+            'eventMatchPriority': 99,
+            'routingProposal': 'dj_manual',
+            'allowedOrigins': ['djManual'],
+          },
+          {
+            'id': 'player_allowed',
+            'runtimeEnabled': true,
+            'eventTypes': ['phrase_alignment_started'],
+            'eventMatchPriority': 20,
+            'routingProposal': 'both_contextual',
+            'allowedOrigins': ['playerAuto', 'djManual'],
+          },
+        ],
+      )?['id'],
+      'player_allowed',
     );
   });
 
