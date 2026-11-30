@@ -160,6 +160,14 @@ abstract interface class PlaybackDjDeckBackend {
 
 }
 
+/// Optional readiness handshake for native continuous-PCM scratch.
+abstract interface class PlaybackDjScratchReadinessBackend {
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  });
+}
+
 /// Optional low-latency control channel for native DJ scratch.
 abstract interface class PlaybackDjScratchBackend {
   Future<void> setDjScratchControl({
