@@ -14,12 +14,16 @@ void main() {
           'runtimeEnabled': true,
           'eventTypes': ['transition_completed'],
           'eventMatchPriority': 10,
+          'routingProposal': 'both_contextual',
+          'allowedOrigins': ['playerAuto', 'djManual'],
         },
         {
           'id': 'specific.smooth_handoff',
           'runtimeEnabled': true,
           'eventTypes': ['transition_outro_intro'],
           'eventMatchPriority': 90,
+          'routingProposal': 'both_contextual',
+          'allowedOrigins': ['playerAuto', 'djManual'],
         },
       ],
     );
