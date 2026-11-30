@@ -41,9 +41,11 @@ class DjScratchReleaseTailOwnershipTest {
         assertTrue(ownership.recordDrainedFrames(1L, "release-renderer-1", 72))
         assertEquals(0, ownership.snapshot().remainingFrames)
         assertEquals(
-            DjScratchReleaseTailOwnership.Phase.DRAINED,
+            DjScratchReleaseTailOwnership.Phase.QUEUED,
             ownership.snapshot().phase,
         )
+        assertTrue(ownership.markHardwareDrained(1L, "release-renderer-1"))
+        assertEquals(DjScratchReleaseTailOwnership.Phase.DRAINED, ownership.snapshot().phase)
     }
 
     @Test
