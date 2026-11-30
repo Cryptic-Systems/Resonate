@@ -159,6 +159,7 @@ abstract interface class PlaybackDjScratchReleaseSession {
     required String expectedMediaId,
     required Duration cursor,
   });
+  Future<void> abortDjScratchReleaseCapture();
 }
 
 /// Optional explicit snapshot refresh for lifecycle/focus reconciliation.
