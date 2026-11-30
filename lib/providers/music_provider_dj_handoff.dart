@@ -194,10 +194,11 @@ extension MusicProviderDjHandoff on MusicProvider {
   }) => _runDjDeckCommand<void>(
         'scratch_control_$deckId',
         (session) async {
-          if (session is! PlaybackDjScratchSession) {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchSession) {
             throw UnsupportedError('The active playback session does not expose native scratch control.');
           }
-          await session.setDjScratchControl(
+          await scratchSession.setDjScratchControl(
             deckId: deckId,
             expectedMediaId: expectedMediaId,
             active: active,
@@ -216,10 +217,11 @@ extension MusicProviderDjHandoff on MusicProvider {
   }) => _runDjDeckCommand<void>(
         'scratch_capture_begin_$deckId',
         (session) async {
-          if (session is! PlaybackDjScratchReleaseSession) {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchReleaseSession) {
             throw UnsupportedError('The active playback session does not expose scratch release capture.');
           }
-          await session.beginDjScratchReleaseCapture(
+          await scratchSession.beginDjScratchReleaseCapture(
             deckId: deckId,
             expectedMediaId: expectedMediaId,
           );
@@ -233,10 +235,11 @@ extension MusicProviderDjHandoff on MusicProvider {
   }) => _runDjDeckCommand<void>(
         'scratch_capture_transfer_$deckId',
         (session) async {
-          if (session is! PlaybackDjScratchReleaseSession) {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchReleaseSession) {
             throw UnsupportedError('The active playback session does not expose scratch release transfer.');
           }
-          await session.transferDjScratchReleaseTail(
+          await scratchSession.transferDjScratchReleaseTail(
             deckId: deckId,
             expectedMediaId: expectedMediaId,
           );
@@ -251,10 +254,11 @@ extension MusicProviderDjHandoff on MusicProvider {
   }) => _runDjDeckCommand<void>(
         'scratch_release_$deckId',
         (session) async {
-          if (session is! PlaybackDjScratchReleaseSession) {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchReleaseSession) {
             throw UnsupportedError('The active playback session does not expose scratch release handoff.');
           }
-          await session.requestDjScratchRelease(
+          await scratchSession.requestDjScratchRelease(
             deckId: deckId,
             expectedMediaId: expectedMediaId,
             cursor: cursor,
