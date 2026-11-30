@@ -442,4 +442,37 @@ void main() {
     expect(await db.query('song_dj_analysis'), isEmpty);
   });
 
+  test('version 9 migration adds key confidence once and preserves legacy rows', () async {
+    final legacy = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    await legacy.execute(
+      'CREATE TABLE song_dj_analysis (song_id TEXT PRIMARY KEY, '
+      'key_root INTEGER, key_mode TEXT)',
+    );
+    await legacy.insert('song_dj_analysis', {
+      'song_id': 'legacy-key',
+      'key_root': 5,
+      'key_mode': 'minor',
+    });
+
+    await helper.upgradeForTesting(legacy, 9, 10);
+    // Re-running the migration must not fail or duplicate the column.
+    await helper.upgradeForTesting(legacy, 9, 10);
+
+    final columns = await legacy.rawQuery(
+      'PRAGMA table_info(song_dj_analysis)',
+    );
+    expect(
+      columns.where((column) => column['name'] == 'key_confidence'),
+      hasLength(1),
+    );
+    final row = (await legacy.query('song_dj_analysis')).single;
+    expect(row['key_root'], 5);
+    expect(row['key_mode'], 'minor');
+    expect(row['key_confidence'], 0);
+    await legacy.close();
+  });
+
 }
