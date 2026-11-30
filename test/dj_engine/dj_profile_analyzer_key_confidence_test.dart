@@ -1,9 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/dj_engine/analysis/dj_profile_analyzer.dart';
+import 'package:resonate/dj_engine/adapters/dj_analysis_bridge.dart';
 import 'package:resonate/models/dj_analysis.dart';
 
 void main() {
   const analyzer = DjProfileAnalyzer();
+
+  test('legacy bridge preserves measured key confidence', () {
+    final profile = const DjAnalysisBridge().fromLegacy(const DjAnalysis(
+      songId: 'bridge-key-confidence',
+      keyRoot: 4,
+      keyMode: 'major',
+      keyConfidence: 0.63,
+    ));
+
+    expect(profile.hasKey, isTrue);
+    expect(profile.keyConfidence, closeTo(0.63, 0.0001));
+  });
 
   test('profile retains measured key confidence instead of assigning a constant', () {
     final profile = analyzer.build(const DjAnalysis(
