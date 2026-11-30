@@ -82,3 +82,23 @@ existing capture/renderer/seek/alignment handoff. Route changes, interruptions,
 invalid timestamps, underruns and failed handoffs must abort rather than leave
 two competing audible outputs. The build gate makes the path testable; it does
 not claim physical-device validation has passed.
+
+
+## Standard APK validation on resonate-voice-audit (2026-11-30)
+
+The separate `scratchTest` product flavor has been removed. On the
+`resonate-voice-audit` development branch, the ordinary Android APK variant
+sets `ENABLE_DJ_SCRATCH_TESTING=true`; the native DJ scratch command gate and
+timestamped bidirectional PCM render gate therefore apply to the standard
+debug and release APKs from this branch. CI builds and uploads the regular
+`app-release.apk` only; there is no second scratch-specific APK or application
+ID.
+
+This is branch-scoped device testing, not production promotion. The protected
+`Resonate-True-Apk` branch is unchanged and its scratch gate remains closed.
+Runtime checks for exact deck/media identity, dual-deck eligibility, PCM16
+format, valid timestamp history, resolved AudioTrack route/session and the
+coordinated release-tail/seek/alignment lifecycle remain mandatory. CI success
+confirms build and unit-test integrity; reverse-audio quality, latency, crackle,
+underruns, route changes and interruption recovery still require physical-device
+testing.
