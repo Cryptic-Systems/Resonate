@@ -1064,6 +1064,31 @@ class Media3PlaybackService : MediaSessionService() {
         return true
     }
 
+    /**
+     * Explicit readiness handshake for Flutter. This reports true only when the
+     * production PCM renderer gate is open and the requested physical deck has
+     * a live, identity-matched PCM route. It never changes playback state.
+     */
+    fun isDjScratchControlReady(deckId: String, expectedMediaId: String): Boolean {
+        if (!ENABLE_DJ_SCRATCH_AUDIO || !djDualDeckMode ||
+            deckId !in setOf("A", "B") || expectedMediaId.isBlank() ||
+            crossfadeStatus in setOf("starting", "fading")
+        ) return false
+        val player = playerForPhysicalDeck(deckId) ?: return false
+        if (player.mediaItemCount == 0 || player.currentMediaItem?.mediaId != expectedMediaId ||
+            !player.isPlaying
+        ) return false
+        val mailbox = djScratchMailboxes[deckId] ?: return false
+        val route = scratchActualOutputRoute(deckId) ?: return false
+        val contract = scratchOutputContract(deckId) ?: return false
+        return route.sessionId == player.audioSessionId &&
+            contract.sessionId == route.sessionId &&
+            contract.routeDeviceId == route.routeDeviceId &&
+            contract.sampleRate == route.sampleRate &&
+            contract.channelCount == route.channelCount &&
+            mailbox.snapshot().mediaId == expectedMediaId
+    }
+
     /** Publish validated platter control to the scratch renderer for one physical deck. */
     fun setDjScratchControl(
         deckId: String,
