@@ -578,3 +578,17 @@ identity, and the complete release-tail/seek/alignment handoff. This is the
 first build in which the jog-console native path can actually render forward
 and reverse PCM. It is ready for physical-device validation only after CI
 passes; no device-level audio quality or latency result is implied.
+
+
+### 2026-11-30 — standard APK scratch validation on development branch
+
+The dedicated `scratchTest` flavor has been removed. The ordinary Android
+build on `resonate-voice-audit` enables the native scratch-control gate and
+timestamp processor render gate for both standard debug and release APKs.
+CI builds and uploads the regular `app-release.apk`, with no second
+scratch-specific artifact or application ID. The protected
+`Resonate-True-Apk` production branch is untouched and remains gated closed.
+Runtime route/session, PCM format, timestamp, media identity and release-handoff
+checks remain mandatory. A successful build does not replace physical-device
+verification of forward/reverse audio, latency, crackle, underruns, route changes
+and interruption recovery.
