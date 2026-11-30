@@ -26,7 +26,7 @@ class DjConsoleScratchSample {
 /// can be tested independently from the audio renderer.
 class DjConsoleScratchGesture {
   DjConsoleScratchGesture({
-    this.maximumVelocity = DjConsoleJogSeekPolicy.maximumScratchVelocity,
+    double maximumVelocity = DjConsoleJogSeekPolicy.maximumScratchVelocity,
   }) : _maximumVelocity = maximumVelocity {
     if (!maximumVelocity.isFinite ||
         maximumVelocity <= 0 ||
