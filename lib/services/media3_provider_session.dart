@@ -14,7 +14,7 @@ import 'playback_engine_session.dart';
 /// constructing multiple clients or listening to native snapshots independently.
 /// The app composition root injects it and commits the provider handoff after
 /// settings and queue restoration.
-class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackAuxiliaryEffectsBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession {
+class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackAuxiliaryEffectsBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession {
   Media3ProviderSession({PlaybackBackend? backend})
       : _runtime = Media3PlaybackRuntime(
           backend ?? Media3MusicProviderAdapter(),
@@ -452,6 +452,15 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
   @override
   Future<void> clearDjDeckLoop({required String deckId}) =>
       _runtime.clearDjDeckLoop(deckId: deckId);
+
+  @override
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runtime.isDjScratchControlReady(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
 
   @override
   Future<void> setDjScratchControl({
