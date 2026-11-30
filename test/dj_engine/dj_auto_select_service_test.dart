@@ -28,6 +28,7 @@ DjAnalysis _analysis(
   int? introHintMs,
   int? outroHintMs,
   String? bpmSource,
+  double keyConfidence = 0.92,
 }) {
   return DjAnalysis(
     songId: id,
@@ -40,12 +41,26 @@ DjAnalysis _analysis(
     outroHintMs: outroHintMs,
     keyRoot: key,
     keyMode: mode,
+    keyConfidence: keyConfidence,
     energy: energy,
   );
 }
 
 void main() {
   group('DjAutoSelectService', () {
+    test('key contribution to track confidence uses measured confidence', () {
+      final measuredLow = DjAutoSelectService.trackConfidenceForTesting(
+        _analysis('low-key-confidence', keyConfidence: 0.35),
+      );
+      final measuredHigh = DjAutoSelectService.trackConfidenceForTesting(
+        _analysis('high-key-confidence', keyConfidence: 0.90),
+      );
+
+      expect(measuredLow, closeTo(0.35, 0.0001));
+      expect(measuredHigh, closeTo(0.90, 0.0001));
+      expect(measuredHigh, greaterThan(measuredLow));
+    });
+
     test('arranges a sufficiently analyzed scope and retains every track', () {
       final songs = [
         _song('a', artist: 'One'),
