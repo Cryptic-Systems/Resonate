@@ -284,6 +284,9 @@ class DjAutoSelectService {
     return (songDuration - analyzedDuration).abs() <= 1500;
   }
 
+  /// Exposed for regression tests of confidence aggregation.
+  static double trackConfidenceForTesting(DjAnalysis a) => _trackConfidence(a);
+
   static double _trackConfidence(DjAnalysis a) {
     var availableWeight = 0.0;
     var confidence = 0.0;
