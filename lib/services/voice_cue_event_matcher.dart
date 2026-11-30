@@ -7,6 +7,7 @@ class VoiceCueEventMatcher {
   Map<String, dynamic>? select({
     required Iterable<Map<String, dynamic>> entries,
     required String eventType,
+    String? origin,
   }) {
     final normalized = eventType.trim();
     if (normalized.isEmpty) return null;
@@ -14,7 +15,25 @@ class VoiceCueEventMatcher {
     final candidates = entries.where((entry) {
       if (entry['runtimeEnabled'] != true) return false;
       final types = entry['eventTypes'];
-      return types is List && types.whereType<String>().contains(normalized);
+      if (types is! List || !types.whereType<String>().contains(normalized)) return false;
+      if (origin == null) return true;
+      final route = entry['routingProposal'];
+      final allowed = entry['allowedOrigins'];
+      switch (route) {
+        case 'player_auto':
+          return origin == 'playerAuto';
+        case 'dj_manual':
+          return origin == 'djManual';
+        case 'both_contextual':
+          return origin == 'playerAuto' || origin == 'djManual';
+        case 'shared_system':
+          return origin == 'sharedSystem';
+        case 'conditional':
+          if (allowed is List) return allowed.whereType<String>().contains(origin);
+          return origin == 'playerAuto' || origin == 'djManual';
+        default:
+          return false;
+      }
     }).toList();
 
     candidates.sort((a, b) {
