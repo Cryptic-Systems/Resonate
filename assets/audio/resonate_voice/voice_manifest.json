@@ -16,7 +16,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_built_you_a_120-minute_mix.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_built_you_a_30_minute_mix",
@@ -31,7 +35,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_built_you_a_30-minute_mix.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_built_you_a_45_minute_mix",
@@ -46,7 +54,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_built_you_a_45-minute_mix.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_built_you_a_60_minute_mix",
@@ -61,7 +73,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_built_you_a_60-minute_mix.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_built_you_a_90_minute_mix",
@@ -76,7 +92,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_built_you_a_90-minute_mix.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_found_some_tracks_that_match_the_mood",
@@ -92,7 +112,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_found_some_tracks_that_match_the_mood.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_got_it",
@@ -108,7 +132,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_got_it.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "ask_resonate_companion.voice_ask_here_s_what_i_found",
@@ -124,7 +152,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_here’s_what_I_found.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_keeping_it_local",
@@ -140,7 +172,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_keeping_it_local.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_looking_through_your_library",
@@ -156,7 +192,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_looking_through_your_library.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_on_it",
@@ -172,7 +212,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_on_it.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "ask_resonate_companion.voice_ask_queue_updated",
@@ -188,7 +232,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_queue _updated.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_ready_when_you_are",
@@ -204,7 +252,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_ready_when_you_are.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "ask_resonate_companion.voice_ask_warmup_set",
@@ -220,7 +272,11 @@
       "semanticGroupProposal": "companion_result",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_warmup_set.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "ask_resonate_companion.voice_ask_you_might_like_these",
@@ -236,7 +292,11 @@
       "semanticGroupProposal": "contextual_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/ask_resonate_companion/voice_ask_you_might_like_these.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 40,
+      "repeatCooldownMs": 20000
     },
     {
       "id": "deck_console_workspace.console_active_deck_switched",
@@ -251,7 +311,11 @@
       "semanticGroupProposal": "manual_console_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/deck_console_workspace/console_active_deck_switched.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 60,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "deck_console_workspace.console_both_decks_loaded",
@@ -266,7 +330,11 @@
       "semanticGroupProposal": "manual_console_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/deck_console_workspace/console_both_decks_loaded.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 60,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "deck_console_workspace.console_console_open",
@@ -281,7 +349,11 @@
       "semanticGroupProposal": "manual_console_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/deck_console_workspace/Console_console_open.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 60,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "deck_console_workspace.console_deck_a_active",
@@ -296,7 +368,11 @@
       "semanticGroupProposal": "manual_console_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/deck_console_workspace/console_deck_A_active.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 60,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "deck_console_workspace.console_deck_b_active",
@@ -311,7 +387,11 @@
       "semanticGroupProposal": "manual_console_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/deck_console_workspace/console_deck_B_active.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 60,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "deck_console_workspace.console_incoming_prepared",
@@ -326,7 +406,13 @@
       "semanticGroupProposal": "manual_console_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/deck_console_workspace/Console_incoming_prepared.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "incoming_track_prepared"
+      ],
+      "eventMatchPriority": 100,
+      "queuePriority": 60,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "deck_console_workspace.console_monitoring",
@@ -341,7 +427,11 @@
       "semanticGroupProposal": "manual_console_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/deck_console_workspace/console_monitoring.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 60,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "deck_console_workspace.console_standby_ready",
@@ -356,7 +446,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/deck_console_workspace/console_standby_ready.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 60,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "dj_transition_performance.voice_dj_aligning_the_phrase",
@@ -371,7 +465,13 @@
       "semanticGroupProposal": "contextual_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_aligning_the_phrase.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "phrase_alignment_started"
+      ],
+      "eventMatchPriority": 90,
+      "queuePriority": 35,
+      "repeatCooldownMs": 20000
     },
     {
       "id": "dj_transition_performance.voice_dj_building_into_the_next_one",
@@ -387,7 +487,13 @@
       "semanticGroupProposal": "transition_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_building_into_the_next_one.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "transition_build"
+      ],
+      "eventMatchPriority": 85,
+      "queuePriority": 35,
+      "repeatCooldownMs": 30000
     },
     {
       "id": "dj_transition_performance.voice_dj_coming_up_next",
@@ -403,7 +509,13 @@
       "semanticGroupProposal": "transition_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_coming_up_next.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "incoming_track_announced"
+      ],
+      "eventMatchPriority": 90,
+      "queuePriority": 35,
+      "repeatCooldownMs": 30000
     },
     {
       "id": "dj_transition_performance.voice_dj_drop_incoming",
@@ -418,7 +530,13 @@
       "semanticGroupProposal": "contextual_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_Drop_Incoming.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "drop_incoming_confirmed"
+      ],
+      "eventMatchPriority": 100,
+      "queuePriority": 35,
+      "repeatCooldownMs": 20000
     },
     {
       "id": "dj_transition_performance.voice_dj_energy_rising",
@@ -434,7 +552,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_energy_rising.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 35,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "dj_transition_performance.voice_dj_here_we_go",
@@ -449,7 +571,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_here_we_go.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 35,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "dj_transition_performance.voice_dj_keeping_the_flow_tight",
@@ -465,7 +591,11 @@
       "semanticGroupProposal": "transition_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_keeping_the_flow_tight..mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 35,
+      "repeatCooldownMs": 30000
     },
     {
       "id": "dj_transition_performance.voice_dj_key_match_looking_solid",
@@ -481,7 +611,11 @@
       "semanticGroupProposal": "contextual_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_key_match_looking_solid.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 35,
+      "repeatCooldownMs": 20000
     },
     {
       "id": "dj_transition_performance.voice_dj_letting_it_breathe",
@@ -497,7 +631,11 @@
       "semanticGroupProposal": "contextual_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_letting_it_breathe.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 35,
+      "repeatCooldownMs": 20000
     },
     {
       "id": "dj_transition_performance.voice_dj_let_s_go",
@@ -512,7 +650,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_let’s_go.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 35,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "dj_transition_performance.voice_dj_next_track_locked",
@@ -528,7 +670,13 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_next_track_locked.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "incoming_track_locked"
+      ],
+      "eventMatchPriority": 90,
+      "queuePriority": 35,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "dj_transition_performance.voice_dj_nice_transition",
@@ -544,7 +692,13 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_nice_transition.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "transition_completed"
+      ],
+      "eventMatchPriority": 10,
+      "queuePriority": 35,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "dj_transition_performance.voice_dj_reading_the_room",
@@ -560,7 +714,11 @@
       "semanticGroupProposal": "contextual_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_reading_the_room.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 35,
+      "repeatCooldownMs": 20000
     },
     {
       "id": "dj_transition_performance.voice_dj_ride_this_one_out",
@@ -576,7 +734,13 @@
       "semanticGroupProposal": "transition_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_ride_this_one_out..mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "track_outro_hold"
+      ],
+      "eventMatchPriority": 90,
+      "queuePriority": 35,
+      "repeatCooldownMs": 30000
     },
     {
       "id": "dj_transition_performance.voice_dj_smooth_handoff",
@@ -592,7 +756,13 @@
       "semanticGroupProposal": "transition_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_smooth_handoff.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "transition_outro_intro"
+      ],
+      "eventMatchPriority": 100,
+      "queuePriority": 35,
+      "repeatCooldownMs": 30000
     },
     {
       "id": "dj_transition_performance.voice_dj_soft_landing",
@@ -608,7 +778,13 @@
       "semanticGroupProposal": "transition_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_soft_landing.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "transition_soft_landing"
+      ],
+      "eventMatchPriority": 100,
+      "queuePriority": 35,
+      "repeatCooldownMs": 30000
     },
     {
       "id": "dj_transition_performance.voice_dj_standby_ready",
@@ -624,7 +800,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_standby_ready.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 35,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "dj_transition_performance.voice_dj_that_was_clean",
@@ -640,7 +820,13 @@
       "semanticGroupProposal": "transition_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_that_was_clean.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [
+        "transition_clean_result"
+      ],
+      "eventMatchPriority": 95,
+      "queuePriority": 35,
+      "repeatCooldownMs": 30000
     },
     {
       "id": "dj_transition_performance.voice_dj_this_one_s_got_heat",
@@ -656,7 +842,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_this_one’s_got_heat.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 35,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "hype_flavor_personality.hype_feeling_the_groove",
@@ -672,7 +862,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/hype_flavor_personality/hype_feeling_the_groove.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 15,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "hype_flavor_personality.hype_good_taste",
@@ -688,7 +882,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/hype_flavor_personality/hype_good_taste.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 15,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "hype_flavor_personality.hype_let_s_keep_this_moving",
@@ -704,7 +902,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/hype_flavor_personality/hype_let’s_keep_this_moving.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 15,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "hype_flavor_personality.hype_locked_in",
@@ -720,7 +922,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/hype_flavor_personality/hype_locked_in.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 15,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "hype_flavor_personality.hype_nice_selection",
@@ -736,7 +942,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/hype_flavor_personality/hype_nice_selection.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 15,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "hype_flavor_personality.hype_rising",
@@ -752,7 +962,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/hype_flavor_personality/hype_rising.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 15,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "hype_flavor_personality.hype_this_is_the_one",
@@ -768,7 +982,11 @@
       "semanticGroupProposal": "contextual_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/hype_flavor_personality/hype_this_is_the_one.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 15,
+      "repeatCooldownMs": 20000
     },
     {
       "id": "hype_flavor_personality.hype_you_re_on_a_roll",
@@ -784,7 +1002,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/hype_flavor_personality/hype_you’re_on_a_roll.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 15,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "mode_policy.voice_mode_audiobook",
@@ -800,7 +1022,11 @@
       "semanticGroupProposal": "mode_confirmation",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/mode_policy/voice_mode_audiobook.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "mode_policy.voice_mode_driving",
@@ -816,7 +1042,11 @@
       "semanticGroupProposal": "mode_confirmation",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/mode_policy/voice_mode_driving.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "mode_policy.voice_mode_motivation",
@@ -832,7 +1062,11 @@
       "semanticGroupProposal": "mode_confirmation",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/mode_policy/voice_mode_motivation.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "mode_policy.voice_mode_normal",
@@ -848,7 +1082,11 @@
       "semanticGroupProposal": "mode_confirmation",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/mode_policy/voice_mode_normal.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "mode_policy.voice_mode_podcast",
@@ -864,7 +1102,11 @@
       "semanticGroupProposal": "mode_confirmation",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/mode_policy/voice_mode_podcast.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "mode_policy.voice_mode_running",
@@ -880,7 +1122,11 @@
       "semanticGroupProposal": "mode_confirmation",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/mode_policy/voice_mode_running.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "mode_policy.voice_mode_sleep",
@@ -896,7 +1142,11 @@
       "semanticGroupProposal": "mode_confirmation",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/mode_policy/voice_mode_sleep.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "mode_policy.voice_mode_work",
@@ -912,7 +1162,11 @@
       "semanticGroupProposal": "mode_confirmation",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/mode_policy/voice_mode_work.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "mode_policy.voice_mode_workout",
@@ -928,7 +1182,11 @@
       "semanticGroupProposal": "mode_confirmation",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/mode_policy/voice_mode_workout.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "risk_safety_intelligence.voice_risk_autopilot_standing_by",
@@ -943,7 +1201,11 @@
       "semanticGroupProposal": "system_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/risk_safety_intelligence/voice_risk_autopilot_standing_by.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 90,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "risk_safety_intelligence.voice_risk_bass_collision",
@@ -959,7 +1221,11 @@
       "semanticGroupProposal": "risk_analysis",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/risk_safety_intelligence/voice_risk_bass_collision.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 90,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "risk_safety_intelligence.voice_risk_better_transition_available",
@@ -975,7 +1241,11 @@
       "semanticGroupProposal": "transition_event",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/risk_safety_intelligence/voice_risk_better_transition_available.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 90,
+      "repeatCooldownMs": 30000
     },
     {
       "id": "risk_safety_intelligence.voice_risk_confidence_low",
@@ -991,7 +1261,11 @@
       "semanticGroupProposal": "risk_analysis",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/risk_safety_intelligence/voice_risk_confidence_low.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 90,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "risk_safety_intelligence.voice_risk_energy_shock_detected",
@@ -1007,7 +1281,11 @@
       "semanticGroupProposal": "energy_or_selection",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/risk_safety_intelligence/voice_risk_energy_shock_detected.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 90,
+      "repeatCooldownMs": 60000
     },
     {
       "id": "risk_safety_intelligence.voice_risk_harmonic_conflict",
@@ -1023,7 +1301,11 @@
       "semanticGroupProposal": "risk_analysis",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/risk_safety_intelligence/voice_risk_harmonic_conflict.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 90,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "risk_safety_intelligence.voice_risk_playing_it_safe",
@@ -1039,7 +1321,11 @@
       "semanticGroupProposal": "risk_analysis",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/risk_safety_intelligence/voice_risk_playing_it_safe.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 90,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "risk_safety_intelligence.voice_risk_structure_mismatch",
@@ -1055,7 +1341,11 @@
       "semanticGroupProposal": "risk_analysis",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/risk_safety_intelligence/voice_risk_structure_mismatch.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 90,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "utility_micro.short_utility_done",
@@ -1071,7 +1361,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/utility_micro/short_utility_done.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "utility_micro.short_utility_got_it",
@@ -1087,7 +1381,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/utility_micro/short_utility_got_it.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "utility_micro.short_utility_locked",
@@ -1103,7 +1401,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/utility_micro/short_utility_locked.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "utility_micro.short_utility_nice",
@@ -1119,7 +1421,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/utility_micro/short_utility_nice.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "utility_micro.short_utility_noted",
@@ -1135,7 +1441,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/utility_micro/short_utility_noted.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "utility_micro.short_utility_okay",
@@ -1151,7 +1461,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/utility_micro/short_utility_okay.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "utility_micro.short_utility_ready",
@@ -1167,7 +1481,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/utility_micro/short_utility_ready.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "utility_micro.short_utility_yes",
@@ -1183,7 +1501,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/utility_micro/short_utility_yes.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 25,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "system_consent_status.voice_system_all_set",
@@ -1198,7 +1520,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/system_consent_status/voice_system_all_set.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 75,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "system_consent_status.voice_system_analyzing",
@@ -1213,7 +1539,11 @@
       "semanticGroupProposal": "system_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/system_consent_status/voice_system_analyzing.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 75,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "system_consent_status.voice_system_autopilot_consent",
@@ -1228,7 +1558,11 @@
       "semanticGroupProposal": "system_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/system_consent_status/voice_system_autopilot_consent.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 75,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "system_consent_status.voice_system_intelligence_is_offline",
@@ -1243,7 +1577,11 @@
       "semanticGroupProposal": "system_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/system_consent_status/voice_system_intelligence_is_offline.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 75,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "system_consent_status.voice_system_preparation_complete",
@@ -1258,7 +1596,11 @@
       "semanticGroupProposal": "system_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/system_consent_status/voice_system_preparation_complete.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 75,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "system_consent_status.voice_system_ready",
@@ -1273,7 +1615,11 @@
       "semanticGroupProposal": "acknowledgement_or_status",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/system_consent_status/voice_system_ready.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 75,
+      "repeatCooldownMs": 12000
     },
     {
       "id": "system_consent_status.voice_system_standing_by",
@@ -1288,7 +1634,11 @@
       "semanticGroupProposal": "system_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/system_consent_status/voice_system_standing_by.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 75,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "system_consent_status.voice_system_voice_feedback_enabled",
@@ -1303,7 +1653,11 @@
       "semanticGroupProposal": "system_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/system_consent_status/voice_system_voice_feedback_enabled.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 75,
+      "repeatCooldownMs": 8000
     },
     {
       "id": "system_consent_status.voice_system_voice_feedback_off",
@@ -1318,7 +1672,11 @@
       "semanticGroupProposal": "system_state",
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/system_consent_status/voice_system_voice_feedback_off.mp3",
-      "runtimeEnabled": true
+      "runtimeEnabled": true,
+      "eventTypes": [],
+      "eventMatchPriority": 0,
+      "queuePriority": 75,
+      "repeatCooldownMs": 8000
     }
   ]
 }

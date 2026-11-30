@@ -8,10 +8,29 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'voice_cue_router.dart';
+import 'voice_cue_event_matcher.dart';
 import 'workspace_lifecycle_coordinator.dart';
 
 /// Manifest-backed short voice feedback. Original recordings and dynamics are
 /// preserved; this service does not normalize or transcode audio.
+class _QueuedVoiceCue {
+  _QueuedVoiceCue({
+    required this.cueId, required this.origin, required this.eventId,
+    required this.confirmed, required this.allowedOrigins, required this.priority,
+    required this.expiresAt, required this.semanticGroupOverride, required this.sequence,
+  });
+  final String cueId;
+  final VoiceCueOrigin origin;
+  final String eventId;
+  final bool confirmed;
+  final List<VoiceCueOrigin>? allowedOrigins;
+  final int priority;
+  final DateTime expiresAt;
+  final String? semanticGroupOverride;
+  final int sequence;
+  final Completer<bool> result = Completer<bool>();
+}
+
 class VoiceCueService implements WorkspaceLifecycleParticipant {
   VoiceCueService._();
 
@@ -59,6 +78,16 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
     debugPrint('Resonate voice cue blocked (' + cueId + '): ' + reason);
   }
   final VoiceCueRouter _router = VoiceCueRouter();
+  final VoiceCueEventMatcher _eventMatcher = const VoiceCueEventMatcher();
+  final List<_QueuedVoiceCue> _queue = <_QueuedVoiceCue>[];
+  final Map<String, DateTime> _lastCueSpokenAt = <String, DateTime>{};
+  final Map<String, DateTime> _lastGroupSpokenAt = <String, DateTime>{};
+  static const int _maxQueuedCues = 24;
+  int _queueSequence = 0;
+  bool _drainingQueue = false;
+  int _activePriority = 0;
+  int _cueGeneration = 0;
+  Completer<void>? _activePlaybackFinished;
   Map<String, Map<String, dynamic>>? _manifest;
   bool _speaking = false;
   bool _requestInFlight = false;
@@ -122,7 +151,24 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       }
       _speaking = false;
       _speakingOrigin = null;
+      _activePriority = 0;
+      final finished = _activePlaybackFinished;
+      if (finished != null && !finished.isCompleted) finished.complete();
+      _activePlaybackFinished = null;
       await _setMusicDucked(false);
+    }
+    _cancelQueuedCues(invalidWorkspaceOnly: true);
+  }
+
+  void _cancelQueuedCues({bool invalidWorkspaceOnly = false}) {
+    final pending = _queue.toList();
+    _queue.clear();
+    for (final request in pending) {
+      if (invalidWorkspaceOnly && _originAllowedInWorkspace(request.origin)) {
+        _queue.add(request);
+      } else if (!request.result.isCompleted) {
+        request.result.complete(false);
+      }
     }
   }
 
@@ -137,11 +183,16 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       await preferences.setBool(_enabledKey, enabled);
       if (generation != _generation) return;
       if (!enabled) {
+        _cancelQueuedCues();
         try {
           await _player?.stop();
         } catch (_) {}
         _speaking = false;
         _speakingOrigin = null;
+        _activePriority = 0;
+        final finished = _activePlaybackFinished;
+        if (finished != null && !finished.isCompleted) finished.complete();
+        _activePlaybackFinished = null;
         await _setMusicDucked(false);
         _router.resetSession();
       }
@@ -199,6 +250,138 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
     required String eventId,
     bool confirmed = true,
     List<VoiceCueOrigin>? allowedOrigins,
+    int? priority,
+    DateTime? expiresAt,
+    String? semanticGroupOverride,
+  }) async {
+    if (!_hasFlutterServicesBinding()) {
+      _logBlocked(cueId, 'Flutter services binding is not ready');
+      return false;
+    }
+    if (_settingsChangeInFlight || !_originAllowedInWorkspace(origin)) {
+      _logBlocked(cueId, 'preference update or workspace gate rejected cue');
+      return false;
+    }
+    try {
+      await _ensureManifest();
+    } catch (error) {
+      _logBlocked(cueId, 'manifest unavailable: $error');
+      return false;
+    }
+    final entry = _manifest?[cueId];
+    final manifestPriority = entry?['queuePriority'] is int
+        ? entry!['queuePriority'] as int
+        : 30;
+    final request = _QueuedVoiceCue(
+      cueId: cueId, origin: origin, eventId: eventId, confirmed: confirmed,
+      allowedOrigins: allowedOrigins, priority: priority ?? manifestPriority,
+      expiresAt: expiresAt ?? DateTime.now().add(const Duration(seconds: 20)),
+      semanticGroupOverride: semanticGroupOverride, sequence: _queueSequence++,
+    );
+    _enqueue(request);
+    return request.result.future;
+  }
+
+  Future<bool> speakForEvent({
+    required String eventType,
+    required VoiceCueOrigin origin,
+    required String eventId,
+    required String semanticGroup,
+    required String fallbackCueId,
+    bool confirmed = true,
+    List<VoiceCueOrigin>? allowedOrigins,
+    int? priority,
+    DateTime? expiresAt,
+  }) async {
+    try {
+      await _ensureManifest();
+    } catch (error) {
+      _logBlocked(fallbackCueId, 'event manifest unavailable: $error');
+      return false;
+    }
+    final match = _eventMatcher.select(
+      entries: _manifest!.values,
+      eventType: eventType,
+      origin: origin.name,
+    );
+    final cueId = match?['id'] is String ? match!['id'] as String : fallbackCueId;
+    final manifestPriority = match?['queuePriority'] is int ? match!['queuePriority'] as int : 30;
+    return speak(
+      cueId: cueId, origin: origin, eventId: eventId, confirmed: confirmed,
+      allowedOrigins: allowedOrigins, priority: priority ?? manifestPriority,
+      expiresAt: expiresAt, semanticGroupOverride: semanticGroup,
+    );
+  }
+
+  void _enqueue(_QueuedVoiceCue request) {
+    if (_queue.length >= _maxQueuedCues) {
+      _queue.sort((a, b) {
+        final order = a.priority.compareTo(b.priority);
+        return order != 0 ? order : b.sequence.compareTo(a.sequence);
+      });
+      final lowest = _queue.first;
+      if (request.priority <= lowest.priority) {
+        request.result.complete(false);
+        _logBlocked(request.cueId, 'voice cue queue is full');
+        return;
+      }
+      _queue.removeAt(0);
+      if (!lowest.result.isCompleted) lowest.result.complete(false);
+    }
+    _queue.add(request);
+    if (request.priority >= 90 &&
+        (_speaking || _requestInFlight) &&
+        _activePriority < request.priority) {
+      // Invalidate preparation as well as stop audible playback. Without this
+      // token, a cue interrupted while loading its asset could start afterward.
+      _cueGeneration++;
+      unawaited(_player?.stop() ?? Future<void>.value());
+    }
+    unawaited(_drainQueue());
+  }
+
+  Future<void> _drainQueue() async {
+    if (_drainingQueue) return;
+    _drainingQueue = true;
+    try {
+      while (_queue.isNotEmpty) {
+        _queue.sort((a, b) {
+          final order = b.priority.compareTo(a.priority);
+          return order != 0 ? order : a.sequence.compareTo(b.sequence);
+        });
+        final request = _queue.removeAt(0);
+        if (!DateTime.now().isBefore(request.expiresAt) ||
+            !_originAllowedInWorkspace(request.origin) || _settingsChangeInFlight) {
+          if (!request.result.isCompleted) request.result.complete(false);
+          continue;
+        }
+        final started = await _speakNow(
+          cueId: request.cueId, origin: request.origin, eventId: request.eventId,
+          confirmed: request.confirmed, allowedOrigins: request.allowedOrigins,
+          semanticGroupOverride: request.semanticGroupOverride, priority: request.priority,
+        );
+        if (!request.result.isCompleted) request.result.complete(started);
+        if (started) {
+          final finished = _activePlaybackFinished;
+          if (finished != null) {
+            try { await finished.future.timeout(const Duration(seconds: 22)); } catch (_) {}
+          }
+        }
+      }
+    } finally {
+      _drainingQueue = false;
+      if (_queue.isNotEmpty) unawaited(_drainQueue());
+    }
+  }
+
+  Future<bool> _speakNow({
+    required String cueId,
+    required VoiceCueOrigin origin,
+    required String eventId,
+    bool confirmed = true,
+    List<VoiceCueOrigin>? allowedOrigins,
+    String? semanticGroupOverride,
+    int priority = 30,
   }) async {
     if (!_hasFlutterServicesBinding()) {
       _logBlocked(cueId, 'Flutter services binding is not ready');
@@ -221,11 +404,14 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       return false;
     }
     _requestInFlight = true;
+    _activePriority = priority;
+    final cueGeneration = _cueGeneration;
     final generation = _generation;
     final workspaceGeneration = _workspaceGeneration;
     String? reservedGroup;
     try {
       if (!await isEnabled() || generation != _generation ||
+          cueGeneration != _cueGeneration ||
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin)) {
         _logBlocked(cueId, 'disabled or request became stale before manifest load');
@@ -233,6 +419,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       }
       await _ensureManifest();
       if (generation != _generation ||
+          cueGeneration != _cueGeneration ||
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin) ||
           _settingsChangeInFlight ||
@@ -278,7 +465,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
         _logBlocked(cueId, 'manifest semantic group is invalid');
         return false;
       }
-      final group = groupValue;
+      final group = semanticGroupOverride?.trim().isNotEmpty == true ? semanticGroupOverride!.trim() : groupValue;
       final manifestOrigins = (entry['allowedOrigins'] as List<dynamic>?)
               ?.map(_parseOrigin)
               .whereType<VoiceCueOrigin>()
@@ -289,6 +476,21 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
           : manifestOrigins.intersection(allowedOrigins.toSet()).toList();
       if (route == VoiceCueRoute.conditional && origins.isEmpty) {
         _logBlocked(cueId, 'manifest and call-site origin permissions do not intersect');
+        return false;
+      }
+
+      final now = DateTime.now();
+      final cueCooldownMs = entry['repeatCooldownMs'] is int ? (entry['repeatCooldownMs'] as int).clamp(0, 300000) : 12000;
+      final groupCooldownMs = group == 'transition_feedback' ? 30000 : group == 'risk_feedback' ? 2500 : 8000;
+      final lastCueAt = _lastCueSpokenAt[cueId];
+      final groupKey = '${origin.name}:$group';
+      final lastGroupAt = _lastGroupSpokenAt[groupKey];
+      if (lastCueAt != null && now.difference(lastCueAt).inMilliseconds < cueCooldownMs) {
+        _logBlocked(cueId, 'same cue is inside its repeat cooldown');
+        return false;
+      }
+      if (lastGroupAt != null && now.difference(lastGroupAt).inMilliseconds < groupCooldownMs) {
+        _logBlocked(cueId, 'semantic group is inside its repeat cooldown');
         return false;
       }
 
@@ -313,6 +515,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       await _configureVoicePlayer(player);
       await player.setAudioSource(AudioSource.asset(assetPath));
       if (generation != _generation ||
+          cueGeneration != _cueGeneration ||
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin) ||
           _settingsChangeInFlight ||
@@ -328,8 +531,10 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
 
       _speaking = true;
       _speakingOrigin = origin;
+      _activePriority = priority;
       await _setMusicDucked(true);
       if (generation != _generation ||
+          cueGeneration != _cueGeneration ||
           workspaceGeneration != _workspaceGeneration ||
           !_originAllowedInWorkspace(origin) ||
           _settingsChangeInFlight ||
@@ -342,7 +547,11 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
         return false;
       }
       debugPrint('Resonate voice cue starting (' + cueId + ', ' + entry['filename'].toString() + ')');
+      final playbackFinished = Completer<void>();
+      _activePlaybackFinished = playbackFinished;
       final playback = player.play();
+      _lastCueSpokenAt[cueId] = now;
+      _lastGroupSpokenAt[groupKey] = now;
       unawaited(playback.timeout(const Duration(seconds: 20)).then<void>((_) {
         debugPrint('Resonate voice cue completed (' + cueId + ')');
       }, onError: (Object error, StackTrace stack) async {
@@ -354,7 +563,10 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       }).whenComplete(() async {
         _speaking = false;
         _speakingOrigin = null;
+        _activePriority = 0;
         await _setMusicDucked(false);
+        if (identical(_activePlaybackFinished, playbackFinished)) _activePlaybackFinished = null;
+        if (!playbackFinished.isCompleted) playbackFinished.complete();
       }));
       reservedGroup = null;
       return true;
@@ -370,6 +582,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       return false;
     } finally {
       _requestInFlight = false;
+      if (!_speaking) _activePriority = 0;
     }
   }
 
@@ -407,6 +620,10 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
     _generation++;
     _workspaceLifecycle?.unregister(this);
     _workspaceLifecycle = null;
+    _cancelQueuedCues();
+    final finished = _activePlaybackFinished;
+    if (finished != null && !finished.isCompleted) finished.complete();
+    _activePlaybackFinished = null;
     final player = _player;
     _player = null;
     if (player != null) await player.dispose();

@@ -1019,10 +1019,15 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       });
       // Speak only after the crossfade has committed, never for an aborted or
       // preempted transition. Automatic DJ mixing remains Player-origin.
-      unawaited(VoiceCueService.instance.speak(
-        cueId: 'dj_transition_performance.voice_dj_nice_transition',
+      unawaited(VoiceCueService.instance.speakForEvent(
+        // A normal crossfade is an outro-to-intro handoff. Resolve the
+        // event-specific phrase first (Smooth handoff); use Nice transition
+        // only when the manifest has no matching event cue.
+        eventType: 'transition_outro_intro',
         origin: VoiceCueOrigin.playerAuto,
         eventId: 'auto_crossfade_commit_${intentToken}_${nextSong.id}',
+        semanticGroup: 'transition_feedback',
+        fallbackCueId: 'dj_transition_performance.voice_dj_nice_transition',
         confirmed: true,
       ));
       return true;
