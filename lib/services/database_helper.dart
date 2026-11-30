@@ -13,7 +13,7 @@ import '../dj_engine/analysis/dj_waveform_storage_policy.dart';
 
 class DatabaseHelper {
   static const _databaseName = 'resonate.db';
-  static const _databaseVersion = 9;
+  static const _databaseVersion = 10;
   static const String tableSongs = 'songs';
   static const String tablePlaylists = 'playlists';
   static const String tablePlaylistSongs = 'playlist_songs';
@@ -29,6 +29,7 @@ class DatabaseHelper {
   static const String columnDjBeatOffsetMs = 'beat_offset_ms';
   static const String columnDjKeyRoot = 'key_root';
   static const String columnDjKeyMode = 'key_mode';
+  static const String columnDjKeyConfidence = 'key_confidence';
   static const String columnDjAnalyzedAt = 'analyzed_at';
   static const String columnDjAnalysisVersion = 'analysis_version';
   static const String columnDjBpmSource = 'bpm_source';
@@ -114,7 +115,7 @@ class DatabaseHelper {
     await db.execute('CREATE TABLE $tablePlaylistSongs ($columnPlaylistSongPlaylistId TEXT NOT NULL, $columnPlaylistSongSongId TEXT NOT NULL, $columnPlaylistSongPosition INTEGER, PRIMARY KEY ($columnPlaylistSongPlaylistId, $columnPlaylistSongSongId), FOREIGN KEY ($columnPlaylistSongPlaylistId) REFERENCES $tablePlaylists($columnPlaylistId), FOREIGN KEY ($columnPlaylistSongSongId) REFERENCES $tableSongs($columnSongId))');
     await db.execute('CREATE TABLE $tableFavorites ($columnFavoriteSongId TEXT PRIMARY KEY, $columnFavoriteDateAdded TEXT NOT NULL, FOREIGN KEY ($columnFavoriteSongId) REFERENCES $tableSongs($columnSongId))');
     await db.execute('CREATE TABLE $tableListeningEvents ($columnEventId TEXT PRIMARY KEY, $columnEventSongId TEXT NOT NULL, $columnEventPreviousSongId TEXT, $columnEventStartedAt TEXT NOT NULL, $columnEventEndedAt TEXT, $columnEventDurationPlayedMs INTEGER NOT NULL DEFAULT 0, $columnEventSongDurationMs INTEGER NOT NULL DEFAULT 0, $columnEventCompletionRatio REAL NOT NULL DEFAULT 0, $columnEventCompleted INTEGER NOT NULL DEFAULT 0, $columnEventSkipped INTEGER NOT NULL DEFAULT 0, $columnEventSkipPositionMs INTEGER, FOREIGN KEY ($columnEventSongId) REFERENCES $tableSongs($columnSongId))');
-    await db.execute('CREATE TABLE $tableSongDjAnalysis ($columnDjSongId TEXT PRIMARY KEY, $columnDjBpm REAL, $columnDjBpmConfidence REAL NOT NULL DEFAULT 0, $columnDjBeatOffsetMs INTEGER, $columnDjKeyRoot INTEGER, $columnDjKeyMode TEXT, $columnDjAnalyzedAt TEXT, $columnDjAnalysisVersion INTEGER NOT NULL DEFAULT 0, $columnDjBpmSource TEXT, $columnDjFileSizeBytes INTEGER, $columnDjDurationMs INTEGER, $columnDjEnergy REAL, $columnDjLoudness REAL, $columnDjIntroHintMs INTEGER, $columnDjOutroHintMs INTEGER, $columnDjSectionHint TEXT, FOREIGN KEY ($columnDjSongId) REFERENCES $tableSongs($columnSongId))');
+    await db.execute('CREATE TABLE $tableSongDjAnalysis ($columnDjSongId TEXT PRIMARY KEY, $columnDjBpm REAL, $columnDjBpmConfidence REAL NOT NULL DEFAULT 0, $columnDjBeatOffsetMs INTEGER, $columnDjKeyRoot INTEGER, $columnDjKeyMode TEXT, $columnDjKeyConfidence REAL NOT NULL DEFAULT 0, $columnDjAnalyzedAt TEXT, $columnDjAnalysisVersion INTEGER NOT NULL DEFAULT 0, $columnDjBpmSource TEXT, $columnDjFileSizeBytes INTEGER, $columnDjDurationMs INTEGER, $columnDjEnergy REAL, $columnDjLoudness REAL, $columnDjIntroHintMs INTEGER, $columnDjOutroHintMs INTEGER, $columnDjSectionHint TEXT, FOREIGN KEY ($columnDjSongId) REFERENCES $tableSongs($columnSongId))');
     await db.execute('CREATE TABLE $tableSongDjProfiles ($columnDjProfileSongId TEXT PRIMARY KEY, $columnDjProfileFingerprint TEXT, $columnDjProfileDurationMs INTEGER, $columnDjProfileAnalyzedAt TEXT, $columnDjProfileAnalysisVersion INTEGER NOT NULL DEFAULT 0, $columnDjProfileJson TEXT NOT NULL, FOREIGN KEY ($columnDjProfileSongId) REFERENCES $tableSongs($columnSongId))');
     await _createDjWaveformTables(db);
     for (final sql in ['CREATE INDEX idx_songs_title ON $tableSongs($columnSongTitle)', 'CREATE INDEX idx_songs_artist ON $tableSongs($columnSongArtist)', 'CREATE INDEX idx_playlists_name ON $tablePlaylists($columnPlaylistName)', 'CREATE INDEX idx_favorites_date_added ON $tableFavorites($columnFavoriteDateAdded)', 'CREATE INDEX idx_events_song ON $tableListeningEvents($columnEventSongId)', 'CREATE INDEX idx_events_previous_song ON $tableListeningEvents($columnEventPreviousSongId)', 'CREATE INDEX idx_events_started_at ON $tableListeningEvents($columnEventStartedAt)']) { await db.execute(sql); }
@@ -161,6 +162,9 @@ class DatabaseHelper {
     }
     if (oldVersion < 9) {
       await _createDjWaveformTables(db);
+    }
+    if (oldVersion < 10) {
+      try { await db.execute('ALTER TABLE $tableSongDjAnalysis ADD COLUMN $columnDjKeyConfidence REAL NOT NULL DEFAULT 0'); } catch (_) {}
     }
   }
 
@@ -682,6 +686,7 @@ class DatabaseHelper {
           columnDjBeatOffsetMs: analysis.beatOffsetMs,
           columnDjKeyRoot: analysis.keyRoot,
           columnDjKeyMode: analysis.keyMode,
+          columnDjKeyConfidence: analysis.keyConfidence,
           columnDjAnalyzedAt: analysis.analyzedAt?.toIso8601String(),
           columnDjAnalysisVersion: analysis.analysisVersion,
           columnDjBpmSource: analysis.bpmSource,
