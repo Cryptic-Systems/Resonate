@@ -123,6 +123,14 @@ abstract interface class PlaybackDjDeckSession {
   Future<void> clearDjDeckLoop({required String deckId});
 }
 
+/// Optional readiness handshake for native continuous-PCM scratch.
+abstract interface class PlaybackDjScratchReadinessSession {
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  });
+}
+
 /// Optional physical-deck scratch control capability.
 abstract interface class PlaybackDjScratchSession {
   Future<void> setDjScratchControl({
