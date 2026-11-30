@@ -51,6 +51,9 @@ class DjScratchGestureCommandLane {
   bool get isActive => _active;
   bool get isSending => _coalescer.isSending;
 
+  /// Wait until the release command and all preceding dispatched work settle.
+  Future<void> waitUntilIdle() => _coalescer.waitUntilIdle();
+
   /// Starts a new identity scope and invalidates every pending old snapshot.
   int begin({required String deckId, required String expectedMediaId}) {
     if (_disposed) throw StateError('Scratch command lane is disposed.');
