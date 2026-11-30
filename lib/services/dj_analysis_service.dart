@@ -129,9 +129,12 @@ class DjAnalysisService {
     return true;
   }
 
-  Future<void> saveProfile(DjTrackProfile profile) async {
+  Future<void> saveProfile(
+    DjTrackProfile profile, {
+    bool Function()? shouldCommit,
+  }) async {
+    if (shouldCommit != null && !shouldCommit()) return;
     try {
-      _profileMemory[profile.songId] = profile;
       await _db.upsertDjProfileJson(
         songId: profile.songId,
         fingerprint: profile.fingerprint,
@@ -139,15 +142,23 @@ class DjAnalysisService {
         analyzedAt: DateTime.now(),
         analysisVersion: profile.analysisVersion,
         profileJson: _profileSerializer.encode(profile),
+        shouldCommit: shouldCommit,
       );
+      if (shouldCommit != null && !shouldCommit()) return;
+      _profileMemory[profile.songId] = profile;
     } catch (e) {
       debugPrint('DjAnalysisService.saveProfile: $e');
     }
   }
 
-  Future<void> saveAnalysis(DjAnalysis analysis) async {
+  Future<void> saveAnalysis(
+    DjAnalysis analysis, {
+    bool Function()? shouldCommit,
+  }) async {
+    if (shouldCommit != null && !shouldCommit()) return;
     try {
-      await _db.upsertDjAnalysis(analysis);
+      await _db.upsertDjAnalysis(analysis, shouldCommit: shouldCommit);
+      if (shouldCommit != null && !shouldCommit()) return;
       _memory[analysis.songId] = analysis;
     } catch (e) {
       debugPrint('DjAnalysisService.saveAnalysis: $e');
@@ -282,7 +293,7 @@ class DjAnalysisService {
               outroHintMs: estimate.outroHintMs,
               sectionHint: estimate.sectionHint,
             );
-      await saveAnalysis(analysis);
+      await saveAnalysis(analysis, shouldCommit: () => !cancelled());
       return analysis;
     } catch (e) {
       debugPrint('DjAnalysisService.analyzeSong: $e');
@@ -417,7 +428,7 @@ class DjAnalysisService {
     final enrichedProfile = psychicAnalysis == null
         ? profile
         : profile.copyWith(psychicAnalysis: psychicAnalysis);
-    await saveProfile(enrichedProfile);
+    await saveProfile(enrichedProfile, shouldCommit: () => !cancelled());
 
     final bpm = profile.beatGrid.bpm ?? legacy?.bpm ?? 0;
     final bpmConfidence = profile.hasTempo
