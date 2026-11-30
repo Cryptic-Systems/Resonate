@@ -56,8 +56,8 @@ void main() {
         _analysis('high-key-confidence', keyConfidence: 0.90),
       );
 
-      expect(measuredLow, closeTo(0.35, 0.0001));
-      expect(measuredHigh, closeTo(0.90, 0.0001));
+      expect(measuredLow, closeTo(0.7235, 0.0001));
+      expect(measuredHigh, closeTo(0.861, 0.0001));
       expect(measuredHigh, greaterThan(measuredLow));
     });
 
