@@ -407,8 +407,10 @@
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/deck_console_workspace/Console_incoming_prepared.mp3",
       "runtimeEnabled": true,
-      "eventTypes": [],
-      "eventMatchPriority": 0,
+      "eventTypes": [
+        "incoming_track_prepared"
+      ],
+      "eventMatchPriority": 100,
       "queuePriority": 60,
       "repeatCooldownMs": 8000
     },
