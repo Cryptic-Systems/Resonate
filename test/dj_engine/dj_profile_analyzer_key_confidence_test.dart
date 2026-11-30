@@ -1,0 +1,33 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resonate/dj_engine/analysis/dj_profile_analyzer.dart';
+import 'package:resonate/models/dj_analysis.dart';
+
+void main() {
+  const analyzer = DjProfileAnalyzer();
+
+  test('profile retains measured key confidence instead of assigning a constant', () {
+    final profile = analyzer.build(const DjAnalysis(
+      songId: 'key-confidence',
+      keyRoot: 7,
+      keyMode: 'minor',
+      keyConfidence: 0.58,
+    ));
+
+    expect(profile.keyRoot, 7);
+    expect(profile.keyMode, 'minor');
+    expect(profile.keyConfidence, closeTo(0.58, 0.0001));
+  });
+
+  test('weak key evidence is not promoted into a usable profile key', () {
+    final profile = analyzer.build(const DjAnalysis(
+      songId: 'weak-key',
+      keyRoot: 7,
+      keyMode: 'minor',
+      keyConfidence: 0.20,
+    ));
+
+    expect(profile.keyRoot, isNull);
+    expect(profile.keyMode, isNull);
+    expect(profile.keyConfidence, 0);
+  });
+}
