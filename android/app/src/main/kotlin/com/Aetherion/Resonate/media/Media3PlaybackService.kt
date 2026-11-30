@@ -645,7 +645,7 @@ class Media3PlaybackService : MediaSessionService() {
         mainHandler.post(ramp)
     }
 
-    private fun djScratchReleaseReleaseLifecycleAbort(generation: Long) {
+    private fun abortScratchReleaseLifecycle(generation: Long) {
         if (!::djScratchReleaseLifecycle.isInitialized) {
             djScratchReleaseOwnership.abort(generation)
             return
