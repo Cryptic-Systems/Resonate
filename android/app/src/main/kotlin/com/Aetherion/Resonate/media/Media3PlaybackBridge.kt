@@ -720,6 +720,10 @@ class Media3PlaybackBridge(
                     if (accepted) result.success(true)
                     else result.error("DJ_DECK_SEEK_REJECTED", "The deck identity changed or the requested position is invalid.", null)
                 }
+                "abortDjScratchReleaseCapture" -> {
+                    Media3PlaybackService.instance?.abortDjScratchReleaseCapture()
+                    result.success(true)
+                }
                 "beginDjScratchReleaseCapture" -> {
                     val deckId = call.argument<String>("deckId")
                     val expectedMediaId = call.argument<String>("expectedMediaId")
