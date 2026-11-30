@@ -220,6 +220,10 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     scratchReleaseCalls.add('release:$deckId:$expectedMediaId:' + cursor.inMicroseconds.toString());
   }
   @override
+  Future<void> abortDjScratchReleaseCapture() async {
+    scratchReleaseCalls.add('abort');
+  }
+  @override
   Future<void> cancelCrossfade() async {
     cancelCrossfadeCalls++;
     if (failCancelCrossfade) {
