@@ -164,7 +164,19 @@ class DatabaseHelper {
       await _createDjWaveformTables(db);
     }
     if (oldVersion < 10) {
-      try { await db.execute('ALTER TABLE $tableSongDjAnalysis ADD COLUMN $columnDjKeyConfidence REAL NOT NULL DEFAULT 0'); } catch (_) {}
+      // Inspect the schema instead of swallowing every ALTER TABLE error.
+      // This safely handles a partially applied migration while still
+      // surfacing genuine database failures.
+      final columns = await db.rawQuery('PRAGMA table_info($tableSongDjAnalysis)');
+      final hasKeyConfidence = columns.any(
+        (column) => column['name'] == columnDjKeyConfidence,
+      );
+      if (!hasKeyConfidence) {
+        await db.execute(
+          'ALTER TABLE $tableSongDjAnalysis ADD COLUMN '
+          '$columnDjKeyConfidence REAL NOT NULL DEFAULT 0',
+        );
+      }
     }
   }
 
