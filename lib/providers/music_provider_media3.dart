@@ -691,11 +691,14 @@ extension MusicProviderMedia3 on MusicProvider {
         'playing': session.isPlaying,
       });
       // Only announce a handoff after Media3 has promoted and committed the
-      // incoming track. This is automatic Player-origin DJ, not manual Console.
-      unawaited(VoiceCueService.instance.speak(
-        cueId: 'dj_transition_performance.voice_dj_nice_transition',
+      // incoming track. Use the shared event-aware selector so Media3 and the
+      // regular crossfade path rotate through the same suitable success cues.
+      unawaited(VoiceCueService.instance.speakForEvent(
+        eventType: 'transition_outro_intro',
         origin: VoiceCueOrigin.playerAuto,
         eventId: 'media3_auto_crossfade_${transitionGeneration}_${nextSong.id}',
+        semanticGroup: 'transition_feedback',
+        fallbackCueId: 'dj_transition_performance.voice_dj_nice_transition',
         confirmed: true,
       ));
     } catch (error) {
