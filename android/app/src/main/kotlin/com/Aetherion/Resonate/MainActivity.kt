@@ -115,6 +115,7 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("snapshotName") ?: "",
                     result,
                 )
+                "rollbackBackupDatabase" -> rollbackBackupDatabase(result)
                 "getBackupCapabilities" -> getBackupCapabilities(result)
                 "setWeeklyBackupSchedule" -> setWeeklyBackupSchedule(
                     call.argument<Boolean>("enabled") ?: false,
@@ -375,6 +376,33 @@ class MainActivity : FlutterActivity() {
             staging.delete()
             if (!databaseFile.exists() && previous.exists()) previous.renameTo(databaseFile)
             result.error("BACKUP_DATABASE_RESTORE_FAILED", error.message, null)
+        }
+    }
+
+    /** Restores the database retained by the immediately preceding successful activation. */
+    private fun rollbackBackupDatabase(result: MethodChannel.Result) {
+        val databaseFile = getDatabasePath("resonate.db")
+        val previous = File(databaseFile.parentFile, "resonate.db.pre_restore")
+        val failed = File(databaseFile.parentFile, "resonate.db.failed_restore")
+        try {
+            if (!previous.isFile) {
+                throw IllegalStateException("The pre-restore library copy is no longer available.")
+            }
+            File(databaseFile.path + "-wal").delete()
+            File(databaseFile.path + "-shm").delete()
+            failed.delete()
+            if (databaseFile.exists() && !databaseFile.renameTo(failed)) {
+                throw IllegalStateException("Could not stage the failed restored library for rollback.")
+            }
+            if (!previous.renameTo(databaseFile)) {
+                if (failed.exists()) failed.renameTo(databaseFile)
+                throw IllegalStateException("Could not reactivate the previous library database.")
+            }
+            failed.delete()
+            result.success(true)
+        } catch (error: Throwable) {
+            if (!databaseFile.exists() && failed.exists()) failed.renameTo(databaseFile)
+            result.error("BACKUP_DATABASE_ROLLBACK_FAILED", error.message, null)
         }
     }
 
