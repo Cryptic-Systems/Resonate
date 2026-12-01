@@ -52,6 +52,7 @@ class ResonateWeeklyBackupWorker(
             val includeProgress = inputData.getBoolean(KEY_INCLUDE_PROGRESS, false)
             if (includeProgress) {
                 val progressDir = childDirectory(snapshot, "Progress")
+                copyExport(resonate, "Intelligence/intelligence_memory.json", progressDir, "intelligence_memory.json", copied)
                 val database = applicationContext.getDatabasePath("resonate.db")
                 if (database.exists()) {
                     // Flush committed WAL pages before taking the standalone DB copy.
