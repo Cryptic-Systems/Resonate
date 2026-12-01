@@ -438,6 +438,11 @@ class ResonateBackupService {
     // On older Android SQLite builds, preserve the settings backup and mark
     // the snapshot as settings-only rather than attempting an unsafe DB copy.
     final includeProgress = progressRequested && progressSupported;
+    final progressBackupStatus = !progressRequested
+        ? 'not_requested'
+        : includeProgress
+            ? 'complete'
+            : 'unavailable_sqlite_${capabilities['sqliteVersion']?.toString() ?? 'unknown'}';
 
     final general = <String, dynamic>{};
     for (final key in prefs.getKeys()) {
@@ -477,6 +482,8 @@ class ResonateBackupService {
       'schemaVersion': schemaVersion,
       'createdAt': now.toIso8601String(),
       'reason': reason,
+      'progressBackupStatus': progressBackupStatus,
+      'sqliteVersion': capabilities['sqliteVersion']?.toString() ?? 'not_checked',
       'appVersion': '0.1.5+6',
       'includes': {
         'generalSettings': true,
