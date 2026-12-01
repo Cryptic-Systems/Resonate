@@ -402,6 +402,11 @@ class ResonateBackupService {
       'version': 1,
       'memory': memory,
     });
+    await _writeJson(treeUri, 'Resonate/Intelligence/intelligence_memory.json', {
+      'format': 'resonate_intelligence_memory',
+      'version': 1,
+      'memory': memory,
+    });
   }
 
   static bool _isPortablePreference(String key) {
