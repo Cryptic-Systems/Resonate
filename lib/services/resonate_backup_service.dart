@@ -366,7 +366,11 @@ class ResonateBackupService {
     final base = 'Resonate/Backups/resonate_backup_$stamp';
     final progressRequested =
         forceIncludeProgress || prefs.getBool(progressConsentKey) == true;
-    final capabilities = await backupCapabilities();
+    // Settings-only snapshots must not depend on the native SQLite probe.
+    // Query capability only when progress is actually requested.
+    final capabilities = progressRequested
+        ? await backupCapabilities()
+        : const <String, dynamic>{'supportsProgressBackup': false};
     final progressSupported = capabilities['supportsProgressBackup'] == true;
     if (forceIncludeProgress && !progressSupported) {
       final version = capabilities['sqliteVersion']?.toString() ?? 'unknown';
