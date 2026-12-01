@@ -73,7 +73,7 @@ Media3ProviderState _state({
       error: null,
     );
 
-class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackDjDeckSession, PlaybackStateRefreshSession {
+class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackDjDeckSession, PlaybackStateRefreshSession, PlaybackNativeQueueSnapshotSession {
   _FakePlaybackSession({bool synchronousStates = false})
       : states = StreamController<Media3ProviderState>.broadcast(
           sync: synchronousStates,
@@ -101,6 +101,8 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
   Duration? crossfadeDuration;
   (double, double)? deckSpeeds;
   bool disposed = false;
+  String? nativeMediaIdValue;
+  bool hasNativeQueueValue = false;
   bool throwOnCrossfade = false;
   Completer<void>? djCrossfaderGate;
   Completer<void>? djDeckCommandGate;
@@ -136,6 +138,10 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
 
   @override
   Stream<int?> get audioSessionIdStream => audioSessions.stream;
+  @override
+  String? get nativeMediaId => nativeMediaIdValue;
+  @override
+  bool get hasNativeQueue => hasNativeQueueValue;
   @override
   Song? get currentSong => currentSongValue;
   @override
