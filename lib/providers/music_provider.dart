@@ -2764,6 +2764,7 @@ class MusicProvider extends ChangeNotifier {
             unawaited(_recoverMedia3CompletionAfterStalledTransition(
               expectedSongId: completedSongId,
               expectedQueueIndex: completedQueueIndex,
+              expectedDuration: duration,
             ));
           } else {
             unawaited(_handleMedia3ProviderCompletion(completedSongId));
