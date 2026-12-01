@@ -19,6 +19,13 @@ class DjScratchTimestampProcessorTest {
             flip()
         }
 
+    private fun samples(buffer: ByteBuffer): List<Int> {
+        val copy = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        val result = ArrayList<Int>()
+        while (copy.remaining() >= Short.SIZE_BYTES) result += copy.short.toInt()
+        return result
+    }
+
     private fun bytes(buffer: ByteBuffer): ByteArray {
         val copy = buffer.duplicate()
         return ByteArray(copy.remaining()).also(copy::get)
@@ -157,6 +164,52 @@ class DjScratchTimestampProcessorTest {
         assertEquals(15_000L, processor.lastConsumedTimestampForTest()?.presentationTimeUs)
         assertEquals(12_000L, processor.releaseTailTimestampUs())
         assertEquals(16_000L, processor.diagnosticsSnapshot()["cursorMediaTimeUs"])
+    }
+
+
+    @Test
+    fun releaseKeepsRenderingCursorPcmInsteadOfDecoderAheadInput() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 1_000, channelCount = 1, encoderDelayFrames = 0)
+        val mailbox = DjScratchControlMailbox()
+        val processor = DjScratchTimestampProcessor(
+            ledger = ledger,
+            controlMailbox = mailbox,
+            enableScratchRendering = true,
+        )
+        processor.configure(AudioProcessor.AudioFormat(1_000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val history = ByteBuffer.allocateDirect(20).order(ByteOrder.LITTLE_ENDIAN).apply {
+            for (sample in 0 until 10) putShort((sample * 1_000).toShort())
+            flip()
+        }
+        ledger.record(history, 0L)
+        processor.queueInput(history)
+
+        val active = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(10_000)
+            putShort(11_000)
+            flip()
+        }
+        ledger.record(active, 10_000L)
+        assertTrue(mailbox.publish("track-1", true, 1.0, 5_000L))
+        processor.queueInput(active)
+        assertEquals(listOf(5_000, 6_000), samples(processor.output))
+
+        val decoderAhead = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(20_000)
+            putShort(21_000)
+            flip()
+        }
+        ledger.record(decoderAhead, 12_000L)
+        assertTrue(mailbox.publish("track-1", false, 1.0, 12_000L))
+        processor.queueInput(decoderAhead)
+
+        assertEquals(listOf(7_000, 8_000), samples(processor.output))
+        assertEquals(7_000L, processor.releaseTailTimestampUs())
+        assertEquals(9_000L, processor.diagnosticsSnapshot()["cursorMediaTimeUs"])
+        assertEquals(2L, processor.diagnosticsSnapshot()["renderedBlocks"])
     }
 
     @Test
