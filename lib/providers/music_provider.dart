@@ -4100,7 +4100,10 @@ class MusicProvider extends ChangeNotifier {
   }
 
   /// Phase 4: user transport always wins over automatic work.
-  void _cancelAutomaticPlaybackWork({String reason = 'manual_transport_preemption'}) {
+  void _cancelAutomaticPlaybackWork({
+    String reason = 'manual_transport_preemption',
+    bool cancelIdleNativeCrossfade = true,
+  }) {
     // Invalidate all in-flight automatic A/B work before starting the user's
     // transport operation. Old futures may still unwind, but cannot commit.
     unawaited(ResonateDiagnostics.record('automatic_playback_cancel_requested', {
@@ -4196,7 +4199,8 @@ class MusicProvider extends ChangeNotifier {
     final cleanup = _automaticPlaybackCleanup
         .catchError((Object _) {})
         .then((_) async {
-      if (media3Session != null && hasNativeTransitionToCancel) {
+      if (media3Session != null &&
+          (cancelIdleNativeCrossfade || hasNativeTransitionToCancel)) {
         final cleanupErrors = <String>[];
         try {
           await media3Session.cancelCrossfade();
