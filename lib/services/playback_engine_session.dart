@@ -162,6 +162,14 @@ abstract interface class PlaybackDjScratchReleaseSession {
   Future<void> abortDjScratchReleaseCapture();
 }
 
+/// Optional read-only identity for reconnecting to a native queue that
+/// outlived the Flutter Activity/engine. It allows the provider to reconcile
+/// its persisted queue without replacing an already-playing native item.
+abstract interface class PlaybackNativeQueueSnapshotSession {
+  String? get nativeMediaId;
+  bool get hasNativeQueue;
+}
+
 /// Optional explicit snapshot refresh for lifecycle/focus reconciliation.
 abstract interface class PlaybackStateRefreshSession {
   Future<void> refreshState();
