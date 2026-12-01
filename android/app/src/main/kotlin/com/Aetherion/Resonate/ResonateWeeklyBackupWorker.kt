@@ -25,13 +25,33 @@ class ResonateWeeklyBackupWorker(
         const val UNIQUE_WORK_NAME = "resonate_weekly_recovery_backup"
         const val KEY_TREE_URI = "tree_uri"
         const val KEY_INCLUDE_PROGRESS = "include_progress"
+        private const val STATUS_PREFS = "FlutterSharedPreferences"
+        private const val STATUS_KEY = "flutter.resonate_backup_worker_status_v1"
+    }
+
+    private fun recordStatus(status: String, detail: String? = null) {
+        val value = JSONObject()
+            .put("status", status)
+            .put("at", System.currentTimeMillis())
+        if (!detail.isNullOrBlank()) value.put("detail", detail.take(240))
+        applicationContext.getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(STATUS_KEY, value.toString())
+            .apply()
     }
 
     override fun doWork(): Result {
-        val treeValue = inputData.getString(KEY_TREE_URI) ?: return Result.failure()
+        val treeValue = inputData.getString(KEY_TREE_URI)
+        if (treeValue.isNullOrBlank()) {
+            recordStatus("failed", "No backup folder is configured.")
+            return Result.failure()
+        }
         val tree = DocumentFile.fromTreeUri(applicationContext, Uri.parse(treeValue))
-            ?: return Result.failure()
-        if (!tree.canWrite()) return Result.failure()
+        if (tree == null || !tree.canWrite()) {
+            recordStatus("unavailable", "Backup folder access is unavailable; reconnect the folder.")
+            return Result.failure()
+        }
+        recordStatus("running")
 
         return try {
             val now = Instant.now()
@@ -150,10 +170,13 @@ class ResonateWeeklyBackupWorker(
                 .sortedByDescending { it.lastModified() }
                 .drop(30)
                 .forEach { it.delete() }
+            recordStatus("success")
             Result.success()
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
+            recordStatus("unavailable", "Storage permission was revoked: ${error.message}")
             Result.failure()
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            recordStatus("retrying", error.message ?: error.javaClass.simpleName)
             Result.retry()
         }
     }
