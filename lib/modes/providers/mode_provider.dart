@@ -428,6 +428,9 @@ class ModeProvider extends ChangeNotifier {
   }
 
   Future<void> setMode(ResonateMode mode) async {
+    // Do not compare against the temporary default mode while persisted mode
+    // state is still loading; an early tap on Normal could otherwise vanish.
+    await ready;
     if (_mode == mode) return;
     final previous = _mode;
     if (previous == ResonateMode.running) _exitRunning(DateTime.now());
