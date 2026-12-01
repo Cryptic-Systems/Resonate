@@ -1104,7 +1104,7 @@ void main() {
       await session.states.close();
     });
 
-    test('queue edits, playback modes, navigation and seek stay on injected Media3', () async {
+    test('queue edits, playback modes, navigation and repeated seeks stay on injected Media3', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
       final first = _song('pre-handoff-first');
@@ -1129,12 +1129,21 @@ void main() {
       expect(provider.currentSong?.id, first.id);
 
       await provider.seek(const Duration(seconds: 25));
+      for (var index = 1; index <= 20; index++) {
+        await provider.seek(Duration(seconds: 25 + index));
+      }
       expect(session.calls, contains('seek:25000'));
-      expect(session.positionValue, const Duration(seconds: 25));
+      expect(session.calls, contains('seek:45000'));
+      expect(
+        session.calls.where((call) => call.startsWith('seek:')).length,
+        21,
+        reason: 'Every serialized seek target must be applied to the active Media3 deck.',
+      );
+      expect(session.positionValue, const Duration(seconds: 45));
       expect(
         session.calls,
         isNot(contains('cancelCrossfade')),
-        reason: 'A manual seek must not tear down an idle native crossfade deck.',
+        reason: 'Manual seeks must not tear down an idle native crossfade deck.',
       );
       expect(provider.debugLegacyEngineConstructed, isFalse,
           reason: 'Navigation and seeking must not construct the legacy just_audio EnginePair.');
