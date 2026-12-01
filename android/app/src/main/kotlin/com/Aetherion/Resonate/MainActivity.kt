@@ -95,6 +95,12 @@ class MainActivity : FlutterActivity() {
                 "pickFolder" -> pickFolder(result)
                 "pickBackupFolder" -> pickBackupFolder(result)
                 "saveDiagnosticReport" -> saveDiagnosticReport(call.argument<String>("fileName") ?: "resonate-diagnostics.json", call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
+                "publishBackupSnapshot" -> publishBackupSnapshot(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("pendingName") ?: "",
+                    call.argument<String>("snapshotName") ?: "",
+                    result,
+                )
                 "pruneBackupSnapshots" -> pruneBackupSnapshots(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<Int>("keepCount") ?: 30,
@@ -267,6 +273,83 @@ class MainActivity : FlutterActivity() {
             ?: throw IllegalStateException("Selected backup snapshot was not found.")
     }
 
+    /** Makes a staged snapshot visible only after every required payload validates. */
+    private fun publishBackupSnapshot(
+        treeUriValue: String,
+        pendingName: String,
+        snapshotName: String,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            require(pendingName.matches(Regex("""\.resonate_backup_[A-Za-z0-9T._-]+\.pending"""))) {
+                "Invalid pending backup name."
+            }
+            require(snapshotName.matches(Regex("""resonate_backup_[A-Za-z0-9T._-]+"""))) {
+                "Invalid published backup name."
+            }
+            val tree = DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+                ?: throw IllegalStateException("Backup folder permission is unavailable.")
+            val backups = tree.findFile("Resonate")?.findFile("Backups")
+                ?: throw IllegalStateException("Backup history folder is missing.")
+            val pending = backups.findFile(pendingName)?.takeIf { it.isDirectory }
+                ?: throw IllegalStateException("Staged backup folder is missing.")
+            require(backups.findFile(snapshotName) == null) { "A backup with this timestamp already exists." }
+
+            fun readJson(parent: DocumentFile, name: String): org.json.JSONObject {
+                val file = parent.findFile(name)?.takeIf { it.isFile }
+                    ?: throw IllegalStateException("Required backup file $name is missing.")
+                val raw = contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalStateException("Could not read backup file $name.")
+                return org.json.JSONObject(raw)
+            }
+            val manifest = readJson(pending, "manifest.json")
+            require(manifest.optString("format") == "resonate_recovery_backup" &&
+                manifest.optInt("schemaVersion") == 1) { "Backup manifest format is unsupported." }
+            require(readJson(pending.findFile("Settings") ?: throw IllegalStateException("Settings folder is missing."), "general_settings.json")
+                .optString("format") == "resonate_general_settings") { "General settings payload is invalid." }
+            require(readJson(pending.findFile("Equalizer") ?: throw IllegalStateException("Equalizer folder is missing."), "equalizer.json")
+                .optString("format").let { it == "resonate_equalizer_backup" || it == "resonate_equalizer_settings" }) {
+                "Equalizer payload is invalid."
+            }
+            readJson(pending.findFile("Intelligence") ?: throw IllegalStateException("Intelligence folder is missing."), "intelligence_settings.json")
+            if (manifest.optBoolean("includesProgress")) {
+                val progress = pending.findFile("Progress")
+                    ?: throw IllegalStateException("Progress folder is missing.")
+                val database = progress.findFile("resonate_library.db")?.takeIf { it.isFile }
+                    ?: throw IllegalStateException("Progress database is missing.")
+                require(readJson(progress, "intelligence_memory.json")
+                    .optString("format") == "resonate_intelligence_memory") {
+                    "Intelligence memory payload is invalid."
+                }
+                val temp = File(cacheDir, "resonate_publish_check_${System.currentTimeMillis()}.db")
+                try {
+                    contentResolver.openInputStream(database.uri)?.use { input ->
+                        temp.outputStream().use { output -> input.copyTo(output); output.fd.sync() }
+                    } ?: throw IllegalStateException("Could not read progress database.")
+                    val check = SQLiteDatabase.openDatabase(temp.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+                    try {
+                        check.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                            require(cursor.moveToFirst() && cursor.getString(0) == "ok") {
+                                "Progress database failed integrity validation."
+                            }
+                        }
+                    } finally { check.close() }
+                } finally { temp.delete() }
+            }
+            if (!pending.renameTo(snapshotName)) {
+                throw IllegalStateException("Android could not publish the completed backup snapshot.")
+            }
+            val published = backups.findFile(snapshotName)
+                ?: throw IllegalStateException("Published backup could not be verified.")
+            require(published.isDirectory && published.findFile("manifest.json")?.isFile == true) {
+                "Published backup is incomplete."
+            }
+            result.success(snapshotName)
+        } catch (error: Throwable) {
+            result.error("BACKUP_PUBLISH_FAILED", error.message, null)
+        }
+    }
+
     private fun pruneBackupSnapshots(
         treeUriValue: String,
         keepCount: Int,
@@ -277,8 +360,11 @@ class MainActivity : FlutterActivity() {
                 ?: throw IllegalStateException("Backup folder permission is no longer available.")
             val backups = tree.findFile("Resonate")?.findFile("Backups")
                 ?: run { result.success(0); return }
+            // Pending folders are never restore points; remove abandoned staging after 24 hours.
+            val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+            backups.listFiles().filter { it.isDirectory && it.name?.endsWith(".pending") == true && it.lastModified() in 1..staleBefore }.forEach { it.delete() }
             val snapshots = backups.listFiles()
-                .filter { it.isDirectory && it.findFile("manifest.json")?.isFile == true }
+                .filter { it.isDirectory && it.name?.matches(Regex("""(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)""")) == true && it.findFile("manifest.json")?.isFile == true }
                 .sortedByDescending { it.lastModified() }
             var removed = 0
             snapshots.drop(keepCount.coerceAtLeast(1)).forEach {
@@ -296,7 +382,7 @@ class MainActivity : FlutterActivity() {
                 ?: throw IllegalStateException("Backup folder permission is no longer available.")
             val backups = tree.findFile("Resonate")?.findFile("Backups")
             val snapshots = backups?.listFiles()
-                ?.filter { it.isDirectory && it.findFile("manifest.json")?.isFile == true }
+                ?.filter { it.isDirectory && it.name?.matches(Regex("""(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)""")) == true && it.findFile("manifest.json")?.isFile == true }
                 ?.sortedByDescending { it.lastModified() }
                 ?.map {
                     val manifestFile = it.findFile("manifest.json")
