@@ -20,8 +20,10 @@ class MainActivity : FlutterActivity() {
     private val channelName = "com.aetherion.resonate/media_store"
     private val folderRequestCode = 6168
     private val diagnosticFileRequestCode = 6170
+    private val backupFolderRequestCode = 6171
     private var folderResult: MethodChannel.Result? = null
     private var diagnosticFileResult: MethodChannel.Result? = null
+    private var backupFolderResult: MethodChannel.Result? = null
     private var pendingDiagnosticBytes: ByteArray? = null
     private var pendingDiagnosticMime: String = "application/json"
     private val permissionHelper by lazy { PermissionHelper(this) }
@@ -84,6 +86,7 @@ class MainActivity : FlutterActivity() {
                 "getSystemVolume" -> getSystemVolume(result)
                 "setSystemVolume" -> setSystemVolume(call.argument<Double>("value") ?: 1.0, result)
                 "pickFolder" -> pickFolder(result)
+                "pickBackupFolder" -> pickBackupFolder(result)
                 "saveDiagnosticReport" -> saveDiagnosticReport(call.argument<String>("fileName") ?: "resonate-diagnostics.json", call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
                 "writeBackupFile" -> writeBackupFile(
                     call.argument<String>("treeUri") ?: "",
@@ -180,6 +183,22 @@ class MainActivity : FlutterActivity() {
             addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
         }
         startActivityForResult(intent, folderRequestCode)
+    }
+
+    private fun pickBackupFolder(result: MethodChannel.Result) {
+        backupFolderResult = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+        }
+        try {
+            startActivityForResult(intent, backupFolderRequestCode)
+        } catch (error: Throwable) {
+            backupFolderResult = null
+            result.error("BACKUP_FOLDER_PICKER_FAILED", error.message, null)
+        }
     }
 
     private fun saveDiagnosticReport(fileName: String, bytes: ByteArray, result: MethodChannel.Result) {
@@ -289,6 +308,40 @@ class MainActivity : FlutterActivity() {
                     ?: throw IllegalStateException("Could not open selected document.")
                 result.success(data.data!!.toString())
             } catch (e: Exception) { result.error("SAVE_FAILED", e.message, null) }
+            return
+        }
+        if (requestCode == backupFolderRequestCode) {
+            val result = backupFolderResult
+            backupFolderResult = null
+            if (result == null) return
+            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                result.success(null)
+                return
+            }
+            val uri = data.data!!
+            val requested = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val grantFlags = data.flags and requested
+            if (grantFlags and requested != requested) {
+                result.error(
+                    "BACKUP_FOLDER_PERMISSION_MISSING",
+                    "Android must grant read and write access to the selected folder. Please choose it again.",
+                    null,
+                )
+                return
+            }
+            try {
+                contentResolver.takePersistableUriPermission(uri, grantFlags)
+                val persisted = contentResolver.persistedUriPermissions.any {
+                    it.uri == uri && it.isReadPermission && it.isWritePermission
+                }
+                if (!persisted) throw IllegalStateException("Folder access was not retained.")
+                val documentId = DocumentsContract.getTreeDocumentId(uri)
+                val name = documentId.substringAfter(':').trim('/').substringAfterLast('/').ifBlank { "Documents" }
+                result.success(mapOf("uri" to uri.toString(), "name" to name))
+            } catch (error: Throwable) {
+                result.error("BACKUP_FOLDER_PERMISSION_FAILED", error.message, null)
+            }
             return
         }
         if (requestCode != folderRequestCode) return
