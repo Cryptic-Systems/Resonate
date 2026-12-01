@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.media.AudioManager
+import android.database.sqlite.SQLiteDatabase
+import androidx.documentfile.provider.DocumentFile
 import android.provider.DocumentsContract
 import android.provider.Settings
 import com.Aetherion.Resonate.media.PermissionHelper
