@@ -252,6 +252,9 @@ ThemeData _theme(Brightness brightness, {bool pureBlack = false}) {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Recover any restore interrupted by Android before opening the library DB.
+  await ResonateBackupService.recoverInterruptedRestore();
+
   // Capture framework and uncaught asynchronous failures in the local flight
   // recorder, while preserving Flutter's normal error presentation.
   FlutterError.onError = (details) {
