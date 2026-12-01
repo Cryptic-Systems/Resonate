@@ -116,7 +116,14 @@ void main() {
             'dj_transition_performance.voice_dj_nice_transition');
 
     expect(smoothHandoff['eventTypes'], contains('transition_outro_intro'));
-    expect(smoothHandoff['eventMatchPriority'], greaterThan(generic['eventMatchPriority'] as int));
+    expect(smoothHandoff['eventMatchPriority'], generic['eventMatchPriority']);
+    expect(generic['eventTypes'], contains('transition_outro_intro'));
+    final cleanResult = assets
+        .cast<Map<String, dynamic>>()
+        .firstWhere((entry) => entry['id'] ==
+            'dj_transition_performance.voice_dj_that_was_clean');
+    expect(cleanResult['eventTypes'], contains('transition_outro_intro'));
+    expect(cleanResult['eventMatchPriority'], generic['eventMatchPriority']);
     expect(smoothHandoff['queuePriority'], isA<int>());
     expect(smoothHandoff['repeatCooldownMs'], isA<int>());
     expect(generic['eventTypes'], contains('transition_completed'));
