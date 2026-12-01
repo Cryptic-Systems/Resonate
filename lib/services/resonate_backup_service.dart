@@ -417,6 +417,11 @@ class ResonateBackupService {
       await prefs.remove(_restoreJournalKey);
       BackupChangeTracker.changed();
     } catch (error, stackTrace) {
+      // If finalization itself fails, revert the journal to the rollback path.
+      await prefs.setString(_restoreJournalKey, jsonEncode({
+        'phase': 'applying',
+        'preferences': previousPreferences,
+      }));
       final rollbackErrors = <String>[];
       if (databaseRestored) {
         try {
