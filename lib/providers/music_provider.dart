@@ -1053,14 +1053,38 @@ class MusicProvider extends ChangeNotifier {
     if (_queue.isEmpty) {
       await session.clearQueue();
     } else {
-      await session.loadQueue(_queue, startIndex: _queueIndex);
-      // Queue restoration also restores the last useful position in Dart.
-      // Install that position on the newly-created native player before the
-      // provider commits Media3 as the sole observation/transport authority.
-      if (currentPosition > Duration.zero) {
-        await session.seek(currentPosition);
-        if (session is PlaybackStateRefreshSession) {
-          await (session as PlaybackStateRefreshSession).refreshState();
+      final nativeQueueSnapshot =
+          session is PlaybackNativeQueueSnapshotSession
+              ? session as PlaybackNativeQueueSnapshotSession
+              : null;
+      final nativeMediaId = nativeQueueSnapshot?.nativeMediaId;
+      final nativeCurrentTrackSurvives =
+          nativeQueueSnapshot?.hasNativeQueue == true &&
+          nativeMediaId != null &&
+          _queue.any((song) =>
+              song.id == nativeMediaId && song.filePath.trim().isNotEmpty);
+      if (nativeCurrentTrackSurvives) {
+        // The MediaSessionService may outlive the Activity task. Reconcile the
+        // persisted queue in place so a relaunch attaches to the still-playing
+        // native MediaItem instead of reloading it and seeking to stale storage.
+        await session.synchronizeQueue(_queue);
+        await ResonateDiagnostics.record('media3_native_queue_reattached', {
+          'mediaId': nativeMediaId,
+          'queueLength': _queue.length,
+          'positionMs': session.position.inMilliseconds,
+          'isPlaying': session.isPlaying,
+          'reason': 'native_media_session_outlived_activity',
+        });
+      } else {
+        await session.loadQueue(_queue, startIndex: _queueIndex);
+        // Restore the last useful saved position only when no matching native
+        // item survived. Never apply stale persisted position over live service
+        // playback during Activity/Flutter-engine reattachment.
+        if (currentPosition > Duration.zero) {
+          await session.seek(currentPosition);
+          if (session is PlaybackStateRefreshSession) {
+            await (session as PlaybackStateRefreshSession).refreshState();
+          }
         }
       }
     }
