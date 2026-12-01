@@ -77,6 +77,7 @@ class ResonateBackupService {
     _changeDebounce = Timer(const Duration(seconds: 12), () {
       _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
         final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
         if (prefs.getBool(consentKey) != true) return;
         await _createBackup(reason: 'settings_changed');
       });
@@ -99,6 +100,11 @@ class ResonateBackupService {
           ));
       await _writeQueue;
     }
+  }
+
+  static Future<void> createBackupNow() async {
+    _writeQueue = _writeQueue.catchError((_) {}).then((_) => _createBackup(reason: 'manual'));
+    await _writeQueue;
   }
 
   static Future<void> _createBackup({required String reason}) async {
