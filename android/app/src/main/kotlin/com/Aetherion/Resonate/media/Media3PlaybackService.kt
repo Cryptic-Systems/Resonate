@@ -48,8 +48,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-// Standard APKs on this development branch enable audible scratch validation.
-// The protected production branch retains its independent closed gate.
+// Scratch remains disabled in this branch's standard APK until the complete
+// release handoff is integrated and validated on physical devices.
+// Keep this build-time gate false; production has its own independent gate.
 private val ENABLE_DJ_SCRATCH_AUDIO = BuildConfig.ENABLE_DJ_SCRATCH_TESTING
 
 /**
