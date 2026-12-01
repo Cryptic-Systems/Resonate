@@ -1519,6 +1519,7 @@ extension MusicProviderMedia3 on MusicProvider {
   Future<void> _recoverMedia3CompletionAfterStalledTransition({
     required String expectedSongId,
     required int expectedQueueIndex,
+    required Duration expectedDuration,
   }) async {
     final session = _media3ProviderSession;
     final recoveryEpoch = _userTransportEpoch;
@@ -1630,7 +1631,10 @@ extension MusicProviderMedia3 on MusicProvider {
         !_userWantsPlaying ||
         currentSong?.id != expectedSongId ||
         _queueIndex != expectedQueueIndex ||
-        !session.isCompleted) {
+        !(session.isCompleted ||
+            (!session.isPlaying &&
+                session.position >=
+                    expectedDuration - const Duration(milliseconds: 400)))) {
       return;
     }
 
