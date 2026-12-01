@@ -95,7 +95,7 @@ class ResonateBackupService {
       _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
-        if (prefs.getBool(consentKey) != true) return;
+        if (prefs.getBool(consentKey) != true && !allowWhenDisabled) return;
         await _createBackup(reason: 'settings_changed');
       });
     });
@@ -201,7 +201,8 @@ class ResonateBackupService {
     }
 
     // Preserve the pre-restore state in shared Documents before any mutation.
-    await createBackupNow();
+    await _writeQueue.catchError((_) {}).then((_) =>
+        _createBackup(reason: 'pre_restore', allowWhenDisabled: true));
 
     for (final entry in rawSettings.entries) {
       final key = entry.key.toString();
@@ -278,7 +279,10 @@ class ResonateBackupService {
     await _writeQueue;
   }
 
-  static Future<void> _createBackup({required String reason}) async {
+  static Future<void> _createBackup({
+    required String reason,
+    bool allowWhenDisabled = false,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool(consentKey) != true) return;
     final treeUri = prefs.getString(folderKey);
