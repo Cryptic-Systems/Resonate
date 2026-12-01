@@ -70,6 +70,7 @@ class ResonateBackupService {
       }
     }
     await _restorePreferencesSnapshot(prefs, snapshot);
+    await prefs.remove(_restoreJournalKey);
   }
 
   static Future<bool> isEnabled() async =>
@@ -660,6 +661,9 @@ class ResonateBackupService {
     SharedPreferences prefs,
     Map<String, Object> snapshot,
   ) async {
+    // Preserve the journal until the caller confirms both DB and settings
+    // rollback succeeded; clearing it early would make a failed recovery opaque.
+    final journal = prefs.getString(_restoreJournalKey);
     await prefs.clear();
     for (final entry in snapshot.entries) {
       final key = entry.key;
@@ -676,6 +680,7 @@ class ResonateBackupService {
         await prefs.setStringList(key, value);
       }
     }
+    if (journal != null) await prefs.setString(_restoreJournalKey, journal);
   }
 
   static bool _isPortablePreference(String key) {
