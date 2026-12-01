@@ -12,6 +12,7 @@ import '../models/dsp_settings.dart';
 import '../models/dj_analysis.dart';
 import '../models/listening_event.dart';
 import '../services/database_helper.dart';
+import '../services/backup_change_tracker.dart';
 import '../services/dj_analysis_service.dart';
 import '../services/dj_bpm_estimator.dart';
 import '../services/dj_transition_planner.dart';
@@ -1362,6 +1363,7 @@ class MusicProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(QueueStore.shuffleEnabledKey, _shuffleEnabled);
       await prefs.setString(_repeatModeKey, switch (_repeatMode) { PlaybackRepeatMode.all => 'all', PlaybackRepeatMode.one => 'one', PlaybackRepeatMode.off => 'off' });
+      BackupChangeTracker.changed();
     } catch (e) { debugPrint('Playback mode save failed: $e'); }
   }
 
