@@ -133,6 +133,20 @@ extension MusicProviderMedia3 on MusicProvider {
             cleanupErrors.add('reset_deck_speeds: $cleanupError');
           }
         }
+        await ResonateDiagnostics.record('transition_failed', {
+          'engine': 'media3',
+          'stage': 'preload',
+          'outgoingSongId': outgoing.id,
+          'incomingSongId': next.id,
+          'outgoingQueueIndex': outgoingIndex,
+          'incomingQueueIndex': nextIndex,
+          'queueIndex': _queueIndex,
+          'queueLength': _queue.length,
+          'transitionGeneration': generation,
+          'transportEpoch': transportEpoch,
+          'error': error.toString(),
+          'cleanupErrors': cleanupErrors,
+        });
         await ResonateDiagnostics.record('media3_crossfade_preload_failed', {
           'songId': next.id,
           'error': error.toString(),
