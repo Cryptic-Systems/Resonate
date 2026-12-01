@@ -4,6 +4,7 @@ import '../models/song.dart';
 import '../services/database_helper.dart';
 import '../services/audio_file_service.dart';
 import '../services/library_visibility_store.dart';
+import '../services/backup_change_tracker.dart';
 
 class LibraryProvider extends ChangeNotifier {
   final DatabaseHelper _db = DatabaseHelper();
@@ -98,7 +99,7 @@ class LibraryProvider extends ChangeNotifier {
   Future<void> deleteSong(String songId) async { try { await _db.deleteSong(songId); await loadAllSongs(); await loadFavoriteSongs(); await loadStatistics(); } catch (e) { debugPrint('Error deleting song: $e'); } }
   void _applyFiltersAndSort() { _filteredSongs = List.from(_allSongs); if (_filterBy == 'favorites') _filteredSongs = _filteredSongs.where((song) => isFavoriteSync(song.id)).toList(); if (_filterBy == 'recent') _filteredSongs.sort((a, b) => b.dateAdded.compareTo(a.dateAdded)); if (_searchQuery.isNotEmpty) { final query = _searchQuery.toLowerCase(); _filteredSongs = _filteredSongs.where((song) => song.title.toLowerCase().contains(query) || song.artist.toLowerCase().contains(query) || song.album.toLowerCase().contains(query)).toList(); } _applySorting(); }
   void _applySorting() { switch (_sortBy) { case 'title': _filteredSongs.sort((a,b)=>a.title.toLowerCase().compareTo(b.title.toLowerCase())); break; case 'artist': _filteredSongs.sort((a,b)=>a.artist.toLowerCase().compareTo(b.artist.toLowerCase())); break; case 'album': _filteredSongs.sort((a,b)=>a.album.toLowerCase().compareTo(b.album.toLowerCase())); break; case 'date_added': _filteredSongs.sort((a,b)=>b.dateAdded.compareTo(a.dateAdded)); break; case 'duration': _filteredSongs.sort((a,b)=>b.duration.compareTo(a.duration)); break; } }
-  Future<void> _saveSortPreference() async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('library_sort_by', _sortBy); }
+  Future<void> _saveSortPreference() async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('library_sort_by', _sortBy); BackupChangeTracker.changed(); }
   Future<void> _saveFilterPreference() async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('library_filter_by', _filterBy); }
   Future<void> setAutoScanEnabled(bool enabled) async { _autoScanEnabled = enabled; final prefs = await SharedPreferences.getInstance(); await prefs.setBool('library_auto_scan', enabled); notifyListeners(); }
   Future<void> setMinimumScanDuration(int milliseconds) async { _minimumScanDurationMs = milliseconds.clamp(0, 3600000).toInt(); final prefs = await SharedPreferences.getInstance(); await prefs.setInt('library_min_duration_ms', _minimumScanDurationMs); notifyListeners(); }
