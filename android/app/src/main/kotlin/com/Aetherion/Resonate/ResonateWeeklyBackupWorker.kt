@@ -59,7 +59,8 @@ class ResonateWeeklyBackupWorker(
                 .withZone(ZoneOffset.UTC).format(now)
             val resonate = childDirectory(tree, "Resonate")
             val backups = childDirectory(resonate, "Backups")
-            val snapshot = childDirectory(backups, "weekly_$stamp")
+            val finalSnapshotName = "weekly_$stamp"
+            val snapshot = childDirectory(backups, ".$finalSnapshotName.pending")
             val settingsDir = childDirectory(snapshot, "Settings")
             val eqDir = childDirectory(snapshot, "Equalizer")
             val intelligenceDir = childDirectory(snapshot, "Intelligence")
@@ -161,12 +162,15 @@ class ResonateWeeklyBackupWorker(
                 it.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
                 it.flush()
             } ?: throw IllegalStateException("Could not write backup manifest.")
+            if (!snapshot.renameTo(finalSnapshotName)) {
+                throw IllegalStateException("Could not publish the completed weekly backup.")
+            }
 
             // Keep the newest 30 complete snapshots, including user-triggered
             // and scheduled copies. Incomplete folders have no manifest and are
             // left for diagnosis rather than being mistaken for good backups.
             backups.listFiles()
-                .filter { it.isDirectory && it.findFile("manifest.json")?.isFile == true }
+                .filter { it.isDirectory && it.name?.matches(Regex("""(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)""")) == true && it.findFile("manifest.json")?.isFile == true }
                 .sortedByDescending { it.lastModified() }
                 .drop(30)
                 .forEach { it.delete() }
@@ -197,7 +201,7 @@ class ResonateWeeklyBackupWorker(
         val parts = relative.split('/')
         var source: DocumentFile = root
         for (part in parts) {
-            source = source.findFile(part) ?: return
+            source = source.findFile(part) ?: throw IllegalStateException("Required backup export $relative is missing.")
         }
         if (!source.isFile) return
         val output = destination.createFile("application/json", targetName)
