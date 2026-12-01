@@ -362,7 +362,10 @@ Future<void> previousSong({String source = 'normal_player'}) {
 Future<void> seek(Duration position, {String source = 'normal_player'}) {
     final intentToken = _playbackIntentGate.issue();
     final injectedSession = _media3ProviderSession;
-    _cancelAutomaticPlaybackWork();
+    // A seek does not need to tear down an idle standby deck. Preserve
+    // cancellation when a preload/fade is actually active, but avoid native
+    // player and DSP churn for ordinary repeated seeks.
+    _cancelAutomaticPlaybackWork(cancelIdleNativeCrossfade: false);
     return _serializePlayback(
       () async {
         if (!_playbackIntentGate.isCurrent(intentToken)) return;
