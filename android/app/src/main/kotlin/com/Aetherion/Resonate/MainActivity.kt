@@ -116,6 +116,7 @@ class MainActivity : FlutterActivity() {
                     result,
                 )
                 "rollbackBackupDatabase" -> rollbackBackupDatabase(result)
+                "recoverInterruptedBackupDatabaseRestore" -> recoverInterruptedBackupDatabaseRestore(result)
                 "finalizeBackupDatabaseRestore" -> finalizeBackupDatabaseRestore(result)
                 "getBackupCapabilities" -> getBackupCapabilities(result)
                 "setWeeklyBackupSchedule" -> setWeeklyBackupSchedule(
@@ -401,6 +402,16 @@ class MainActivity : FlutterActivity() {
         } catch (error: Throwable) {
             result.error("BACKUP_DATABASE_FINALIZE_FAILED", error.message, null)
         }
+    }
+
+    /** Startup recovery for a process killed after DB activation but before restore completion. */
+    private fun recoverInterruptedBackupDatabaseRestore(result: MethodChannel.Result) {
+        val previous = File(getDatabasePath("resonate.db").parentFile, "resonate.db.pre_restore")
+        if (!previous.isFile) {
+            result.success(false)
+            return
+        }
+        rollbackBackupDatabase(result)
     }
 
     /** Restores the database retained by the immediately preceding successful activation. */
