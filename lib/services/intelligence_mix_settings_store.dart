@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup_change_tracker.dart';
+
 /// Local-only controls for Deep Companion mix generation and long-form memory.
 class IntelligenceMixSettingsStore {
   static const _durationKey = 'intelligence_mix_target_minutes';
@@ -16,11 +18,11 @@ class IntelligenceMixSettingsStore {
   static Future<int> replaySensitivity() async => (await _prefs()).getInt(_replayKey) ?? 2;
   static Future<bool> autoEvolutionEnabled() async => (await _prefs()).getBool(_evolutionKey) ?? true;
 
-  static Future<void> setTargetMinutes(int value) async => (await _prefs()).setInt(_durationKey, value.clamp(15, 120));
-  static Future<void> setLongFormEnabled(bool value) async => (await _prefs()).setBool(_longMixKey, value);
-  static Future<void> setMinimumLongFormMinutes(int value) async => (await _prefs()).setInt(_minimumKey, value.clamp(10, 60));
-  static Future<void> setReplaySensitivity(int value) async => (await _prefs()).setInt(_replayKey, value.clamp(1, 5));
-  static Future<void> setAutoEvolutionEnabled(bool value) async => (await _prefs()).setBool(_evolutionKey, value);
+  static Future<void> setTargetMinutes(int value) async { await (await _prefs()).setInt(_durationKey, value.clamp(15, 120)); BackupChangeTracker.changed(); }
+  static Future<void> setLongFormEnabled(bool value) async { await (await _prefs()).setBool(_longMixKey, value); BackupChangeTracker.changed(); }
+  static Future<void> setMinimumLongFormMinutes(int value) async { await (await _prefs()).setInt(_minimumKey, value.clamp(10, 60)); BackupChangeTracker.changed(); }
+  static Future<void> setReplaySensitivity(int value) async { await (await _prefs()).setInt(_replayKey, value.clamp(1, 5)); BackupChangeTracker.changed(); }
+  static Future<void> setAutoEvolutionEnabled(bool value) async { await (await _prefs()).setBool(_evolutionKey, value); BackupChangeTracker.changed(); }
 
   static Future<void> reset() async {
     final prefs = await _prefs();
