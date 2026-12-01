@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/backup_change_tracker.dart';
+
 class BluetoothSettings {
   bool enabled;
   bool resumeOnConnect;
@@ -159,6 +161,7 @@ class BluetoothProvider extends ChangeNotifier {
         'bt_button_behavior',
         _settings.mediaButtonBehavior,
       );
+      BackupChangeTracker.changed();
     } catch (e) {
       debugPrint(
         'Error saving Bluetooth settings: $e',
@@ -364,6 +367,7 @@ class BluetoothProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('bt_context_exploration', enabled);
+      BackupChangeTracker.changed();
     } catch (_) {}
     notifyListeners();
   }
