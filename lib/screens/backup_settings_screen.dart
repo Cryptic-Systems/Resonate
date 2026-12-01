@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../services/resonate_backup_service.dart';
+import '../ui/resonate_glass.dart';
+
+class BackupSettingsScreen extends StatefulWidget {
+  const BackupSettingsScreen({super.key});
+
+  @override
+  State<BackupSettingsScreen> createState() => _BackupSettingsScreenState();
+}
+
+class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
+  bool _loading = true;
+  bool _enabled = false;
+  bool _includeProgress = false;
+  String? _folderName;
+  DateTime? _lastBackup;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _enabled = prefs.getBool(ResonateBackupService.consentKey) ?? false;
+      _includeProgress = prefs.getBool(ResonateBackupService.progressConsentKey) ?? false;
+      _folderName = prefs.getString('resonate_backup_folder_label_v1');
+      _lastBackup = DateTime.tryParse(
+        prefs.getString(ResonateBackupService.lastBackupKey) ?? '',
+      )?.toLocal();
+      _loading = false;
+    });
+  }
+
+  Future<void> _chooseFolder() async {
+    setState(() => _busy = true);
+    try {
+      final name = await ResonateBackupService.chooseDocumentsFolder();
+      if (name != null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('resonate_backup_folder_label_v1', name);
+        if (mounted) setState(() => _folderName = name);
+        _message('Backup destination set to $name. Resonate will create its own folder there.');
+      }
+    } catch (error) {
+      if (mounted) _message('Could not select a backup folder: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _confirm(String title, String body) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(title),
+            content: Text(body),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not now')),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('I agree')),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _toggleBackups(bool value) async {
+    if (value) {
+      if (!await ResonateBackupService.hasDestination()) {
+        await _chooseFolder();
+        if (!await ResonateBackupService.hasDestination()) return;
+      }
+      final accepted = await _confirm(
+        'Enable automatic backups?',
+        'Resonate will save copies of your settings and sound configuration in the Resonate folder inside the Documents location you selected. These files stay on your device or storage provider; Resonate does not upload them. You can turn this off or delete the files at any time.',
+      );
+      if (!accepted) return;
+    }
+    await _applyConsent(value, _includeProgress);
+  }
+
+  Future<void> _toggleProgress(bool value) async {
+    if (value) {
+      final accepted = await _confirm(
+        'Include analysis and listening progress?',
+        'This adds your library database to backups, including BPM and key results, DJ analysis profiles and waveform progress, playlists, listening history, and compact learned Intelligence memory. It may contain listening patterns and track metadata. Music files and audio are never copied.',
+      );
+      if (!accepted) return;
+    }
+    await _applyConsent(_enabled, value);
+  }
+
+  Future<void> _applyConsent(bool enabled, bool includeProgress) async {
+    setState(() => _busy = true);
+    try {
+      if (enabled && !await ResonateBackupService.hasDestination()) {
+        await _chooseFolder();
+        if (!await ResonateBackupService.hasDestination()) return;
+      }
+      await ResonateBackupService.setConsent(
+        enabled: enabled,
+        includeProgress: includeProgress,
+      );
+      if (mounted) {
+        setState(() {
+          _enabled = enabled;
+          _includeProgress = enabled && includeProgress;
+        });
+        await _load();
+        _message(enabled ? 'Automatic backup consent saved.' : 'Automatic backups paused.');
+      }
+    } catch (error) {
+      if (mounted) _message('Could not update backup settings: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _backupNow() async {
+    setState(() => _busy = true);
+    try {
+      await ResonateBackupService.createBackupNow();
+      await _load();
+      if (mounted) _message('Recovery backup created successfully.');
+    } catch (error) {
+      if (mounted) _message('Backup could not be completed: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _message(String value) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  @override
+  Widget build(BuildContext context) => ResonateGlassScaffold(
+        title: const Text('Backups & exports'),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 32),
+                children: [
+                  ResonateGlassCard(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.shield_moon_rounded, size: 34, color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(height: 10),
+                          Text('Keep your Resonate progress safe', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 8),
+                          const Text('Backups are written to shared Documents storage so they can remain available after Resonate is uninstalled. Android asks you to choose the destination once; Resonate creates a Resonate folder and keeps its backup categories organized inside it.'),
+                          const SizedBox(height: 10),
+                          Text(
+                            _lastBackup == null ? 'No successful backup yet' : 'Last successful backup: $_lastBackup',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    leading: const Icon(Icons.folder_open_rounded),
+                    title: const Text('Backup destination'),
+                    subtitle: Text(_folderName ?? 'Choose Documents or another shared folder'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: _busy ? null : _chooseFolder,
+                  ),
+                  SwitchListTile.adaptive(
+                    secondary: const Icon(Icons.backup_rounded),
+                    title: const Text('Automatic backups'),
+                    subtitle: const Text('Back up after settings changes and when the weekly interval is due.'),
+                    value: _enabled,
+                    onChanged: _busy ? null : _toggleBackups,
+                  ),
+                  SwitchListTile.adaptive(
+                    secondary: const Icon(Icons.analytics_outlined),
+                    title: const Text('Include analysis & listening progress'),
+                    subtitle: const Text('BPM, key, DJ analysis, waveform progress, playlists and optional Intelligence memory.'),
+                    value: _includeProgress,
+                    onChanged: _busy || !_enabled ? null : _toggleProgress,
+                  ),
+                  const Divider(),
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline_rounded),
+                    title: const Text('Privacy and control'),
+                    subtitle: const Text('No cloud upload. Configuration backups exclude device paths and permissions. Listening history and analysis are included only with the separate progress consent above.'),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _busy || !_enabled ? null : _backupNow,
+                    icon: const Icon(Icons.save_rounded),
+                    label: const Text('Create backup now'),
+                  ),
+                  if (_busy) ...[
+                    const SizedBox(height: 16),
+                    const LinearProgressIndicator(),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'Weekly timing is checked when Resonate is running. Android may defer background work, and a force-stopped app cannot run scheduled tasks. A separate background scheduler and restore flow are the next hardening steps before this can be considered a complete uninstall-recovery system.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+      );
+}
