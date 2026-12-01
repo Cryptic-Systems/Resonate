@@ -85,6 +85,13 @@ class MainActivity : FlutterActivity() {
                 "setSystemVolume" -> setSystemVolume(call.argument<Double>("value") ?: 1.0, result)
                 "pickFolder" -> pickFolder(result)
                 "saveDiagnosticReport" -> saveDiagnosticReport(call.argument<String>("fileName") ?: "resonate-diagnostics.json", call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
+                "writeBackupFile" -> writeBackupFile(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("relativePath") ?: "",
+                    call.argument<String>("mimeType") ?: "application/octet-stream",
+                    call.argument<ByteArray>("bytes") ?: ByteArray(0),
+                    result,
+                )
                 "scanAudio" -> result.success(folderScanHandler.scanAudio(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Boolean>("includeNonMusic") ?: false))
                 "scanModeFolder" -> folderScanHandler.scanModeFolderAsync(call.argument<String>("folderUri") ?: "", result)
                 "getAudioSize" -> result.success(folderScanHandler.getAudioSize(call.argument<List<String>>("folders") ?: emptyList()))
@@ -189,6 +196,82 @@ class MainActivity : FlutterActivity() {
             diagnosticFileResult = null
             pendingDiagnosticBytes = null
             result.error("DOCUMENT_PICKER_FAILED", e.message, null)
+        }
+    }
+
+    private fun writeBackupFile(
+        treeUriValue: String,
+        relativePath: String,
+        mimeType: String,
+        bytes: ByteArray,
+        result: MethodChannel.Result,
+    ) {
+        if (treeUriValue.isBlank() || bytes.isEmpty()) {
+            result.error("BACKUP_INVALID_INPUT", "Backup destination or file content is empty.", null)
+            return
+        }
+        val segments = relativePath.split('/').filter { it.isNotBlank() }
+        if (segments.isEmpty() || segments.any { it == "." || it == ".." }) {
+            result.error("BACKUP_INVALID_PATH", "Invalid backup file path.", null)
+            return
+        }
+        try {
+            val treeUri = Uri.parse(treeUriValue)
+            var parent = DocumentsContract.buildDocumentUriUsingTree(
+                treeUri,
+                DocumentsContract.getTreeDocumentId(treeUri),
+            )
+            for (index in segments.indices) {
+                val name = segments[index]
+                val isFile = index == segments.lastIndex
+                val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                    treeUri,
+                    DocumentsContract.getDocumentId(parent),
+                )
+                var child: Uri? = null
+                contentResolver.query(
+                    childrenUri,
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    ),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    val idColumn = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    )
+                    val nameColumn = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    )
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(nameColumn) == name) {
+                            child = DocumentsContract.buildDocumentUriUsingTree(
+                                treeUri,
+                                cursor.getString(idColumn),
+                            )
+                            break
+                        }
+                    }
+                }
+                if (child == null) {
+                    child = DocumentsContract.createDocument(
+                        contentResolver,
+                        parent,
+                        if (isFile) mimeType else DocumentsContract.Document.MIME_TYPE_DIR,
+                        name,
+                    ) ?: throw IllegalStateException("Android could not create $name.")
+                }
+                parent = child!!
+            }
+            contentResolver.openOutputStream(parent, "wt")?.use { stream ->
+                stream.write(bytes)
+                stream.flush()
+            } ?: throw IllegalStateException("Android could not open the backup file.")
+            result.success(true)
+        } catch (error: Throwable) {
+            result.error("BACKUP_WRITE_FAILED", error.message, null)
         }
     }
 
