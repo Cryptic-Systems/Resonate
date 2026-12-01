@@ -18,6 +18,17 @@ import 'intelligence_settings_store.dart';
 ///
 /// The selected folder is granted through Android's Storage Access Framework,
 /// so files remain outside app-private storage and survive app removal.
+
+String? _safeString(SharedPreferences prefs, String key) {
+  final value = prefs.get(key);
+  return value is String ? value : null;
+}
+
+bool? _safeBool(SharedPreferences prefs, String key) {
+  final value = prefs.get(key);
+  return value is bool ? value : null;
+}
+
 class ResonateBackupService {
   ResonateBackupService._();
 
@@ -37,7 +48,7 @@ class ResonateBackupService {
   /// database helper or playback providers can open the library database.
   static Future<void> recoverInterruptedRestore() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_restoreJournalKey);
+    final raw = _safeString(prefs, _restoreJournalKey);
     if (raw == null || raw.isEmpty) return;
 
     final decoded = jsonDecode(raw);
@@ -108,8 +119,8 @@ class ResonateBackupService {
     if (uri == null || uri.isEmpty) return null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(folderKey, uri);
-    if (prefs.getBool(consentKey) == true) {
-      await _scheduleWeeklyBackup(true, uri, prefs.getBool(progressConsentKey) == true);
+    if (_safeBool(prefs, consentKey) == true) {
+      await _scheduleWeeklyBackup(true, uri, _safeBool(prefs, progressConsentKey) == true);
     }
     return selected?['name']?.toString() ?? 'Selected folder';
   }
@@ -121,7 +132,7 @@ class ResonateBackupService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(consentKey, enabled);
     await prefs.setBool(progressConsentKey, enabled && includeProgress);
-    final treeUri = prefs.getString(folderKey) ?? '';
+    final treeUri = _safeString(prefs, folderKey) ?? '';
     await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
     if (!enabled) {
       _changeDebounce?.cancel();
@@ -151,7 +162,7 @@ class ResonateBackupService {
       _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
-        if (prefs.getBool(consentKey) != true) return;
+        if (_safeBool(prefs, consentKey) != true) return;
         await _createBackup(reason: 'settings_changed');
       });
     });
@@ -161,9 +172,9 @@ class ResonateBackupService {
   /// may defer work while the app is force-stopped or the device is idle.
   static Future<void> maybeRunScheduledBackup({bool force = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(consentKey) != true) return;
-    final last = DateTime.tryParse(prefs.getString(lastBackupKey) ?? '');
-    final changed = DateTime.tryParse(prefs.getString(lastChangeKey) ?? '');
+    if (_safeBool(prefs, consentKey) != true) return;
+    final last = DateTime.tryParse(_safeString(prefs, lastBackupKey) ?? '');
+    final changed = DateTime.tryParse(_safeString(prefs, lastChangeKey) ?? '');
     final weeklyDue = last == null ||
         DateTime.now().difference(last) >= const Duration(days: 7);
     final changedSinceBackup = changed != null && (last == null || changed.isAfter(last));
@@ -178,7 +189,7 @@ class ResonateBackupService {
   /// Complete, directly importable EQ/DSP document for the Equalizer screen.
   static Future<List<Map<String, dynamic>>> listSnapshots() async {
     final prefs = await SharedPreferences.getInstance();
-    final treeUri = prefs.getString(folderKey);
+    final treeUri = _safeString(prefs, folderKey);
     if (treeUri == null || treeUri.isEmpty) return const [];
     final raw = await _channel.invokeListMethod<dynamic>('listBackupSnapshots', {
       'treeUri': treeUri,
@@ -236,7 +247,7 @@ class ResonateBackupService {
     required bool includeProgress,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    final treeUri = prefs.getString(folderKey);
+    final treeUri = _safeString(prefs, folderKey);
     if (treeUri == null || treeUri.isEmpty) {
       throw StateError('Choose the folder containing your Resonate backups first.');
     }
@@ -456,8 +467,8 @@ class ResonateBackupService {
       'version': 1,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'dsp': (await DspSettings.load()).toJson(),
-      'customPresets': _decodeList(prefs.getString('equalizer_custom_presets_v1')),
-      'customSoundProfiles': _decodeList(prefs.getString('resonate_custom_sound_profiles_v1')),
+      'customPresets': _decodeList(_safeString(prefs, 'equalizer_custom_presets_v1')),
+      'customSoundProfiles': _decodeList(_safeString(prefs, 'resonate_custom_sound_profiles_v1')),
     };
     return const JsonEncoder.withIndent('  ').convert(document);
   }
@@ -473,8 +484,8 @@ class ResonateBackupService {
     bool forceIncludeProgress = false,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(consentKey) != true && !allowWhenDisabled) return;
-    final treeUri = prefs.getString(folderKey);
+    if (_safeBool(prefs, consentKey) != true && !allowWhenDisabled) return;
+    final treeUri = _safeString(prefs, folderKey);
     if (treeUri == null || treeUri.isEmpty) {
       throw StateError('Choose a Documents folder before creating backups.');
     }
@@ -485,7 +496,7 @@ class ResonateBackupService {
     final pendingName = '.$snapshotName.pending';
     final base = 'Resonate/Backups/$pendingName';
     final progressRequested =
-        forceIncludeProgress || prefs.getBool(progressConsentKey) == true;
+        forceIncludeProgress || _safeBool(prefs, progressConsentKey) == true;
     // Settings-only snapshots must not depend on the native SQLite probe.
     // Query capability only when progress is actually requested.
     final capabilities = progressRequested
@@ -524,8 +535,8 @@ class ResonateBackupService {
       'version': 1,
       'exportedAt': now.toIso8601String(),
       'dsp': (await DspSettings.load()).toJson(),
-      'customPresets': _decodeList(prefs.getString('equalizer_custom_presets_v1')),
-      'customSoundProfiles': _decodeList(prefs.getString('resonate_custom_sound_profiles_v1')),
+      'customPresets': _decodeList(_safeString(prefs, 'equalizer_custom_presets_v1')),
+      'customSoundProfiles': _decodeList(_safeString(prefs, 'resonate_custom_sound_profiles_v1')),
     };
     final intelligence = await IntelligenceSettingsStore.exportSettings();
     intelligence['mix'] = {
@@ -536,11 +547,11 @@ class ResonateBackupService {
       'autoEvolutionEnabled': await IntelligenceMixSettingsStore.autoEvolutionEnabled(),
     };
     intelligence['settings']['intelligenceEnabled'] =
-        prefs.getBool('intelligence_enabled') ?? true;
+        _safeBool(prefs, 'intelligence_enabled') ?? true;
     intelligence['settings']['autonomy'] =
         prefs.getInt('intelligence_autonomy') ?? 1;
     intelligence['settings']['autopilotGraduated'] =
-        prefs.getBool('intelligence_autopilot_graduated') ?? false;
+        _safeBool(prefs, 'intelligence_autopilot_graduated') ?? false;
 
     final manifest = <String, dynamic>{
       'format': 'resonate_recovery_backup',
@@ -672,7 +683,7 @@ class ResonateBackupService {
   ) async {
     // Preserve the journal until the caller confirms both DB and settings
     // rollback succeeded; clearing it early would make a failed recovery opaque.
-    final journal = prefs.getString(_restoreJournalKey);
+    final journal = _safeString(prefs, _restoreJournalKey);
     await prefs.clear();
     for (final entry in snapshot.entries) {
       final key = entry.key;
