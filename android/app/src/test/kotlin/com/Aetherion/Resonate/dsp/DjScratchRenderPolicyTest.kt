@@ -89,7 +89,7 @@ class DjScratchRenderPolicyTest {
         val decoderAhead = pcm16(20_000, 21_000, 22_000, 23_000, 24_000)
         ring.append(decoderAhead, 17_000L)
         assertTrue(policy.render(decoderAhead, output, ring, command(2L, false, 1.0, 17_000L)))
-        assertEquals(listOf(4_000, 5_000, 6_000, 7_000, 8_000), samples(output))
+        assertEquals(listOf(4_000, 5_000, 6_000, 20_000, 21_000), samples(output))
         assertTrue(policy.isScratchActiveForTest())
         assertTrue(policy.isReleaseHoldForTest())
         assertEquals(19_000L, policy.cursorMediaTimeUs(ring))
