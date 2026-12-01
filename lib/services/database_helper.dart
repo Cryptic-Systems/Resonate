@@ -96,6 +96,15 @@ class DatabaseHelper {
     _healthy = true;
     _lastDatabaseError = null;
   }
+  /// Closes the cached handle before a validated recovery database replaces it.
+  static Future<void> closeForRestore() async {
+    final current = _database;
+    _database = null;
+    if (current != null && current.isOpen) {
+      await current.close();
+    }
+  }
+
   Future<Database> get database async {
     try {
       final db = _database ??= await _initDatabase();
