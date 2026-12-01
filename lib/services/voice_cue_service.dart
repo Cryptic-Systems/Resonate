@@ -78,7 +78,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
     debugPrint('Resonate voice cue blocked (' + cueId + '): ' + reason);
   }
   final VoiceCueRouter _router = VoiceCueRouter();
-  final VoiceCueEventMatcher _eventMatcher = const VoiceCueEventMatcher();
+  final VoiceCueEventMatcher _eventMatcher = VoiceCueEventMatcher();
   final List<_QueuedVoiceCue> _queue = <_QueuedVoiceCue>[];
   final Map<String, DateTime> _lastCueSpokenAt = <String, DateTime>{};
   final Map<String, DateTime> _lastGroupSpokenAt = <String, DateTime>{};
