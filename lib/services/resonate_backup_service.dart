@@ -10,6 +10,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/dsp_settings.dart';
 import 'database_helper.dart';
+import 'backup_change_tracker.dart';
 import 'intelligence_mix_settings_store.dart';
 import 'intelligence_settings_store.dart';
 
@@ -119,6 +120,146 @@ class ResonateBackupService {
   }
 
   /// Complete, directly importable EQ/DSP document for the Equalizer screen.
+  static Future<List<Map<String, dynamic>>> listSnapshots() async {
+    final prefs = await SharedPreferences.getInstance();
+    final treeUri = prefs.getString(folderKey);
+    if (treeUri == null || treeUri.isEmpty) return const [];
+    final raw = await _channel.invokeListMethod<dynamic>('listBackupSnapshots', {
+      'treeUri': treeUri,
+    });
+    return (raw ?? const [])
+        .whereType<Map>()
+        .map((item) => item.map((key, value) => MapEntry(key.toString(), value)))
+        .toList();
+  }
+
+  static Future<Map<String, dynamic>> _readSnapshotJson(
+    String treeUri,
+    String snapshotName,
+    String relativePath,
+  ) async {
+    final bytes = await _channel.invokeMethod<Uint8List>('readBackupJson', {
+      'treeUri': treeUri,
+      'snapshotName': snapshotName,
+      'relativePath': relativePath,
+    });
+    if (bytes == null || bytes.isEmpty) {
+      throw FormatException('Backup file $relativePath is empty.');
+    }
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map) throw FormatException('Backup file $relativePath is invalid.');
+    return decoded.map((key, value) => MapEntry(key.toString(), value));
+  }
+
+  /// Validates all configuration documents before applying them. If progress
+  /// is selected, the native side validates SQLite integrity and preserves the
+  /// current database before atomically activating the restored copy.
+  static Future<void> restoreSnapshot(
+    String snapshotName, {
+    required bool includeProgress,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final treeUri = prefs.getString(folderKey);
+    if (treeUri == null || treeUri.isEmpty) {
+      throw StateError('Choose the folder containing your Resonate backups first.');
+    }
+
+    final manifest = await _readSnapshotJson(treeUri, snapshotName, 'manifest.json');
+    final format = manifest['format'];
+    if (format != 'resonate_recovery_backup' &&
+        format != 'resonate_weekly_recovery_snapshot') {
+      throw const FormatException('This is not a supported Resonate recovery backup.');
+    }
+    final general = await _readSnapshotJson(
+      treeUri, snapshotName, 'Settings/general_settings.json',
+    );
+    final equalizer = await _readSnapshotJson(
+      treeUri, snapshotName, 'Equalizer/equalizer.json',
+    );
+    final intelligence = await _readSnapshotJson(
+      treeUri, snapshotName, 'Intelligence/intelligence_settings.json',
+    );
+
+    if (general['format'] != 'resonate_general_settings' ||
+        equalizer['format'] != 'resonate_equalizer_settings' &&
+            equalizer['format'] != 'resonate_equalizer_backup') {
+      throw const FormatException('Backup configuration formats are not recognized.');
+    }
+    final rawSettings = general['settings'];
+    if (rawSettings is! Map) throw const FormatException('General settings are missing.');
+    final dsp = equalizer['dsp'];
+    if (dsp is! Map) throw const FormatException('DSP settings are missing.');
+    final validatedDsp = DspSettings.fromJson(
+      dsp.map((key, value) => MapEntry(key.toString(), value)),
+    );
+
+    final hasProgress = manifest['includesProgress'] == true ||
+        (manifest['includes'] is Map &&
+            (manifest['includes'] as Map)['analysisProgressAndListeningHistory'] == true);
+    if (includeProgress && !hasProgress) {
+      throw const FormatException('This backup does not contain analysis and listening progress.');
+    }
+
+    // Preserve the pre-restore state in shared Documents before any mutation.
+    await createBackupNow();
+
+    for (final entry in rawSettings.entries) {
+      final key = entry.key.toString();
+      if (!_isPortablePreference(key)) continue;
+      final value = entry.value;
+      if (value is bool) {
+        await prefs.setBool(key, value);
+      } else if (value is int) {
+        await prefs.setInt(key, value);
+      } else if (value is double) {
+        await prefs.setDouble(key, value);
+      } else if (value is String) {
+        await prefs.setString(key, value);
+      } else if (value is List && value.every((item) => item is String)) {
+        await prefs.setStringList(key, value.cast<String>());
+      }
+    }
+
+    await DspSettings.save(validatedDsp);
+    await prefs.setString(
+      'equalizer_custom_presets_v1',
+      jsonEncode(equalizer['customPresets'] is List ? equalizer['customPresets'] : const []),
+    );
+    await prefs.setString(
+      'resonate_custom_sound_profiles_v1',
+      jsonEncode(equalizer['customSoundProfiles'] is List ? equalizer['customSoundProfiles'] : const []),
+    );
+    await IntelligenceSettingsStore.importSettings(intelligence);
+
+    final mix = intelligence['mix'];
+    if (mix is Map) {
+      if (mix['targetMinutes'] is num) {
+        await IntelligenceMixSettingsStore.setTargetMinutes((mix['targetMinutes'] as num).round());
+      }
+      if (mix['longFormEnabled'] is bool) {
+        await IntelligenceMixSettingsStore.setLongFormEnabled(mix['longFormEnabled'] as bool);
+      }
+      if (mix['minimumLongFormMinutes'] is num) {
+        await IntelligenceMixSettingsStore.setMinimumLongFormMinutes((mix['minimumLongFormMinutes'] as num).round());
+      }
+      if (mix['replaySensitivity'] is num) {
+        await IntelligenceMixSettingsStore.setReplaySensitivity((mix['replaySensitivity'] as num).round());
+      }
+      if (mix['autoEvolutionEnabled'] is bool) {
+        await IntelligenceMixSettingsStore.setAutoEvolutionEnabled(mix['autoEvolutionEnabled'] as bool);
+      }
+    }
+
+    if (includeProgress) {
+      await DatabaseHelper.closeForRestore();
+      await _channel.invokeMethod<bool>('restoreBackupDatabase', {
+        'treeUri': treeUri,
+        'snapshotName': snapshotName,
+      });
+    }
+    BackupChangeTracker.changed();
+  }
+
   static Future<String> exportEqualizerJson() async {
     final prefs = await SharedPreferences.getInstance();
     final document = <String, dynamic>{
