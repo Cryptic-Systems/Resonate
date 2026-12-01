@@ -3972,9 +3972,8 @@ class MusicProvider extends ChangeNotifier {
     DjTrackProfile? outgoingProfile,
   }) async {
     if (!_djSfxActive) return;
-    final media3Session = _media3ProviderSessionActive
-        ? _media3ProviderSession
-        : null;
+    // The injected session remains authoritative during the prepared handoff.
+    final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
     try {
       final profile = outgoingProfile;
       final beatMs = profile?.beatGrid.beatMs ?? const <int>[];
@@ -3989,14 +3988,14 @@ class MusicProvider extends ChangeNotifier {
             await _djSfxRack.engageDelayed(
               delay: delay,
               energyScore: energyScore,
-              equalizerA: playbackSession != null ? null : _equalizerA,
-              equalizerB: playbackSession != null ? null : _equalizerB,
+              equalizerA: media3Session != null ? null : _equalizerA,
+              equalizerB: media3Session != null ? null : _equalizerB,
               outgoingUri: currentSong?.filePath,
               beatMs: beatMs,
               sections: sections,
               transitionKind: transitionKind,
               aggressiveness: _djPolicy.aggressiveness,
-              playbackSession: media3Session ?? _djSfxMedia3OverlaySession,
+              playbackSession: media3Session,
             );
             if (_djSfxRack.engaged && _djSfxActive) {
               _djSfxEngaged = true;
@@ -4019,14 +4018,14 @@ class MusicProvider extends ChangeNotifier {
       } else {
         await _djSfxRack.engage(
           energyScore: energyScore,
-          equalizerA: playbackSession != null ? null : _equalizerA,
-          equalizerB: playbackSession != null ? null : _equalizerB,
+          equalizerA: media3Session != null ? null : _equalizerA,
+          equalizerB: media3Session != null ? null : _equalizerB,
           outgoingUri: currentSong?.filePath,
           beatMs: beatMs,
           sections: sections,
           transitionKind: transitionKind,
           aggressiveness: _djPolicy.aggressiveness,
-          playbackSession: media3Session ?? _djSfxMedia3OverlaySession,
+          playbackSession: media3Session,
         );
         _djSfxEngaged = true;
         await ResonateDiagnostics.record('dj_transition_sfx', {
