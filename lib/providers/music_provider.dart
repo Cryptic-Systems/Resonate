@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import '../services/intelligence_seek_memory.dart';
 import 'dart:math' as math;
-import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -12,7 +11,6 @@ import '../models/song.dart';
 import '../models/dsp_settings.dart';
 import '../models/dj_analysis.dart';
 import '../models/listening_event.dart';
-import '../services/audio_service_handler.dart';
 import '../services/database_helper.dart';
 import '../services/dj_analysis_service.dart';
 import '../services/dj_bpm_estimator.dart';
@@ -93,7 +91,6 @@ part 'music_provider_audio_effects_lifecycle.dart';
 enum PlaybackRepeatMode { off, all, one }
 
 class MusicProvider extends ChangeNotifier {
-  final AudioHandler? audioHandler;
   final PlaybackControlArbiter playbackControlArbiter;
   final bool _ownsPlaybackControlArbiter;
   final DatabaseHelper _database = DatabaseHelper();
@@ -912,7 +909,6 @@ class MusicProvider extends ChangeNotifier {
   static const MethodChannel _systemVolumeChannel = MethodChannel('com.aetherion.resonate/media_store');
 
   MusicProvider({
-    this.audioHandler,
     PlaybackEngineSession? media3ProviderSession,
     PlaybackControlArbiter? playbackControlArbiter,
     bool deferMedia3UntilSettingsReady = false,
@@ -926,19 +922,6 @@ class MusicProvider extends ChangeNotifier {
     // startup. Initialize legacy decks only when the explicit fallback is used.
     if (_media3ProviderSession == null) {
       _initializeLegacyEngineObservers();
-    }
-    if (audioHandler is AudioServiceHandler) {
-      (audioHandler! as AudioServiceHandler).bindPlaybackController(
-        // CRITICAL: onPlay must never toggle. If isPlaying was optimistic-true
-        // while native was still paused, toggle would take the pause branch and
-        // leave the track loaded but silent (library tap / auto-next bug).
-        onPlay: () => this.resumePlayback(source: 'audio_service'),
-        onPause: () => this.pause(source: 'audio_service'),
-        onStop: () => this.stop(source: 'audio_service'),
-        onSeek: (position) => this.seek(position, source: 'audio_service'),
-        onNext: () => this.nextSong(source: 'audio_service'),
-        onPrevious: () => this.previousSong(source: 'audio_service'),
-      );
     }
     _playbackSettingsLoad = _loadPlaybackSettings();
     unawaited(_playbackSettingsLoad!);
@@ -1573,7 +1556,7 @@ class MusicProvider extends ChangeNotifier {
     }
     if (!ownsBoundary()) return;
     _bindActivePlayerStreams();
-    _publishServiceState();
+    
   }
 
   Future<void> setCrossfadeEnabled(bool enabled) async {
@@ -2261,7 +2244,7 @@ class MusicProvider extends ChangeNotifier {
       }
       if (_disposed || !identical(session, _media3ProviderSession) || !_media3ProviderSessionActive) return;
       _reconcileMedia3ProviderSession();
-      _publishServiceState();
+      
       notifyListeners();
     } catch (error) {
       debugPrint('Media3 foreground state reconciliation failed: $error');
@@ -2314,57 +2297,6 @@ class MusicProvider extends ChangeNotifier {
     await _queueStore.persist();
   }
 
-  void _publishServiceState({bool positionOnly = false}) {
-    final handler = audioHandler;
-    if (handler is! AudioServiceHandler) return;
-
-    // After the provider handoff, Media3 is the only playback authority.
-    // Reading position/buffered position from the compatibility EnginePair
-    // here would publish stale (often zero) values to Android's audio_service
-    // notification even while the Media3 deck is progressing normally.
-    // An injected Media3 session is the canonical observation source from
-    // construction onward, including the short pre-handoff window. Never
-    // publish stale legacy EnginePair position while Media3 is preparing.
-    final session = _media3ProviderSession;
-    Duration pos;
-    Duration? buffered;
-    if (session != null) {
-      pos = session.position;
-      buffered = session.bufferedPosition;
-    } else if (_engines != null && !_legacyEnginesRetired) {
-      pos = _engines!.active.position;
-      buffered = _engines!.active.bufferedPosition;
-    } else {
-      pos = currentPosition;
-      buffered = currentPosition;
-    }
-
-    // Keep Android's media notification aligned with the canonical
-    // playback rate. Hard-coding 1.0 makes system controls/metadata disagree
-    // with Media3 whenever the user changes playback speed.
-    final speed = _media3ProviderSession != null
-        ? _media3ProviderSession!.playbackSpeed
-        : (_engines?.active.speed ?? 1.0);
-    if (positionOnly) {
-      handler.publishPositionTick(
-        playing: isPlaying,
-        position: pos,
-        bufferedPosition: buffered,
-        speed: speed,
-      );
-      return;
-    }
-    handler.publishPlayback(
-      song: currentSong,
-      playing: isPlaying,
-      position: pos,
-      duration: currentDuration ?? currentSong?.duration,
-      speed: speed,
-      bufferedPosition: buffered,
-      playbackQueue: _queue,
-      queueIndex: _queueIndex,
-    );
-  }
 
   void _bindActivePlayerStreams() {
     // An injected Media3 session is authoritative from construction onward,
@@ -2400,13 +2332,13 @@ class MusicProvider extends ChangeNotifier {
         if (_userWantsPlaying && !isPlaying) {
           isPlaying = true;
           notifyListeners();
-          _publishServiceState();
+          
         }
       } else if (!loading && !state.playing && !_userWantsPlaying) {
         if (isPlaying) {
           isPlaying = false;
           notifyListeners();
-          _publishServiceState();
+          
         }
       } else if (!loading &&
           !state.playing &&
@@ -2449,7 +2381,7 @@ class MusicProvider extends ChangeNotifier {
             } catch (_) {}
           }());
           notifyListeners();
-          _publishServiceState();
+          
         }
       }
       if (completed) {
@@ -2474,7 +2406,7 @@ class MusicProvider extends ChangeNotifier {
         // and left the new track loaded but paused.
         _userWantsPlaying = true;
         notifyListeners();
-        _publishServiceState();
+        
         final upcoming = _queueIndex < _queue.length - 1 || _repeatMode == PlaybackRepeatMode.all;
         unawaited(ResonateDiagnostics.record('completion_detected', {
           'songId': completedSongId,
@@ -2533,7 +2465,7 @@ class MusicProvider extends ChangeNotifier {
       isPlaying = player.playing || _userWantsPlaying;
       unawaited(_persistQueue());
       unawaited(_startHistoryEvent(currentSong!));
-      _publishServiceState();
+      
       notifyListeners();
       unawaited(ResonateDiagnostics.record('playback_gapless_index', {
         'localIndex': index,
@@ -2554,12 +2486,12 @@ class MusicProvider extends ChangeNotifier {
           _persistResumePosition();
         }
         notifyListeners();
-        _publishServiceState(positionOnly: true);
+        
       }
       _maybeStartAutomaticCrossfade(position);
       _armEndOfTrackWatchdog();
     });
-    _playerStreamBinder.bindDuration(player.durationStream, (duration) { if (_disposed || _media3ProviderSessionActive) return; if (duration != null && currentDuration != duration) { currentDuration = duration; notifyListeners(); _publishServiceState(); } });
+    _playerStreamBinder.bindDuration(player.durationStream, (duration) { if (_disposed || _media3ProviderSessionActive) return; if (duration != null && currentDuration != duration) { currentDuration = duration; notifyListeners();  } });
     // App volume is sourced from Android STREAM_MUSIC. Do not mirror the player's
     // internal gain into _volume or it will overwrite the system-volume value.
   }
@@ -2880,7 +2812,7 @@ class MusicProvider extends ChangeNotifier {
           } catch (_) {}
         }
         isPlaying = _userWantsPlaying && audioPlayer.playing;
-        _publishServiceState();
+        
         notifyListeners();
       } catch (_) {}
       return;
@@ -2890,7 +2822,7 @@ class MusicProvider extends ChangeNotifier {
     if (_queueIndex >= _queue.length - 1 && _repeatMode == PlaybackRepeatMode.off) {
       isPlaying = false;
       _userWantsPlaying = false;
-      _publishServiceState();
+      
       notifyListeners();
       return;
     }
@@ -2899,7 +2831,7 @@ class MusicProvider extends ChangeNotifier {
       _userWantsPlaying = true;
       if (audioPlayer.playing) {
         isPlaying = true;
-        _publishServiceState();
+        
         notifyListeners();
         return;
       }
@@ -2919,7 +2851,7 @@ class MusicProvider extends ChangeNotifier {
         if (audioPlayer.playing) {
           await _applyActiveMasterVolume();
           isPlaying = true;
-          _publishServiceState();
+          
           notifyListeners();
           return;
         }
@@ -3041,7 +2973,7 @@ class MusicProvider extends ChangeNotifier {
         if (!ownsCompletionAdvance()) return;
         await _startHistoryEvent(currentSong!);
         if (!ownsCompletionAdvance()) return;
-        _publishServiceState();
+        
         notifyListeners();
         await ResonateDiagnostics.record('completion_advance_result', {
           'result': 'repeated',
@@ -3119,7 +3051,7 @@ class MusicProvider extends ChangeNotifier {
               try { audioPlayer.play(); } catch (_) {}
               isPlaying = audioPlayer.playing || _userWantsPlaying;
             }
-            _publishServiceState();
+            
             notifyListeners();
           }
           await ResonateDiagnostics.record('completion_advance_result', {
@@ -3162,7 +3094,7 @@ class MusicProvider extends ChangeNotifier {
         await _media3ProviderSession!.stop();
       }
       await _persistQueue();
-      _publishServiceState();
+      
       notifyListeners();
       await ResonateDiagnostics.record('completion_advance_result', {
         'result': skippedFailedTracks > 0
@@ -3433,7 +3365,7 @@ class MusicProvider extends ChangeNotifier {
       currentDuration = selectedSong.duration;
       currentPosition = Duration.zero;
       notifyListeners();
-      _publishServiceState();
+      
 
       final loopMode = (!effectiveCrossfadeEnabled)
           ? switch (_repeatMode) {
@@ -3521,7 +3453,7 @@ class MusicProvider extends ChangeNotifier {
       _userWantsPlaying = true;
       await _persistQueue();
       notifyListeners();
-      _publishServiceState();
+      
 
       if (resume && _resumeSongId == currentSong!.id && _resumePositionMs > 0) {
         final durationMs = currentDuration?.inMilliseconds ?? _resumePositionMs;
@@ -3586,7 +3518,7 @@ class MusicProvider extends ChangeNotifier {
 
       // History must not block the play path.
       unawaited(_startHistoryEvent(currentSong!));
-      _publishServiceState();
+      
       notifyListeners();
 
       if (!target.playing) {
@@ -3606,7 +3538,7 @@ class MusicProvider extends ChangeNotifier {
           await Future<void>.delayed(const Duration(milliseconds: 200));
           if (target.playing) {
             isPlaying = true;
-            _publishServiceState();
+            
             notifyListeners();
           }
           await ResonateDiagnostics.record('playback_play_step', {
@@ -3644,7 +3576,7 @@ class MusicProvider extends ChangeNotifier {
         'error': e.toString(),
         'intentToken': intentToken,
       });
-      _publishServiceState();
+      
       notifyListeners();
       return false;
     } finally {
