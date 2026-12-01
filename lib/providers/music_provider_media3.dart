@@ -1513,6 +1513,132 @@ extension MusicProviderMedia3 on MusicProvider {
     unawaited(_handleMedia3ProviderCompletion(songId));
   }
 
+  /// Recover a completed Media3 item when a transition owner has stopped
+  /// making progress. A native completion is emitted once, so waiting for a
+  /// second state event here can strand the queue indefinitely.
+  Future<void> _recoverMedia3CompletionAfterStalledTransition({
+    required String expectedSongId,
+    required int expectedQueueIndex,
+  }) async {
+    final session = _media3ProviderSession;
+    final recoveryEpoch = _userTransportEpoch;
+    if (session == null ||
+        !_media3ProviderSessionActive ||
+        _disposed ||
+        !_userWantsPlaying ||
+        currentSong?.id != expectedSongId ||
+        _queueIndex != expectedQueueIndex) {
+      return;
+    }
+
+    // The native deck identity wins over a stale Flutter shadow snapshot. If
+    // Media3 has already promoted the incoming occurrence, reconcile it rather
+    // than treating the outgoing completion as permission to advance again.
+    final nativeSong = session.currentSong;
+    final nativeIndex = session.queueIndex;
+    if (nativeSong != null &&
+        (nativeSong.id != expectedSongId || nativeIndex != expectedQueueIndex)) {
+      _reconcileMedia3ProviderSession();
+      return;
+    }
+
+    final transitionWasStalled = _crossfadeInProgress ||
+        _automaticCrossfadeInFlight ||
+        _crossfadePreloadInFlight;
+    if (transitionWasStalled) {
+      final invalidatedGeneration = _automaticTransitionGeneration;
+      await ResonateDiagnostics.record(
+        'media3_completion_transition_recovery_started',
+        {
+          'songId': expectedSongId,
+          'queueIndex': expectedQueueIndex,
+          'transitionGeneration': invalidatedGeneration,
+          'crossfadeStatus': session.crossfadeStatus,
+          'preloadInFlight': _crossfadePreloadInFlight,
+        },
+      );
+      if (_disposed ||
+          recoveryEpoch != _userTransportEpoch ||
+          !_userWantsPlaying ||
+          currentSong?.id != expectedSongId ||
+          _queueIndex != expectedQueueIndex) {
+        return;
+      }
+
+      // Revoke the transition's lease before cleanup. Its late Future
+      // continuations will fail their generation check and cannot promote,
+      // restore stale gain, or mutate the next queue item.
+      _automaticTransitionGeneration++;
+      _media3PreloadGeneration++;
+      _crossfadeInProgress = false;
+      _automaticCrossfadeInFlight = false;
+      _crossfadePreloadInFlight = false;
+      _transitionArmedAt = null;
+      _preloadedNextSongId = null;
+      _media3DjTransitionPreparation = null;
+      _crossfadeRuntime.clearDeferredTransition();
+
+      try {
+        await session.cancelCrossfade().timeout(
+          const Duration(milliseconds: 1200),
+        );
+      } catch (error) {
+        await ResonateDiagnostics.record(
+          'media3_completion_transition_cancel_failed',
+          {
+            'songId': expectedSongId,
+            'error': error.toString(),
+          },
+        );
+      }
+      if (_disposed ||
+          recoveryEpoch != _userTransportEpoch ||
+          !_userWantsPlaying ||
+          currentSong?.id != expectedSongId ||
+          _queueIndex != expectedQueueIndex) {
+        return;
+      }
+      try {
+        await session.clearDeckEqOverlay(deck: 'standby');
+      } catch (_) {}
+      try {
+        final speed = session.playbackSpeed.clamp(0.5, 2.0).toDouble();
+        await session.setDeckPlaybackSpeeds(
+          activeSpeed: speed,
+          standbySpeed: speed,
+        );
+      } catch (_) {}
+      try {
+        await _restoreDjTransitionSfx();
+      } catch (_) {}
+      _reconcileMedia3ProviderSession();
+      await ResonateDiagnostics.record(
+        'media3_completion_transition_recovered',
+        {
+          'songId': expectedSongId,
+          'queueIndex': expectedQueueIndex,
+          'transitionGeneration': _automaticTransitionGeneration,
+          'crossfadeStatus': session.crossfadeStatus,
+          'playing': session.isPlaying,
+          'completed': session.isCompleted,
+        },
+      );
+    }
+
+    if (_disposed ||
+        recoveryEpoch != _userTransportEpoch ||
+        !_userWantsPlaying ||
+        currentSong?.id != expectedSongId ||
+        _queueIndex != expectedQueueIndex ||
+        !session.isCompleted) {
+      return;
+    }
+
+    // Re-enter the canonical completion path; it applies repeat-one/repeat-all
+    // and failed-track handling and owns the exactly-once queue advance.
+    await _handleMedia3ProviderCompletion(expectedSongId);
+  }
+
   void _recoverMedia3ProviderPlayback() {
     final session = _media3ProviderSession;
     if (session == null ||
