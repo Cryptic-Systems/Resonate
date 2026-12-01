@@ -156,7 +156,7 @@ Manifest entries may declare exact `eventTypes`, `eventMatchPriority`, `queuePri
 
 Examples wired in this integration:
 
-- Automatic `transition_outro_intro` → `voice_dj_smooth_handoff`; `voice_dj_nice_transition` is only the fallback.
+- Automatic `transition_outro_intro` → rotates through equally ranked `voice_dj_smooth_handoff`, `voice_dj_that_was_clean`, and `voice_dj_nice_transition`. The specialised `voice_dj_soft_landing` remains reserved for a confirmed soft-landing result.
 - Manual `incoming_track_prepared` → `console_incoming_prepared`; `console_standby_ready` is only the fallback.
 
 Voice requests are serialized in a bounded queue (24 pending). The manifest assigns queue priority by cue category; queued cues are ordered highest-first and expire if stale. A priority-90+ cue can preempt lower-priority speech. Per-cue cooldowns and semantic-group cooldowns suppress repetitive feedback, especially transition praise. A cue that has started keeps its event reservation; a cue that never starts releases it.
