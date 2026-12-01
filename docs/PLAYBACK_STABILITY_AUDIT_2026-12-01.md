@@ -30,9 +30,21 @@ The startup path now checks the connected native queue identity. If its current 
 
 This protects the expected service-outlives-Activity lifecycle in code; verify it on a physical device by swiping the Activity away during playback, relaunching, and confirming that the same track, position, queue and play state remain visible without an audible restart.
 
-### Queue completion recovery
+### Queue completion recovery and transition evidence
 
 The Media3 end-of-track watchdog now distinguishes ordinary completion from a transition that has stopped progressing. For a stalled crossfade/preload, it checks native media identity first, revokes the stale transition generation, cancels the native fade, restores transition cleanup state, and re-enters the canonical completion handler. Late transition continuations cannot promote a stale track or advance the queue a second time. A regression test leaves the native crossfade Future unresolved while the outgoing item completes and verifies one queue advance.
+
+The Media3 transition path now records a consistent lifecycle in addition to its existing detailed events:
+
+- `completion_detected`: completed item, queue index/length, upcoming IDs, repeat mode, transport epoch, native deck/media/position/play state and transition flags
+- `transition_requested`: outgoing/incoming occurrence IDs and queue positions, upcoming queue IDs, repeat mode and native transition status
+- `transition_started`: generation/transport ownership, deck identity, duration, remaining time and prepared start position
+- `transition_committed`: confirmed promoted item, resulting queue position, playback state and generation
+- `transition_failed`: stage (including preload), error, native active item/position, queue and generation state
+- `transition_recovered`: whether native promotion had already happened or stalled completion recovery reclaimed ownership
+
+These are checkpoints for diagnosis, not proof that every transition outcome has been exercised on hardware. They preserve the distinction between a failed fade before promotion (where the outgoing deck remains authoritative) and an error after native promotion (where reconciliation must retain the incoming deck).
+
 
 ## Observations requiring fresh device evidence
 
