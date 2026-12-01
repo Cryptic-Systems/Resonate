@@ -210,7 +210,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
 
   @override
   Widget build(BuildContext context) => ResonateGlassScaffold(
-        title: const Text('Backups & exports'),
+        title: const Text('Backup & Restore'),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : ListView(
@@ -229,7 +229,22 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           const Text('Backups are written to shared Documents storage and can remain available after Resonate is uninstalled. After reinstalling, select the same folder again so Android can grant Resonate access to your existing backups.'),
                           const SizedBox(height: 10),
                           Text(
+                            _enabled ? 'Automatic backups are on' : 'Automatic backups are paused',
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              color: _enabled
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
                             _lastBackup == null ? 'No successful backup yet' : 'Last successful backup: $_lastBackup',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'When enabled, Resonate backs up after saved settings changes and on a weekly schedule. Android may defer scheduled work while the device is idle.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
