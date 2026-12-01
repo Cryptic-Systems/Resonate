@@ -55,23 +55,44 @@ class ResonateWeeklyBackupWorker(
                 copyExport(resonate, "Intelligence/intelligence_memory.json", progressDir, "intelligence_memory.json", copied)
                 val database = applicationContext.getDatabasePath("resonate.db")
                 if (database.exists()) {
-                    // Flush committed WAL pages before taking the standalone DB copy.
+                    // VACUUM INTO creates a transactionally consistent, standalone
+                    // SQLite snapshot. A checkpoint followed by a raw file copy can
+                    // race with playback/history writes and omit committed WAL pages.
+                    val snapshotFile = File(
+                        applicationContext.cacheDir,
+                        "resonate_weekly_snapshot_${stamp}.db",
+                    )
+                    snapshotFile.delete()
                     val handle = SQLiteDatabase.openDatabase(
                         database.absolutePath,
                         null,
                         SQLiteDatabase.OPEN_READWRITE,
                     )
                     try {
-                        handle.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { cursor ->
-                            if (cursor.moveToFirst() && cursor.getInt(0) != 0) {
-                                throw IllegalStateException("Library database is busy; retrying backup.")
-                            }
+                        val sqliteVersion = handle.rawQuery("SELECT sqlite_version()", null).use { cursor ->
+                            if (!cursor.moveToFirst()) "0.0.0" else cursor.getString(0)
                         }
+                        val versionParts = sqliteVersion.split('.').mapNotNull { it.toIntOrNull() }
+                        val supportsVacuumInto = versionParts.getOrNull(0)?.let { major ->
+                            major > 3 || (major == 3 && (versionParts.getOrNull(1) ?: 0) >= 27)
+                        } ?: false
+                        if (!supportsVacuumInto) {
+                            throw IllegalStateException("SQLite is too old for a consistent online backup.")
+                        }
+                        val escapedPath = snapshotFile.absolutePath.replace("'", "''")
+                        handle.execSQL("VACUUM INTO '$escapedPath'")
                     } finally {
                         handle.close()
                     }
-                    copyFile(database, progressDir, "resonate_library.db")
-                    copied.add("Progress/resonate_library.db")
+                    try {
+                        if (!snapshotFile.isFile || snapshotFile.length() == 0L) {
+                            throw IllegalStateException("SQLite did not produce a complete snapshot.")
+                        }
+                        copyFile(snapshotFile, progressDir, "resonate_library.db")
+                        copied.add("Progress/resonate_library.db")
+                    } finally {
+                        snapshotFile.delete()
+                    }
                 }
             }
 
