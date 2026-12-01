@@ -170,6 +170,19 @@ extension MusicProviderMedia3 on MusicProvider {
       return;
     }
 
+    await ResonateDiagnostics.record('transition_requested', {
+      'engine': 'media3',
+      'outgoingSongId': outgoingSong.id,
+      'incomingSongId': nextSong.id,
+      'outgoingQueueIndex': outgoingIndex,
+      'incomingQueueIndex': nextIndex,
+      'queueLength': _queue.length,
+      'upcomingSongIds': _queue.skip(outgoingIndex + 1).take(5).map((song) => song.id).toList(),
+      'repeatMode': _repeatMode.name,
+      'transportEpoch': _userTransportEpoch,
+      'crossfadeStatus': session.crossfadeStatus,
+    });
+
     var transitionGeneration = _automaticTransitionGeneration;
     final controlLease = await playbackControlArbiter.acquire(
       owner: 'media3_automatic_crossfade',
@@ -493,6 +506,22 @@ extension MusicProviderMedia3 on MusicProvider {
         return;
       }
 
+      await ResonateDiagnostics.record('transition_started', {
+        'engine': 'media3',
+        'outgoingSongId': outgoingSong.id,
+        'incomingSongId': nextSong.id,
+        'queueIndex': nextIndex,
+        'outgoingQueueIndex': outgoingIndex,
+        'queueLength': _queue.length,
+        'durationMs': durationMs,
+        'remainingMs': remainingMs,
+        'incomingStartMs': preparation?.incomingStartPosition.inMilliseconds ?? 0,
+        'activeSpeed': preparation?.activeSpeed ?? 1.0,
+        'standbySpeed': preparation?.standbySpeed ?? 1.0,
+        'transitionGeneration': transitionGeneration,
+        'transportEpoch': transportEpoch,
+        'activeDeckId': outgoingDeckId,
+      });
       await ResonateDiagnostics.record('media3_crossfade_start', {
         'outgoingSongId': outgoingSong.id,
         'incomingSongId': nextSong.id,
@@ -611,6 +640,20 @@ extension MusicProviderMedia3 on MusicProvider {
       unawaited(_startHistoryEvent(nextSong));
       _publishServiceState();
       notifyListeners();
+      await ResonateDiagnostics.record('transition_committed', {
+        'engine': 'media3',
+        'outgoingSongId': outgoingSong.id,
+        'incomingSongId': nextSong.id,
+        'outgoingQueueIndex': outgoingIndex,
+        'incomingQueueIndex': nextIndex,
+        'queueIndex': _queueIndex,
+        'queueLength': _queue.length,
+        'positionMs': session.position.inMilliseconds,
+        'playing': session.isPlaying,
+        'transitionGeneration': transitionGeneration,
+        'transportEpoch': transportEpoch,
+        'crossfadeStatus': session.crossfadeStatus,
+      });
       await ResonateDiagnostics.record('media3_crossfade_committed', {
         'outgoingSongId': outgoingSong.id,
         'outgoingQueueIndex': outgoingIndex,
@@ -629,6 +672,24 @@ extension MusicProviderMedia3 on MusicProvider {
         confirmed: true,
       ));
     } catch (error) {
+      await ResonateDiagnostics.record('transition_failed', {
+        'engine': 'media3',
+        'outgoingSongId': outgoingSong.id,
+        'incomingSongId': nextSong.id,
+        'outgoingQueueIndex': outgoingIndex,
+        'incomingQueueIndex': nextIndex,
+        'queueIndex': _queueIndex,
+        'queueLength': _queue.length,
+        'transitionGeneration': transitionGeneration,
+        'currentGeneration': _automaticTransitionGeneration,
+        'transportEpoch': transportEpoch,
+        'currentTransportEpoch': _userTransportEpoch,
+        'crossfadeStatus': session.crossfadeStatus,
+        'currentMediaId': session.currentSong?.id,
+        'currentPositionMs': session.position.inMilliseconds,
+        'playing': session.isPlaying,
+        'error': error.toString(),
+      });
       if (stillOwnsTransition()) {
         final incomingAlreadyPromoted =
             session.currentSong?.id == nextSong.id &&
@@ -763,6 +824,19 @@ extension MusicProviderMedia3 on MusicProvider {
             unawaited(_startHistoryEvent(nextSong));
             _publishServiceState();
             notifyListeners();
+            await ResonateDiagnostics.record('transition_recovered', {
+              'engine': 'media3',
+              'recovery': 'native_promotion_already_committed',
+              'outgoingSongId': outgoingSong.id,
+              'incomingSongId': nextSong.id,
+              'queueIndex': _queueIndex,
+              'queueLength': _queue.length,
+              'positionMs': session.position.inMilliseconds,
+              'playing': session.isPlaying,
+              'transitionGeneration': transitionGeneration,
+              'transportEpoch': transportEpoch,
+              'error': error.toString(),
+            });
             await ResonateDiagnostics.record('media3_crossfade_recovered_after_promotion', {
               'outgoingSongId': outgoingSong.id,
               'outgoingQueueIndex': outgoingIndex,
@@ -1622,6 +1696,19 @@ extension MusicProviderMedia3 on MusicProvider {
         await _restoreDjTransitionSfx();
       } catch (_) {}
       _reconcileMedia3ProviderSession();
+      await ResonateDiagnostics.record('transition_recovered', {
+        'engine': 'media3',
+        'recovery': 'stalled_transition_completion',
+        'songId': expectedSongId,
+        'queueIndex': expectedQueueIndex,
+        'queueLength': _queue.length,
+        'upcomingSongIds': _queue.skip(expectedQueueIndex + 1).take(5).map((song) => song.id).toList(),
+        'transitionGeneration': _automaticTransitionGeneration,
+        'transportEpoch': recoveryEpoch,
+        'crossfadeStatus': session.crossfadeStatus,
+        'playing': session.isPlaying,
+        'completed': session.isCompleted,
+      });
       await ResonateDiagnostics.record(
         'media3_completion_transition_recovered',
         {
