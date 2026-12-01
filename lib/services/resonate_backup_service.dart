@@ -481,7 +481,9 @@ class ResonateBackupService {
 
     final now = DateTime.now().toUtc();
     final stamp = now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-');
-    final base = 'Resonate/Backups/resonate_backup_$stamp';
+    final snapshotName = 'resonate_backup_$stamp';
+    final pendingName = '.$snapshotName.pending';
+    final base = 'Resonate/Backups/$pendingName';
     final progressRequested =
         forceIncludeProgress || prefs.getBool(progressConsentKey) == true;
     // Settings-only snapshots must not depend on the native SQLite probe.
@@ -583,6 +585,12 @@ class ResonateBackupService {
       await _writeProgressData(treeUri, base, prefs);
     }
     await _writeJson(treeUri, '$base/manifest.json', manifest);
+    // Publish only after all payloads and the manifest have been written.
+    await _channel.invokeMethod<String>('publishBackupSnapshot', {
+      'treeUri': treeUri,
+      'pendingName': pendingName,
+      'snapshotName': snapshotName,
+    });
     await _channel.invokeMethod<int>('pruneBackupSnapshots', {
       'treeUri': treeUri,
       'keepCount': 30,
