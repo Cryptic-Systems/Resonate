@@ -4056,24 +4056,29 @@ class MusicProvider extends ChangeNotifier {
   Future<void> _restoreDjTransitionSfx() async {
     if (!_djSfxEngaged && !_djSfxActive && !_djSfxRack.engaged) return;
     try {
-      // Invalidate track seek/rate automation before the soft-release awaits.
-      // This is important for manual transport preemption and deck promotion:
-      // no stale DJ command may run after the user's/new deck's command.
+      // Invalidate track seek/rate automation before any restoration awaits.
+      // A scheduled delayed engage must be cancelled even when no effect was
+      // actually applied to the decks.
+      final needsSoftRelease = _djSfxEngaged || _djSfxRack.engaged;
       await _djSfxRack.cancelTrackAutomation();
-      // Soft release gap so SFX bridges the two songs instead of cutting at t=1.
-      for (final t in <double>[1.15, 1.30, 1.45, 1.60]) {
-        try {
-          await _djSfxRack.tick(
-            t,
-            equalizerA: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerA,
-            equalizerB: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerB,
-            energyScore: _lastDjEnergyScore,
-            playbackSession: _media3ProviderSessionActive
-                ? _media3ProviderSession
-                : _djSfxMedia3OverlaySession,
-          );
-        } catch (_) {}
-        await Future<void>.delayed(const Duration(milliseconds: 70));
+      // Only run the four-step release envelope when transition SFX is audible.
+      // Manual seeks with the feature enabled but no active transition should
+      // not incur an unnecessary 280 ms DSP sweep.
+      if (needsSoftRelease) {
+        for (final t in <double>[1.15, 1.30, 1.45, 1.60]) {
+          try {
+            await _djSfxRack.tick(
+              t,
+              equalizerA: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerA,
+              equalizerB: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerB,
+              energyScore: _lastDjEnergyScore,
+              playbackSession: _media3ProviderSessionActive
+                  ? _media3ProviderSession
+                  : _djSfxMedia3OverlaySession,
+            );
+          } catch (_) {}
+          await Future<void>.delayed(const Duration(milliseconds: 70));
+        }
       }
       final preset = _djSfxRack.presetName;
       await _djSfxRack.restore(
@@ -4137,6 +4142,13 @@ class MusicProvider extends ChangeNotifier {
       'automaticTransitionGeneration': _automaticTransitionGeneration,
     }));
     final hadRepeatSelfHandoff = _repeatSelfHandoffArmed || _repeatSelfHandoffInFlight;
+    final nativeCrossfadeStatus = _media3ProviderSession?.crossfadeStatus;
+    final hasNativeTransitionToCancel = _crossfadeInProgress ||
+        _automaticCrossfadeInFlight ||
+        _crossfadePreloadInFlight ||
+        _preloadedNextSongId != null ||
+        (nativeCrossfadeStatus != null &&
+            !const {'idle', 'completed', 'cancelled'}.contains(nativeCrossfadeStatus));
     _repeatSelfGeneration++;
     _userTransportEpoch++;
     final cancellationEpoch = _userTransportEpoch;
@@ -4182,7 +4194,7 @@ class MusicProvider extends ChangeNotifier {
     final cleanup = _automaticPlaybackCleanup
         .catchError((Object _) {})
         .then((_) async {
-      if (media3Session != null) {
+      if (media3Session != null && hasNativeTransitionToCancel) {
         final cleanupErrors = <String>[];
         try {
           await media3Session.cancelCrossfade();
