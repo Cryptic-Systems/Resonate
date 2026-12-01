@@ -6,6 +6,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/resonate_backup_service.dart';
 import '../ui/resonate_glass.dart';
 
+
+String? _safeString(SharedPreferences prefs, String key) {
+  final value = prefs.get(key);
+  return value is String ? value : null;
+}
+
+bool? _safeBool(SharedPreferences prefs, String key) {
+  final value = prefs.get(key);
+  return value is bool ? value : null;
+}
+
 class BackupSettingsScreen extends StatefulWidget {
   const BackupSettingsScreen({super.key});
 
@@ -38,7 +49,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     final prefs = await SharedPreferences.getInstance();
     var destinationStatus = 'not_selected';
     List<Map<String, dynamic>> snapshots = const [];
-    if ((prefs.getString(ResonateBackupService.folderKey) ?? '').isNotEmpty) {
+    if ((_safeString(prefs, ResonateBackupService.folderKey) ?? '').isNotEmpty) {
       try {
         snapshots = await ResonateBackupService.listSnapshots();
         destinationStatus = 'accessible';
@@ -46,7 +57,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         destinationStatus = 'unavailable';
       }
     }
-    final workerRaw = prefs.getString('resonate_backup_worker_status_v1');
+    final workerRaw = _safeString(prefs, 'resonate_backup_worker_status_v1');
     Map<String, dynamic>? workerStatus;
     if (workerRaw != null) {
       try {
@@ -64,11 +75,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     );
     if (!mounted) return;
     setState(() {
-      _enabled = prefs.getBool(ResonateBackupService.consentKey) ?? false;
-      _includeProgress = prefs.getBool(ResonateBackupService.progressConsentKey) ?? false;
-      _folderName = prefs.getString('resonate_backup_folder_label_v1');
+      _enabled = _safeBool(prefs, ResonateBackupService.consentKey) ?? false;
+      _includeProgress = _safeBool(prefs, ResonateBackupService.progressConsentKey) ?? false;
+      _folderName = _safeString(prefs, 'resonate_backup_folder_label_v1');
       final preferenceBackup = DateTime.tryParse(
-        prefs.getString(ResonateBackupService.lastBackupKey) ?? '',
+        _safeString(prefs, ResonateBackupService.lastBackupKey) ?? '',
       )?.toLocal();
       final snapshotBackup = snapshots
           .map((snapshot) => snapshot['createdAt'] is num
