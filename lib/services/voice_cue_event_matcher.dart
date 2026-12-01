@@ -72,7 +72,7 @@ class VoiceCueEventMatcher {
     }).toList();
 
     if (equallyRanked.length == 1) return equallyRanked.first;
-    final rotationKey = '${origin ?? 'any'}:$normalized';
+    final rotationKey = "${origin ?? 'any'}:$normalized";
     final nextIndex = _nextCandidateByEvent[rotationKey] ?? 0;
     _nextCandidateByEvent[rotationKey] = (nextIndex + 1) % equallyRanked.length;
     return equallyRanked[nextIndex % equallyRanked.length];
