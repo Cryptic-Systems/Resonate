@@ -804,6 +804,41 @@ void main() {
       provider.dispose();
     });
 
+    test('reattaches to a live native queue without reloading or seeking to stale position', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final current = _song('native-resume-current');
+      final following = _song('native-resume-following');
+      final session = _FakePlaybackSession()
+        ..nativeMediaIdValue = current.id
+        ..hasNativeQueueValue = true
+        ..currentSongValue = current
+        ..queueIndexValue = 0
+        ..playingValue = true
+        ..positionValue = const Duration(seconds: 73)
+        ..durationValue = current.duration;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      await provider.enqueueSongs(<Song>[current, following]);
+      await provider.prepareMedia3ProviderSession();
+
+      expect(session.calls, contains('synchronizeQueue'));
+      expect(session.calls, isNot(contains('loadQueue')));
+      expect(session.calls, isNot(contains('seek:0')));
+      expect(session.positionValue, const Duration(seconds: 73));
+      expect(session.playingValue, isTrue);
+      expect(provider.currentSong?.id, current.id);
+      expect(provider.queueIndex, 0);
+      expect(
+        session.calls.indexOf('synchronizeQueue'),
+        greaterThan(session.calls.indexOf('start')),
+      );
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.states.close();
+      await session.audioSessions.close();
+    });
+
     test('mirrors provider queue and settings before enabling the session handoff', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
