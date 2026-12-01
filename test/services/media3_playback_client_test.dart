@@ -142,6 +142,21 @@ void main() {
           'lastUnderrunBufferSizeMs': 84,
           'lastUnderrunElapsedSinceFeedMs': 126,
           'lastUnderrunElapsedRealtimeMs': 987654,
+          'lastUnderrunContext': <String, Object?>{
+            'mediaId': 'track-b',
+            'positionMs': 43210,
+            'bufferedPositionMs': 51000,
+            'playbackState': 3,
+            'isPlaying': true,
+            'playWhenReady': true,
+            'playbackSpeed': 1.04,
+            'audioSessionId': 42,
+            'routeDeviceId': 7,
+            'routeSampleRate': 48000,
+            'routeChannelCount': 2,
+            'activeDeckIdAtEvent': 'A',
+            'isActiveDeck': false,
+          },
           'scratchDeckA': <String, Object?>{
             'processorPresent': true,
             'timestampMatches': 500,
@@ -162,6 +177,10 @@ void main() {
       expect(state.lastUnderrunBufferSizeMs, 84);
       expect(state.lastUnderrunElapsedSinceFeedMs, 126);
       expect(state.lastUnderrunElapsedRealtimeMs, 987654);
+      expect(state.lastUnderrunContext['mediaId'], 'track-b');
+      expect(state.lastUnderrunContext['positionMs'], 43210);
+      expect(state.lastUnderrunContext['routeDeviceId'], 7);
+      expect(state.lastUnderrunContext['isActiveDeck'], isFalse);
       expect(state.scratchDiagnosticsA['processorPresent'], isTrue);
       expect(state.scratchDiagnosticsA['timestampMatches'], 500);
       expect(state.scratchDiagnosticsA['activeRenderFallbacks'], 3);
