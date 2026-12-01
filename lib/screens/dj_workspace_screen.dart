@@ -291,6 +291,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                 Object? activeDeckId,
                 Object? incomingMediaId,
                 Object? crossfadeStatus,
+                double crossfadeProgress,
                 Object? incomingReady,
                 Object? incomingPosition,
                 Object? underrunsA,
@@ -318,6 +319,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                 activeDeckId: state?.activeDeckId,
                 incomingMediaId: state?.incomingMediaId,
                 crossfadeStatus: state?.crossfadeStatus,
+                crossfadeProgress: state?.crossfadeProgress ?? 0.0,
                 incomingReady: state?.incomingReady,
                 incomingPosition: state?.incomingPosition,
                 underrunsA: state?.audioUnderrunCountA,
@@ -577,6 +579,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                     liveSpectrum: liveSpectrum,
                     activeGain: activeGain,
                     standbyGain: standbyGain,
+                    transitionProgress: snapshot.crossfadeProgress,
                   );
                 }
                 if (deckState?.djDualDeckMode == true) {
@@ -619,6 +622,7 @@ margin: EdgeInsets.zero,
                             liveSpectrum: liveSpectrum,
                             activeGain: activeGain,
                             standbyGain: standbyGain,
+                            transitionProgress: snapshot.crossfadeProgress,
                           ),
                           const SizedBox(height: 14),
                           Row(
@@ -1277,6 +1281,7 @@ class _DeckPerformancePanel extends StatelessWidget {
     required this.liveSpectrum,
     this.activeGain,
     this.standbyGain,
+    this.transitionProgress = 0.0,
   });
 
   final Song? activeSong;
@@ -1293,6 +1298,7 @@ class _DeckPerformancePanel extends StatelessWidget {
   final List<double>? liveSpectrum;
   final double? activeGain;
   final double? standbyGain;
+  final double transitionProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -1397,6 +1403,39 @@ class _DeckPerformancePanel extends StatelessWidget {
             ),
           ],
         ),
+        if (transitionActive) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                'LIVE TRANSITION',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: const Color(0xFFFFD18B),
+                  letterSpacing: 1.0,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${(transitionProgress.clamp(0.0, 1.0) * 100).round()}%',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: const Color(0xFFFFD18B),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: transitionProgress.clamp(0.0, 1.0).toDouble(),
+              minHeight: 7,
+              color: const Color(0xFFFFC56E),
+              backgroundColor: Colors.white.withValues(alpha: 0.10),
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         Row(children: [
           Icon(Icons.compare_arrows_rounded,
