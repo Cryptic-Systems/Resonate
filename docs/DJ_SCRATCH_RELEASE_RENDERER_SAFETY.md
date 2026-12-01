@@ -36,13 +36,12 @@ Media3-silence rejection, route mismatch, and hardware-drain failure.
 
 ## Current implementation boundary
 
-The Media3 service now owns the capture-to-renderer release lifecycle. It
-validates the actual AudioTrack route and session, captures the bounded
-post-DSP tail, transfers it on a dedicated worker, silences Media3 through the
-canonical gain policy, issues one catch-up seek, and waits for fresh source PCM,
-the audible sink clock, and hardware playback-head drain before its 240 ms
-return ramp. Route, media, transport, and service invalidations abort the
-handoff and restore the prior deck gain.
+The Media3 service contains the capture-to-renderer release lifecycle state
+machine and its route/session validation. This is protocol groundwork, not yet
+a complete production-wired audible handoff. The remaining integration work is
+documented below: preserving the sealed tail across Media3 flush, issuing the
+cursor-derived one-shot seek from the correct control boundary, and proving
+aligned post-seek PCM before any return crossfade.
 
 The typed Flutter backend, runtime, provider session, and MusicProvider expose
 the native platter-control and release commands. The jog-wheel widget now uses
@@ -84,21 +83,57 @@ two competing audible outputs. The build gate makes the path testable; it does
 not claim physical-device validation has passed.
 
 
-## Standard APK validation on resonate-voice-audit (2026-11-30)
+## Continuous PCM renderer integration — current development stage
 
-The separate `scratchTest` product flavor has been removed. On the
-`resonate-voice-audit` development branch, the ordinary Android APK variant
-sets `ENABLE_DJ_SCRATCH_TESTING=true`; the native DJ scratch command gate and
-timestamped bidirectional PCM render gate therefore apply to the standard
-debug and release APKs from this branch. CI builds and uploads the regular
-`app-release.apk` only; there is no second scratch-specific APK or application
-ID.
+The timestamp processor now has a concrete continuous PCM16 render stage. Each
+physical deck owns a bounded four-second history ring. Timestamp-ledger PTS
+associates source PCM frames with media time; the audio thread samples one
+immutable mailbox snapshot per block and reads the ring using a fractional frame
+cursor. Signed cursor velocity supports forward, reverse, and zero-velocity
+platter hold. Interpolation rejects missing frames and timestamp discontinuities.
+The input buffer is consumed only after a complete replacement block is rendered;
+otherwise the processor preserves the original input block and records a render
+fallback.
 
-This is branch-scoped device testing, not production promotion. The protected
-`Resonate-True-Apk` branch is unchanged and its scratch gate remains closed.
-Runtime checks for exact deck/media identity, dual-deck eligibility, PCM16
-format, valid timestamp history, resolved AudioTrack route/session and the
-coordinated release-tail/seek/alignment lifecycle remain mandatory. CI success
-confirms build and unit-test integrity; reverse-audio quality, latency, crackle,
-underruns, route changes and interruption recovery still require physical-device
-testing.
+### Release behaviour corrected
+
+A pointer-up command no longer blends scratch PCM with the current Media3 input.
+That blend was unsafe because decoder input can be ahead of the audible scratch
+cursor. On release, the renderer now holds the buffered PCM timeline and advances
+it at 1x while the control plane seals/transfers the release tail and performs
+catch-up. The held renderer is retired only by an explicit mailbox generation
+reset/flush or transport invalidation. If retained history cannot satisfy a full
+output block, the render fails closed and the handoff must abort; it must not
+pretend the live decoder block is aligned.
+
+The updated render-policy tests cover forward, reverse and held platter motion,
+cursor time, multi-block release hold, and a decoder-ahead input block that must
+not leak into the output during release. This is a unit-tested audio-thread
+rendering stage, not proof that the entire release protocol is complete.
+
+### Gate and remaining integration work
+
+`ENABLE_DJ_SCRATCH_TESTING` remains **false** in the standard APK on
+`resonate-voice-audit`. The protected production branch remains untouched.
+Do not distribute an enabled APK yet.
+
+Still required before opening the gate:
+
+1. Wire continuous signed platter updates to this processor and prove the
+   command lane's identity, generation, and audio-thread ordering under stress.
+2. Seal the post-DSP release tail before any Media3 seek/flush and retain its
+   ownership independently of processor flush.
+3. Issue exactly one catch-up seek to the frozen PCM cursor media time from the
+   main/control thread, not from `queueInput`.
+4. Observe fresh post-seek source PCM and require PTS alignment with the frozen
+   cursor; independently verify the audible sink clock.
+5. Transfer the sealed tail through the exact AudioTrack route/session/format/
+   processing-chain contract, then wait for hardware drain.
+6. Crossfade only after the tail is drained and Media3's output is aligned.
+7. Validate reverse audio, platter hold, release continuity, latency, underruns,
+   route changes, interruption, pause, track replacement, and A/B promotion on
+   physical Android hardware.
+
+A successful build or isolated renderer test is not permission to open the
+feature gate. Engineering integration and physical-device validation are
+separate release criteria.
