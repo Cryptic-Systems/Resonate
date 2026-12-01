@@ -2297,12 +2297,6 @@ class MusicProvider extends ChangeNotifier {
     await _queueStore.persist();
   }
 
-  void _publishServiceState({bool positionOnly = false}) {
-    // Media3 owns the Android media-session notification and publishes state
-    // directly from its canonical ExoPlayer session. This compatibility hook
-    // remains a no-op for shared provider paths that still invoke it.
-  }
-
 
   void _bindActivePlayerStreams() {
     // An injected Media3 session is authoritative from construction onward,

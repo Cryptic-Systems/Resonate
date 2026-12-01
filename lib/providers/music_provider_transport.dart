@@ -71,7 +71,7 @@ Future<void> pause({String source = 'normal_player'}) {
       _automaticCrossfadeInFlight = false;
       _repeatSelfHandoffInFlight = false;
       notifyListeners();
-      _publishServiceState();
+
     }
     return _serializePlayback(() async {
       try {
@@ -105,7 +105,7 @@ Future<void> pause({String source = 'normal_player'}) {
           _podcastSession.onPaused(currentPosition);
           _audiobookSession.onPaused(currentPosition);
           _modes?.onPlaybackPaused();
-          _publishServiceState();
+
           notifyListeners();
           return;
         }
@@ -146,7 +146,7 @@ Future<void> pause({String source = 'normal_player'}) {
         _podcastSession.onPaused(currentPosition);
     _audiobookSession.onPaused(currentPosition);
         _modes?.onPlaybackPaused();
-        _publishServiceState();
+
         notifyListeners();
         // Diagnostics must not hold the serialized transport lane: a slow
         // write here can block the next play/resume command after pause.
@@ -253,7 +253,7 @@ Future<void> nextSong({String source = 'normal_player'}) {
             isPlaying = session.isPlaying;
             currentPosition = session.position;
             currentDuration = session.duration ?? currentSong?.duration;
-            _publishServiceState();
+
             notifyListeners();
             return;
           }
@@ -325,7 +325,7 @@ Future<void> previousSong({String source = 'normal_player'}) {
             isPlaying = session.isPlaying;
             currentPosition = session.position;
             currentDuration = session.duration ?? currentSong?.duration;
-            _publishServiceState();
+
             notifyListeners();
             return;
           }
@@ -344,7 +344,7 @@ Future<void> previousSong({String source = 'normal_player'}) {
             if (_historySession.activeEvent != null) _historySession.positionMs = 0;
             _persistResumePosition(force: true);
             notifyListeners();
-            _publishServiceState();
+
           }
         } finally {
           _transportInFlight = false;
@@ -412,7 +412,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
             ));
           }
           _persistResumePosition(force: true);
-          _publishServiceState();
+
           notifyListeners();
         } catch (e) {
           debugPrint('Seek failed: $e');
@@ -492,7 +492,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
             'source': source,
             'songId': currentSong?.id,
           });
-          _publishServiceState();
+
           notifyListeners();
           return;
         }
@@ -512,7 +512,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
               'playback_blocked_communication_after_media3_activation',
               {'source': source, 'songId': currentSong?.id},
             );
-            _publishServiceState();
+
             notifyListeners();
             return;
           }
@@ -541,7 +541,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
               'playback_blocked_communication_after_media3_focus',
               {'source': source, 'songId': currentSong?.id},
             );
-            _publishServiceState();
+
             notifyListeners();
             return;
           }
@@ -570,7 +570,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           isPlaying = session.isPlaying;
           currentPosition = session.position;
           currentDuration = session.duration ?? currentSong?.duration;
-          _publishServiceState();
+
           notifyListeners();
           return;
         }
@@ -628,7 +628,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           }
           if (!stillOwnsResume()) return;
           isPlaying = audioPlayer.playing || _userWantsPlaying;
-          _publishServiceState();
+
           await ResonateDiagnostics.record('resume_playback', {
             'source': source,
             'playing': audioPlayer.playing,
@@ -666,7 +666,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
   }
 
 
-  
+
 
   Future<void> stop({String source = 'normal_player'}) {
     final intentToken = _playbackIntentGate.issue();
@@ -694,7 +694,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
       } catch (e) {
         debugPrint('AudioSession setActive(false) on stop failed: $e');
       }
-      _publishServiceState();
+
       notifyListeners();
       await ResonateDiagnostics.record('audio_focus_stop', {'source': source});
     }, command: 'stop', source: source, userInitiated: true, intentToken: intentToken);
@@ -719,7 +719,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
       try {
         audioPlayer.play();
       } catch (_) {}
-      _publishServiceState();
+
       notifyListeners();
       await ResonateDiagnostics.record('playback_gapless_seek', {
         'localIndex': local,

@@ -1004,7 +1004,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       _bindActivePlayerStreams();
       await _startHistoryEvent(nextSong);
       if (transitionWasPreempted()) return false;
-      _publishServiceState();
+
       notifyListeners();
       if (transitionWasPreempted()) return false;
       try { await outgoing.stop(); } catch (_) {}

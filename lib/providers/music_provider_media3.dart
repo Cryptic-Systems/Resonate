@@ -665,7 +665,7 @@ extension MusicProviderMedia3 on MusicProvider {
       // its cached leveling trim only after the native deck handoff commits.
       await _refreshTrackLevelingFor(nextSong);
       unawaited(_startHistoryEvent(nextSong));
-      _publishServiceState();
+
       notifyListeners();
       await ResonateDiagnostics.record('transition_committed', {
         'engine': 'media3',
@@ -852,7 +852,7 @@ extension MusicProviderMedia3 on MusicProvider {
             _transitionArmedAt = null;
             await _refreshTrackLevelingFor(nextSong);
             unawaited(_startHistoryEvent(nextSong));
-            _publishServiceState();
+
             notifyListeners();
             await ResonateDiagnostics.record('transition_recovered', {
               'engine': 'media3',
@@ -974,7 +974,7 @@ extension MusicProviderMedia3 on MusicProvider {
     if (await _isCommunicationActive()) {
       _userWantsPlaying = false;
       isPlaying = false;
-      _publishServiceState();
+
       notifyListeners();
       return false;
     }
@@ -1120,7 +1120,7 @@ extension MusicProviderMedia3 on MusicProvider {
         unawaited(_startHistoryEvent(selected));
       }
       await _persistQueue();
-      _publishServiceState();
+
       notifyListeners();
       await ResonateDiagnostics.record('media3_provider_play_committed', {
         'songId': selected.id,
@@ -1142,7 +1142,7 @@ extension MusicProviderMedia3 on MusicProvider {
         'songId': song.id,
         'error': error.toString(),
       });
-      _publishServiceState();
+
       notifyListeners();
       return false;
     } finally {
@@ -1302,7 +1302,7 @@ extension MusicProviderMedia3 on MusicProvider {
       // until Media3 confirms the selected occurrence, while still reflecting
       // the authoritative session-level play/pause state immediately.
       isPlaying = state.isPlaying;
-      _publishServiceState(positionOnly: true);
+
       notifyListeners();
       return;
     }
@@ -1356,7 +1356,7 @@ extension MusicProviderMedia3 on MusicProvider {
         'error': state.error,
       }));
     }
-    _publishServiceState(positionOnly: true);
+
     notifyListeners();
     _armEndOfTrackWatchdog();
     if (!state.isPlaying &&
@@ -1580,7 +1580,7 @@ extension MusicProviderMedia3 on MusicProvider {
       _modes?.onPlaybackCompleted(completedSong);
     }
     currentPosition = currentDuration ?? currentPosition;
-    _publishServiceState();
+
     notifyListeners();
     await ResonateDiagnostics.record('media3_provider_completion_observed', {
       'songId': completedSongId,

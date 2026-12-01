@@ -960,7 +960,7 @@ extension MusicProviderDjHandoff on MusicProvider {
           'leaseHeldForReview': true,
         },
       );
-      _publishServiceState();
+
       notifyListeners();
       unawaited(VoiceCueService.instance.speakForEvent(
         eventType: 'incoming_track_prepared',
@@ -1339,7 +1339,7 @@ extension MusicProviderDjHandoff on MusicProvider {
       _reconcileMedia3ProviderSession();
       await _refreshTrackLevelingFor(prepared.incomingSong);
       if (!lease.isCurrent) return;
-      _publishServiceState();
+
       notifyListeners();
       await ResonateDiagnostics.recordDj(
         stage: 'manual_transition',
