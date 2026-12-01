@@ -69,7 +69,7 @@ class ResonateMainDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.notifications_outlined),
               title: const Text('Notifications'),
-              subtitle: const Text('Driving alerts and Resonate updates'),
+              subtitle: const Text('Driving-context events from this session'),
               onTap: () => onOpen(const NotificationCenterScreen()),
             ),
             const Divider(),

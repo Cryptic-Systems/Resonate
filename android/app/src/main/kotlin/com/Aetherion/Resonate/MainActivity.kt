@@ -2,8 +2,10 @@ package com.Aetherion.Resonate
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.media.AudioManager
 import android.provider.DocumentsContract
+import android.provider.Settings
 import com.Aetherion.Resonate.media.PermissionHelper
 import com.Aetherion.Resonate.media.Media3PlaybackBridge
 import com.Aetherion.Resonate.media.AudioCommunicationGuard
@@ -60,6 +62,21 @@ class MainActivity : FlutterActivity() {
                 "requestAudioPermission" -> permissionHelper.requestAudioPermission(result)
                 "requestVisualizationPermission" -> permissionHelper.requestVisualizationPermission(result)
                 "requestNotificationPermission" -> permissionHelper.requestNotificationPermission(result)
+                "openAppNotificationSettings" -> {
+                    try {
+                        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                            }
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (error: Throwable) {
+                        result.error("NOTIFICATION_SETTINGS_FAILED", error.message, null)
+                    }
+                }
                 "isCommunicationActive" -> {
                     val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
                     result.success(AudioCommunicationGuard.isActive(audioManager.mode))

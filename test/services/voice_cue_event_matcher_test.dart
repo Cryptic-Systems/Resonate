@@ -176,6 +176,31 @@ void main() {
     expect(third?['id'], 'cue.alpha');
   });
 
+  test('shares rotation across aliases with the same candidate pool', () {
+    final candidates = [
+      {
+        'id': 'cue.alpha',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro', 'transition_completed'],
+        'eventMatchPriority': 100,
+        'routingProposal': 'both_contextual',
+        'allowedOrigins': ['playerAuto', 'djManual'],
+      },
+      {
+        'id': 'cue.beta',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro', 'transition_completed'],
+        'eventMatchPriority': 100,
+        'routingProposal': 'both_contextual',
+        'allowedOrigins': ['playerAuto', 'djManual'],
+      },
+    ];
+
+    expect(matcher.select(eventType: 'transition_outro_intro', origin: 'playerAuto', entries: candidates)?['id'], 'cue.alpha');
+    expect(matcher.select(eventType: 'transition_completed', origin: 'playerAuto', entries: candidates)?['id'], 'cue.beta');
+    expect(matcher.select(eventType: 'transition_outro_intro', origin: 'playerAuto', entries: candidates)?['id'], 'cue.alpha');
+  });
+
   test('keeps cue rotation isolated by event origin', () {
     final candidates = [
       {

@@ -72,7 +72,12 @@ class VoiceCueEventMatcher {
     }).toList();
 
     if (equallyRanked.length == 1) return equallyRanked.first;
-    final rotationKey = "${origin ?? 'any'}:$normalized";
+    // Event aliases with the same candidate pool share one rotation cursor.
+    // Otherwise alternating transition event names restart at candidate zero.
+    final candidateSet = candidates
+        .map((entry) => entry['id']?.toString() ?? '')
+        .join('|');
+    final rotationKey = "${origin ?? 'any'}:$candidateSet";
     final nextIndex = _nextCandidateByEvent[rotationKey] ?? 0;
     _nextCandidateByEvent[rotationKey] = (nextIndex + 1) % equallyRanked.length;
     return equallyRanked[nextIndex % equallyRanked.length];

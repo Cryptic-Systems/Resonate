@@ -6,14 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class BluetoothSettings {
   bool enabled;
-  bool showNotification;
   bool resumeOnConnect;
   bool pauseOnDisconnect;
   int mediaButtonBehavior;
 
   BluetoothSettings({
     this.enabled = true,
-    this.showNotification = true,
     this.resumeOnConnect = false,
     this.pauseOnDisconnect = false,
     this.mediaButtonBehavior = 0,
@@ -22,7 +20,6 @@ class BluetoothSettings {
   Map<String, dynamic> toMap() {
     return {
       'enabled': enabled,
-      'showNotification': showNotification,
       'resumeOnConnect': resumeOnConnect,
       'pauseOnDisconnect': pauseOnDisconnect,
       'mediaButtonBehavior': mediaButtonBehavior,
@@ -34,7 +31,6 @@ class BluetoothSettings {
   ) {
     return BluetoothSettings(
       enabled: map['enabled'] ?? true,
-      showNotification: map['showNotification'] ?? true,
       resumeOnConnect: map['resumeOnConnect'] ?? false,
       pauseOnDisconnect: map['pauseOnDisconnect'] ?? false,
       mediaButtonBehavior: map['mediaButtonBehavior'] ?? 0,
@@ -97,8 +93,6 @@ class BluetoothProvider extends ChangeNotifier {
 
   bool get isEnabled => _settings.enabled;
 
-  bool get showNotification => _settings.showNotification;
-
   bool get resumeOnConnect => _settings.resumeOnConnect;
 
   bool get pauseOnDisconnect => _settings.pauseOnDisconnect;
@@ -114,9 +108,6 @@ class BluetoothProvider extends ChangeNotifier {
       final enabled =
           prefs.getBool('bt_enabled') ?? true;
 
-      final showNotification =
-          prefs.getBool('bt_show_notification') ?? true;
-
       final resumeOnConnect =
           prefs.getBool('bt_resume_on_connect') ?? false;
 
@@ -128,7 +119,6 @@ class BluetoothProvider extends ChangeNotifier {
 
       _settings = BluetoothSettings(
         enabled: enabled,
-        showNotification: showNotification,
         resumeOnConnect: resumeOnConnect,
         pauseOnDisconnect: pauseOnDisconnect,
         mediaButtonBehavior: mediaButtonBehavior,
@@ -153,11 +143,6 @@ class BluetoothProvider extends ChangeNotifier {
       await prefs.setBool(
         'bt_enabled',
         _settings.enabled,
-      );
-
-      await prefs.setBool(
-        'bt_show_notification',
-        _settings.showNotification,
       );
 
       await prefs.setBool(
@@ -286,16 +271,6 @@ class BluetoothProvider extends ChangeNotifier {
     bool enabled,
   ) async {
     _settings.enabled = enabled;
-
-    await _saveBluetoothSettings();
-
-    notifyListeners();
-  }
-
-  Future<void> toggleNotification(
-    bool show,
-  ) async {
-    _settings.showNotification = show;
 
     await _saveBluetoothSettings();
 

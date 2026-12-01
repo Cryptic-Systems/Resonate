@@ -1,5 +1,6 @@
 import '../modes/providers/mode_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../ui/resonate_glass.dart';
 import 'package:provider/provider.dart';
 import '../providers/bluetooth_provider.dart';
@@ -189,6 +190,18 @@ class _BluetoothSettingsScreenState extends State<BluetoothSettingsScreen> {
     });
   }
 
+  Future<void> _openAndroidNotificationSettings() async {
+    try {
+      await const MethodChannel('com.aetherion.resonate/media_store')
+          .invokeMethod<bool>('openAppNotificationSettings');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open Android notification settings: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ResonateGlassScaffold(
         title: const Text('Bluetooth & media controls'),
@@ -206,7 +219,13 @@ class _BluetoothSettingsScreenState extends State<BluetoothSettingsScreen> {
                 ),
               ),
               SwitchListTile.adaptive(title: const Text('Bluetooth controls'), subtitle: const Text('Accept play, pause, next and previous commands from connected devices.'), value: bt.isEnabled, onChanged: bt.toggleBluetooth),
-              SwitchListTile.adaptive(title: const Text('Playback notification'), subtitle: const Text('Show Resonate playback controls in the Android notification shade.'), value: bt.showNotification, onChanged: bt.toggleNotification),
+              ListTile(
+                leading: const Icon(Icons.notifications_active_outlined),
+                title: const Text('Android notification settings'),
+                subtitle: const Text('Media3 owns the required playback notification. Manage its visibility and alerts in Android settings.'),
+                trailing: const Icon(Icons.open_in_new_rounded),
+                onTap: _openAndroidNotificationSettings,
+              ),
               SwitchListTile.adaptive(title: const Text('Resume when device connects'), subtitle: const Text('Resume the previous session when a Bluetooth device connects.'), value: bt.resumeOnConnect, onChanged: bt.toggleResumeOnConnect),
               SwitchListTile.adaptive(title: const Text('Pause when device disconnects'), subtitle: const Text('Pause playback when the active Bluetooth device disconnects.'), value: bt.pauseOnDisconnect, onChanged: bt.togglePauseOnDisconnect),
               const Divider(),

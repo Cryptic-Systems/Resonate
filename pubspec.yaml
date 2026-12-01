@@ -13,7 +13,6 @@ dependencies:
   shared_preferences: ^2.5.3
   cupertino_icons: ^1.0.8
   just_audio: ^0.10.5
-  audio_service: ^0.18.19
   audio_session: ^0.1.25
   flutter_volume_controller: ^2.0.2
   sqflite: ^2.4.2
@@ -34,6 +33,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - LICENSE
+    - assets/licenses/
     - assets/branding/resonate_in_app_logo.png
     - assets/branding/resonate_app_icon.png
     - assets/sfx/
