@@ -210,6 +210,19 @@ class DjScratchTimestampProcessorTest {
         assertEquals(7_000L, processor.releaseTailTimestampUs())
         assertEquals(9_000L, processor.diagnosticsSnapshot()["cursorMediaTimeUs"])
         assertEquals(2L, processor.diagnosticsSnapshot()["renderedBlocks"])
+
+        // Simulate the retained history becoming unavailable before the
+        // release coordinator has completed. Decoder-ahead PCM must not leak.
+        processor.pcmRingForTest()!!.clear()
+        val afterHistoryLoss = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(30_000)
+            putShort(31_000)
+            flip()
+        }
+        ledger.record(afterHistoryLoss, 14_000L)
+        processor.queueInput(afterHistoryLoss)
+        assertEquals(listOf(0, 0), samples(processor.output))
+        assertEquals(1L, processor.diagnosticsSnapshot()["activeRenderFallbacks"])
     }
 
     @Test
