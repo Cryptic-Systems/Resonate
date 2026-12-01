@@ -101,6 +101,20 @@ class ResonateBackupService {
     }
   }
 
+  /// Complete, directly importable EQ/DSP document for the Equalizer screen.
+  static Future<String> exportEqualizerJson() async {
+    final prefs = await SharedPreferences.getInstance();
+    final document = <String, dynamic>{
+      'format': 'resonate_equalizer_settings',
+      'version': 1,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'dsp': (await DspSettings.load()).toJson(),
+      'customPresets': _decodeList(prefs.getString('equalizer_custom_presets_v1')),
+      'customSoundProfiles': _decodeList(prefs.getString('resonate_custom_sound_profiles_v1')),
+    };
+    return const JsonEncoder.withIndent('  ').convert(document);
+  }
+
   static Future<void> createBackupNow() async {
     _writeQueue = _writeQueue.catchError((_) {}).then((_) => _createBackup(reason: 'manual'));
     await _writeQueue;
