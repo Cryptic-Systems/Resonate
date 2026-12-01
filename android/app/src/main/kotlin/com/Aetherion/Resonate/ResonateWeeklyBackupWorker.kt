@@ -88,6 +88,20 @@ class ResonateWeeklyBackupWorker(
                         if (!snapshotFile.isFile || snapshotFile.length() == 0L) {
                             throw IllegalStateException("SQLite did not produce a complete snapshot.")
                         }
+                        val validation = SQLiteDatabase.openDatabase(
+                            snapshotFile.absolutePath,
+                            null,
+                            SQLiteDatabase.OPEN_READONLY,
+                        )
+                        try {
+                            validation.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                                if (!cursor.moveToFirst() || cursor.getString(0) != "ok") {
+                                    throw IllegalStateException("The generated library snapshot failed integrity validation.")
+                                }
+                            }
+                        } finally {
+                            validation.close()
+                        }
                         copyFile(snapshotFile, progressDir, "resonate_library.db")
                         copied.add("Progress/resonate_library.db")
                     } finally {
