@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/backup_change_tracker.dart';
+
 double _clampParametric(double value, double min, double max) =>
     value.isFinite ? value.clamp(min, max).toDouble() : 0.0.clamp(min, max).toDouble();
 
@@ -510,6 +512,7 @@ class DspSettings {
       final current = _readFromPreferences(prefs);
       final next = transform(current);
       await prefs.setString(preferenceKey, jsonEncode(next.toJson()));
+      BackupChangeTracker.changed();
     });
     return _writeQueue;
   }
@@ -520,6 +523,7 @@ class DspSettings {
     _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(preferenceKey, snapshot);
+      BackupChangeTracker.changed();
     });
     return _writeQueue;
   }
