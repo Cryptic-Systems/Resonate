@@ -55,10 +55,15 @@ class ResonateWeeklyBackupWorker(
 
         return try {
             val now = Instant.now()
-            val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
+            val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS")
                 .withZone(ZoneOffset.UTC).format(now)
             val resonate = childDirectory(tree, "Resonate")
             val backups = childDirectory(resonate, "Backups")
+            // A killed worker can leave a hidden staging directory. Never reuse it.
+            val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+            backups.listFiles()
+                .filter { it.isDirectory && it.name?.endsWith(".pending") == true && it.lastModified() in 1..staleBefore }
+                .forEach { it.delete() }
             val finalSnapshotName = "weekly_$stamp"
             val snapshot = childDirectory(backups, ".$finalSnapshotName.pending")
             val settingsDir = childDirectory(snapshot, "Settings")
@@ -203,7 +208,11 @@ class ResonateWeeklyBackupWorker(
         for (part in parts) {
             source = source.findFile(part) ?: throw IllegalStateException("Required backup export $relative is missing.")
         }
-        if (!source.isFile) return
+        if (!source.isFile) throw IllegalStateException("Required backup export $relative is not a file.")
+        val sourceJson = applicationContext.contentResolver.openInputStream(source.uri)?.bufferedReader()?.use {
+            JSONObject(it.readText())
+        } ?: throw IllegalStateException("Could not read required backup export $relative.")
+        if (sourceJson.length() == 0) throw IllegalStateException("Required backup export $relative is empty.")
         val output = destination.createFile("application/json", targetName)
             ?: throw IllegalStateException("Could not create $targetName.")
         applicationContext.contentResolver.openInputStream(source.uri).use { input ->
