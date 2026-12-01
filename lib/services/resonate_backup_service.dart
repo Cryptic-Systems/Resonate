@@ -95,7 +95,7 @@ class ResonateBackupService {
       _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
-        if (prefs.getBool(consentKey) != true && !allowWhenDisabled) return;
+        if (prefs.getBool(consentKey) != true) return;
         await _createBackup(reason: 'settings_changed');
       });
     });
@@ -306,7 +306,7 @@ class ResonateBackupService {
     bool allowWhenDisabled = false,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(consentKey) != true) return;
+    if (prefs.getBool(consentKey) != true && !allowWhenDisabled) return;
     final treeUri = prefs.getString(folderKey);
     if (treeUri == null || treeUri.isEmpty) {
       throw StateError('Choose a Documents folder before creating backups.');
