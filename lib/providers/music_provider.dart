@@ -4147,6 +4147,8 @@ class MusicProvider extends ChangeNotifier {
         _automaticCrossfadeInFlight ||
         _crossfadePreloadInFlight ||
         _preloadedNextSongId != null ||
+        _manualDjPreparedDeck != null ||
+        _manualDjPreparingDeck != null ||
         (nativeCrossfadeStatus != null &&
             !const {'idle', 'completed', 'cancelled'}.contains(nativeCrossfadeStatus));
     _repeatSelfGeneration++;
