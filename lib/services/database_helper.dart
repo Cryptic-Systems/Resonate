@@ -10,6 +10,7 @@ import '../models/listening_event.dart';
 import '../models/dj_analysis.dart';
 import '../dj_engine/analysis/dj_waveform_chunk.dart';
 import '../dj_engine/analysis/dj_waveform_storage_policy.dart';
+import 'backup_change_tracker.dart';
 
 class DatabaseHelper {
   static const _databaseName = 'resonate.db';
@@ -672,6 +673,7 @@ class DatabaseHelper {
           throw StateError('DJ profile write cancelled before transaction commit');
         }
       });
+      BackupChangeTracker.changed();
     } catch (e) {
       if (shouldCommit != null && !shouldCommit()) return;
       _markDatabaseFailure('database_operation', e);
@@ -745,6 +747,7 @@ class DatabaseHelper {
           throw StateError('DJ analysis write cancelled before transaction commit');
         }
       });
+      BackupChangeTracker.changed();
     } catch (e) {
       if (shouldCommit != null && !shouldCommit()) return;
       _markDatabaseFailure('database_operation', e);
