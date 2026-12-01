@@ -25,8 +25,9 @@ void main() {
   final t0 = DateTime(2026, 10, 7, 10);
   final position = const Duration(minutes: 18, seconds: 20);
 
-  test('starts audiobook session only for classified audiobook in Audiobook mode', () {
+  test('starts audiobook session only for classified audiobook in Audiobook mode', () async {
     final modes = _Modes();
+    await modes.ready;
     final bridge = AudiobookSessionBridge();
 
     bridge.onSongStarted(
@@ -38,7 +39,7 @@ void main() {
     expect(modes.mode, ResonateMode.normal);
     expect(bridge.isActive, isFalse);
 
-    modes.setMode(ResonateMode.audiobook);
+    await modes.setMode(ResonateMode.audiobook);
     bridge.onSongStarted(
       modes: modes,
       song: _book(),
@@ -49,8 +50,10 @@ void main() {
     expect(bridge.coordinator.lastKnownPosition, position);
   });
 
-  test('pause, resume and completion follow host playback lifecycle', () {
-    final modes = _Modes()..setMode(ResonateMode.audiobook);
+  test('pause, resume and completion follow host playback lifecycle', () async {
+    final modes = _Modes();
+    await modes.ready;
+    await modes.setMode(ResonateMode.audiobook);
     final bridge = AudiobookSessionBridge();
 
     bridge.onSongStarted(modes: modes, song: _book());
@@ -66,12 +69,14 @@ void main() {
     expect(bridge.isActive, isFalse);
   });
 
-  test('mode exit stops audiobook session without filtering the song itself', () {
-    final modes = _Modes()..setMode(ResonateMode.audiobook);
+  test('mode exit stops audiobook session without filtering the song itself', () async {
+    final modes = _Modes();
+    await modes.ready;
+    await modes.setMode(ResonateMode.audiobook);
     final bridge = AudiobookSessionBridge();
     bridge.onSongStarted(modes: modes, song: _book());
 
-    modes.setMode(ResonateMode.normal);
+    await modes.setMode(ResonateMode.normal);
     bridge.sync(
       modes: modes,
       song: _book(),
