@@ -2,7 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/services/voice_cue_event_matcher.dart';
 
 void main() {
-  final matcher = VoiceCueEventMatcher();
+  late VoiceCueEventMatcher matcher;
+
+  setUp(() {
+    matcher = VoiceCueEventMatcher();
+  });
 
   test('selects event-specific cue instead of a generic transition fallback', () {
     final selected = matcher.select(
