@@ -367,7 +367,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
     // player and DSP churn for ordinary repeated seeks.
     _cancelAutomaticPlaybackWork(cancelIdleNativeCrossfade: false);
     return _serializePlayback(
-      () async {
+      () => _playbackCoordinator.runSeek(() async {
         if (!_playbackIntentGate.isCurrent(intentToken)) return;
         try {
           final session = injectedSession == null
@@ -417,7 +417,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
         } catch (e) {
           debugPrint('Seek failed: $e');
         }
-      },
+      }),
       command: 'seek',
       source: source,
       userInitiated: true,
