@@ -1,15 +1,19 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/audio_effects_provider.dart';
 import '../providers/equalizer_provider.dart';
 import '../models/resonate_sound_profile.dart';
 import '../services/audio_effects_bridge.dart';
+import '../services/resonate_backup_service.dart';
 import 'dsp_live_meter_policy.dart';
 import 'dsp_settings_screen.dart';
 
@@ -158,8 +162,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                 child: ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.copy_rounded),
-                  title: Text('Copy profile backup JSON'),
+                  leading: Icon(Icons.save_alt_rounded),
+                  title: Text('Export EQ settings JSON'),
                 ),
               ),
               PopupMenuItem(
@@ -326,13 +330,18 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   }
 
   Future<void> _exportSoundProfiles(BuildContext context) async {
-    final eq = context.read<EqualizerProvider>();
     try {
-      final json = eq.exportSoundProfilesJson();
-      await Clipboard.setData(ClipboardData(text: json));
-      if (!context.mounted) return;
+      final json = await ResonateBackupService.exportEqualizerJson();
+      final saved = await FilePicker.platform.saveFile(
+        dialogTitle: 'Export Resonate EQ settings',
+        fileName: 'resonate-equalizer-settings.json',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        bytes: Uint8List.fromList(utf8.encode(json)),
+      );
+      if (!context.mounted || saved == null) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Copied ${eq.customSoundProfiles.length} complete profile(s) as JSON')),
+        const SnackBar(content: Text('Complete EQ and DSP settings exported as JSON.')),
       );
     } catch (error) {
       if (!context.mounted) return;
