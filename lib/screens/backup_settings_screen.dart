@@ -34,9 +34,22 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       _enabled = prefs.getBool(ResonateBackupService.consentKey) ?? false;
       _includeProgress = prefs.getBool(ResonateBackupService.progressConsentKey) ?? false;
       _folderName = prefs.getString('resonate_backup_folder_label_v1');
-      _lastBackup = DateTime.tryParse(
+      final preferenceBackup = DateTime.tryParse(
         prefs.getString(ResonateBackupService.lastBackupKey) ?? '',
       )?.toLocal();
+      final snapshotBackup = snapshots
+          .map((snapshot) => snapshot['createdAt'] is num
+              ? DateTime.fromMillisecondsSinceEpoch(
+                  (snapshot['createdAt'] as num).toInt(),
+                ).toLocal()
+              : null)
+          .whereType<DateTime>()
+          .fold<DateTime?>(null, (latest, value) =>
+              latest == null || value.isAfter(latest) ? value : latest);
+      _lastBackup = preferenceBackup == null ||
+              (snapshotBackup != null && snapshotBackup.isAfter(preferenceBackup))
+          ? snapshotBackup
+          : preferenceBackup;
       _snapshots = snapshots;
       _loading = false;
     });
@@ -202,7 +215,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           const SizedBox(height: 10),
                           Text('Keep your Resonate progress safe', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                           const SizedBox(height: 8),
-                          const Text('Backups are written to shared Documents storage so they can remain available after Resonate is uninstalled. Android asks you to choose the destination once; Resonate creates a Resonate folder and keeps its backup categories organized inside it.'),
+                          const Text('Backups are written to shared Documents storage and can remain available after Resonate is uninstalled. After reinstalling, select the same folder again so Android can grant Resonate access to your existing backups.'),
                           const SizedBox(height: 10),
                           Text(
                             _lastBackup == null ? 'No successful backup yet' : 'Last successful backup: $_lastBackup',
@@ -275,7 +288,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   ],
                   const SizedBox(height: 12),
                   Text(
-                    'Weekly timing is checked when Resonate is running. Android may defer background work, and a force-stopped app cannot run scheduled tasks. A separate background scheduler and restore flow are the next hardening steps before this can be considered a complete uninstall-recovery system.',
+                    'Android schedules a weekly offline backup and may defer it for battery or system conditions. A force-stopped app may not run scheduled work until it is opened again. After reinstalling, reselect this same backup destination. Music files are never copied; restore your progress, regrant your music-folder access, and rescan to reconnect tracks.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
