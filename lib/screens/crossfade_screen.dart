@@ -259,7 +259,7 @@ class CrossfadeScreen extends StatelessWidget {
                                       ),
                                 ),
                                 Text(
-                                  'FADE LENGTH',
+                                  'BASELINE LENGTH',
                                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                         letterSpacing: 1.4,
                                         color: scheme.onSurfaceVariant,
@@ -278,7 +278,7 @@ class CrossfadeScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Shape the handoff below. The graph previews both deck envelopes using the selected curve.',
+                        'The graph previews this baseline curve and length. DJ may adapt a planned handoff to fit its musical cue.',
                         style: Theme.of(context).textTheme.bodySmall,
                         textAlign: TextAlign.center,
                       ),
