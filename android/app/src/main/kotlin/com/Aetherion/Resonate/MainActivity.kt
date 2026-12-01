@@ -15,6 +15,12 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import kotlin.math.roundToInt
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.aetherion.resonate/media_store"
@@ -88,6 +94,12 @@ class MainActivity : FlutterActivity() {
                 "pickFolder" -> pickFolder(result)
                 "pickBackupFolder" -> pickBackupFolder(result)
                 "saveDiagnosticReport" -> saveDiagnosticReport(call.argument<String>("fileName") ?: "resonate-diagnostics.json", call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
+                "setWeeklyBackupSchedule" -> setWeeklyBackupSchedule(
+                    call.argument<Boolean>("enabled") ?: false,
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<Boolean>("includeProgress") ?: false,
+                    result,
+                )
                 "writeBackupFile" -> writeBackupFile(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<String>("relativePath") ?: "",
@@ -215,6 +227,48 @@ class MainActivity : FlutterActivity() {
             diagnosticFileResult = null
             pendingDiagnosticBytes = null
             result.error("DOCUMENT_PICKER_FAILED", e.message, null)
+        }
+    }
+
+    private fun setWeeklyBackupSchedule(
+        enabled: Boolean,
+        treeUri: String,
+        includeProgress: Boolean,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            val workManager = WorkManager.getInstance(applicationContext)
+            val uniqueName = ResonateWeeklyBackupWorker.UNIQUE_WORK_NAME
+            if (!enabled) {
+                workManager.cancelUniqueWork(uniqueName)
+                result.success(true)
+                return
+            }
+            if (treeUri.isBlank()) {
+                result.error("BACKUP_DESTINATION_MISSING", "Choose a backup folder before scheduling backups.", null)
+                return
+            }
+            val request = PeriodicWorkRequestBuilder<ResonateWeeklyBackupWorker>(
+                7, TimeUnit.DAYS,
+            ).setInputData(
+                androidx.work.workDataOf(
+                    ResonateWeeklyBackupWorker.KEY_TREE_URI to treeUri,
+                    ResonateWeeklyBackupWorker.KEY_INCLUDE_PROGRESS to includeProgress,
+                ),
+            ).setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+                    .setRequiresBatteryNotLow(true)
+                    .build(),
+            ).build()
+            workManager.enqueueUniquePeriodicWork(
+                uniqueName,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request,
+            )
+            result.success(true)
+        } catch (error: Throwable) {
+            result.error("BACKUP_SCHEDULING_FAILED", error.message, null)
         }
     }
 
