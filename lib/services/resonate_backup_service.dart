@@ -252,6 +252,28 @@ class ResonateBackupService {
     }
 
     if (includeProgress) {
+      final memory = await _readSnapshotJson(
+        treeUri, snapshotName, 'Progress/intelligence_memory.json',
+      );
+      if (memory['format'] != 'resonate_intelligence_memory' || memory['memory'] is! Map) {
+        throw const FormatException('Intelligence memory backup is invalid.');
+      }
+      final memoryValues = (memory['memory'] as Map);
+      for (final key in const [
+        'intelligence_listening_patterns_v1',
+        'intelligence_pattern_learned_events_v1',
+        'intelligence_listening_states_v1',
+        'companion_decision_log_v1',
+      ]) {
+        final value = memoryValues[key];
+        if (value is String) await prefs.setString(key, value);
+        if (value is bool) await prefs.setBool(key, value);
+        if (value is int) await prefs.setInt(key, value);
+        if (value is double) await prefs.setDouble(key, value);
+        if (value is List && value.every((item) => item is String)) {
+          await prefs.setStringList(key, value.cast<String>());
+        }
+      }
       await DatabaseHelper.closeForRestore();
       await _channel.invokeMethod<bool>('restoreBackupDatabase', {
         'treeUri': treeUri,
