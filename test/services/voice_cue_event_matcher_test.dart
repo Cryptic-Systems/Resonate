@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/services/voice_cue_event_matcher.dart';
 
 void main() {
-  const matcher = VoiceCueEventMatcher();
+  final matcher = VoiceCueEventMatcher();
 
   test('selects event-specific cue instead of a generic transition fallback', () {
     final selected = matcher.select(
@@ -121,6 +121,92 @@ void main() {
       )?['id'],
       'player_allowed',
     );
+  });
+
+  test('rotates through equally ranked event cues without weakening priority', () {
+    final candidates = [
+      {
+        'id': 'cue.alpha',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro'],
+        'eventMatchPriority': 100,
+        'routingProposal': 'both_contextual',
+        'allowedOrigins': ['playerAuto', 'djManual'],
+      },
+      {
+        'id': 'cue.beta',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro'],
+        'eventMatchPriority': 100,
+        'routingProposal': 'both_contextual',
+        'allowedOrigins': ['playerAuto', 'djManual'],
+      },
+      {
+        'id': 'cue.lower_priority',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro'],
+        'eventMatchPriority': 20,
+        'routingProposal': 'both_contextual',
+        'allowedOrigins': ['playerAuto', 'djManual'],
+      },
+    ];
+
+    final first = matcher.select(
+      eventType: 'transition_outro_intro',
+      origin: 'playerAuto',
+      entries: candidates,
+    );
+    final second = matcher.select(
+      eventType: 'transition_outro_intro',
+      origin: 'playerAuto',
+      entries: candidates,
+    );
+    final third = matcher.select(
+      eventType: 'transition_outro_intro',
+      origin: 'playerAuto',
+      entries: candidates,
+    );
+
+    expect(first?['id'], 'cue.alpha');
+    expect(second?['id'], 'cue.beta');
+    expect(third?['id'], 'cue.alpha');
+  });
+
+  test('keeps cue rotation isolated by event origin', () {
+    final candidates = [
+      {
+        'id': 'cue.alpha',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro'],
+        'eventMatchPriority': 100,
+        'routingProposal': 'both_contextual',
+        'allowedOrigins': ['playerAuto', 'djManual'],
+      },
+      {
+        'id': 'cue.beta',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro'],
+        'eventMatchPriority': 100,
+        'routingProposal': 'both_contextual',
+        'allowedOrigins': ['playerAuto', 'djManual'],
+      },
+    ];
+
+    expect(matcher.select(
+      eventType: 'transition_outro_intro',
+      origin: 'playerAuto',
+      entries: candidates,
+    )?['id'], 'cue.alpha');
+    expect(matcher.select(
+      eventType: 'transition_outro_intro',
+      origin: 'djManual',
+      entries: candidates,
+    )?['id'], 'cue.alpha');
+    expect(matcher.select(
+      eventType: 'transition_outro_intro',
+      origin: 'playerAuto',
+      entries: candidates,
+    )?['id'], 'cue.beta');
   });
 
   test('rejects an empty event type', () {
