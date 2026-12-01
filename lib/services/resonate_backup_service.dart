@@ -193,11 +193,28 @@ class ResonateBackupService {
       dsp.map((key, value) => MapEntry(key.toString(), value)),
     );
 
+    if (manifest['schemaVersion'] != schemaVersion ||
+        general['version'] != 1 ||
+        equalizer['version'] != 1) {
+      throw const FormatException('This backup uses an unsupported schema version.');
+    }
     final hasProgress = manifest['includesProgress'] == true ||
         (manifest['includes'] is Map &&
             (manifest['includes'] as Map)['analysisProgressAndListeningHistory'] == true);
-    if (includeProgress && !hasProgress) {
-      throw const FormatException('This backup does not contain analysis and listening progress.');
+    Map<String, dynamic>? memoryDocument;
+    if (includeProgress) {
+      final snapshots = await listSnapshots();
+      final selected = snapshots.where((item) => item['name'] == snapshotName).firstOrNull;
+      if (!hasProgress || selected?['hasProgress'] != true) {
+        throw const FormatException('This backup does not contain a complete library progress database.');
+      }
+      memoryDocument = await _readSnapshotJson(
+        treeUri, snapshotName, 'Progress/intelligence_memory.json',
+      );
+      if (memoryDocument['format'] != 'resonate_intelligence_memory' ||
+          memoryDocument['memory'] is! Map) {
+        throw const FormatException('Intelligence memory backup is invalid.');
+      }
     }
 
     // Preserve the pre-restore state in shared Documents before any mutation.
@@ -264,13 +281,7 @@ class ResonateBackupService {
     }
 
     if (includeProgress) {
-      final memory = await _readSnapshotJson(
-        treeUri, snapshotName, 'Progress/intelligence_memory.json',
-      );
-      if (memory['format'] != 'resonate_intelligence_memory' || memory['memory'] is! Map) {
-        throw const FormatException('Intelligence memory backup is invalid.');
-      }
-      final memoryValues = (memory['memory'] as Map);
+      final memoryValues = (memoryDocument!['memory'] as Map);
       for (final key in const [
         'intelligence_listening_patterns_v1',
         'intelligence_pattern_learned_events_v1',
