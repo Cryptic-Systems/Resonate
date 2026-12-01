@@ -325,6 +325,78 @@ class Media3PlaybackState {
 }
 
 /// Typed command/state boundary for native Media3 playback.
+/// Detects abrupt gain changes on the same physical Media3 deck.
+///
+/// Logical active/standby gain fields are deliberately not compared here:
+/// those roles swap at native promotion and can produce a large apparent
+/// delta even when neither physical AudioPlayer changed its output gain.
+class Media3PhysicalGainDiagnostics {
+  static const double defaultThreshold = 0.35;
+  static const Set<String> _transitionStates = <String>{
+    'starting',
+    'fading',
+    'completed',
+  };
+
+  static Map<String, Object?>? detect(
+    Media3PlaybackState previous,
+    Media3PlaybackState current, {
+    double threshold = defaultThreshold,
+  }) {
+    if (!threshold.isFinite || threshold <= 0 || threshold > 1) {
+      throw ArgumentError.value(threshold, 'threshold');
+    }
+    final transitionObserved =
+        _transitionStates.contains(previous.crossfadeStatus) ||
+        _transitionStates.contains(current.crossfadeStatus);
+    if (!transitionObserved) return null;
+
+    final previousDecks = <String, Media3DjDeckSnapshot?>{
+      'A': previous.deckA,
+      'B': previous.deckB,
+    };
+    final currentDecks = <String, Media3DjDeckSnapshot?>{
+      'A': current.deckA,
+      'B': current.deckB,
+    };
+    final changes = <String, Object?>{};
+    for (final deckId in const <String>['A', 'B']) {
+      final before = previousDecks[deckId];
+      final after = currentDecks[deckId];
+      if (before == null ||
+          after == null ||
+          before.audioSessionId == null ||
+          before.audioSessionId != after.audioSessionId) {
+        continue;
+      }
+      final delta = (after.volume - before.volume).abs();
+      if (delta >= threshold) {
+        changes[deckId] = <String, Object?>{
+          'gainBefore': before.volume,
+          'gainAfter': after.volume,
+          'gainDelta': delta,
+          'audioSessionId': before.audioSessionId,
+          'mediaIdBefore': before.mediaId,
+          'mediaIdAfter': after.mediaId,
+        };
+      }
+    }
+    if (changes.isEmpty) return null;
+    return <String, Object?>{
+      'physicalDeckChanges': changes,
+      'threshold': threshold,
+      'previousActiveDeckId': previous.activeDeckId,
+      'activeDeckId': current.activeDeckId,
+      'activeRoleChanged': previous.activeDeckId != current.activeDeckId,
+      'crossfadeStatusBefore': previous.crossfadeStatus,
+      'crossfadeStatus': current.crossfadeStatus,
+      'crossfadeProgress': current.crossfadeProgress,
+      'positionMs': current.position.inMilliseconds,
+      'mediaId': current.mediaId,
+    };
+  }
+}
+
 class Media3PlaybackClient {
   Media3PlaybackClient({
     MethodChannel? methodChannel,
@@ -420,28 +492,13 @@ class Media3PlaybackClient {
         }));
       }
 
-      final activeGainDelta = (state.activeDeckVolume - previous.activeDeckVolume).abs();
-      final standbyGainDelta = (state.standbyDeckVolume - previous.standbyDeckVolume).abs();
-      final transitionObserved = state.crossfadeStatus == 'fading' ||
-          state.crossfadeStatus == 'starting' ||
-          previous.crossfadeStatus == 'fading' ||
-          previous.crossfadeStatus == 'starting';
-      if (transitionObserved &&
-          (activeGainDelta >= 0.35 || standbyGainDelta >= 0.35)) {
-        unawaited(ResonateDiagnostics.record('media3_crossfade_gain_discontinuity', {
-          'activeGainBefore': previous.activeDeckVolume,
-          'activeGainAfter': state.activeDeckVolume,
-          'standbyGainBefore': previous.standbyDeckVolume,
-          'standbyGainAfter': state.standbyDeckVolume,
-          'activeGainDelta': activeGainDelta,
-          'standbyGainDelta': standbyGainDelta,
-          'threshold': 0.35,
-          'positionMs': state.position.inMilliseconds,
-          'mediaId': state.mediaId,
-          'activeDeckId': state.activeDeckId,
-          'crossfadeStatus': state.crossfadeStatus,
-          'crossfadeProgress': state.crossfadeProgress,
-        }));
+      final physicalGainChange =
+          Media3PhysicalGainDiagnostics.detect(previous, state);
+      if (physicalGainChange != null) {
+        unawaited(ResonateDiagnostics.record(
+          'media3_crossfade_physical_gain_discontinuity',
+          physicalGainChange,
+        ));
       }
 
       if (state.hasError &&
