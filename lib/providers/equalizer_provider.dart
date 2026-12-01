@@ -17,6 +17,7 @@ import 'bluetooth_provider.dart';
 import '../services/audio_effects_bridge.dart';
 import '../services/audio_output_route.dart';
 import '../services/equalizer_dvc_sync.dart';
+import '../services/backup_change_tracker.dart';
 
 /// One band in the app's fixed 10-band software curve (source of truth).
 class StudioBand {
@@ -1778,6 +1779,7 @@ class EqualizerProvider extends ChangeNotifier {
         'resonate_custom_sound_profiles_v1',
         jsonEncode(customSoundProfiles.map((profile) => profile.toJson()).toList()),
       );
+      BackupChangeTracker.changed();
     } catch (e) {
       debugPrint('custom sound profiles save failed: $e');
     }
@@ -1790,6 +1792,7 @@ class EqualizerProvider extends ChangeNotifier {
         'equalizer_custom_presets_v1',
         jsonEncode(customPresets.map((p) => p.toJson()).toList()),
       );
+      BackupChangeTracker.changed();
     } catch (e) {
       debugPrint('custom presets save failed: $e');
     }
