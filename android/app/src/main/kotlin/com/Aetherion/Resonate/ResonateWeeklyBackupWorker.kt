@@ -88,6 +88,15 @@ class ResonateWeeklyBackupWorker(
                 it.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
                 it.flush()
             } ?: throw IllegalStateException("Could not write backup manifest.")
+
+            // Keep the newest 30 complete snapshots, including user-triggered
+            // and scheduled copies. Incomplete folders have no manifest and are
+            // left for diagnosis rather than being mistaken for good backups.
+            backups.listFiles()
+                .filter { it.isDirectory && it.findFile("manifest.json")?.isFile == true }
+                .sortedByDescending { it.lastModified() }
+                .drop(30)
+                .forEach { it.delete() }
             Result.success()
         } catch (_: SecurityException) {
             Result.failure()
