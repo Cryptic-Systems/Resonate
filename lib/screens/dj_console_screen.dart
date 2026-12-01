@@ -570,11 +570,11 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                   position: target,
                   expectedMediaId: deck!.mediaId!,
                 ),
-                onScratchReady: () => music.isDjScratchControlReady(
-                  deckId: id, expectedMediaId: deck!.mediaId!,
+                onScratchReady: (mediaId) => music.isDjScratchControlReady(
+                  deckId: id, expectedMediaId: mediaId,
                 ),
-                onScratchBeginCapture: () => music.beginDjScratchReleaseCapture(
-                  deckId: id, expectedMediaId: deck!.mediaId!,
+                onScratchBeginCapture: (mediaId) => music.beginDjScratchReleaseCapture(
+                  deckId: id, expectedMediaId: mediaId,
                 ),
                 onScratchCommand: (command) async {
                   await music.setDjScratchControl(
@@ -631,6 +631,9 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                 duration: duration,
                 profileFuture: _profileFutureFor(context, song?.id),
                 expectedSongId: song?.id ?? deck?.mediaId,
+                // Scratch commands must use Media3's native media ID, not the
+                // library Song.id used by profile and waveform caches.
+                expectedMediaId: deck?.mediaId,
                 waveformSourceKey: song?.filePath,
                 waveformLoader: song == null
                     ? null
@@ -776,6 +779,7 @@ class _ConsoleDeck extends StatefulWidget {
     required this.status, required this.title, required this.artist, required this.progress,
     required this.position, required this.duration, required this.profileFuture,
     required this.expectedSongId,
+    required this.expectedMediaId,
     required this.waveformSourceKey,
     required this.waveformLoader,
   });
@@ -799,8 +803,8 @@ class _ConsoleDeck extends StatefulWidget {
   final double filterCutoffHz;
   final Future<void> Function(int type, double cutoffHz) onFilterChanged;
   final Future<void> Function(Duration position) onJogSeek;
-  final Future<bool> Function() onScratchReady;
-  final Future<void> Function() onScratchBeginCapture;
+  final Future<bool> Function(String expectedMediaId) onScratchReady;
+  final Future<void> Function(String expectedMediaId) onScratchBeginCapture;
   final Future<void> Function(DjScratchGestureCommand command) onScratchCommand;
   final Future<void> Function() onScratchAbort;
   final bool loopActive;
@@ -811,6 +815,7 @@ class _ConsoleDeck extends StatefulWidget {
   final Duration position, duration;
   final Future<DjTrackProfile?>? profileFuture;
   final String? expectedSongId;
+  final String? expectedMediaId;
   final String? waveformSourceKey;
   final Future<List<DjWaveformChunk>> Function(int startMs, int endMs)? waveformLoader;
 
@@ -848,6 +853,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   Duration? _jogStartPosition;
   Duration? _jogPreviewPosition;
   String? _jogSongId;
+  String? _jogMediaId;
   Duration? _loopInPreview;
   static const _viewportPolicy = DjWaveformViewportPolicy();
 
@@ -905,6 +911,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     if ((_jogStartPosition != null || _scratchNativeReady || _scratchPreparationPending) &&
         (!widget.jogSeekEnabled || !widget.active || !widget.isPlaying ||
             oldWidget.expectedSongId != widget.expectedSongId ||
+            oldWidget.expectedMediaId != widget.expectedMediaId ||
             oldWidget.waveformSourceKey != widget.waveformSourceKey ||
             oldWidget.duration != widget.duration)) {
       _abortJogGesture();
@@ -958,8 +965,10 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   }
 
   void _beginJog(Offset localPosition, Offset center) {
+    final mediaId = widget.expectedMediaId?.trim();
     if (!widget.jogSeekEnabled || !widget.isPlaying || !widget.active ||
-        widget.expectedSongId == null || widget.duration <= Duration.zero) {
+        widget.expectedSongId == null || mediaId == null || mediaId.isEmpty ||
+        widget.duration <= Duration.zero) {
       return;
     }
     final angle = math.atan2(
@@ -978,28 +987,31 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _jogStartPosition = widget.position;
     _jogPreviewPosition = widget.position;
     _jogSongId = widget.expectedSongId;
+    _jogMediaId = mediaId;
     _platterRotation.stop();
     _latestScratchSample = null;
     final preparationToken = ++_scratchPreparationToken;
     _scratchPreparationPending = true;
-    unawaited(_prepareNativeScratch(preparationToken, widget.expectedSongId!));
+    unawaited(_prepareNativeScratch(preparationToken, mediaId));
     setState(() {});
   }
 
   Future<void> _prepareNativeScratch(int token, String mediaId) async {
     var captureStarted = false;
     try {
-      final ready = await widget.onScratchReady();
+      final ready = await widget.onScratchReady(mediaId);
       if (!mounted || token != _scratchPreparationToken) return;
-      if (!ready || _jogSongId != mediaId || _jogStartPosition == null) {
+      if (!ready || _jogMediaId != mediaId ||
+          _jogSongId != widget.expectedSongId || _jogStartPosition == null) {
         _scratchPreparationPending = false;
         return;
       }
-      await widget.onScratchBeginCapture();
+      await widget.onScratchBeginCapture(mediaId);
       captureStarted = true;
       _scratchPreparationPending = false;
       if (!mounted || token != _scratchPreparationToken ||
-          _jogSongId != mediaId || _jogStartPosition == null) {
+          _jogMediaId != mediaId || _jogSongId != widget.expectedSongId ||
+          _jogStartPosition == null) {
         await widget.onScratchAbort();
         return;
       }
@@ -1029,7 +1041,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   void _updateJog(Offset localPosition, Offset center) {
     final start = _jogStartPosition;
     if (start == null || _jogSongId != widget.expectedSongId ||
-        !_scratchGesture.isActive) {
+        _jogMediaId != widget.expectedMediaId || !_scratchGesture.isActive) {
       return;
     }
     final angle = math.atan2(
@@ -1047,7 +1059,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       _scratchCommandLane.update(
         generation: generation,
         deckId: widget.deck,
-        expectedMediaId: _jogSongId!,
+        expectedMediaId: _jogMediaId!,
         velocity: sample.velocity,
         anchor: sample.anchor,
       );
@@ -1090,17 +1102,20 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _jogStartPosition = null;
     _jogPreviewPosition = null;
     _jogSongId = null;
+    _jogMediaId = null;
   }
 
   Future<void> _finishJog() async {
     if (_jogStartPosition == null) return;
     final target = _jogPreviewPosition ?? _jogStartPosition!;
     final expectedSongId = _jogSongId;
+    final expectedMediaId = _jogMediaId;
     final nativeReady = _scratchNativeReady;
     final generation = _scratchGeneration;
     final stillEligible = widget.jogSeekEnabled && widget.isPlaying &&
         widget.active && expectedSongId != null &&
-        expectedSongId == widget.expectedSongId;
+        expectedSongId == widget.expectedSongId &&
+        expectedMediaId != null && expectedMediaId == widget.expectedMediaId;
     _clearJog(invalidateNative: false);
     _syncPlatterMotion();
     if (mounted) setState(() {});
@@ -1109,11 +1124,11 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       return;
     }
     try {
-      if (nativeReady && generation != null && expectedSongId != null) {
+      if (nativeReady && generation != null && expectedMediaId != null) {
         _scratchCommandLane.release(
           generation: generation,
           deckId: widget.deck,
-          expectedMediaId: expectedSongId,
+          expectedMediaId: expectedMediaId,
           anchor: target,
         );
         await _scratchCommandLane.waitUntilIdle();
@@ -1132,7 +1147,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       // the established single-seek path while this same track is still valid.
       try {
         if (widget.jogSeekEnabled && widget.isPlaying && widget.active &&
-            expectedSongId != null && expectedSongId == widget.expectedSongId) {
+            expectedSongId != null && expectedSongId == widget.expectedSongId &&
+            expectedMediaId != null && expectedMediaId == widget.expectedMediaId) {
           await widget.onJogSeek(target);
         }
       } catch (fallbackError) {
