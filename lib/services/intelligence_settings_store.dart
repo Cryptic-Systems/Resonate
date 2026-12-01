@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup_change_tracker.dart';
+
 /// Persistent, local-only tuning controls for Resonate Intelligence.
 class IntelligenceSettingsStore {
   static const _explorationKey = 'intelligence_exploration';
@@ -28,16 +30,16 @@ class IntelligenceSettingsStore {
   static Future<int> autopilotCrossfadeMs() async => (await _prefs()).getInt(_crossfadeDurationKey) ?? 5000;
   static Future<bool> autopilotConsent() async => (await _prefs()).getBool(_autopilotConsentKey) ?? false;
 
-  static Future<void> setExploration(int value) async => (await _prefs()).setInt(_explorationKey, value.clamp(0, 100));
-  static Future<void> setConfidenceThreshold(double value) async => (await _prefs()).setDouble(_confidenceKey, value.clamp(.45, .90));
-  static Future<void> setAutomaticQueue(bool value) async => (await _prefs()).setBool(_autoQueueKey, value);
-  static Future<void> setArtistRepeat(bool value) async => (await _prefs()).setBool(_artistRepeatKey, value);
-  static Future<void> setSessionIntelligence(bool value) async => (await _prefs()).setBool(_sessionKey, value);
-  static Future<void> setExplanations(bool value) async => (await _prefs()).setBool(_explanationsKey, value);
-  static Future<void> setLearnedEq(bool value) async => (await _prefs()).setBool(_learnedEqKey, value);
-  static Future<void> setAutopilotCrossfade(bool value) async => (await _prefs()).setBool(_crossfadeKey, value);
-  static Future<void> setAutopilotCrossfadeMs(int value) async => (await _prefs()).setInt(_crossfadeDurationKey, value.clamp(1000, 12000));
-  static Future<void> setAutopilotConsent(bool value) async => (await _prefs()).setBool(_autopilotConsentKey, value);
+  static Future<void> setExploration(int value) async { await (await _prefs()).setInt(_explorationKey, value.clamp(0, 100)); BackupChangeTracker.changed(); }
+  static Future<void> setConfidenceThreshold(double value) async { await (await _prefs()).setDouble(_confidenceKey, value.clamp(.45, .90)); BackupChangeTracker.changed(); }
+  static Future<void> setAutomaticQueue(bool value) async { await (await _prefs()).setBool(_autoQueueKey, value); BackupChangeTracker.changed(); }
+  static Future<void> setArtistRepeat(bool value) async { await (await _prefs()).setBool(_artistRepeatKey, value); BackupChangeTracker.changed(); }
+  static Future<void> setSessionIntelligence(bool value) async { await (await _prefs()).setBool(_sessionKey, value); BackupChangeTracker.changed(); }
+  static Future<void> setExplanations(bool value) async { await (await _prefs()).setBool(_explanationsKey, value); BackupChangeTracker.changed(); }
+  static Future<void> setLearnedEq(bool value) async { await (await _prefs()).setBool(_learnedEqKey, value); BackupChangeTracker.changed(); }
+  static Future<void> setAutopilotCrossfade(bool value) async { await (await _prefs()).setBool(_crossfadeKey, value); BackupChangeTracker.changed(); }
+  static Future<void> setAutopilotCrossfadeMs(int value) async { await (await _prefs()).setInt(_crossfadeDurationKey, value.clamp(1000, 12000)); BackupChangeTracker.changed(); }
+  static Future<void> setAutopilotConsent(bool value) async { await (await _prefs()).setBool(_autopilotConsentKey, value); BackupChangeTracker.changed(); }
 
   static Future<Map<String, dynamic>> exportSettings() async => {
         'format': 'resonate_intelligence_settings',
