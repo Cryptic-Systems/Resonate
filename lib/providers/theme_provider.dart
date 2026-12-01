@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/backup_change_tracker.dart';
+
 class ThemeProvider extends ChangeNotifier {
   bool _isDarkMode = false;
   bool _useSystemTheme = false;
@@ -45,7 +47,9 @@ class ThemeProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
 
       await prefs.setBool('isDarkMode', _isDarkMode);
+      BackupChangeTracker.changed();
       await prefs.setBool('useSystemTheme', false);
+      BackupChangeTracker.changed();
     } catch (e) {
       // Ignore preference save errors.
     }
@@ -82,6 +86,7 @@ class ThemeProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('pureBlack', _pureBlack);
+      BackupChangeTracker.changed();
     } catch (e) {
       // Ignore preference save errors.
     }
