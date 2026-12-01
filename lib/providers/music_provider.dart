@@ -2752,8 +2752,22 @@ class MusicProvider extends ChangeNotifier {
             'queueIndex': _queueIndex,
             'isPlaying': session.isPlaying,
             'positionMs': session.position.inMilliseconds,
+            'crossfadeInProgress': _crossfadeInProgress,
+            'automaticCrossfadeInFlight': _automaticCrossfadeInFlight,
+            'crossfadePreloadInFlight': _crossfadePreloadInFlight,
           }));
-          unawaited(onTrackEnded(currentSong!.id));
+          final completedSongId = currentSong!.id;
+          final completedQueueIndex = _queueIndex;
+          if (_crossfadeInProgress ||
+              _automaticCrossfadeInFlight ||
+              _crossfadePreloadInFlight) {
+            unawaited(_recoverMedia3CompletionAfterStalledTransition(
+              expectedSongId: completedSongId,
+              expectedQueueIndex: completedQueueIndex,
+            ));
+          } else {
+            unawaited(_handleMedia3ProviderCompletion(completedSongId));
+          }
         }
         return;
       }
