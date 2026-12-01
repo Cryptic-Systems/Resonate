@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/audio_effects_bridge.dart';
+import '../services/backup_change_tracker.dart';
 
 /// Shared settings and a single low-rate feed for the orb and main visualizer.
 class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObserver {
@@ -265,6 +266,7 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
       await prefs.setBool('audio_viz_orb_reactive', orbAudioReactive);
       await prefs.setBool('audio_viz_smooth', smoothAnimation);
       await prefs.setDouble('audio_viz_fps', frameRate);
+      BackupChangeTracker.changed();
     } catch (_) {}
   }
 
