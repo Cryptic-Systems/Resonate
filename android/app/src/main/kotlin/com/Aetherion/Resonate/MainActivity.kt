@@ -94,6 +94,21 @@ class MainActivity : FlutterActivity() {
                 "pickFolder" -> pickFolder(result)
                 "pickBackupFolder" -> pickBackupFolder(result)
                 "saveDiagnosticReport" -> saveDiagnosticReport(call.argument<String>("fileName") ?: "resonate-diagnostics.json", call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
+                "listBackupSnapshots" -> listBackupSnapshots(
+                    call.argument<String>("treeUri") ?: "",
+                    result,
+                )
+                "readBackupJson" -> readBackupJson(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("snapshotName") ?: "",
+                    call.argument<String>("relativePath") ?: "",
+                    result,
+                )
+                "restoreBackupDatabase" -> restoreBackupDatabase(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("snapshotName") ?: "",
+                    result,
+                )
                 "setWeeklyBackupSchedule" -> setWeeklyBackupSchedule(
                     call.argument<Boolean>("enabled") ?: false,
                     call.argument<String>("treeUri") ?: "",
@@ -227,6 +242,109 @@ class MainActivity : FlutterActivity() {
             diagnosticFileResult = null
             pendingDiagnosticBytes = null
             result.error("DOCUMENT_PICKER_FAILED", e.message, null)
+        }
+    }
+
+    private fun backupSnapshotDirectory(treeUriValue: String, snapshotName: String): androidx.documentfile.provider.DocumentFile {
+        require(snapshotName.matches(Regex("(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)"))) {
+            "Invalid backup snapshot name."
+        }
+        val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+            ?: throw IllegalStateException("Backup folder permission is no longer available.")
+        val resonate = tree.findFile("Resonate") ?: throw IllegalStateException("Resonate backup folder not found.")
+        val backups = resonate.findFile("Backups") ?: throw IllegalStateException("Backup history not found.")
+        return backups.findFile(snapshotName)?.takeIf { it.isDirectory }
+            ?: throw IllegalStateException("Selected backup snapshot was not found.")
+    }
+
+    private fun listBackupSnapshots(treeUriValue: String, result: MethodChannel.Result) {
+        try {
+            val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+                ?: throw IllegalStateException("Backup folder permission is no longer available.")
+            val backups = tree.findFile("Resonate")?.findFile("Backups")
+            val snapshots = backups?.listFiles()
+                ?.filter { it.isDirectory && it.findFile("manifest.json")?.isFile == true }
+                ?.sortedByDescending { it.lastModified() }
+                ?.map {
+                    mapOf(
+                        "name" to it.name.orEmpty(),
+                        "createdAt" to it.lastModified(),
+                        "hasProgress" to (it.findFile("Progress")?.findFile("resonate_library.db")?.isFile == true),
+                    )
+                } ?: emptyList()
+            result.success(snapshots)
+        } catch (error: Throwable) {
+            result.error("BACKUP_LIST_FAILED", error.message, null)
+        }
+    }
+
+    private fun readBackupJson(
+        treeUriValue: String,
+        snapshotName: String,
+        relativePath: String,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            val parts = relativePath.split('/').filter { it.isNotBlank() }
+            require(parts.isNotEmpty() && parts.none { it == "." || it == ".." })
+            var file = backupSnapshotDirectory(treeUriValue, snapshotName)
+            for (part in parts) {
+                file = file.findFile(part) ?: throw IllegalStateException("Backup file $relativePath is missing.")
+            }
+            require(file.isFile)
+            val bytes = contentResolver.openInputStream(file.uri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("Could not read backup file.")
+            result.success(bytes)
+        } catch (error: Throwable) {
+            result.error("BACKUP_READ_FAILED", error.message, null)
+        }
+    }
+
+    private fun restoreBackupDatabase(
+        treeUriValue: String,
+        snapshotName: String,
+        result: MethodChannel.Result,
+    ) {
+        val databaseFile = getDatabasePath("resonate.db")
+        val staging = File(databaseFile.parentFile, "resonate.db.restore")
+        val previous = File(databaseFile.parentFile, "resonate.db.pre_restore")
+        try {
+            val snapshot = backupSnapshotDirectory(treeUriValue, snapshotName)
+            val source = snapshot.findFile("Progress")
+                ?.findFile("resonate_library.db")
+                ?: throw IllegalStateException("This backup does not contain analysis progress.")
+            contentResolver.openInputStream(source.uri)?.use { input ->
+                staging.outputStream().use { output -> input.copyTo(output); output.fd.sync() }
+            } ?: throw IllegalStateException("Could not read the saved library database.")
+
+            val check = android.database.sqlite.SQLiteDatabase.openDatabase(
+                staging.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+            )
+            try {
+                check.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                    if (!cursor.moveToFirst() || cursor.getString(0) != "ok") {
+                        throw IllegalStateException("The saved library database failed integrity validation.")
+                    }
+                }
+            } finally {
+                check.close()
+            }
+
+            File(databaseFile.path + "-wal").delete()
+            File(databaseFile.path + "-shm").delete()
+            previous.delete()
+            if (databaseFile.exists() && !databaseFile.renameTo(previous)) {
+                throw IllegalStateException("Could not preserve the current library before restore.")
+            }
+            if (!staging.renameTo(databaseFile)) {
+                if (previous.exists()) previous.renameTo(databaseFile)
+                throw IllegalStateException("Could not activate the restored library database.")
+            }
+            result.success(true)
+        } catch (error: Throwable) {
+            staging.delete()
+            if (!databaseFile.exists() && previous.exists()) previous.renameTo(databaseFile)
+            result.error("BACKUP_DATABASE_RESTORE_FAILED", error.message, null)
         }
     }
 
