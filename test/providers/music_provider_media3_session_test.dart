@@ -3092,6 +3092,92 @@ void main() {
       await session.states.close();
     });
 
+    test('completion during a cancelled Media3 fade advances the queue once', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('completion-cancelled-fade-out');
+      final incoming = _song('completion-cancelled-fade-in');
+      final following = _song('completion-cancelled-fade-following');
+      final fadeGate = Completer<void>();
+      session.crossfadeGate = fadeGate;
+
+      await provider.prepareMedia3ProviderSession();
+      expect(
+        await provider.playSong(
+          outgoing,
+          queue: <Song>[outgoing, incoming, following],
+        ),
+        isTrue,
+      );
+      await provider.setCrossfadeDuration(500);
+
+      session.positionValue = const Duration(seconds: 178);
+      session.states.add(_state(
+        song: outgoing,
+        queueIndex: 0,
+        playing: true,
+        playWhenReady: true,
+        position: session.positionValue,
+      ));
+      for (var attempt = 0;
+          attempt < 100 &&
+              !session.calls.any((call) => call.startsWith('crossfade:'));
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(session.calls, contains('crossfade:500'));
+      expect(session.currentSongValue?.id, outgoing.id);
+
+      // Native completion arrives while the transition owns queue advancement.
+      session.completedValue = true;
+      session.playingValue = false;
+      session.positionValue = outgoing.duration;
+      session.states.add(_state(
+        song: outgoing,
+        queueIndex: 0,
+        completed: true,
+        playing: false,
+        playWhenReady: true,
+        position: outgoing.duration,
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      // Cancel before promotion. The deferred completion must now be drained
+      // against the still-current outgoing item and advance through the queue.
+      session.crossfadeCancelled = true;
+      session.crossfadeStatusValue = 'cancelled';
+      fadeGate.complete();
+
+      for (var attempt = 0;
+          attempt < 160 && provider.currentSong?.id != incoming.id;
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(
+        provider.currentSong?.id,
+        incoming.id,
+        reason: 'A cancelled fade must hand the deferred completion to queue advancement.',
+      );
+      expect(provider.queueIndex, 1);
+      expect(session.currentSongValue?.id, incoming.id);
+      expect(session.playingValue, isTrue);
+      expect(
+        session.calls.where((call) => call == 'loadQueue').length,
+        2,
+        reason: 'The initial load and exactly one completion advance should load a queue.',
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(provider.currentSong?.id, incoming.id);
+      expect(provider.queueIndex, 1);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
     test('Pause after crossfade wins over a late Media3 completion callback', () async {
       final session = _FakePlaybackSession(synchronousStates: true);
       final provider = MusicProvider(media3ProviderSession: session);
