@@ -75,6 +75,7 @@ class ThemeProvider extends ChangeNotifier {
 
       await prefs.setBool('useSystemTheme', _useSystemTheme);
       await prefs.setBool('isDarkMode', _isDarkMode);
+      BackupChangeTracker.changed();
     } catch (e) {
       // Ignore preference save errors.
     }
