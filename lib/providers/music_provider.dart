@@ -1556,7 +1556,7 @@ class MusicProvider extends ChangeNotifier {
     }
     if (!ownsBoundary()) return;
     _bindActivePlayerStreams();
-    
+
   }
 
   Future<void> setCrossfadeEnabled(bool enabled) async {
@@ -2244,7 +2244,7 @@ class MusicProvider extends ChangeNotifier {
       }
       if (_disposed || !identical(session, _media3ProviderSession) || !_media3ProviderSessionActive) return;
       _reconcileMedia3ProviderSession();
-      
+
       notifyListeners();
     } catch (error) {
       debugPrint('Media3 foreground state reconciliation failed: $error');
@@ -2297,6 +2297,12 @@ class MusicProvider extends ChangeNotifier {
     await _queueStore.persist();
   }
 
+  void _publishServiceState({bool positionOnly = false}) {
+    // Media3 owns the Android media-session notification and publishes state
+    // directly from its canonical ExoPlayer session. This compatibility hook
+    // remains a no-op for shared provider paths that still invoke it.
+  }
+
 
   void _bindActivePlayerStreams() {
     // An injected Media3 session is authoritative from construction onward,
@@ -2332,13 +2338,13 @@ class MusicProvider extends ChangeNotifier {
         if (_userWantsPlaying && !isPlaying) {
           isPlaying = true;
           notifyListeners();
-          
+
         }
       } else if (!loading && !state.playing && !_userWantsPlaying) {
         if (isPlaying) {
           isPlaying = false;
           notifyListeners();
-          
+
         }
       } else if (!loading &&
           !state.playing &&
@@ -2381,7 +2387,7 @@ class MusicProvider extends ChangeNotifier {
             } catch (_) {}
           }());
           notifyListeners();
-          
+
         }
       }
       if (completed) {
@@ -2406,7 +2412,7 @@ class MusicProvider extends ChangeNotifier {
         // and left the new track loaded but paused.
         _userWantsPlaying = true;
         notifyListeners();
-        
+
         final upcoming = _queueIndex < _queue.length - 1 || _repeatMode == PlaybackRepeatMode.all;
         unawaited(ResonateDiagnostics.record('completion_detected', {
           'songId': completedSongId,
@@ -2465,7 +2471,7 @@ class MusicProvider extends ChangeNotifier {
       isPlaying = player.playing || _userWantsPlaying;
       unawaited(_persistQueue());
       unawaited(_startHistoryEvent(currentSong!));
-      
+
       notifyListeners();
       unawaited(ResonateDiagnostics.record('playback_gapless_index', {
         'localIndex': index,
@@ -2486,7 +2492,7 @@ class MusicProvider extends ChangeNotifier {
           _persistResumePosition();
         }
         notifyListeners();
-        
+
       }
       _maybeStartAutomaticCrossfade(position);
       _armEndOfTrackWatchdog();
@@ -2812,7 +2818,7 @@ class MusicProvider extends ChangeNotifier {
           } catch (_) {}
         }
         isPlaying = _userWantsPlaying && audioPlayer.playing;
-        
+
         notifyListeners();
       } catch (_) {}
       return;
@@ -2822,7 +2828,7 @@ class MusicProvider extends ChangeNotifier {
     if (_queueIndex >= _queue.length - 1 && _repeatMode == PlaybackRepeatMode.off) {
       isPlaying = false;
       _userWantsPlaying = false;
-      
+
       notifyListeners();
       return;
     }
@@ -2831,7 +2837,7 @@ class MusicProvider extends ChangeNotifier {
       _userWantsPlaying = true;
       if (audioPlayer.playing) {
         isPlaying = true;
-        
+
         notifyListeners();
         return;
       }
@@ -2851,7 +2857,7 @@ class MusicProvider extends ChangeNotifier {
         if (audioPlayer.playing) {
           await _applyActiveMasterVolume();
           isPlaying = true;
-          
+
           notifyListeners();
           return;
         }
@@ -2973,7 +2979,7 @@ class MusicProvider extends ChangeNotifier {
         if (!ownsCompletionAdvance()) return;
         await _startHistoryEvent(currentSong!);
         if (!ownsCompletionAdvance()) return;
-        
+
         notifyListeners();
         await ResonateDiagnostics.record('completion_advance_result', {
           'result': 'repeated',
@@ -3051,7 +3057,7 @@ class MusicProvider extends ChangeNotifier {
               try { audioPlayer.play(); } catch (_) {}
               isPlaying = audioPlayer.playing || _userWantsPlaying;
             }
-            
+
             notifyListeners();
           }
           await ResonateDiagnostics.record('completion_advance_result', {
@@ -3094,7 +3100,7 @@ class MusicProvider extends ChangeNotifier {
         await _media3ProviderSession!.stop();
       }
       await _persistQueue();
-      
+
       notifyListeners();
       await ResonateDiagnostics.record('completion_advance_result', {
         'result': skippedFailedTracks > 0
@@ -3197,7 +3203,7 @@ class MusicProvider extends ChangeNotifier {
     }
   }
 
-  
+
 
   Future<bool> _playSongInternal(Song song, {List<Song>? queue, int startIndex = 0, bool resume = false, int? playbackIntentToken}) async {
     await _visibility.load();
@@ -3365,7 +3371,7 @@ class MusicProvider extends ChangeNotifier {
       currentDuration = selectedSong.duration;
       currentPosition = Duration.zero;
       notifyListeners();
-      
+
 
       final loopMode = (!effectiveCrossfadeEnabled)
           ? switch (_repeatMode) {
@@ -3453,7 +3459,7 @@ class MusicProvider extends ChangeNotifier {
       _userWantsPlaying = true;
       await _persistQueue();
       notifyListeners();
-      
+
 
       if (resume && _resumeSongId == currentSong!.id && _resumePositionMs > 0) {
         final durationMs = currentDuration?.inMilliseconds ?? _resumePositionMs;
@@ -3518,7 +3524,7 @@ class MusicProvider extends ChangeNotifier {
 
       // History must not block the play path.
       unawaited(_startHistoryEvent(currentSong!));
-      
+
       notifyListeners();
 
       if (!target.playing) {
@@ -3538,7 +3544,7 @@ class MusicProvider extends ChangeNotifier {
           await Future<void>.delayed(const Duration(milliseconds: 200));
           if (target.playing) {
             isPlaying = true;
-            
+
             notifyListeners();
           }
           await ResonateDiagnostics.record('playback_play_step', {
@@ -3576,7 +3582,7 @@ class MusicProvider extends ChangeNotifier {
         'error': e.toString(),
         'intentToken': intentToken,
       });
-      
+
       notifyListeners();
       return false;
     } finally {
@@ -4313,10 +4319,10 @@ class MusicProvider extends ChangeNotifier {
   /// seek to that local index instead of rebuilding ConcatenatingAudioSource.
   int _pendingNextSteps = 0;
 
-  
 
-  
-  
+
+
+
   Future<void> _syncSystemVolume() async {
     final generation = _volumeFacade.beginSystemVolumePoll();
     try {
