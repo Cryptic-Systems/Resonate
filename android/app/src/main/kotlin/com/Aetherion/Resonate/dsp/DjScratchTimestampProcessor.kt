@@ -12,7 +12,9 @@ import java.util.concurrent.atomic.AtomicLong
  * mapping). It binds each PCM block to the PTS recorded by TimestampedDjAudioSink,
  * captures bounded per-deck PCM history, and applies scratch rendering only
  * while a valid deck control is active. Normal playback remains byte-for-byte
- * pass-through; invalid scratch state fails closed to the untouched input block.
+ * pass-through. Before a scratch cursor is established, an invalid anchor keeps
+ * the original input; after scratch is active, a render failure outputs silence
+ * rather than leaking decoder-ahead PCM into the audible scratch timeline.
  */
 internal class DjScratchTimestampProcessor(
     private val ledger: DjScratchTimestampLedger,
