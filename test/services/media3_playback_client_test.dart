@@ -283,6 +283,107 @@ void main() {
       expect(state.shuffleModeEnabled, isFalse);
     });
   });
+  group('Media3PhysicalGainDiagnostics', () {
+    Media3PlaybackState state({
+      required String activeDeckId,
+      required String crossfadeStatus,
+      double activeGain = 1,
+      double standbyGain = 0,
+      double deckAGain = 0.2,
+      double deckBGain = 0.8,
+      int deckASession = 41,
+      int deckBSession = 42,
+    }) => Media3PlaybackState.fromMap(<Object?, Object?>{
+      'activeDeckId': activeDeckId,
+      'crossfadeStatus': crossfadeStatus,
+      'crossfadeProgress': 1.0,
+      'activeDeckVolume': activeGain,
+      'standbyDeckVolume': standbyGain,
+      'deckA': <Object?, Object?>{
+        'audioSessionId': deckASession,
+        'volume': deckAGain,
+        'mediaId': 'track-a',
+      },
+      'deckB': <Object?, Object?>{
+        'audioSessionId': deckBSession,
+        'volume': deckBGain,
+        'mediaId': 'track-b',
+      },
+    });
+
+    test('ignores logical active/standby role swap when physical gains are stable', () {
+      final before = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'fading',
+        activeGain: 0.0,
+        standbyGain: 1.0,
+        deckAGain: 0.0,
+        deckBGain: 1.0,
+      );
+      final after = state(
+        activeDeckId: 'B',
+        crossfadeStatus: 'completed',
+        activeGain: 1.0,
+        standbyGain: 0.0,
+        deckAGain: 0.0,
+        deckBGain: 1.0,
+      );
+      expect(Media3PhysicalGainDiagnostics.detect(before, after), isNull);
+    });
+
+    test('reports a real gain jump on the same physical AudioTrack session', () {
+      final before = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'fading',
+        deckAGain: 0.1,
+        deckBGain: 0.8,
+      );
+      final after = state(
+        activeDeckId: 'B',
+        crossfadeStatus: 'completed',
+        deckAGain: 0.9,
+        deckBGain: 0.8,
+      );
+      final diagnostic = Media3PhysicalGainDiagnostics.detect(before, after);
+      expect(diagnostic, isNotNull);
+      final changes = diagnostic!['physicalDeckChanges'] as Map;
+      expect(changes.keys, contains('A'));
+      expect(changes.keys, isNot(contains('B')));
+      expect((changes['A'] as Map)['gainDelta'], closeTo(0.8, 0.0001));
+      expect(diagnostic['activeRoleChanged'], isTrue);
+    });
+
+    test('does not compare physical decks across AudioTrack session replacement', () {
+      final before = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'fading',
+        deckAGain: 0.1,
+        deckASession: 41,
+      );
+      final after = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'completed',
+        deckAGain: 0.9,
+        deckASession: 99,
+      );
+      expect(Media3PhysicalGainDiagnostics.detect(before, after), isNull);
+    });
+
+    test('does not flag large changes outside a crossfade transition', () {
+      final before = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'idle',
+        deckAGain: 0.1,
+      );
+      final after = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'idle',
+        deckAGain: 0.9,
+      );
+      expect(Media3PhysicalGainDiagnostics.detect(before, after), isNull);
+    });
+  });
+
   group('Media3PlaybackClient native acknowledgements', () {
     const channel = MethodChannel('resonate/media3_test_ack');
     late Media3PlaybackClient client;
