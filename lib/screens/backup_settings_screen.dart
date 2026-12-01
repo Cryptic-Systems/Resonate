@@ -365,13 +365,22 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                         return at >= bt ? a : b;
                       });
                       final latestHasProgress = latest['hasProgress'] == true;
+                      final progressStatus = latest['progressBackupStatus']?.toString() ?? 'unknown';
+                      final progressSummary = latestHasProgress
+                          ? 'Settings plus analysis and listening progress are included.'
+                          : progressStatus.startsWith('unavailable')
+                              ? 'Settings are saved, but progress was unavailable (${progressStatus.replaceFirst('unavailable_', '')}).'
+                              : 'Settings only. Analysis, playlists and listening history are not included in this snapshot.';
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(latestHasProgress ? Icons.library_music_rounded : Icons.settings_outlined),
+                        leading: Icon(
+                          latestHasProgress ? Icons.library_music_rounded : Icons.settings_outlined,
+                          color: progressStatus.startsWith('unavailable')
+                              ? Theme.of(context).colorScheme.error
+                              : null,
+                        ),
                         title: const Text('Latest snapshot contents'),
-                        subtitle: Text(latestHasProgress
-                            ? 'Settings plus analysis and listening progress are included.'
-                            : 'Settings only. Analysis, playlists and listening history are not included in this snapshot.'),
+                        subtitle: Text(progressSummary),
                       );
                     },
                   ),
