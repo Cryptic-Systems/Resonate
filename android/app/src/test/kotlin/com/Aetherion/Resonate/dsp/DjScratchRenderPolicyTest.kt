@@ -1,5 +1,6 @@
 package com.Aetherion.Resonate.dsp
 
+import com.aetherion.resonate.dsp.DjScratchPcmRingBuffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
