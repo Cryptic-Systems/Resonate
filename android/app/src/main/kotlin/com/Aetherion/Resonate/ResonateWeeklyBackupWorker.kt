@@ -49,7 +49,34 @@ class ResonateWeeklyBackupWorker(
             copyExport(resonate, "Equalizer/equalizer.json", eqDir, "equalizer.json", copied)
             copyExport(resonate, "Intelligence/intelligence_settings.json", intelligenceDir, "intelligence_settings.json", copied)
 
-            val includeProgress = inputData.getBoolean(KEY_INCLUDE_PROGRESS, false)
+            val progressRequested = inputData.getBoolean(KEY_INCLUDE_PROGRESS, false)
+            var includeProgress = false
+            var progressBackupStatus = if (progressRequested) "unavailable" else "not_requested"
+            if (progressRequested) {
+                val database = applicationContext.getDatabasePath("resonate.db")
+                if (database.exists()) {
+                    val versionProbe = SQLiteDatabase.create(null)
+                    val sqliteVersion = try {
+                        versionProbe.rawQuery("SELECT sqlite_version()", null).use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else "0.0.0"
+                        }
+                    } finally {
+                        versionProbe.close()
+                    }
+                    val versionParts = sqliteVersion.split('.').mapNotNull { it.toIntOrNull() }
+                    val supportsVacuumInto = versionParts.getOrNull(0)?.let { major ->
+                        major > 3 || (major == 3 && (versionParts.getOrNull(1) ?: 0) >= 27)
+                    } ?: false
+                    if (supportsVacuumInto) {
+                        includeProgress = true
+                        progressBackupStatus = "complete"
+                    } else {
+                        progressBackupStatus = "unavailable_sqlite_$sqliteVersion"
+                    }
+                } else {
+                    progressBackupStatus = "unavailable_database_missing"
+                }
+            }
             if (includeProgress) {
                 val progressDir = childDirectory(snapshot, "Progress")
                 copyExport(resonate, "Intelligence/intelligence_memory.json", progressDir, "intelligence_memory.json", copied)
@@ -69,16 +96,6 @@ class ResonateWeeklyBackupWorker(
                         SQLiteDatabase.OPEN_READWRITE,
                     )
                     try {
-                        val sqliteVersion = handle.rawQuery("SELECT sqlite_version()", null).use { cursor ->
-                            if (!cursor.moveToFirst()) "0.0.0" else cursor.getString(0)
-                        }
-                        val versionParts = sqliteVersion.split('.').mapNotNull { it.toIntOrNull() }
-                        val supportsVacuumInto = versionParts.getOrNull(0)?.let { major ->
-                            major > 3 || (major == 3 && (versionParts.getOrNull(1) ?: 0) >= 27)
-                        } ?: false
-                        if (!supportsVacuumInto) {
-                            throw IllegalStateException("SQLite is too old for a consistent online backup.")
-                        }
                         val escapedPath = snapshotFile.absolutePath.replace("'", "''")
                         handle.execSQL("VACUUM INTO '$escapedPath'")
                     } finally {
@@ -115,6 +132,7 @@ class ResonateWeeklyBackupWorker(
                 .put("schemaVersion", 1)
                 .put("createdAt", now.toString())
                 .put("includesProgress", includeProgress)
+                .put("progressBackupStatus", progressBackupStatus)
                 .put("files", copied)
                 .put("musicFilesIncluded", false)
             val manifestFile = snapshot.createFile("application/json", "manifest.json")
