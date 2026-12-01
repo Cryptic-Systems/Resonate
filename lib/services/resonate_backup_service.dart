@@ -45,6 +45,19 @@ class ResonateBackupService {
   static Future<bool> hasDestination() async =>
       ((await SharedPreferences.getInstance()).getString(folderKey) ?? '').isNotEmpty;
 
+  /// Reports capabilities of the Android system SQLite engine used by both
+  /// the app database and WorkManager. Settings backups work on all supported
+  /// versions; consistent online progress snapshots require SQLite 3.27+.
+  static Future<Map<String, dynamic>> backupCapabilities() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'getBackupCapabilities',
+    );
+    return result ?? const {
+      'sqliteVersion': 'unknown',
+      'supportsProgressBackup': false,
+    };
+  }
+
   /// Uses the Android document-tree picker. The user should select Documents;
   /// Resonate creates and owns only its Resonate child folder.
   static Future<String?> chooseDocumentsFolder() async {
@@ -351,7 +364,21 @@ class ResonateBackupService {
     final now = DateTime.now().toUtc();
     final stamp = now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-');
     final base = 'Resonate/Backups/resonate_backup_$stamp';
-    final includeProgress = forceIncludeProgress || prefs.getBool(progressConsentKey) == true;
+    final progressRequested =
+        forceIncludeProgress || prefs.getBool(progressConsentKey) == true;
+    final capabilities = await backupCapabilities();
+    final progressSupported = capabilities['supportsProgressBackup'] == true;
+    if (forceIncludeProgress && !progressSupported) {
+      final version = capabilities['sqliteVersion']?.toString() ?? 'unknown';
+      throw StateError(
+        'This device uses SQLite $version. A safe pre-restore progress snapshot '
+        'requires SQLite 3.27 or newer, so a full restore is blocked to protect '
+        'your current library. Settings-only backups and restores remain available.',
+      );
+    }
+    // On older Android SQLite builds, preserve the settings backup and mark
+    // the snapshot as settings-only rather than attempting an unsafe DB copy.
+    final includeProgress = progressRequested && progressSupported;
 
     final general = <String, dynamic>{};
     for (final key in prefs.getKeys()) {
