@@ -64,15 +64,11 @@ changes, transport preemption, and release continuity.
 The physical jog gesture now queries the native readiness handshake before arming PCM-tail capture. A ready result is scoped to the current deck/media identity and gesture token; capture must complete before the coalesced live-control lane is opened. Signed velocity/cursor samples use the single-flight latest-value-wins lane. Release replaces pending movement, waits for the lane's idle barrier, sends the native inactive control, transfers the sealed tail, and requests the native seek/alignment handoff. Pointer cancellation, pause, deck promotion, track replacement, stale preparation, command failure, and widget disposal invalidate the lane and invoke the native abort endpoint. If readiness is false (as it remains while `ENABLE_DJ_SCRATCH_AUDIO` is closed), the console retains its existing single bounded Media3 seek on release. The feature gate is intentionally unchanged; this wiring is not evidence of audible scratch readiness or physical-device validation.
 
 
-## Isolated device-validation build (2026-11-30)
+## Historical build-gate experiment (superseded, 2026-11-30)
 
-The `scratchTestDebug` Android variant is the only build allowed to enable
-live bidirectional PCM rendering and the native scratch command gate. It uses
-the `.scratchtest` application ID suffix, displays as **Resonate Scratch Test**,
-and is built/uploaded as a separate CI artifact. The `production` flavor sets
-`ENABLE_DJ_SCRATCH_TESTING=false`; additionally, both native gates require
-`BuildConfig.DEBUG`, so even a scratch-test release build remains disabled.
-The production release APK continues to be built from the production flavor.
+This separate-flavor approach was briefly implemented and then removed at the
+user's request. It is not the current build strategy and must not be used as
+evidence that a scratch-enabled APK is ready.
 
 The debug test flavor does not bypass runtime safety checks: it still requires
 the exact active deck/media identity, dual-deck mode, stable actual AudioTrack
