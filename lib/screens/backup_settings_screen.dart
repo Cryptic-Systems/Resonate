@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,6 +23,10 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   bool _busy = false;
   bool _progressBackupSupported = false;
   String _sqliteVersion = 'unknown';
+  String _destinationStatus = 'unknown';
+  String _workerStatus = 'unknown';
+  String? _workerStatusDetail;
+  DateTime? _workerStatusAt;
 
   @override
   void initState() {
@@ -30,7 +36,26 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final snapshots = await ResonateBackupService.listSnapshots().catchError((_) => <Map<String, dynamic>>[]);
+    var destinationStatus = 'not_selected';
+    List<Map<String, dynamic>> snapshots = const [];
+    if ((prefs.getString(ResonateBackupService.folderKey) ?? '').isNotEmpty) {
+      try {
+        snapshots = await ResonateBackupService.listSnapshots();
+        destinationStatus = 'accessible';
+      } catch (_) {
+        destinationStatus = 'unavailable';
+      }
+    }
+    final workerRaw = prefs.getString('resonate_backup_worker_status_v1');
+    Map<String, dynamic>? workerStatus;
+    if (workerRaw != null) {
+      try {
+        final decoded = jsonDecode(workerRaw);
+        if (decoded is Map) workerStatus = decoded.map((key, value) => MapEntry(key.toString(), value));
+      } catch (_) {
+        workerStatus = null;
+      }
+    }
     final capabilities = await ResonateBackupService.backupCapabilities().catchError(
       (_) => <String, dynamic>{
         'sqliteVersion': 'unknown',
@@ -62,6 +87,12 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       _progressBackupSupported =
           capabilities['supportsProgressBackup'] == true;
       _sqliteVersion = capabilities['sqliteVersion']?.toString() ?? 'unknown';
+      _destinationStatus = destinationStatus;
+      _workerStatus = workerStatus?['status']?.toString() ?? 'unknown';
+      _workerStatusDetail = workerStatus?['detail']?.toString();
+      _workerStatusAt = workerStatus?['at'] is num
+          ? DateTime.fromMillisecondsSinceEpoch((workerStatus!['at'] as num).toInt()).toLocal()
+          : null;
       _loading = false;
     });
   }
@@ -259,6 +290,46 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: _busy ? null : _chooseFolder,
                   ),
+                  ListTile(
+                    leading: Icon(
+                      _destinationStatus == 'accessible'
+                          ? Icons.check_circle_outline_rounded
+                          : _destinationStatus == 'unavailable'
+                              ? Icons.error_outline_rounded
+                              : Icons.folder_outlined,
+                      color: _destinationStatus == 'unavailable'
+                          ? Theme.of(context).colorScheme.error
+                          : null,
+                    ),
+                    title: const Text('Destination access'),
+                    subtitle: Text(
+                      _destinationStatus == 'accessible'
+                          ? 'Resonate can read the selected backup folder.'
+                          : _destinationStatus == 'unavailable'
+                              ? 'The folder could not be accessed. Re-select it to restore backup access.'
+                              : 'No backup folder has been selected.',
+                    ),
+                    trailing: _destinationStatus == 'unavailable'
+                        ? TextButton(onPressed: _busy ? null : _chooseFolder, child: const Text('Reconnect'))
+                        : null,
+                  ),
+                  ListTile(
+                    leading: Icon(
+                      _workerStatus == 'success'
+                          ? Icons.cloud_done_outlined
+                          : _workerStatus == 'retrying' || _workerStatus == 'failed'
+                              ? Icons.warning_amber_rounded
+                              : Icons.schedule_rounded,
+                    ),
+                    title: const Text('Weekly backup scheduler'),
+                    subtitle: Text(
+                      _workerStatus == 'success'
+                          ? 'Last worker run succeeded${_workerStatusAt == null ? '' : ' · $_workerStatusAt'}'
+                          : _workerStatus == 'retrying' || _workerStatus == 'failed'
+                              ? 'Last worker status: $_workerStatus${_workerStatusDetail == null ? '' : ' · $_workerStatusDetail'}'
+                              : 'No worker result recorded yet. Android may defer work while the device is idle or battery-restricted.',
+                    ),
+                  ),
                   SwitchListTile.adaptive(
                     secondary: const Icon(Icons.backup_rounded),
                     title: const Text('Automatic backups'),
@@ -286,6 +357,24 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     subtitle: const Text('No cloud upload. Configuration backups exclude device paths and permissions. Listening history and analysis are included only with the separate progress consent above.'),
                   ),
                   const SizedBox(height: 18),
+                  if (_snapshots.isNotEmpty) Builder(
+                    builder: (context) {
+                      final latest = _snapshots.reduce((a, b) {
+                        final at = a['createdAt'] is num ? (a['createdAt'] as num).toInt() : 0;
+                        final bt = b['createdAt'] is num ? (b['createdAt'] as num).toInt() : 0;
+                        return at >= bt ? a : b;
+                      });
+                      final latestHasProgress = latest['hasProgress'] == true;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(latestHasProgress ? Icons.library_music_rounded : Icons.settings_outlined),
+                        title: const Text('Latest snapshot contents'),
+                        subtitle: Text(latestHasProgress
+                            ? 'Settings plus analysis and listening progress are included.'
+                            : 'Settings only. Analysis, playlists and listening history are not included in this snapshot.'),
+                      );
+                    },
+                  ),
                   Text('Recovery history', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   if (_snapshots.isEmpty)
