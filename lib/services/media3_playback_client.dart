@@ -136,6 +136,7 @@ class Media3PlaybackState {
     this.lastUnderrunBufferSizeMs = 0,
     this.lastUnderrunElapsedSinceFeedMs = 0,
     this.lastUnderrunElapsedRealtimeMs = 0,
+    this.lastUnderrunContext = const <String, Object?>{},
     this.lastMediaTransitionDeckId,
     this.lastMediaTransitionMediaId,
     this.lastMediaTransitionReason = -1,
@@ -198,6 +199,8 @@ class Media3PlaybackState {
   final int lastUnderrunBufferSizeMs;
   final int lastUnderrunElapsedSinceFeedMs;
   final int lastUnderrunElapsedRealtimeMs;
+  /// Physical deck/player/route snapshot captured on the underrun callback.
+  final Map<String, Object?> lastUnderrunContext;
   final String? lastMediaTransitionDeckId;
   final String? lastMediaTransitionMediaId;
   final int lastMediaTransitionReason;
@@ -299,6 +302,7 @@ class Media3PlaybackState {
       lastUnderrunBufferSizeMs: integerValue(audioDiagnostics['lastUnderrunBufferSizeMs']),
       lastUnderrunElapsedSinceFeedMs: integerValue(audioDiagnostics['lastUnderrunElapsedSinceFeedMs']),
       lastUnderrunElapsedRealtimeMs: integerValue(audioDiagnostics['lastUnderrunElapsedRealtimeMs']),
+      lastUnderrunContext: diagnosticMap(audioDiagnostics['lastUnderrunContext']),
       lastMediaTransitionDeckId: stringValue(map['lastMediaTransitionDeckId']),
       lastMediaTransitionMediaId: stringValue(map['lastMediaTransitionMediaId']),
       lastMediaTransitionReason: integerValue(map['lastMediaTransitionReason'], -1),
@@ -489,6 +493,7 @@ class Media3PlaybackClient {
           'isBuffering': state.isBuffering,
           'audioSessionId': state.audioSessionId,
           'standbyAudioSessionId': state.standbyAudioSessionId,
+          'underrunContext': state.lastUnderrunContext,
         }));
       }
 
