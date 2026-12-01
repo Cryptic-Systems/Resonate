@@ -30,6 +30,7 @@ class ResonateBackupService {
   static const schemaVersion = 1;
   static Timer? _changeDebounce;
   static Future<void> _writeQueue = Future<void>.value();
+  static bool _restoreInProgress = false;
 
   static Future<bool> isEnabled() async =>
       (await SharedPreferences.getInstance()).getBool(consentKey) ?? false;
@@ -103,6 +104,7 @@ class ResonateBackupService {
   /// Call after durable user-setting changes. Bursts of slider/toggle writes
   /// collapse into one snapshot instead of repeatedly writing flash storage.
   static void settingsChanged() {
+    if (_restoreInProgress) return;
     _changeDebounce?.cancel();
     _changeDebounce = Timer(const Duration(seconds: 12), () {
       _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
@@ -167,7 +169,28 @@ class ResonateBackupService {
   /// Validates all configuration documents before applying them. If progress
   /// is selected, the native side validates SQLite integrity and preserves the
   /// current database before atomically activating the restored copy.
+  /// Serializes restore with all backup writes so no snapshot can capture
+  /// a partially applied configuration or database transition.
   static Future<void> restoreSnapshot(
+    String snapshotName, {
+    required bool includeProgress,
+  }) async {
+    _changeDebounce?.cancel();
+    _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
+      _restoreInProgress = true;
+      try {
+        await _restoreSnapshotInternal(
+          snapshotName,
+          includeProgress: includeProgress,
+        );
+      } finally {
+        _restoreInProgress = false;
+      }
+    });
+    await _writeQueue;
+  }
+
+  static Future<void> _restoreSnapshotInternal(
     String snapshotName, {
     required bool includeProgress,
   }) async {
