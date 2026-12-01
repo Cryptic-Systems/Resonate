@@ -184,7 +184,7 @@ extension MusicProviderMedia3 on MusicProvider {
       return;
     }
 
-    await ResonateDiagnostics.record('transition_requested', {
+    unawaited(ResonateDiagnostics.record('transition_requested', {
       'engine': 'media3',
       'outgoingSongId': outgoingSong.id,
       'incomingSongId': nextSong.id,
@@ -195,7 +195,7 @@ extension MusicProviderMedia3 on MusicProvider {
       'repeatMode': _repeatMode.name,
       'transportEpoch': _userTransportEpoch,
       'crossfadeStatus': session.crossfadeStatus,
-    });
+    }));
 
     var transitionGeneration = _automaticTransitionGeneration;
     final controlLease = await playbackControlArbiter.acquire(
