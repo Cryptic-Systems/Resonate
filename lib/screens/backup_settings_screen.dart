@@ -17,6 +17,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   bool _includeProgress = false;
   String? _folderName;
   DateTime? _lastBackup;
+  List<Map<String, dynamic>> _snapshots = const [];
   bool _busy = false;
 
   @override
@@ -27,6 +28,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    final snapshots = await ResonateBackupService.listSnapshots().catchError((_) => <Map<String, dynamic>>[]);
     if (!mounted) return;
     setState(() {
       _enabled = prefs.getBool(ResonateBackupService.consentKey) ?? false;
@@ -35,6 +37,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       _lastBackup = DateTime.tryParse(
         prefs.getString(ResonateBackupService.lastBackupKey) ?? '',
       )?.toLocal();
+      _snapshots = snapshots;
       _loading = false;
     });
   }
@@ -123,6 +126,47 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     }
   }
 
+  Future<void> _restoreSnapshot(Map<String, dynamic> snapshot) async {
+    final name = snapshot['name']?.toString() ?? '';
+    if (name.isEmpty) return;
+    final hasProgress = snapshot['hasProgress'] == true;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore this backup?'),
+        content: Text(
+          hasProgress
+              ? 'Choose what to restore. Full recovery replaces the current library database with the saved copy, including BPM, key, DJ analysis, waveform progress, playlists and listening history. A validated pre-restore copy is retained locally.'
+              : 'This snapshot contains configuration only. It will restore general settings, EQ/DSP and Intelligence preferences. It does not contain analysis progress.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, 'settings'), child: const Text('Settings only')),
+          if (hasProgress)
+            FilledButton(onPressed: () => Navigator.pop(context, 'full'), child: const Text('Settings + progress')),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    setState(() => _busy = true);
+    try {
+      await ResonateBackupService.restoreSnapshot(
+        name,
+        includeProgress: choice == 'full',
+      );
+      await _load();
+      if (mounted) {
+        _message(choice == 'full'
+            ? 'Settings and library progress restored. Rescan your music folders to reconnect tracks.'
+            : 'Settings restored successfully.');
+      }
+    } catch (error) {
+      if (mounted) _message('Restore could not be completed: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _backupNow() async {
     setState(() => _busy = true);
     try {
@@ -196,6 +240,29 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     title: const Text('Privacy and control'),
                     subtitle: const Text('No cloud upload. Configuration backups exclude device paths and permissions. Listening history and analysis are included only with the separate progress consent above.'),
                   ),
+                  const SizedBox(height: 18),
+                  Text('Recovery history', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  if (_snapshots.isEmpty)
+                    const ListTile(
+                      leading: Icon(Icons.history_rounded),
+                      title: Text('No recovery snapshots found'),
+                      subtitle: Text('Snapshots appear here after Resonate completes its first backup.'),
+                    )
+                  else
+                    ..._snapshots.map((snapshot) {
+                      final created = snapshot['createdAt'] is num
+                          ? DateTime.fromMillisecondsSinceEpoch((snapshot['createdAt'] as num).toInt()).toLocal()
+                          : null;
+                      final hasProgress = snapshot['hasProgress'] == true;
+                      return ListTile(
+                        leading: Icon(hasProgress ? Icons.library_music_rounded : Icons.settings_backup_restore_rounded),
+                        title: Text(snapshot['name']?.toString() ?? 'Resonate backup'),
+                        subtitle: Text('${created ?? 'Date unavailable'} · ${hasProgress ? 'Settings + analysis progress' : 'Settings only'}'),
+                        trailing: const Icon(Icons.restore_rounded),
+                        onTap: _busy ? null : () => _restoreSnapshot(snapshot),
+                      );
+                    }),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _busy || !_enabled ? null : _backupNow,
