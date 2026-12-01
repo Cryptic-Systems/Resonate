@@ -240,10 +240,16 @@ class ResonateBackupService {
           forceIncludeProgress: includeProgress,
         ));
 
-    // Replace the database only after the selected backup and safety snapshot
-    // have both been validated and written. A database restore failure must
-    // not leave the restored preferences partially applied.
-    if (includeProgress) {
+    // Capture all local preferences, including device-specific grants and
+    // backup consent, so a failed restore can return to the exact prior state.
+    final previousPreferences = <String, Object>{};
+    for (final key in prefs.getKeys()) {
+      final value = prefs.get(key);
+      if (value != null) previousPreferences[key] = value;
+    }
+    var databaseRestored = false;
+    try {
+  
       await DatabaseHelper.closeForRestore();
       await _channel.invokeMethod<bool>('restoreBackupDatabase', {
         'treeUri': treeUri,
@@ -328,7 +334,29 @@ class ResonateBackupService {
         }
       }
     }
-    BackupChangeTracker.changed();
+      BackupChangeTracker.changed();
+    } catch (error, stackTrace) {
+      final rollbackErrors = <String>[];
+      if (databaseRestored) {
+        try {
+          await _channel.invokeMethod<bool>('rollbackBackupDatabase');
+        } catch (rollbackError) {
+          rollbackErrors.add('Library rollback failed: $rollbackError');
+        }
+      }
+      try {
+        await _restorePreferencesSnapshot(prefs, previousPreferences);
+      } catch (rollbackError) {
+        rollbackErrors.add('Settings rollback failed: $rollbackError');
+      }
+      if (rollbackErrors.isNotEmpty) {
+        throw StateError(
+          'Restore failed: $error. ${rollbackErrors.join(' ')} '
+          'The pre-restore safety snapshot has been retained for recovery.',
+        );
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 
   static Future<String> exportEqualizerJson() async {
@@ -529,6 +557,29 @@ class ResonateBackupService {
       'version': 1,
       'memory': memory,
     });
+  }
+
+  /// Reapplies the exact SharedPreferences state captured before restore.
+  static Future<void> _restorePreferencesSnapshot(
+    SharedPreferences prefs,
+    Map<String, Object> snapshot,
+  ) async {
+    await prefs.clear();
+    for (final entry in snapshot.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      if (value is bool) {
+        await prefs.setBool(key, value);
+      } else if (value is int) {
+        await prefs.setInt(key, value);
+      } else if (value is double) {
+        await prefs.setDouble(key, value);
+      } else if (value is String) {
+        await prefs.setString(key, value);
+      } else if (value is List<String>) {
+        await prefs.setStringList(key, value);
+      }
+    }
   }
 
   static bool _isPortablePreference(String key) {
