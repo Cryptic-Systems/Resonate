@@ -19,6 +19,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   DateTime? _lastBackup;
   List<Map<String, dynamic>> _snapshots = const [];
   bool _busy = false;
+  bool _progressBackupSupported = false;
+  String _sqliteVersion = 'unknown';
 
   @override
   void initState() {
@@ -29,6 +31,12 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final snapshots = await ResonateBackupService.listSnapshots().catchError((_) => <Map<String, dynamic>>[]);
+    final capabilities = await ResonateBackupService.backupCapabilities().catchError(
+      (_) => <String, dynamic>{
+        'sqliteVersion': 'unknown',
+        'supportsProgressBackup': false,
+      },
+    );
     if (!mounted) return;
     setState(() {
       _enabled = prefs.getBool(ResonateBackupService.consentKey) ?? false;
@@ -51,6 +59,9 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           ? snapshotBackup
           : preferenceBackup;
       _snapshots = snapshots;
+      _progressBackupSupported =
+          capabilities['supportsProgressBackup'] == true;
+      _sqliteVersion = capabilities['sqliteVersion']?.toString() ?? 'unknown';
       _loading = false;
     });
   }
@@ -243,9 +254,15 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   SwitchListTile.adaptive(
                     secondary: const Icon(Icons.analytics_outlined),
                     title: const Text('Include analysis & listening progress'),
-                    subtitle: const Text('BPM, key, DJ analysis, waveform progress, playlists and optional Intelligence memory.'),
-                    value: _includeProgress,
-                    onChanged: _busy || !_enabled ? null : _toggleProgress,
+                    subtitle: Text(
+                      _progressBackupSupported
+                          ? 'BPM, key, DJ analysis, waveform progress, playlists and optional Intelligence memory.'
+                          : 'Unavailable on this device (SQLite $_sqliteVersion). Safe progress snapshots require SQLite 3.27 or newer; settings backups remain available.',
+                    ),
+                    value: _includeProgress && _progressBackupSupported,
+                    onChanged: _busy || !_enabled || !_progressBackupSupported
+                        ? null
+                        : _toggleProgress,
                   ),
                   const Divider(),
                   ListTile(
