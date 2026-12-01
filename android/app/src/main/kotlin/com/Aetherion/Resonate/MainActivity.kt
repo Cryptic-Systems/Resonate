@@ -116,6 +116,7 @@ class MainActivity : FlutterActivity() {
                     result,
                 )
                 "rollbackBackupDatabase" -> rollbackBackupDatabase(result)
+                "finalizeBackupDatabaseRestore" -> finalizeBackupDatabaseRestore(result)
                 "getBackupCapabilities" -> getBackupCapabilities(result)
                 "setWeeklyBackupSchedule" -> setWeeklyBackupSchedule(
                     call.argument<Boolean>("enabled") ?: false,
@@ -376,6 +377,19 @@ class MainActivity : FlutterActivity() {
             staging.delete()
             if (!databaseFile.exists() && previous.exists()) previous.renameTo(databaseFile)
             result.error("BACKUP_DATABASE_RESTORE_FAILED", error.message, null)
+        }
+    }
+
+    /** Discards the rollback copy only after Dart has applied all restored settings. */
+    private fun finalizeBackupDatabaseRestore(result: MethodChannel.Result) {
+        try {
+            val previous = File(getDatabasePath("resonate.db").parentFile, "resonate.db.pre_restore")
+            if (previous.exists() && !previous.delete()) {
+                throw IllegalStateException("Could not clean up the committed restore safety copy.")
+            }
+            result.success(true)
+        } catch (error: Throwable) {
+            result.error("BACKUP_DATABASE_FINALIZE_FAILED", error.message, null)
         }
     }
 
