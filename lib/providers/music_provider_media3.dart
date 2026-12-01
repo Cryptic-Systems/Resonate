@@ -1578,6 +1578,15 @@ extension MusicProviderMedia3 on MusicProvider {
       _preloadedNextSongId = null;
       _media3DjTransitionPreparation = null;
       _crossfadeRuntime.clearDeferredTransition();
+      // The recovery path is now the sole owner of this completion. Remove
+      // only the matching deferred observation so a late transition finally
+      // cannot replay it after the queue has advanced.
+      if (_pendingMedia3CompletionSongId == expectedSongId &&
+          _pendingMedia3CompletionTransportEpoch == recoveryEpoch) {
+        _pendingMedia3CompletionSongId = null;
+        _pendingMedia3CompletionDeckId = null;
+        _pendingMedia3CompletionTransportEpoch = null;
+      }
 
       try {
         await session.cancelCrossfade().timeout(
