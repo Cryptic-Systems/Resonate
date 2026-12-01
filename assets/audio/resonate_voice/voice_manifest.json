@@ -553,8 +553,10 @@
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_energy_rising.mp3",
       "runtimeEnabled": true,
-      "eventTypes": [],
-      "eventMatchPriority": 0,
+      "eventTypes": [
+        "transition_build"
+      ],
+      "eventMatchPriority": 85,
       "queuePriority": 35,
       "repeatCooldownMs": 60000
     },
@@ -572,8 +574,10 @@
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_here_we_go.mp3",
       "runtimeEnabled": true,
-      "eventTypes": [],
-      "eventMatchPriority": 0,
+      "eventTypes": [
+        "drop_incoming_confirmed"
+      ],
+      "eventMatchPriority": 100,
       "queuePriority": 35,
       "repeatCooldownMs": 60000
     },
@@ -592,8 +596,11 @@
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_keeping_the_flow_tight..mp3",
       "runtimeEnabled": true,
-      "eventTypes": [],
-      "eventMatchPriority": 0,
+      "eventTypes": [
+        "transition_outro_intro",
+        "transition_completed"
+      ],
+      "eventMatchPriority": 100,
       "queuePriority": 35,
       "repeatCooldownMs": 30000
     },
@@ -632,8 +639,10 @@
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_letting_it_breathe.mp3",
       "runtimeEnabled": true,
-      "eventTypes": [],
-      "eventMatchPriority": 0,
+      "eventTypes": [
+        "transition_soft_landing"
+      ],
+      "eventMatchPriority": 100,
       "queuePriority": 35,
       "repeatCooldownMs": 20000
     },
@@ -651,8 +660,10 @@
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_let’s_go.mp3",
       "runtimeEnabled": true,
-      "eventTypes": [],
-      "eventMatchPriority": 0,
+      "eventTypes": [
+        "drop_incoming_confirmed"
+      ],
+      "eventMatchPriority": 100,
       "queuePriority": 35,
       "repeatCooldownMs": 60000
     },
@@ -716,8 +727,10 @@
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_reading_the_room.mp3",
       "runtimeEnabled": true,
-      "eventTypes": [],
-      "eventMatchPriority": 0,
+      "eventTypes": [
+        "transition_build"
+      ],
+      "eventMatchPriority": 85,
       "queuePriority": 35,
       "repeatCooldownMs": 20000
     },
@@ -803,8 +816,10 @@
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_standby_ready.mp3",
       "runtimeEnabled": true,
-      "eventTypes": [],
-      "eventMatchPriority": 0,
+      "eventTypes": [
+        "incoming_track_locked"
+      ],
+      "eventMatchPriority": 90,
       "queuePriority": 35,
       "repeatCooldownMs": 12000
     },
@@ -847,8 +862,10 @@
       "evidence": "filename_and_routing_document_only",
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_this_one’s_got_heat.mp3",
       "runtimeEnabled": true,
-      "eventTypes": [],
-      "eventMatchPriority": 0,
+      "eventTypes": [
+        "incoming_track_announced"
+      ],
+      "eventMatchPriority": 90,
       "queuePriority": 35,
       "repeatCooldownMs": 60000
     },

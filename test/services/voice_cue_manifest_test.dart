@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonate/services/voice_cue_event_matcher.dart';
 
 void main() {
   const manifestPath = 'assets/audio/resonate_voice/voice_manifest.json';
@@ -104,6 +105,25 @@ void main() {
       expect(file.existsSync(), isTrue, reason: 'Missing source archive: $path');
       expect(file.lengthSync(), greaterThan(0), reason: 'Empty source archive: $path');
     }
+  });
+  test('successful transition aliases rotate across every matching performance cue', () {
+    final matcher = VoiceCueEventMatcher();
+    final transitionCues = <String>[];
+    for (var index = 0; index < 4; index++) {
+      final selected = matcher.select(
+        eventType: index.isEven ? 'transition_outro_intro' : 'transition_completed',
+        origin: 'playerAuto',
+        entries: assets.cast<Map<String, dynamic>>(),
+      );
+      transitionCues.add(selected!['id'] as String);
+    }
+
+    expect(transitionCues.toSet(), containsAll([
+      'dj_transition_performance.voice_dj_nice_transition',
+      'dj_transition_performance.voice_dj_smooth_handoff',
+      'dj_transition_performance.voice_dj_that_was_clean',
+      'dj_transition_performance.voice_dj_keeping_the_flow_tight',
+    ]));
   });
   test('manifest has exact event matches and explicit queue/repeat policies', () {
     final smoothHandoff = assets

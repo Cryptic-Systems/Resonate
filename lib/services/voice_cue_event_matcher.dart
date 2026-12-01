@@ -1,8 +1,8 @@
-/// Selects the most specific manifest cue for a confirmed runtime event.
+/// Selects a valid manifest cue for a confirmed runtime event.
 ///
-/// When several equally ranked cues are valid for the same event, selection
-/// rotates through them instead of making one recording the permanent default.
-/// Higher event-match priority and narrower event declarations still win.
+/// Higher event-match priority always wins. Within that priority tier, narrower
+/// event declarations are ordered first and all valid cues rotate, so broad
+/// but still suitable feedback is not permanently starved.
 class VoiceCueEventMatcher {
   VoiceCueEventMatcher();
 
@@ -57,29 +57,27 @@ class VoiceCueEventMatcher {
     });
     if (candidates.isEmpty) return null;
 
-    // Rotate only within the top-ranked equivalence class. A lower-priority
-    // generic cue can never displace a more specific or higher-priority cue.
+    // Priority remains absolute. Specificity sorts the pool so narrow cues
+    // play first, but broad valid cues at the same priority also get a turn.
     final bestPriority = candidates.first['eventMatchPriority'] is int
         ? candidates.first['eventMatchPriority'] as int
         : 0;
-    final bestSpecificity = (candidates.first['eventTypes'] as List).length;
-    final equallyRanked = candidates.where((entry) {
+    final equallyPrioritized = candidates.where((entry) {
       final priority = entry['eventMatchPriority'] is int
           ? entry['eventMatchPriority'] as int
           : 0;
-      final specificity = (entry['eventTypes'] as List).length;
-      return priority == bestPriority && specificity == bestSpecificity;
+      return priority == bestPriority;
     }).toList();
 
-    if (equallyRanked.length == 1) return equallyRanked.first;
+    if (equallyPrioritized.length == 1) return equallyPrioritized.first;
     // Event aliases with the same candidate pool share one rotation cursor.
     // Otherwise alternating transition event names restart at candidate zero.
-    final candidateSet = candidates
+    final candidateSet = equallyPrioritized
         .map((entry) => entry['id']?.toString() ?? '')
         .join('|');
     final rotationKey = "${origin ?? 'any'}:$candidateSet";
     final nextIndex = _nextCandidateByEvent[rotationKey] ?? 0;
-    _nextCandidateByEvent[rotationKey] = (nextIndex + 1) % equallyRanked.length;
-    return equallyRanked[nextIndex % equallyRanked.length];
+    _nextCandidateByEvent[rotationKey] = (nextIndex + 1) % equallyPrioritized.length;
+    return equallyPrioritized[nextIndex % equallyPrioritized.length];
   }
 }

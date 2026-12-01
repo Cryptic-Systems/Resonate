@@ -127,6 +127,50 @@ void main() {
     );
   });
 
+  test('rotates through broader cues after narrower cues at the same priority', () {
+    final candidates = [
+      {
+        'id': 'cue.narrow_alpha',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro'],
+        'eventMatchPriority': 100,
+      },
+      {
+        'id': 'cue.narrow_beta',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro'],
+        'eventMatchPriority': 100,
+      },
+      {
+        'id': 'cue.broader',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro', 'transition_completed'],
+        'eventMatchPriority': 100,
+      },
+      {
+        'id': 'cue.lower_priority',
+        'runtimeEnabled': true,
+        'eventTypes': ['transition_outro_intro'],
+        'eventMatchPriority': 20,
+      },
+    ];
+
+    final selected = List.generate(
+      4,
+      (_) => matcher.select(
+        eventType: 'transition_outro_intro',
+        entries: candidates,
+      )?['id'],
+    );
+
+    expect(selected, [
+      'cue.narrow_alpha',
+      'cue.narrow_beta',
+      'cue.broader',
+      'cue.narrow_alpha',
+    ]);
+  });
+
   test('rotates through equally ranked event cues without weakening priority', () {
     final candidates = [
       {
