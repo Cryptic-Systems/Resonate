@@ -16,6 +16,7 @@ import 'voice_feedback_settings_screen.dart';
 import 'audio_leveling_settings_screen.dart';
 import 'intelligence_settings_screen.dart';
 import 'library_management_screen.dart';
+import 'backup_settings_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -80,6 +81,7 @@ class SettingsScreen extends StatelessWidget {
               _item(context, 'Visualization & Orb', 'Shared live spectrum, audio response and motion controls', Icons.graphic_eq_rounded, const AudioVisualizationSettingsScreen()),
             ]),
             _section(context, 'Privacy', Icons.lock_outline_rounded, [
+              _item(context, 'Backups & exports', 'Protect settings, EQ and optional analysis progress', Icons.backup_rounded, const BackupSettingsScreen()),
               const ListTile(leading: Icon(Icons.phone_android_rounded), title: Text('Local-only learning'), subtitle: Text('Intelligence uses on-device listening data.')),
               _item(context, 'Privacy & Diagnostics', 'Crash capture, technical events, feedback and report export', Icons.health_and_safety_rounded, const DiagnosticsScreen()),
               _confirmItem(context, 'Delete Intelligence history', 'Erase recommendation feedback', Icons.delete_outline_rounded, 'Clear recommendation feedback now?', Icons.delete_outline_rounded, () => context.read<IntelligenceProvider>().clearRecommendationFeedback()),
