@@ -869,6 +869,8 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
           await Future<void>.delayed(Duration(milliseconds: sleep));
         }
       }
+      // SFX teardown resolves the injected Media3 session during the prepared
+      // handoff too; it must never touch retired legacy EnginePair getters.
       await _restoreDjTransitionSfx();
       if (transitionWasPreempted()) {
         await ResonateDiagnostics.record('crossfade_cancelled', {
