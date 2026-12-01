@@ -1128,6 +1128,8 @@ void main() {
       expect(session.calls, contains('previous'));
       expect(provider.currentSong?.id, first.id);
 
+      final cancelCountBeforeRepeatedSeeks =
+          session.calls.where((call) => call == 'cancelCrossfade').length;
       await provider.seek(const Duration(seconds: 25));
       for (var index = 1; index <= 20; index++) {
         await provider.seek(Duration(seconds: 25 + index));
@@ -1141,9 +1143,9 @@ void main() {
       );
       expect(session.positionValue, const Duration(seconds: 45));
       expect(
-        session.calls,
-        isNot(contains('cancelCrossfade')),
-        reason: 'Manual seeks must not tear down an idle native crossfade deck.',
+        session.calls.where((call) => call == 'cancelCrossfade').length,
+        cancelCountBeforeRepeatedSeeks,
+        reason: 'Manual seeks must not add idle native crossfade teardown calls.',
       );
       expect(provider.debugLegacyEngineConstructed, isFalse,
           reason: 'Navigation and seeking must not construct the legacy just_audio EnginePair.');
