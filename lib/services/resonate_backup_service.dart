@@ -218,9 +218,25 @@ class ResonateBackupService {
       }
     }
 
-    // Preserve the pre-restore state in shared Documents before any mutation.
-    await _writeQueue.catchError((_) {}).then((_) =>
-        _createBackup(reason: 'pre_restore', allowWhenDisabled: true));
+    // A full restore is explicit consent to handle library progress. Preserve
+    // the current database in the safety snapshot even if ongoing progress
+    // backups were previously disabled, before changing any app state.
+    await _writeQueue.catchError((_) {}).then((_) => _createBackup(
+          reason: 'pre_restore',
+          allowWhenDisabled: true,
+          forceIncludeProgress: includeProgress,
+        ));
+
+    // Replace the database only after the selected backup and safety snapshot
+    // have both been validated and written. A database restore failure must
+    // not leave the restored preferences partially applied.
+    if (includeProgress) {
+      await DatabaseHelper.closeForRestore();
+      await _channel.invokeMethod<bool>('restoreBackupDatabase', {
+        'treeUri': treeUri,
+        'snapshotName': snapshotName,
+      });
+    }
 
     for (final entry in rawSettings.entries) {
       final key = entry.key.toString();
@@ -298,11 +314,6 @@ class ResonateBackupService {
           await prefs.setStringList(key, value.cast<String>());
         }
       }
-      await DatabaseHelper.closeForRestore();
-      await _channel.invokeMethod<bool>('restoreBackupDatabase', {
-        'treeUri': treeUri,
-        'snapshotName': snapshotName,
-      });
     }
     BackupChangeTracker.changed();
   }
@@ -328,6 +339,7 @@ class ResonateBackupService {
   static Future<void> _createBackup({
     required String reason,
     bool allowWhenDisabled = false,
+    bool forceIncludeProgress = false,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool(consentKey) != true && !allowWhenDisabled) return;
@@ -339,7 +351,7 @@ class ResonateBackupService {
     final now = DateTime.now().toUtc();
     final stamp = now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-');
     final base = 'Resonate/Backups/resonate_backup_$stamp';
-    final includeProgress = prefs.getBool(progressConsentKey) == true;
+    final includeProgress = forceIncludeProgress || prefs.getBool(progressConsentKey) == true;
 
     final general = <String, dynamic>{};
     for (final key in prefs.getKeys()) {
@@ -428,13 +440,33 @@ class ResonateBackupService {
     SharedPreferences prefs,
   ) async {
     final db = await DatabaseHelper().database;
-    await db.rawQuery('PRAGMA wal_checkpoint(FULL)');
     final dbPath = p.join(await getDatabasesPath(), 'resonate.db');
     final dbFile = File(dbPath);
     if (await dbFile.exists()) {
-      final bytes = await dbFile.readAsBytes();
-      await _writeBytes(treeUri, '$base/Progress/resonate_library.db', bytes,
-          mimeType: 'application/vnd.sqlite3');
+      // VACUUM INTO materializes a consistent SQLite snapshot while SQLite
+      // coordinates concurrent readers/writers. Copying the live DB after a
+      // WAL checkpoint can still race with a new write to the WAL file.
+      final snapshotPath = p.join(
+        await getDatabasesPath(),
+        'resonate_backup_snapshot_${DateTime.now().microsecondsSinceEpoch}.db',
+      );
+      final escapedPath = snapshotPath.replaceAll("'", "''");
+      try {
+        await db.execute("VACUUM INTO '$escapedPath'");
+        final snapshotFile = File(snapshotPath);
+        if (!await snapshotFile.exists() || await snapshotFile.length() == 0) {
+          throw StateError('SQLite did not produce a complete progress snapshot.');
+        }
+        await _writeBytes(
+          treeUri,
+          '$base/Progress/resonate_library.db',
+          await snapshotFile.readAsBytes(),
+          mimeType: 'application/vnd.sqlite3',
+        );
+      } finally {
+        final snapshotFile = File(snapshotPath);
+        if (await snapshotFile.exists()) await snapshotFile.delete();
+      }
     }
 
     final memory = <String, dynamic>{};
