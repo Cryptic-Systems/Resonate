@@ -207,6 +207,19 @@ extension MusicProviderMedia3 on MusicProvider {
       ),
     );
     if (controlLease == null) {
+      unawaited(ResonateDiagnostics.record('transition_failed', {
+        'engine': 'media3',
+        'stage': 'control_lease',
+        'reason': 'control_lease_unavailable',
+        'outgoingSongId': outgoingSong.id,
+        'incomingSongId': nextSong.id,
+        'outgoingQueueIndex': outgoingIndex,
+        'incomingQueueIndex': nextIndex,
+        'queueIndex': _queueIndex,
+        'queueLength': _queue.length,
+        'transportEpoch': _userTransportEpoch,
+        'activeOwner': playbackControlArbiter.activeOwner,
+      }));
       _automaticCrossfadeInFlight = false;
       _crossfadeInProgress = false;
       _transitionArmedAt = null;
