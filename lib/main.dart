@@ -38,6 +38,8 @@ import 'services/resonate_diagnostics.dart';
 import 'services/workspace_lifecycle_coordinator.dart';
 import 'services/workspace_transition_controller.dart';
 import 'services/voice_cue_service.dart';
+import 'services/backup_change_tracker.dart';
+import 'services/resonate_backup_service.dart';
 
 /// Brand spectrum from the Resonate mark: cyan-blue → violet → pink → orange.
 class ResonateBrand {
@@ -292,6 +294,8 @@ Future<void> main() async {
     DeviceOrientation.portraitDown,
   ]);
 
+  BackupChangeTracker.register(ResonateBackupService.settingsChanged);
+  unawaited(ResonateBackupService.maybeRunScheduledBackup().catchError((_) {}));
   runApp(const ResonateApp());
 }
 
