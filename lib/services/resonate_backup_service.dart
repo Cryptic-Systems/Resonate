@@ -391,6 +391,10 @@ class ResonateBackupService {
       await _writeProgressData(treeUri, base, prefs);
     }
     await _writeJson(treeUri, '$base/manifest.json', manifest);
+    await _channel.invokeMethod<int>('pruneBackupSnapshots', {
+      'treeUri': treeUri,
+      'keepCount': 30,
+    });
     await prefs.setString(lastBackupKey, now.toIso8601String());
   }
 
