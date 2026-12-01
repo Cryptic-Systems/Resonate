@@ -575,6 +575,8 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                     isPlaying: music.isPlaying,
                     transitionActive: music.transitionInProgress,
                     liveSpectrum: liveSpectrum,
+                    activeGain: activeGain,
+                    standbyGain: standbyGain,
                   );
                 }
                 if (deckState?.djDualDeckMode == true) {
@@ -615,6 +617,8 @@ margin: EdgeInsets.zero,
                             isPlaying: music.isPlaying,
                             transitionActive: music.transitionInProgress,
                             liveSpectrum: liveSpectrum,
+                            activeGain: activeGain,
+                            standbyGain: standbyGain,
                           ),
                           const SizedBox(height: 14),
                           Row(
@@ -1271,6 +1275,8 @@ class _DeckPerformancePanel extends StatelessWidget {
     required this.standbyPosition, required this.standbyReady,
     required this.isPlaying, required this.transitionActive,
     required this.liveSpectrum,
+    this.activeGain,
+    this.standbyGain,
   });
 
   final Song? activeSong;
@@ -1285,6 +1291,8 @@ class _DeckPerformancePanel extends StatelessWidget {
   final bool isPlaying;
   final bool transitionActive;
   final List<double>? liveSpectrum;
+  final double? activeGain;
+  final double? standbyGain;
 
   @override
   Widget build(BuildContext context) {
@@ -1370,6 +1378,26 @@ class _DeckPerformancePanel extends StatelessWidget {
           },
         ),
         const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _EngineVolumeMeter(
+                label: 'OUTPUT · ${activeDeckId ?? '—'}',
+                gain: activeGain,
+                color: activeColor,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _EngineVolumeMeter(
+                label: 'STANDBY · ${standbyId ?? '—'}',
+                gain: standbyGain,
+                color: standbyColor,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
         Row(children: [
           Icon(Icons.compare_arrows_rounded,
             color: transitionActive ? const Color(0xFFFFC56E) : Colors.white54, size: 18),
