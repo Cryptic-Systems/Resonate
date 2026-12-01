@@ -694,9 +694,10 @@
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_nice_transition.mp3",
       "runtimeEnabled": true,
       "eventTypes": [
-        "transition_completed"
+        "transition_completed",
+        "transition_outro_intro"
       ],
-      "eventMatchPriority": 10,
+      "eventMatchPriority": 100,
       "queuePriority": 35,
       "repeatCooldownMs": 12000
     },
@@ -758,7 +759,8 @@
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_smooth_handoff.mp3",
       "runtimeEnabled": true,
       "eventTypes": [
-        "transition_outro_intro"
+        "transition_outro_intro",
+        "transition_completed"
       ],
       "eventMatchPriority": 100,
       "queuePriority": 35,
@@ -822,9 +824,11 @@
       "assetPath": "assets/audio/resonate_voice/dj_transition_performance/voice_dj_that_was_clean.mp3",
       "runtimeEnabled": true,
       "eventTypes": [
-        "transition_clean_result"
+        "transition_clean_result",
+        "transition_outro_intro",
+        "transition_completed"
       ],
-      "eventMatchPriority": 95,
+      "eventMatchPriority": 100,
       "queuePriority": 35,
       "repeatCooldownMs": 30000
     },
