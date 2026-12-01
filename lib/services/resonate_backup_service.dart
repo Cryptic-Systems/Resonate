@@ -237,7 +237,7 @@ class ResonateBackupService {
         await prefs.setBool('intelligence_enabled', intelligenceValues['intelligenceEnabled'] as bool);
       }
       if (intelligenceValues['autonomy'] is num) {
-        await prefs.setInt('intelligence_autonomy', (intelligenceValues['autonomy'] as num).round().clamp(0, 3));
+        await prefs.setInt('intelligence_autonomy', (intelligenceValues['autonomy'] as num).round().clamp(0, 2));
       }
       if (intelligenceValues['autopilotGraduated'] is bool) {
         await prefs.setBool('intelligence_autopilot_graduated', intelligenceValues['autopilotGraduated'] as bool);
