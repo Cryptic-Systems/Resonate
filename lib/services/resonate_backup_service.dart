@@ -231,6 +231,18 @@ class ResonateBackupService {
       jsonEncode(equalizer['customSoundProfiles'] is List ? equalizer['customSoundProfiles'] : const []),
     );
     await IntelligenceSettingsStore.importSettings(intelligence);
+    final intelligenceValues = intelligence['settings'];
+    if (intelligenceValues is Map) {
+      if (intelligenceValues['intelligenceEnabled'] is bool) {
+        await prefs.setBool('intelligence_enabled', intelligenceValues['intelligenceEnabled'] as bool);
+      }
+      if (intelligenceValues['autonomy'] is num) {
+        await prefs.setInt('intelligence_autonomy', (intelligenceValues['autonomy'] as num).round().clamp(0, 3));
+      }
+      if (intelligenceValues['autopilotGraduated'] is bool) {
+        await prefs.setBool('intelligence_autopilot_graduated', intelligenceValues['autopilotGraduated'] as bool);
+      }
+    }
 
     final mix = intelligence['mix'];
     if (mix is Map) {
