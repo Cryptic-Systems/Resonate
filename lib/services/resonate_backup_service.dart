@@ -335,6 +335,9 @@ class ResonateBackupService {
         }
       }
     }
+      if (includeProgress) {
+        await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
+      }
       BackupChangeTracker.changed();
     } catch (error, stackTrace) {
       final rollbackErrors = <String>[];
