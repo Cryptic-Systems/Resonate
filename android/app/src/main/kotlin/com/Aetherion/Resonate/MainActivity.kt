@@ -115,6 +115,7 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("snapshotName") ?: "",
                     result,
                 )
+                "getBackupCapabilities" -> getBackupCapabilities(result)
                 "setWeeklyBackupSchedule" -> setWeeklyBackupSchedule(
                     call.argument<Boolean>("enabled") ?: false,
                     call.argument<String>("treeUri") ?: "",
@@ -374,6 +375,33 @@ class MainActivity : FlutterActivity() {
             staging.delete()
             if (!databaseFile.exists() && previous.exists()) previous.renameTo(databaseFile)
             result.error("BACKUP_DATABASE_RESTORE_FAILED", error.message, null)
+        }
+    }
+
+    private fun getBackupCapabilities(result: MethodChannel.Result) {
+        try {
+            // Probe the same Android system SQLite engine used by SQLiteDatabase
+            // without opening or mutating Resonate's live library database.
+            val probe = android.database.sqlite.SQLiteDatabase.create(null)
+            val version = try {
+                probe.rawQuery("SELECT sqlite_version()", null).use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else "0.0.0"
+                }
+            } finally {
+                probe.close()
+            }
+            val parts = version.split('.').mapNotNull { it.toIntOrNull() }
+            val supported = parts.getOrNull(0)?.let { major ->
+                major > 3 || (major == 3 && (parts.getOrNull(1) ?: 0) >= 27)
+            } ?: false
+            result.success(
+                mapOf(
+                    "sqliteVersion" to version,
+                    "supportsProgressBackup" to supported,
+                ),
+            )
+        } catch (error: Throwable) {
+            result.error("BACKUP_CAPABILITY_CHECK_FAILED", error.message, null)
         }
     }
 
