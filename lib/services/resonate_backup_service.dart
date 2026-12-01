@@ -480,7 +480,7 @@ class ResonateBackupService {
     }
 
     final now = DateTime.now().toUtc();
-    final stamp = now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-');
+    final stamp = '${now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-')}_${now.microsecondsSinceEpoch}';
     final snapshotName = 'resonate_backup_$stamp';
     final pendingName = '.$snapshotName.pending';
     final base = 'Resonate/Backups/$pendingName';
