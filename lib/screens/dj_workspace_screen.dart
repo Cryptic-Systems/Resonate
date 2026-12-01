@@ -1571,7 +1571,7 @@ class _DeckVisualTile extends StatelessWidget {
           style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white60)),
         const SizedBox(height: 8),
         Text(
-          isActive && spectrum != null && spectrum.isNotEmpty
+          isActive && (spectrum?.isNotEmpty ?? false)
               ? 'LIVE AUDIO SPECTRUM'
               : 'SIGNAL GUIDE · PLAYBACK POSITION',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -1580,7 +1580,7 @@ class _DeckVisualTile extends StatelessWidget {
         SizedBox(
           height: 58,
           width: double.infinity,
-          child: isActive && spectrum != null && spectrum.isNotEmpty
+          child: isActive && (spectrum?.isNotEmpty ?? false)
               ? _LiveDeckSpectrum(spectrum: spectrum!, color: accent)
               : _DeckWaveform(
                   seed: song?.id ?? deckLabel,
