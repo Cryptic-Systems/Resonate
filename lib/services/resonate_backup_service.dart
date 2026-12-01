@@ -550,6 +550,7 @@ class ResonateBackupService {
       'progressBackupStatus': progressBackupStatus,
       'sqliteVersion': capabilities['sqliteVersion']?.toString() ?? 'not_checked',
       'appVersion': '0.1.5+6',
+      'includesProgress': includeProgress,
       'includes': {
         'generalSettings': true,
         'equalizerAndDsp': true,
