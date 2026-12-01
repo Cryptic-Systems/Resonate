@@ -52,6 +52,9 @@ class ResonateBackupService {
     if (uri == null || uri.isEmpty) return null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(folderKey, uri);
+    if (prefs.getBool(consentKey) == true) {
+      await _scheduleWeeklyBackup(true, uri, prefs.getBool(progressConsentKey) == true);
+    }
     return selected?['name']?.toString() ?? 'Selected folder';
   }
 
@@ -62,11 +65,25 @@ class ResonateBackupService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(consentKey, enabled);
     await prefs.setBool(progressConsentKey, enabled && includeProgress);
+    final treeUri = prefs.getString(folderKey) ?? '';
+    await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
     if (!enabled) {
       _changeDebounce?.cancel();
       return;
     }
     await maybeRunScheduledBackup(force: true);
+  }
+
+  static Future<void> _scheduleWeeklyBackup(
+    bool enabled,
+    String treeUri,
+    bool includeProgress,
+  ) async {
+    await _channel.invokeMethod<bool>('setWeeklyBackupSchedule', {
+      'enabled': enabled,
+      'treeUri': treeUri,
+      'includeProgress': includeProgress,
+    });
   }
 
   /// Call after durable user-setting changes. Bursts of slider/toggle writes
