@@ -59,6 +59,9 @@ class SettingsScreen extends StatelessWidget {
             _section(context, 'Library', Icons.library_music_rounded, [
               _item(context, 'Scan & folders', 'Scan now or choose folders', Icons.folder_open_rounded, const LibraryManagementScreen()),
             ]),
+            _section(context, 'Data & recovery', Icons.backup_rounded, [
+              _item(context, 'Backup & Restore', 'Automatic recovery snapshots, backup history and restore options', Icons.backup_rounded, const BackupSettingsScreen()),
+            ]),
             _section(context, 'Appearance', Icons.palette_outlined, [
               ListTile(
                 leading: const Icon(Icons.brightness_6_outlined),
@@ -81,7 +84,6 @@ class SettingsScreen extends StatelessWidget {
               _item(context, 'Visualization & Orb', 'Shared live spectrum, audio response and motion controls', Icons.graphic_eq_rounded, const AudioVisualizationSettingsScreen()),
             ]),
             _section(context, 'Privacy', Icons.lock_outline_rounded, [
-              _item(context, 'Backups & exports', 'Protect settings, EQ and optional analysis progress', Icons.backup_rounded, const BackupSettingsScreen()),
               const ListTile(leading: Icon(Icons.phone_android_rounded), title: Text('Local-only learning'), subtitle: Text('Intelligence uses on-device listening data.')),
               _item(context, 'Privacy & Diagnostics', 'Crash capture, technical events, feedback and report export', Icons.health_and_safety_rounded, const DiagnosticsScreen()),
               _confirmItem(context, 'Delete Intelligence history', 'Erase recommendation feedback', Icons.delete_outline_rounded, 'Clear recommendation feedback now?', Icons.delete_outline_rounded, () => context.read<IntelligenceProvider>().clearRecommendationFeedback()),
