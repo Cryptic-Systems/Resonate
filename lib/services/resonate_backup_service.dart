@@ -249,13 +249,14 @@ class ResonateBackupService {
     }
     var databaseRestored = false;
     try {
-  
-      await DatabaseHelper.closeForRestore();
-      await _channel.invokeMethod<bool>('restoreBackupDatabase', {
-        'treeUri': treeUri,
-        'snapshotName': snapshotName,
-      });
-    }
+      if (includeProgress) {
+        await DatabaseHelper.closeForRestore();
+        await _channel.invokeMethod<bool>('restoreBackupDatabase', {
+          'treeUri': treeUri,
+          'snapshotName': snapshotName,
+        });
+        databaseRestored = true;
+      }
 
     for (final entry in rawSettings.entries) {
       final key = entry.key.toString();
