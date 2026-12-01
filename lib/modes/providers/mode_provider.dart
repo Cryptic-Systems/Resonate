@@ -455,6 +455,9 @@ class ModeProvider extends ChangeNotifier {
       eventId: 'mode_change_${previous.id}_to_${mode.id}_${DateTime.now().microsecondsSinceEpoch}',
       confirmed: true,
       allowedOrigins: const <VoiceCueOrigin>[VoiceCueOrigin.sharedSystem],
+      // A confirmation for one mode must not suppress a different mode's
+      // announcement. Keep repeat cooldowns local to the selected mode.
+      semanticGroupOverride: 'mode_confirmation_${mode.id}',
     ).then((started) {
       debugPrint('Mode voice cue $modeCueId ${started ? "started" : "was not started"}');
     }));
