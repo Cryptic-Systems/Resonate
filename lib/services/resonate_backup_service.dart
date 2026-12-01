@@ -117,7 +117,7 @@ class ResonateBackupService {
 
     final now = DateTime.now().toUtc();
     final stamp = now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-');
-    final base = 'Backups/resonate_backup_$stamp';
+    final base = 'Resonate/Backups/resonate_backup_$stamp';
     final includeProgress = prefs.getBool(progressConsentKey) == true;
 
     final general = <String, dynamic>{};
@@ -178,6 +178,17 @@ class ResonateBackupService {
     });
     await _writeJson(treeUri, '$base/Equalizer/equalizer.json', eq);
     await _writeJson(treeUri, '$base/Intelligence/intelligence_settings.json', intelligence);
+
+    // Keep convenient, directly importable latest feature exports beside the
+    // dated recovery snapshots, matching the user's requested folder layout.
+    await _writeJson(treeUri, 'Resonate/Settings/general_settings.json', {
+      'format': 'resonate_general_settings',
+      'version': 1,
+      'exportedAt': now.toIso8601String(),
+      'settings': general,
+    });
+    await _writeJson(treeUri, 'Resonate/Equalizer/equalizer.json', eq);
+    await _writeJson(treeUri, 'Resonate/Intelligence/intelligence_settings.json', intelligence);
 
     if (includeProgress) {
       await _writeProgressData(treeUri, base, prefs);
