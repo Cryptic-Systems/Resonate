@@ -1492,6 +1492,27 @@ extension MusicProviderMedia3 on MusicProvider {
   Future<void> _handleMedia3ProviderCompletion(String completedSongId) async {
     if (!_media3ProviderSessionActive || _disposed) return;
     final completionTransportEpoch = _userTransportEpoch;
+    final completionSession = _media3ProviderSession;
+    await ResonateDiagnostics.record('completion_detected', {
+      'engine': 'media3',
+      'songId': completedSongId,
+      'currentSongId': currentSong?.id,
+      'queueIndex': _queueIndex,
+      'queueLength': _queue.length,
+      'upcomingSongIds': _queue.skip(_queueIndex + 1).take(5).map((song) => song.id).toList(),
+      'repeatMode': _repeatMode.name,
+      'userWantsPlaying': _userWantsPlaying,
+      'crossfadeInProgress': _crossfadeInProgress,
+      'automaticCrossfadeInFlight': _automaticCrossfadeInFlight,
+      'preloadInFlight': _crossfadePreloadInFlight,
+      'crossfadeStatus': completionSession?.crossfadeStatus,
+      'activeDeckId': _media3ShadowState?.activeDeckId,
+      'nativeMediaId': completionSession?.currentSong?.id,
+      'nativeQueueIndex': completionSession?.queueIndex,
+      'nativePositionMs': completionSession?.position.inMilliseconds,
+      'nativeIsPlaying': completionSession?.isPlaying,
+      'transportEpoch': completionTransportEpoch,
+    });
     // A native completion from the outgoing deck is expected during a
     // crossfade. The transition owns advancement until it either commits or
     // performs its same-session fallback.
