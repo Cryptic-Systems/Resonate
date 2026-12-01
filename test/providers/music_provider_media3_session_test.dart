@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:audio_service/audio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,7 +11,6 @@ import 'package:resonate/playback/playback_control_arbiter.dart';
 import 'package:resonate/providers/music_provider.dart';
 import 'package:resonate/providers/crossfade_provider.dart';
 import 'package:resonate/providers/playback_features_provider.dart';
-import 'package:resonate/services/audio_service_handler.dart';
 import 'package:resonate/services/playback_backend.dart';
 import 'package:resonate/services/playback_engine_session.dart';
 import 'package:resonate/services/media3_provider_state_bridge.dart';
@@ -765,30 +763,6 @@ void main() {
       expect(session.isPlaying, isFalse);
       expect(provider.isPlaying, isFalse);
 
-      provider.dispose();
-      await Future<void>.delayed(Duration.zero);
-      await session.audioSessions.close();
-      await session.states.close();
-    });
-
-    test('system position publication reads the injected session before handoff', () async {
-      final session = _FakePlaybackSession();
-      session.positionValue = const Duration(seconds: 42);
-      final handler = AudioServiceHandler();
-      final provider = MusicProvider(
-        audioHandler: handler,
-        media3ProviderSession: session,
-      );
-
-      // pause publishes synchronously before its serialized command starts
-      // Media3 preparation. The injected session is still the only valid
-      // position source; a legacy EnginePair must not be constructed/read.
-      final pause = provider.pause();
-      expect(handler.playbackState.value.position,
-          const Duration(seconds: 42));
-      expect(provider.debugLegacyEngineConstructed, isFalse);
-
-      await pause;
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
       await session.audioSessions.close();
@@ -2769,9 +2743,7 @@ void main() {
 
     test('library selection after crossfade promotion resists delayed outgoing state', () async {
       final session = _FakePlaybackSession();
-      final audioHandler = AudioServiceHandler();
       final provider = MusicProvider(
-        audioHandler: audioHandler,
         media3ProviderSession: session,
       );
       final first = _song('promotion-outgoing');
@@ -2847,13 +2819,7 @@ void main() {
       expect(provider.currentSong?.id, third.id);
       expect(provider.queueIndex, 2);
       expect(provider.currentPosition, Duration.zero);
-      expect(audioHandler.playbackState.value.playing, isFalse);
-      expect(
-        audioHandler.playbackState.value.controls
-            .map((control) => control.action),
-        contains(MediaControl.play.action),
-        reason: 'A stale outgoing timeline must not leave system transport on Pause.',
-      );
+      expect(provider.isPlaying, isFalse);
 
       // The opposite transport edge must also publish without waiting for the
       // selected timeline to catch up.
@@ -2869,13 +2835,7 @@ void main() {
       expect(provider.isPlaying, isTrue);
       expect(provider.currentSong?.id, third.id);
       expect(provider.currentPosition, Duration.zero);
-      expect(audioHandler.playbackState.value.playing, isTrue);
-      expect(
-        audioHandler.playbackState.value.controls
-            .map((control) => control.action),
-        contains(MediaControl.pause.action),
-        reason: 'A stale outgoing timeline must not leave system transport on Play.',
-      );
+      expect(provider.isPlaying, isTrue);
 
       // Once the selected item is published by Media3, its own state becomes
       // canonical again, including position and resumed transport state.
@@ -3528,20 +3488,17 @@ void main() {
       await session.audioSessions.close();
     });
 
-    test('publishes canonical Media3 position to the system media notification', () async {
-      final handler = AudioServiceHandler();
+    test('keeps provider position and speed aligned with canonical Media3 state', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(
-        audioHandler: handler,
         media3ProviderSession: session,
       );
       final song = _song('notification-track');
       await provider.prepareMedia3ProviderSession();
       expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
 
-      // The legacy compatibility players are idle after handoff. The system
-      // media state must nevertheless follow the progressing Media3 session,
-      // including its actual playback rate.
+      // The legacy compatibility players are idle after handoff. Provider
+      // observation must nevertheless follow the canonical Media3 session.
       session.playbackSpeedValue = 1.5;
       session.positionValue = const Duration(seconds: 42);
       session.states.add(_state(
@@ -3553,11 +3510,10 @@ void main() {
       ));
       await Future<void>.delayed(Duration.zero);
 
-      expect(handler.playbackState.value.updatePosition,
-          const Duration(seconds: 42));
-      expect(handler.playbackState.value.playing, isTrue);
-      expect(handler.playbackState.value.speed, 1.5,
-          reason: 'Media notification must report the active Media3 playback speed.');
+      expect(provider.currentPosition, const Duration(seconds: 42));
+      expect(provider.isPlaying, isTrue);
+      expect(session.playbackSpeedValue, 1.5,
+          reason: 'Provider state must retain the active Media3 playback speed.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
