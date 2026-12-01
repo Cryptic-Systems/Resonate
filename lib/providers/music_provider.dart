@@ -2581,9 +2581,10 @@ class MusicProvider extends ChangeNotifier {
     // startup it may not own playback yet, so do not fall through to a lazy
     // just_audio getter while waiting for the Media3 handoff to complete.
     if (_media3ProviderSession != null && !_media3ProviderSessionActive) return;
-    final media3Session = _media3ProviderSessionActive
-        ? _media3ProviderSession
-        : null;
+    // The injected Media3 session is authoritative during the prepared
+    // handoff window too. Legacy EnginePair getters are unavailable as soon
+    // as Media3 owns or prepares playback.
+    final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
     final activePlaying = media3Session?.isPlaying ?? audioPlayer.playing;
     if (!effectiveCrossfadeEnabled || !activePlaying) return;
     if (_userTransportPending) return;
@@ -3988,8 +3989,8 @@ class MusicProvider extends ChangeNotifier {
             await _djSfxRack.engageDelayed(
               delay: delay,
               energyScore: energyScore,
-              equalizerA: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerA,
-              equalizerB: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerB,
+              equalizerA: playbackSession != null ? null : _equalizerA,
+              equalizerB: playbackSession != null ? null : _equalizerB,
               outgoingUri: currentSong?.filePath,
               beatMs: beatMs,
               sections: sections,
@@ -4018,8 +4019,8 @@ class MusicProvider extends ChangeNotifier {
       } else {
         await _djSfxRack.engage(
           energyScore: energyScore,
-          equalizerA: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerA,
-          equalizerB: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerB,
+          equalizerA: playbackSession != null ? null : _equalizerA,
+          equalizerB: playbackSession != null ? null : _equalizerB,
           outgoingUri: currentSong?.filePath,
           beatMs: beatMs,
           sections: sections,
@@ -4042,14 +4043,13 @@ class MusicProvider extends ChangeNotifier {
 
   Future<void> _tickDjClubFxSweep(double t) async {
     if (!_djSfxEngaged) return;
+    final playbackSession = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
     await _djSfxRack.tick(
       t,
-      equalizerA: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerA,
-      equalizerB: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerB,
+      equalizerA: playbackSession != null ? null : _equalizerA,
+      equalizerB: playbackSession != null ? null : _equalizerB,
       energyScore: _lastDjEnergyScore,
-      playbackSession: _media3ProviderSessionActive
-          ? _media3ProviderSession
-          : _djSfxMedia3OverlaySession,
+      playbackSession: playbackSession,
     );
   }
 
@@ -4060,6 +4060,7 @@ class MusicProvider extends ChangeNotifier {
       // A scheduled delayed engage must be cancelled even when no effect was
       // actually applied to the decks.
       final needsSoftRelease = _djSfxEngaged || _djSfxRack.engaged;
+      final playbackSession = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
       await _djSfxRack.cancelTrackAutomation();
       // Only run the four-step release envelope when transition SFX is audible.
       // Manual seeks with the feature enabled but no active transition should
@@ -4069,8 +4070,8 @@ class MusicProvider extends ChangeNotifier {
           try {
             await _djSfxRack.tick(
               t,
-              equalizerA: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerA,
-              equalizerB: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerB,
+              equalizerA: playbackSession != null ? null : _equalizerA,
+              equalizerB: playbackSession != null ? null : _equalizerB,
               energyScore: _lastDjEnergyScore,
               playbackSession: _media3ProviderSessionActive
                   ? _media3ProviderSession
@@ -4082,11 +4083,9 @@ class MusicProvider extends ChangeNotifier {
       }
       final preset = _djSfxRack.presetName;
       await _djSfxRack.restore(
-        equalizerA: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerA,
-        equalizerB: (_media3ProviderSessionActive || _djSfxMedia3OverlaySession != null) ? null : _equalizerB,
-        playbackSession: _media3ProviderSessionActive
-            ? _media3ProviderSession
-            : _djSfxMedia3OverlaySession,
+        equalizerA: playbackSession != null ? null : _equalizerA,
+        equalizerB: playbackSession != null ? null : _equalizerB,
+        playbackSession: playbackSession,
       );
       _djSfxEngaged = false;
       await ResonateDiagnostics.record('dj_transition_sfx', {
