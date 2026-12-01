@@ -178,23 +178,34 @@ internal class DjScratchTimestampProcessor(
         } else {
             null
         }
+        val scratchWasActive = renderPolicy.isScratchActiveForTest()
         val rendered = enableScratchRendering && timestamp != null && ring != null &&
             renderPolicy.render(inputBuffer, output, ring, latestControlSnapshot)
-        lastOutputMediaTimeUs = if (rendered) scratchBlockStartMediaTimeUs else timestamp?.presentationTimeUs
         ringAvailableFrames = ring?.availableFrames ?: 0
-        cursorMediaTimeUs = if (rendered && ring != null) {
-            renderPolicy.cursorMediaTimeUs(ring)
-        } else {
-            null
-        }
         if (rendered) {
+            lastOutputMediaTimeUs = scratchBlockStartMediaTimeUs
+            cursorMediaTimeUs = ring?.let(renderPolicy::cursorMediaTimeUs)
             renderedBlocks.incrementAndGet()
             // AudioProcessor.queueInput must consume its input even when the
             // renderer reads from a duplicate for zero-copy-safe history access.
             inputBuffer.position(inputBuffer.limit())
+        } else if (scratchWasActive) {
+            // Never leak decoder-ahead PCM after an established scratch timeline
+            // loses its history/anchor. Silence this block and let the control
+            // plane observe the render-fallback diagnostic and abort the handoff.
+            activeRenderFallbacks.incrementAndGet()
+            lastOutputMediaTimeUs = scratchBlockStartMediaTimeUs
+            cursorMediaTimeUs = scratchBlockStartMediaTimeUs
+            output.clear()
+            repeat(inputBuffer.remaining()) { output.put(0) }
+            output.flip()
+            inputBuffer.position(inputBuffer.limit())
         } else {
             if (latestControlSnapshot?.active == true) activeRenderFallbacks.incrementAndGet()
-            // A failed anchor/read must never emit a partially rendered block.
+            lastOutputMediaTimeUs = timestamp?.presentationTimeUs
+            cursorMediaTimeUs = null
+            // Before scratch has established a cursor, normal Media3 playback
+            // remains the safe fallback for a missing/invalid initial anchor.
             output.clear()
             output.put(inputBuffer)
             output.flip()
