@@ -580,15 +580,40 @@ and reverse PCM. It is ready for physical-device validation only after CI
 passes; no device-level audio quality or latency result is implied.
 
 
-### 2026-11-30 — standard APK scratch validation on development branch
+### 2026-12-01 — continuous PCM render and release-hold correction
 
-The dedicated `scratchTest` flavor has been removed. The ordinary Android
-build on `resonate-voice-audit` enables the native scratch-control gate and
-timestamp processor render gate for both standard debug and release APKs.
-CI builds and uploads the regular `app-release.apk`, with no second
-scratch-specific artifact or application ID. The protected
-`Resonate-True-Apk` production branch is untouched and remains gated closed.
-Runtime route/session, PCM format, timestamp, media identity and release-handoff
-checks remain mandatory. A successful build does not replace physical-device
-verification of forward/reverse audio, latency, crackle, underruns, route changes
-and interruption recovery.
+The first audio-thread render policy now consumes the timestamped per-deck PCM
+history continuously. It uses a fractional frame cursor and signed velocity
+for forward, reverse and zero-velocity hold, while preserving the existing
+PCM16 user-processor chain and DSP ordering. A full replacement block must be
+available before the processor consumes the input; otherwise it retains the
+original block and records a render fallback.
+
+A release bug was corrected in the render policy: it previously blended the
+scratch cursor with the current Media3 input over a short fade. Since the
+decoder may be ahead of the audible cursor, that was not a valid catch-up
+operation and could jump forward. Pointer-up now changes the scratch cursor to
+1x forward and continues reading the buffered PCM history while the control
+plane seals/transfers the release tail and performs the catch-up protocol.
+The held output is not crossfaded to live decoder PCM. The hold ends only at an
+explicit generation invalidation/flush or transport abort.
+
+Regression tests now assert forward, reverse and held rendering, cursor-media
+time, release continuity over multiple PCM blocks, and rejection of decoder-
+ahead samples during release. These are native policy tests; they do not prove
+that the full service release handoff is complete or audible on a device.
+
+**Build gate:** `ENABLE_DJ_SCRATCH_TESTING` is false on `resonate-voice-audit`.
+The earlier standard-APK-enabled experiment was reverted before any production
+promotion. `Resonate-True-Apk` remains untouched. Do not open the gate or issue
+another scratch-enabled APK until live control integration, tail preservation
+across Media3 flush, one-shot cursor seek, fresh-PCM and audible-clock
+alignment, route/session-bound tail transfer, hardware drain and physical-
+device validation have all passed.
+
+**Next engineering step:** complete the main/control-thread release coordinator
+around the now-safe audio-thread hold. The coordinator must own the frozen
+cursor timestamp and sealed tail across Media3 flush, issue exactly one seek,
+and allow the return ramp only after both PCM and audible sink clocks align and
+the independent tail renderer has drained. No crossfade to decoder-ahead audio
+is permitted.
