@@ -203,6 +203,7 @@ class Media3PlaybackService : MediaSessionService() {
     @Volatile private var lastUnderrunBufferSizeMs: Long = 0L
     @Volatile private var lastUnderrunElapsedSinceFeedMs: Long = 0L
     @Volatile private var lastUnderrunElapsedRealtimeMs: Long = 0L
+    @Volatile private var lastUnderrunContext: Map<String, Any?> = emptyMap()
     @Volatile private var lastMediaTransitionDeckId: String? = null
     @Volatile private var lastMediaTransitionMediaId: String? = null
     @Volatile private var lastMediaTransitionReason: Int = -1
@@ -217,6 +218,7 @@ class Media3PlaybackService : MediaSessionService() {
             "lastUnderrunBufferSizeMs" to lastUnderrunBufferSizeMs,
             "lastUnderrunElapsedSinceFeedMs" to lastUnderrunElapsedSinceFeedMs,
             "lastUnderrunElapsedRealtimeMs" to lastUnderrunElapsedRealtimeMs,
+            "lastUnderrunContext" to lastUnderrunContext,
             "scratchOutputRouteGeneration" to scratchOutputRouteGeneration.snapshot(),
             "scratchAudioEnabled" to ENABLE_DJ_SCRATCH_AUDIO,
             "scratchOutputContractA" to scratchOutputContract("A")?.let { contract ->
@@ -1640,6 +1642,22 @@ class Media3PlaybackService : MediaSessionService() {
                     lastUnderrunBufferSizeMs = bufferSizeMs
                     lastUnderrunElapsedSinceFeedMs = elapsedSinceLastFeedMs
                     lastUnderrunElapsedRealtimeMs = android.os.SystemClock.elapsedRealtime()
+                    val route = timestampedSinksByDeck[deckId]?.actualOutputRoute()
+                    lastUnderrunContext = mapOf(
+                        "mediaId" to deck.currentMediaItem?.mediaId,
+                        "positionMs" to deck.currentPosition,
+                        "bufferedPositionMs" to deck.bufferedPosition,
+                        "playbackState" to deck.playbackState,
+                        "isPlaying" to deck.isPlaying,
+                        "playWhenReady" to deck.playWhenReady,
+                        "playbackSpeed" to deck.playbackParameters.speed,
+                        "audioSessionId" to deck.audioSessionId,
+                        "routeDeviceId" to route?.routeDeviceId,
+                        "routeSampleRate" to route?.sampleRate,
+                        "routeChannelCount" to route?.channelCount,
+                        "activeDeckIdAtEvent" to activeDeckId,
+                        "isActiveDeck" to (deckId == activeDeckId),
+                    )
                 }
             }
         })
