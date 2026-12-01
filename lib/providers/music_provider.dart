@@ -4072,9 +4072,7 @@ class MusicProvider extends ChangeNotifier {
               equalizerA: playbackSession != null ? null : _equalizerA,
               equalizerB: playbackSession != null ? null : _equalizerB,
               energyScore: _lastDjEnergyScore,
-              playbackSession: _media3ProviderSessionActive
-                  ? _media3ProviderSession
-                  : _djSfxMedia3OverlaySession,
+              playbackSession: playbackSession,
             );
           } catch (_) {}
           await Future<void>.delayed(const Duration(milliseconds: 70));
