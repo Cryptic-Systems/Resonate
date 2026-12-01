@@ -298,10 +298,20 @@ class MainActivity : FlutterActivity() {
                 ?.filter { it.isDirectory && it.findFile("manifest.json")?.isFile == true }
                 ?.sortedByDescending { it.lastModified() }
                 ?.map {
+                    val manifestFile = it.findFile("manifest.json")
+                    val manifest = manifestFile?.let { file ->
+                        runCatching {
+                            contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { reader ->
+                                org.json.JSONObject(reader.readText())
+                            }
+                        }.getOrNull()
+                    }
                     mapOf(
                         "name" to it.name.orEmpty(),
                         "createdAt" to it.lastModified(),
                         "hasProgress" to (it.findFile("Progress")?.findFile("resonate_library.db")?.isFile == true),
+                        "progressBackupStatus" to manifest?.optString("progressBackupStatus", "unknown"),
+                        "reason" to manifest?.optString("reason", "weekly"),
                     )
                 } ?: emptyList()
             result.success(snapshots)
