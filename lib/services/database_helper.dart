@@ -469,6 +469,7 @@ class DatabaseHelper {
           whereArgs: [chunk.songId, chunk.analysisVersion],
         );
       });
+      BackupChangeTracker.changed();
     } catch (e) {
       _markDatabaseFailure('upsert_dj_waveform_chunk', e);
       rethrow;
