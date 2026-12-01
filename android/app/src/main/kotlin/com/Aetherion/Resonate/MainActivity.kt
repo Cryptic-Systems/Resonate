@@ -350,6 +350,32 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** Rejects abandoned, malformed, or incomplete folders from restore history. */
+    private fun isCompleteBackupSnapshot(snapshot: androidx.documentfile.provider.DocumentFile): Boolean {
+        return try {
+            val name = snapshot.name ?: return false
+            if (!name.matches(Regex("""(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)"""))) return false
+            fun hasFile(folder: String, file: String): Boolean =
+                snapshot.findFile(folder)?.findFile(file)?.isFile == true
+            val manifestFile = snapshot.findFile("manifest.json")?.takeIf { it.isFile } ?: return false
+            val manifest = contentResolver.openInputStream(manifestFile.uri)?.bufferedReader()?.use {
+                org.json.JSONObject(it.readText())
+            } ?: return false
+            val format = manifest.optString("format")
+            if (format !in setOf("resonate_recovery_backup", "resonate_weekly_recovery_snapshot") ||
+                manifest.optInt("schemaVersion") != 1) return false
+            if (!hasFile("Settings", "general_settings.json") ||
+                !hasFile("Equalizer", "equalizer.json") ||
+                !hasFile("Intelligence", "intelligence_settings.json")) return false
+            if (manifest.optBoolean("includesProgress") &&
+                (!hasFile("Progress", "resonate_library.db") ||
+                    !hasFile("Progress", "intelligence_memory.json"))) return false
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun pruneBackupSnapshots(
         treeUriValue: String,
         keepCount: Int,
@@ -364,7 +390,7 @@ class MainActivity : FlutterActivity() {
             val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
             backups.listFiles().filter { it.isDirectory && it.name?.endsWith(".pending") == true && it.lastModified() in 1..staleBefore }.forEach { it.delete() }
             val snapshots = backups.listFiles()
-                .filter { it.isDirectory && it.name?.matches(Regex("""(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)""")) == true && it.findFile("manifest.json")?.isFile == true }
+                .filter { it.isDirectory && isCompleteBackupSnapshot(it) }
                 .sortedByDescending { it.lastModified() }
             var removed = 0
             snapshots.drop(keepCount.coerceAtLeast(1)).forEach {
@@ -382,7 +408,7 @@ class MainActivity : FlutterActivity() {
                 ?: throw IllegalStateException("Backup folder permission is no longer available.")
             val backups = tree.findFile("Resonate")?.findFile("Backups")
             val snapshots = backups?.listFiles()
-                ?.filter { it.isDirectory && it.name?.matches(Regex("""(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)""")) == true && it.findFile("manifest.json")?.isFile == true }
+                ?.filter { it.isDirectory && isCompleteBackupSnapshot(it) }
                 ?.sortedByDescending { it.lastModified() }
                 ?.map {
                     val manifestFile = it.findFile("manifest.json")
