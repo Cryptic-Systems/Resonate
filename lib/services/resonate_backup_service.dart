@@ -457,6 +457,15 @@ class ResonateBackupService {
         if (!await snapshotFile.exists() || await snapshotFile.length() == 0) {
           throw StateError('SQLite did not produce a complete progress snapshot.');
         }
+        final validationDb = await openDatabase(snapshotPath, readOnly: true);
+        try {
+          final integrity = await validationDb.rawQuery('PRAGMA integrity_check');
+          if (integrity.isEmpty || integrity.first.values.first != 'ok') {
+            throw StateError('The generated library snapshot failed integrity validation.');
+          }
+        } finally {
+          await validationDb.close();
+        }
         await _writeBytes(
           treeUri,
           '$base/Progress/resonate_library.db',
