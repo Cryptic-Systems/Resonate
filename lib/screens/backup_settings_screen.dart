@@ -157,8 +157,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       await _load();
       if (mounted) {
         _message(choice == 'full'
-            ? 'Settings and library progress restored. Rescan your music folders to reconnect tracks.'
-            : 'Settings restored successfully.');
+            ? 'Settings and library progress restored. Restart Resonate, then rescan your music folders to reconnect tracks.'
+            : 'Settings restored successfully. Restart Resonate to apply every restored preference.');
       }
     } catch (error) {
       if (mounted) _message('Restore could not be completed: $error');
