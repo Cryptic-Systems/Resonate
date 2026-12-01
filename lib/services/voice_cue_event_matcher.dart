@@ -1,8 +1,12 @@
 /// Selects the most specific manifest cue for a confirmed runtime event.
-/// Event matching is intentionally exact: fuzzy phrase matching can announce a
-/// semantically wrong cue. Priority resolves multiple audited candidates.
+///
+/// When several equally ranked cues are valid for the same event, selection
+/// rotates through them instead of making one recording the permanent default.
+/// Higher event-match priority and narrower event declarations still win.
 class VoiceCueEventMatcher {
-  const VoiceCueEventMatcher();
+  VoiceCueEventMatcher();
+
+  final Map<String, int> _nextCandidateByEvent = <String, int>{};
 
   Map<String, dynamic>? select({
     required Iterable<Map<String, dynamic>> entries,
@@ -51,6 +55,26 @@ class VoiceCueEventMatcher {
       if (specificityOrder != 0) return specificityOrder;
       return (a['id']?.toString() ?? '').compareTo(b['id']?.toString() ?? '');
     });
-    return candidates.isEmpty ? null : candidates.first;
+    if (candidates.isEmpty) return null;
+
+    // Rotate only within the top-ranked equivalence class. A lower-priority
+    // generic cue can never displace a more specific or higher-priority cue.
+    final bestPriority = candidates.first['eventMatchPriority'] is int
+        ? candidates.first['eventMatchPriority'] as int
+        : 0;
+    final bestSpecificity = (candidates.first['eventTypes'] as List).length;
+    final equallyRanked = candidates.where((entry) {
+      final priority = entry['eventMatchPriority'] is int
+          ? entry['eventMatchPriority'] as int
+          : 0;
+      final specificity = (entry['eventTypes'] as List).length;
+      return priority == bestPriority && specificity == bestSpecificity;
+    }).toList();
+
+    if (equallyRanked.length == 1) return equallyRanked.first;
+    final rotationKey = '${origin ?? 'any'}:$normalized';
+    final nextIndex = _nextCandidateByEvent[rotationKey] ?? 0;
+    _nextCandidateByEvent[rotationKey] = (nextIndex + 1) % equallyRanked.length;
+    return equallyRanked[nextIndex % equallyRanked.length];
   }
 }
