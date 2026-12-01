@@ -95,6 +95,11 @@ class MainActivity : FlutterActivity() {
                 "pickFolder" -> pickFolder(result)
                 "pickBackupFolder" -> pickBackupFolder(result)
                 "saveDiagnosticReport" -> saveDiagnosticReport(call.argument<String>("fileName") ?: "resonate-diagnostics.json", call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
+                "pruneBackupSnapshots" -> pruneBackupSnapshots(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<Int>("keepCount") ?: 30,
+                    result,
+                )
                 "listBackupSnapshots" -> listBackupSnapshots(
                     call.argument<String>("treeUri") ?: "",
                     result,
@@ -256,6 +261,29 @@ class MainActivity : FlutterActivity() {
         val backups = resonate.findFile("Backups") ?: throw IllegalStateException("Backup history not found.")
         return backups.findFile(snapshotName)?.takeIf { it.isDirectory }
             ?: throw IllegalStateException("Selected backup snapshot was not found.")
+    }
+
+    private fun pruneBackupSnapshots(
+        treeUriValue: String,
+        keepCount: Int,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+                ?: throw IllegalStateException("Backup folder permission is no longer available.")
+            val backups = tree.findFile("Resonate")?.findFile("Backups")
+                ?: run { result.success(0); return }
+            val snapshots = backups.listFiles()
+                .filter { it.isDirectory && it.findFile("manifest.json")?.isFile == true }
+                .sortedByDescending { it.lastModified() }
+            var removed = 0
+            snapshots.drop(keepCount.coerceAtLeast(1)).forEach {
+                if (it.delete()) removed++
+            }
+            result.success(removed)
+        } catch (error: Throwable) {
+            result.error("BACKUP_PRUNE_FAILED", error.message, null)
+        }
     }
 
     private fun listBackupSnapshots(treeUriValue: String, result: MethodChannel.Result) {
