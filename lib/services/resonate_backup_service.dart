@@ -27,10 +27,50 @@ class ResonateBackupService {
   static const folderKey = 'resonate_backup_tree_uri_v1';
   static const lastBackupKey = 'resonate_backup_last_success_v1';
   static const lastChangeKey = 'resonate_backup_last_change_v1';
+  static const _restoreJournalKey = 'resonate_restore_journal_v1';
   static const schemaVersion = 1;
   static Timer? _changeDebounce;
   static Future<void> _writeQueue = Future<void>.value();
   static bool _restoreInProgress = false;
+
+  /// Resolves a restore interrupted by Android process death before the
+  /// database helper or playback providers can open the library database.
+  static Future<void> recoverInterruptedRestore() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_restoreJournalKey);
+    if (raw == null || raw.isEmpty) return;
+
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map || decoded['preferences'] is! Map) {
+      throw const FormatException('The interrupted restore journal is invalid.');
+    }
+    final phase = decoded['phase']?.toString();
+    if (phase == 'committed') {
+      await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
+      await prefs.remove(_restoreJournalKey);
+      return;
+    }
+    if (phase != 'applying') {
+      throw const FormatException('The interrupted restore journal has an unknown phase.');
+    }
+
+    // The native side checks for the staged pre-restore DB and rolls it back
+    // when activation had occurred, including the kill-before-method-reply case.
+    await _channel.invokeMethod<bool>('recoverInterruptedBackupDatabaseRestore');
+    final rawPreferences = (decoded['preferences'] as Map).map(
+      (key, value) => MapEntry(key.toString(), value),
+    );
+    final snapshot = <String, Object>{};
+    for (final entry in rawPreferences.entries) {
+      final value = entry.value;
+      if (value is bool || value is int || value is double || value is String) {
+        snapshot[entry.key] = value;
+      } else if (value is List && value.every((item) => item is String)) {
+        snapshot[entry.key] = value.cast<String>();
+      }
+    }
+    await _restorePreferencesSnapshot(prefs, snapshot);
+  }
 
   static Future<bool> isEnabled() async =>
       (await SharedPreferences.getInstance()).getBool(consentKey) ?? false;
@@ -271,6 +311,12 @@ class ResonateBackupService {
       if (value != null) previousPreferences[key] = value;
     }
     var databaseRestored = false;
+    // Persist the pre-restore settings before touching either the database or
+    // preferences. Android may kill the process at any await boundary.
+    await prefs.setString(_restoreJournalKey, jsonEncode({
+      'phase': 'applying',
+      'preferences': previousPreferences,
+    }));
     try {
       if (includeProgress) {
         await DatabaseHelper.closeForRestore();
@@ -358,9 +404,17 @@ class ResonateBackupService {
         }
       }
     }
+      // Once settings and the optional DB are fully applied, mark the restore
+      // committed before deleting the rollback DB. Startup then finishes cleanup
+      // rather than reverting a restore that had already completed logically.
+      await prefs.setString(_restoreJournalKey, jsonEncode({
+        'phase': 'committed',
+        'preferences': previousPreferences,
+      }));
       if (includeProgress) {
         await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
       }
+      await prefs.remove(_restoreJournalKey);
       BackupChangeTracker.changed();
     } catch (error, stackTrace) {
       final rollbackErrors = <String>[];
@@ -375,6 +429,9 @@ class ResonateBackupService {
         await _restorePreferencesSnapshot(prefs, previousPreferences);
       } catch (rollbackError) {
         rollbackErrors.add('Settings rollback failed: $rollbackError');
+      }
+      if (rollbackErrors.isEmpty) {
+        await prefs.remove(_restoreJournalKey);
       }
       if (rollbackErrors.isNotEmpty) {
         throw StateError(
