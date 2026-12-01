@@ -1131,6 +1131,11 @@ void main() {
       await provider.seek(const Duration(seconds: 25));
       expect(session.calls, contains('seek:25000'));
       expect(session.positionValue, const Duration(seconds: 25));
+      expect(
+        session.calls,
+        isNot(contains('cancelCrossfade')),
+        reason: 'A manual seek must not tear down an idle native crossfade deck.',
+      );
       expect(provider.debugLegacyEngineConstructed, isFalse,
           reason: 'Navigation and seeking must not construct the legacy just_audio EnginePair.');
 
