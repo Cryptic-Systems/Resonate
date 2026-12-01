@@ -204,7 +204,8 @@ class ResonateBackupService {
     Map<String, dynamic>? memoryDocument;
     if (includeProgress) {
       final snapshots = await listSnapshots();
-      final selected = snapshots.where((item) => item['name'] == snapshotName).firstOrNull;
+      final matches = snapshots.where((item) => item['name'] == snapshotName).toList();
+      final selected = matches.isEmpty ? null : matches.first;
       if (!hasProgress || selected?['hasProgress'] != true) {
         throw const FormatException('This backup does not contain a complete library progress database.');
       }
