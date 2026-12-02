@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup_change_tracker.dart';
+
 /// Bounded local log of Autopilot / Ask Resonate decisions (no audio content).
 class CompanionDecisionEntry {
   final DateTime at;
@@ -59,6 +61,7 @@ class CompanionDecisionLog {
       ).toJson());
       final next = <String>[entry, ...raw];
       await prefs.setStringList(_key, next.take(_max).toList());
+      BackupChangeTracker.changed();
     } catch (_) {}
   }
 
@@ -87,6 +90,7 @@ class CompanionDecisionLog {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_key);
+      BackupChangeTracker.changed();
     } catch (_) {}
   }
 }
