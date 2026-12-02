@@ -41,7 +41,7 @@ The current implementation already contains substantial backup infrastructure:
 - `ResonateBackupService` stores configuration snapshots through the Android document-tree / Storage Access Framework grant.
 - A user can choose the destination folder; Android read/write URI permission is persisted and used for later backup operations.
 - Configuration includes portable general settings, DSP/equalizer settings and custom presets, Intelligence settings, and mix preferences.
-- Optional progress data includes the library SQLite database and selected Intelligence memory/history keys. Original music files are not copied.
+- Optional progress data includes the library SQLite database plus learned EQ memory, DJ hot cues and transition learning/presets, Intelligence feedback/avoided artists, compact listening-pattern memory, and Companion decision history. These are excluded from settings-only snapshots and are exported/restored only with explicit progress consent. Original music files are not copied.
 - SQLite progress snapshots use `VACUUM INTO` when the device SQLite engine is version 3.27 or newer, then validate the resulting database with `PRAGMA integrity_check`.
 - Snapshots are staged in a pending directory, receive a manifest only after payload writes, and are published only after completion. Restore validates formats and schema before applying.
 - Restore captures the previous preferences, keeps a pre-restore database, journals its phase, and has startup recovery/rollback handling for process death during restore.
