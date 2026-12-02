@@ -49,6 +49,7 @@ The current implementation already contains substantial backup infrastructure:
 - Settings changes are debounced (30 seconds) and serialized through a write queue. A restore is serialized against backup writes.
 - Change tracking now distinguishes portable settings from user-progress mutations. Settings changes trigger a settings snapshot; database analysis/history, DJ learned data, hot cues, transition memory and Intelligence learning/decision history trigger a progress snapshot only when the separate progress consent is enabled. This avoids repeatedly writing settings-only snapshots during playback or analysis when progress backup is disabled.
 - The weekly Android worker writes its successful completion time into the same SharedPreferences key used by Dart's weekly-due check, preventing an immediate duplicate backup after a successful worker run.
+- The weekly worker validates that the general-settings, equalizer, and Intelligence exports share one `exportedAt` generation before publishing. If Dart refreshes those separate exports mid-copy, the worker rejects the mixed set and retries; the source generation is recorded in the manifest.
 - Restore's mandatory pre-restore safety snapshot runs inside the already-held serialized queue. It must not enqueue and await the same queue from inside its own operation, which would deadlock.
 - Up to 30 complete snapshots are retained by the current pruning logic.
 - Backups exclude original audio files; analysis can reconnect when the original media is available again.
