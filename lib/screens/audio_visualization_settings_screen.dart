@@ -58,6 +58,21 @@ class AudioVisualizationSettingsScreen extends StatelessWidget {
         SwitchListTile(title: const Text('Smooth Animation'), subtitle: const Text('Use continuous motion when enabled'), value: p.smoothAnimation, onChanged: p.enabled ? p.setSmoothAnimation : null),
         _slider(context, 'Frame Rate', p.frameRate, 12, 30, p.setFrameRate, '${p.frameRate.round()} FPS', divisions: 9),
         const Padding(padding: EdgeInsets.all(16), child: ResonateGlassCard(child: Padding(padding: EdgeInsets.all(16), child: Text('Android requires microphone permission for its playback-visualizer API. Resonate reads a limited frequency spectrum from its own playback; it does not record, save, or upload microphone audio. If permission is denied or capture is unsupported, visual effects stay idle and music playback is unaffected.')))),
+        if (!p.hasVisualizationPermission)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: OutlinedButton.icon(
+              onPressed: p.isRequestingVisualizationPermission
+                  ? null
+                  : p.requestVisualizationAccess,
+              icon: p.isRequestingVisualizationPermission
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.graphic_eq),
+              label: Text(p.isRequestingVisualizationPermission
+                  ? 'Waiting for Android permission…'
+                  : 'Allow playback spectrum access'),
+            ),
+          ),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: OutlinedButton.icon(onPressed: p.reset, icon: const Icon(Icons.restore), label: const Text('Reset Visualization Settings'))),
       ]);
     }));
