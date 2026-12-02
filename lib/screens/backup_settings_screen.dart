@@ -116,7 +116,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('resonate_backup_folder_label_v1', name);
         if (mounted) setState(() => _folderName = name);
-        _message('Backup destination set to $name. Resonate will create its own folder there.');
+        _message('Backup destination set to $name. Resonate will use this folder directly and create a Backups subfolder.');
       }
     } catch (error) {
       if (mounted) _message('Could not select a backup folder: $error');
@@ -148,7 +148,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       }
       final accepted = await _confirm(
         'Enable automatic backups?',
-        'Resonate will save copies of your settings and sound configuration in the Resonate folder inside the Documents location you selected. These files stay on your device or storage provider; Resonate does not upload them. You can turn this off or delete the files at any time.',
+        'Resonate will save backups in the folder you selected, using Backups, Settings, Equalizer and Intelligence subfolders. These files stay on your device or storage provider; Resonate does not upload them. You can turn this off or delete the files at any time.',
       );
       if (!accepted) return;
     }
