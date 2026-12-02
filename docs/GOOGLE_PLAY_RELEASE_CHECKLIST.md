@@ -31,6 +31,31 @@ This checklist records the Android-side safeguards in Resonate. It does not repl
 - No exact-alarm permission, write-settings permission, image/video library permission, or `MANAGE_EXTERNAL_STORAGE` permission is declared.
 - Keep permission prompts contextual. Never request microphone access merely because playback starts.
 
+## Declared Android permission inventory
+
+The source manifest currently declares only the permissions below. Re-check the **merged release manifest** after dependency or SDK upgrades; libraries can contribute declarations of their own.
+
+| Permission | Purpose in Resonate | Runtime / special access | If unavailable |
+|---|---|---|---|
+| `WAKE_LOCK` | Allows the playback stack to keep the CPU available during active playback when the screen is off. | Normal install-time permission; no runtime prompt. | Background / screen-off playback reliability may be affected. |
+| `FOREGROUND_SERVICE` | Base permission for the app-owned playback foreground service. | Normal install-time permission; no runtime prompt. | Android may reject foreground-service startup. |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Declares the service's actual Android foreground-service type: media playback. | Normal install-time permission; no runtime prompt. | Media playback foreground-service startup may be rejected on newer Android versions. |
+| `MODIFY_AUDIO_SETTINGS` | Supports audio-session and system media-volume operations, including Resonate's system-volume control. | Normal install-time permission; no runtime prompt. | System audio-volume adjustment may fail; local playback should remain available. |
+| `READ_EXTERNAL_STORAGE` (max SDK 32) | Legacy MediaStore audio-library access on Android 12L and earlier. | Runtime permission on supported older Android versions. | MediaStore library scanning is unavailable until granted; SAF-selected document access remains governed by its own URI grant. |
+| `READ_MEDIA_AUDIO` | Core MediaStore audio-library access on Android 13+. | Runtime permission. | Core MediaStore library scanning is unavailable until granted. Optional features must not be treated as substitutes for this grant. |
+| `RECORD_AUDIO` | Android's permission gate for the optional playback Visualizer spectrum API. Resonate reads playback output levels; it does not capture microphone recordings. | Runtime permission, requested only after the user explicitly enables playback-spectrum access. | Visualization remains idle; music playback, library access and backups continue. |
+| `POST_NOTIFICATIONS` | Allows ordinary app notifications on Android 13+. | Runtime permission on Android 13+. | Ordinary notifications may be hidden; core playback and Media3's media session must remain usable. |
+
+### Explicitly not required by the current implementation
+
+- `BLUETOOTH_CONNECT` / `BLUETOOTH_SCAN`: Resonate observes Android audio output devices through the audio-session API and receives media-button commands through the Media3 media session; it does not scan for or pair Bluetooth devices.
+- `WRITE_SETTINGS`: system media volume is handled through `AudioManager` and `MODIFY_AUDIO_SETTINGS`; Resonate does not modify global system settings.
+- `SCHEDULE_EXACT_ALARM`: weekly backups use inexact WorkManager periodic scheduling.
+- `MANAGE_EXTERNAL_STORAGE`, broad write-storage permissions, and image/video media permissions: selected folders use Storage Access Framework grants; the library indexes audio only.
+- `BLUETOOTH_ADMIN`, legacy Bluetooth permissions, `FOREGROUND_SERVICE_DATA_SYNC`, and `FOREGROUND_SERVICE_SPECIAL_USE`: not required for the current feature set.
+
+A user-selected folder grant is not a manifest permission. Music-folder grants are read-scoped; backup-folder grants are persisted with both read and write access. Revalidate each grant when it is used and provide a reselection path after revocation.
+
 ## Play Console declarations and pre-submission checks
 
 1. Complete the App content declarations for the `mediaPlayback` foreground-service type only.

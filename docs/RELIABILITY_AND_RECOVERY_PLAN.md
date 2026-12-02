@@ -34,6 +34,18 @@ Priorities, in order:
 - A privacy policy is bundled and linked in About. Before publication, move its URL to a stable public location (normally the merged `main` branch or a hosted policy) and use the same URL in Play Console.
 - The final merged manifest and AAB must be audited; source-manifest review alone is insufficient.
 
+## Android permission baseline
+
+The current source manifest is intentionally narrow: core audio-library access plus the playback service's platform requirements, with visualization and notification capabilities kept optional. The detailed permission-by-permission purpose, denial behavior, and exclusions are maintained in `GOOGLE_PLAY_RELEASE_CHECKLIST.md`.
+
+The implementation must preserve these boundaries:
+- A granted audio-library permission is sufficient for core MediaStore library access and normal playback. Microphone/visualizer and notification grants are independent.
+- SAF folder and backup access comes from persisted user-selected URI grants, not broad storage permissions. Backup writes require both read and write grants; music-folder reads require a read grant.
+- Bluetooth route classification uses Android audio-device information and the Media3 media session. Do not add Bluetooth scan/connect permissions unless a future feature actually performs pairing, discovery, or direct Bluetooth-device operations.
+- System media-volume control uses `MODIFY_AUDIO_SETTINGS`; do not request the special `WRITE_SETTINGS` app-op.
+- Weekly backup remains WorkManager-based and inexact; do not request exact-alarm access.
+- Every SDK/dependency upgrade must be followed by a merged-release-manifest diff and a review of any newly contributed permissions before release.
+
 ## Current backup and recovery implementation
 
 The current implementation already contains substantial backup infrastructure:
