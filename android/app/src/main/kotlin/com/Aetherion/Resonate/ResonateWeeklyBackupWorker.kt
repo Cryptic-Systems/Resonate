@@ -219,10 +219,7 @@ class ResonateWeeklyBackupWorker(
                 .put("musicFilesIncluded", false)
             val manifestFile = snapshot.createFile("application/json", "manifest.json")
                 ?: throw IllegalStateException("Could not create backup manifest.")
-            applicationContext.contentResolver.openOutputStream(manifestFile.uri, "wt")?.use {
-                it.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
-                it.flush()
-            } ?: throw IllegalStateException("Could not write backup manifest.")
+            writeVerifiedBytes(manifestFile, manifest.toString(2).toByteArray(Charsets.UTF_8))
 
             // Close the final consent race between manifest creation and
             // publication. If progress was withdrawn, remove it and rewrite
@@ -245,10 +242,7 @@ class ResonateWeeklyBackupWorker(
                 manifest.put("includesProgress", false)
                 manifest.put("progressBackupStatus", progressBackupStatus)
                 manifest.put("files", copied)
-                applicationContext.contentResolver.openOutputStream(manifestFile.uri, "wt")?.use {
-                    it.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
-                    it.flush()
-                } ?: throw IllegalStateException("Could not update backup manifest after consent changed.")
+                writeVerifiedBytes(manifestFile, manifest.toString(2).toByteArray(Charsets.UTF_8))
             }
 
             if (!snapshot.renameTo(finalSnapshotName)) {
@@ -338,11 +332,7 @@ class ResonateWeeklyBackupWorker(
             ?: throw IllegalStateException("Required backup export $relative has no generation timestamp.")
         val output = destination.createFile("application/json", targetName)
             ?: throw IllegalStateException("Could not create $targetName.")
-        applicationContext.contentResolver.openOutputStream(output.uri, "wt").use { stream ->
-            if (stream == null) throw IllegalStateException("Could not write $targetName.")
-            stream.write(bytes)
-            stream.flush()
-        }
+        writeVerifiedBytes(output, bytes)
         copied.add(relative)
         return generation
     }
@@ -357,5 +347,38 @@ class ResonateWeeklyBackupWorker(
                 stream.flush()
             }
         }
+        val expectedDigest = source.inputStream().use { sha256(it) }
+        val actualDigest = applicationContext.contentResolver.openInputStream(output.uri)?.use {
+            sha256(it)
+        } ?: throw IllegalStateException("Could not verify $targetName after writing.")
+        if (!expectedDigest.contentEquals(actualDigest)) {
+            throw IllegalStateException("Backup verification failed for $targetName.")
+        }
+    }
+
+    /** Reopen each small export/manifest and compare the exact bytes written. */
+    private fun writeVerifiedBytes(document: DocumentFile, bytes: ByteArray) {
+        applicationContext.contentResolver.openOutputStream(document.uri, "wt")?.use { stream ->
+            stream.write(bytes)
+            stream.flush()
+        } ?: throw IllegalStateException("Could not write " + (document.name ?: "backup file") + ".")
+        val actual = applicationContext.contentResolver.openInputStream(document.uri)?.use {
+            it.readBytes()
+        } ?: throw IllegalStateException("Could not verify " + (document.name ?: "backup file") + " after writing.")
+        if (!actual.contentEquals(bytes)) {
+            throw IllegalStateException("Backup verification failed for " + (document.name ?: "backup file") + ".")
+        }
+    }
+
+    /** Hash large database payloads in bounded memory rather than loading them into RAM. */
+    private fun sha256(input: java.io.InputStream): ByteArray {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count > 0) digest.update(buffer, 0, count)
+        }
+        return digest.digest()
     }
 }
