@@ -502,7 +502,7 @@ class ResonateBackupService {
     final document = <String, dynamic>{
       'format': 'resonate_equalizer_settings',
       'version': 1,
-      'exportedAt': exportedAt.toIso8601String(),
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'dsp': (await DspSettings.load()).toJson(),
       'customPresets': _decodeList(_safeString(prefs, 'equalizer_custom_presets_v1')),
       'customSoundProfiles': _decodeList(_safeString(prefs, 'resonate_custom_sound_profiles_v1')),
@@ -708,7 +708,7 @@ class ResonateBackupService {
     final memoryDocument = {
       'format': 'resonate_intelligence_memory',
       'version': 1,
-      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'exportedAt': exportedAt.toIso8601String(),
       'memory': memory,
     };
     await _writeJson(treeUri, '$base/Progress/intelligence_memory.json', memoryDocument);
