@@ -26,6 +26,12 @@ import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 class MainActivity : FlutterActivity() {
+    private companion object {
+        // Must match DatabaseHelper._databaseVersion in lib/services/database_helper.dart.
+        const val MIN_SUPPORTED_RESTORE_DATABASE_VERSION = 1
+        const val CURRENT_RESTORE_DATABASE_VERSION = 10
+    }
+
     private val channelName = "com.aetherion.resonate/media_store"
     private val folderRequestCode = 6168
     private val diagnosticFileRequestCode = 6170
@@ -488,6 +494,30 @@ class MainActivity : FlutterActivity() {
                     if (!cursor.moveToFirst() || cursor.getString(0) != "ok") {
                         throw IllegalStateException("The saved library database failed integrity validation.")
                     }
+                }
+
+                // Keep this upper bound in sync with DatabaseHelper._databaseVersion.
+                // Older supported schemas are accepted so SQLiteOpenHelper can migrate them.
+                val schemaVersion = check.version
+                if (schemaVersion !in MIN_SUPPORTED_RESTORE_DATABASE_VERSION..CURRENT_RESTORE_DATABASE_VERSION) {
+                    throw IllegalStateException(
+                        "The saved library database schema version $schemaVersion is not supported."
+                    )
+                }
+
+                val requiredTables = setOf("songs", "playlists", "playlist_songs", "favorites")
+                val presentTables = mutableSetOf<String>()
+                check.rawQuery(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?)",
+                    requiredTables.toTypedArray(),
+                ).use { cursor ->
+                    while (cursor.moveToNext()) presentTables.add(cursor.getString(0))
+                }
+                val missingTables = requiredTables - presentTables
+                if (missingTables.isNotEmpty()) {
+                    throw IllegalStateException(
+                        "The saved library database is missing required Resonate tables: ${missingTables.sorted().joinToString()}."
+                    )
                 }
             } finally {
                 check.close()
