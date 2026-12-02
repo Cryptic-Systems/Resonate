@@ -33,6 +33,12 @@ void main() {
       'companion_decision_log_v1': <String>['{"action":"queue"}'],
       'intelligence_feedback': '{"song-1":1}',
       'intelligence_avoided_artists': <String>['artist'],
+      'intelligence_generated_mix_memory_v1': <String>['{"id":"mix-1"}'],
+      'intelligence_long_mix_memory_v1': <String>['{"songId":"song-1"}'],
+      'intelligence_seek_memory_v1': <String>['song-1|10000|2000'],
+      'last_queue_song_ids': <String>['song-1', 'song-2'],
+      'last_queue_index': 1,
+      'last_queue_saved_at': '2026-12-01T12:00:00Z',
     });
     writtenFiles.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -87,6 +93,12 @@ void main() {
       'companion_decision_log_v1',
       'intelligence_feedback',
       'intelligence_avoided_artists',
+      'intelligence_generated_mix_memory_v1',
+      'intelligence_long_mix_memory_v1',
+      'intelligence_seek_memory_v1',
+      'last_queue_song_ids',
+      'last_queue_index',
+      'last_queue_saved_at',
     ]) {
       expect(settings, isNot(contains(key)), reason: '$key must require progress consent');
     }
