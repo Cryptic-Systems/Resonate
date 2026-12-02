@@ -83,7 +83,10 @@ class ResonateBackupService {
     }
     final phase = decoded['phase']?.toString();
     if (phase == 'committed') {
-      await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
+      final finalized = await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
+      if (finalized != true) {
+        throw StateError('Android could not finalize the committed database restore.');
+      }
       await prefs.remove(_restoreJournalKey);
       return;
     }
@@ -93,7 +96,12 @@ class ResonateBackupService {
 
     // The native side checks for the staged pre-restore DB and rolls it back
     // when activation had occurred, including the kill-before-method-reply case.
-    await _channel.invokeMethod<bool>('recoverInterruptedBackupDatabaseRestore');
+    final recovered = await _channel.invokeMethod<bool>(
+      'recoverInterruptedBackupDatabaseRestore',
+    );
+    if (recovered != true) {
+      throw StateError('Android could not roll back the interrupted database restore.');
+    }
     final rawPreferences = (decoded['preferences'] as Map).map(
       (key, value) => MapEntry(key.toString(), value),
     );

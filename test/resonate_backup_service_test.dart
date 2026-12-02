@@ -14,6 +14,7 @@ void main() {
   final writtenFiles = <String, Uint8List>{};
   final backupDocuments = <String, Map<String, dynamic>>{};
   final nativeCalls = <String>[];
+  var nativeRestoreResult = true;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -45,6 +46,7 @@ void main() {
     writtenFiles.clear();
     backupDocuments.clear();
     nativeCalls.clear();
+    nativeRestoreResult = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       final args = call.arguments is Map
@@ -67,7 +69,7 @@ void main() {
           return 0;
         case 'recoverInterruptedBackupDatabaseRestore':
         case 'finalizeBackupDatabaseRestore':
-          return true;
+          return nativeRestoreResult;
         default:
           throw MissingPluginException('Unexpected backup method: ${call.method}');
       }
@@ -149,6 +151,38 @@ void main() {
     expect(nativeCalls, isNot(contains('recoverInterruptedBackupDatabaseRestore')));
     expect(prefs.getBool('dj_mode_enabled'), isTrue);
     expect(prefs.getString('resonate_restore_journal_v1'), isNull);
+  });
+
+  test('applying recovery preserves journal and preferences when native rollback fails', () async {
+    final prefs = await SharedPreferences.getInstance();
+    const journal = '{"phase":"applying","preferences":{"dj_mode_enabled":false}}';
+    await prefs.setBool('dj_mode_enabled', true);
+    await prefs.setString('resonate_restore_journal_v1', journal);
+    nativeRestoreResult = false;
+
+    await expectLater(
+      ResonateBackupService.recoverInterruptedRestore(),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(prefs.getBool('dj_mode_enabled'), isTrue);
+    expect(prefs.getString('resonate_restore_journal_v1'), journal);
+  });
+
+  test('committed recovery preserves journal when native finalization fails', () async {
+    final prefs = await SharedPreferences.getInstance();
+    const journal = '{"phase":"committed","preferences":{"dj_mode_enabled":false}}';
+    await prefs.setBool('dj_mode_enabled', true);
+    await prefs.setString('resonate_restore_journal_v1', journal);
+    nativeRestoreResult = false;
+
+    await expectLater(
+      ResonateBackupService.recoverInterruptedRestore(),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(prefs.getBool('dj_mode_enabled'), isTrue);
+    expect(prefs.getString('resonate_restore_journal_v1'), journal);
   });
 
   test('settings-only backup excludes all learned progress preferences', () async {
