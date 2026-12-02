@@ -112,8 +112,8 @@ class ResonateBackupService {
     };
   }
 
-  /// Uses the Android document-tree picker. The user should select Documents;
-  /// Resonate creates and owns only its Resonate child folder.
+  /// Uses the Android document-tree picker. The selected folder is the
+  /// backup root; Resonate creates only its Backups and feature-data children.
   static Future<String?> chooseDocumentsFolder() async {
     final selected = await _channel.invokeMapMethod<String, dynamic>('pickBackupFolder');
     final uri = selected?['uri']?.toString();
