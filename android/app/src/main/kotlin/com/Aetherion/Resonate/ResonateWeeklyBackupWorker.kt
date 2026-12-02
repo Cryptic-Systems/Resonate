@@ -88,9 +88,23 @@ class ResonateWeeklyBackupWorker(
             val intelligenceDir = childDirectory(snapshot, "Intelligence")
 
             val copied = mutableListOf<String>()
-            copyExport(tree, "Settings/general_settings.json", settingsDir, "general_settings.json", copied)
-            copyExport(tree, "Equalizer/equalizer.json", eqDir, "equalizer.json", copied)
-            copyExport(tree, "Intelligence/intelligence_settings.json", intelligenceDir, "intelligence_settings.json", copied)
+            // The three latest exports are updated separately by Dart. Require
+            // one shared generation timestamp so a concurrent refresh cannot
+            // produce a syntactically valid but internally mixed snapshot.
+            val generalGeneration = copyExport(
+                tree, "Settings/general_settings.json", settingsDir, "general_settings.json", copied,
+            )
+            val equalizerGeneration = copyExport(
+                tree, "Equalizer/equalizer.json", eqDir, "equalizer.json", copied,
+            )
+            val intelligenceGeneration = copyExport(
+                tree, "Intelligence/intelligence_settings.json", intelligenceDir, "intelligence_settings.json", copied,
+            )
+            if (setOf(generalGeneration, equalizerGeneration, intelligenceGeneration).size != 1) {
+                throw IllegalStateException(
+                    "Configuration exports changed during backup; retrying with a consistent generation.",
+                )
+            }
 
             // Re-read the current consent, not only the periodic request's
             // possibly stale input data. The user may have opted out since it
@@ -198,6 +212,7 @@ class ResonateWeeklyBackupWorker(
                 .put("format", "resonate_weekly_recovery_snapshot")
                 .put("schemaVersion", 1)
                 .put("createdAt", now.toString())
+                .put("sourceExportsGeneration", generalGeneration)
                 .put("includesProgress", includeProgress)
                 .put("progressBackupStatus", progressBackupStatus)
                 .put("files", copied)
@@ -304,7 +319,7 @@ class ResonateWeeklyBackupWorker(
         destination: DocumentFile,
         targetName: String,
         copied: MutableList<String>,
-    ) {
+    ): String {
         val parts = relative.split('/')
         var source: DocumentFile = root
         for (part in parts) {
@@ -318,7 +333,9 @@ class ResonateWeeklyBackupWorker(
             it.readBytes()
         } ?: throw IllegalStateException("Could not read required backup export $relative.")
         if (bytes.isEmpty()) throw IllegalStateException("Required backup export $relative is empty.")
-        JSONObject(String(bytes, Charsets.UTF_8))
+        val document = JSONObject(String(bytes, Charsets.UTF_8))
+        val generation = document.optString("exportedAt").takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Required backup export $relative has no generation timestamp.")
         val output = destination.createFile("application/json", targetName)
             ?: throw IllegalStateException("Could not create $targetName.")
         applicationContext.contentResolver.openOutputStream(output.uri, "wt").use { stream ->
@@ -327,6 +344,7 @@ class ResonateWeeklyBackupWorker(
             stream.flush()
         }
         copied.add(relative)
+        return generation
     }
 
     private fun copyFile(source: File, destination: DocumentFile, targetName: String) {
