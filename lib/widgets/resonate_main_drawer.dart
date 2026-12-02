@@ -8,13 +8,15 @@ import '../modes/integration/resonate_mode_ports.dart';
 import '../modes/models/resonate_mode.dart';
 import '../modes/providers/mode_provider.dart';
 import '../modes/screens/modes_screen.dart';
-import '../screens/audio_leveling_settings_screen.dart';
-import '../screens/crossfade_screen.dart';
 import '../screens/discovery_screen.dart';
-import '../screens/dj_mode_settings_screen.dart';
 import '../screens/dj_workspace_screen.dart';
 import '../screens/equalizer_screen.dart';
 import '../screens/listening_history_screen.dart';
+import '../screens/about_screen.dart';
+import '../screens/appearance_settings_screen.dart';
+import '../screens/backup_settings_screen.dart';
+import '../screens/library_management_screen.dart';
+import '../screens/playback_settings_screen.dart';
 import '../screens/notification_center_screen.dart';
 import '../screens/queue_screen.dart';
 import '../screens/settings_screen.dart';
@@ -75,6 +77,38 @@ class ResonateMainDrawer extends StatelessWidget {
             const Divider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+              child: Text('SETTINGS & INFORMATION', style: theme.textTheme.labelLarge),
+            ),
+            ListTile(
+              leading: const Icon(Icons.library_music_rounded),
+              title: const Text('Library'),
+              subtitle: const Text('Scan, folders and library maintenance'),
+              onTap: () => onOpen(const LibraryManagementScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.play_circle_outline_rounded),
+              title: const Text('Playback Settings'),
+              onTap: () => onOpen(const PlaybackSettingsScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('Appearance'),
+              onTap: () => onOpen(const AppearanceSettingsScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.backup_rounded),
+              title: const Text('Data Recovery'),
+              subtitle: const Text('Backups and restore'),
+              onTap: () => onOpen(const BackupSettingsScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.info_outline_rounded),
+              title: const Text('About Resonate'),
+              onTap: () => onOpen(const AboutScreen()),
+            ),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
               child: Text('PLAYER TOOLS', style: theme.textTheme.labelLarge),
             ),
             ListTile(
@@ -86,21 +120,6 @@ class ResonateMainDrawer extends StatelessWidget {
               leading: const Icon(Icons.equalizer_rounded),
               title: const Text('Equalizer'),
               onTap: () => onOpen(const EqualizerScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.compare_arrows_rounded),
-              title: const Text('Crossfade'),
-              onTap: () => onOpen(const CrossfadeScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.graphic_eq_rounded),
-              title: const Text('Audio leveling'),
-              onTap: () => onOpen(const AudioLevelingSettingsScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.auto_awesome_rounded),
-              title: const Text('Automatic mixing'),
-              onTap: () => onOpen(const DjModeSettingsScreen(playerFacing: true)),
             ),
             const Divider(),
             ListTile(

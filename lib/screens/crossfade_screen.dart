@@ -51,7 +51,7 @@ class CrossfadeScreen extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 'Blend one track into the next with two players (A → B). '
-                'With Repeat one on, the same track loops by crossfading into itself. '
+                'Repeat One is a separate single-deck player mode and does not use the second deck. '
                 'DJ Mode can refine next-track handoffs when it is on.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
