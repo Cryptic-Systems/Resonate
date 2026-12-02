@@ -41,6 +41,10 @@ This checklist records the Android-side safeguards in Resonate. It does not repl
 6. Test upgrade installation over the previous production build. Do not change the application ID or signing identity for an existing Play listing.
 7. Complete Play pre-launch report, content rating, target audience, app access, store listing, screenshots, and release notes.
 
+## Reliability release gate
+
+The intended public-release window is January to mid-February 2027, subject to readiness. Reliability takes precedence over the calendar. See [`RELIABILITY_AND_RECOVERY_PLAN.md`](RELIABILITY_AND_RECOVERY_PLAN.md) for the current backup/restore audit, playback regression scope, and release gates. A green CI run is necessary but does not replace physical-device backup/restore drills or playback lifecycle testing.
+
 ## Important limitations
 
 A successful CI build does not mean Play has approved the app. The developer must complete the Play Console declarations, supply and protect the upload key, publish the privacy policy, and validate the release on real devices. Android/Play policy requirements can change; re-check the official requirements immediately before submission.
