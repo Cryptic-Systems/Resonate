@@ -754,12 +754,15 @@ class ResonateBackupService {
         } finally {
           await validationDb.close();
         }
-        await _writeBytes(
-          treeUri,
-          '$base/Progress/resonate_library.db',
-          await snapshotFile.readAsBytes(),
-          mimeType: 'application/vnd.sqlite3',
-        );
+        final written = await _channel.invokeMethod<bool>('writeBackupFileFromPath', {
+          'treeUri': treeUri,
+          'relativePath': '$base/Progress/resonate_library.db',
+          'mimeType': 'application/vnd.sqlite3',
+          'sourcePath': snapshotFile.path,
+        });
+        if (written != true) {
+          throw StateError('Android did not confirm writing the library progress snapshot.');
+        }
       } finally {
         final snapshotFile = File(snapshotPath);
         if (await snapshotFile.exists()) await snapshotFile.delete();

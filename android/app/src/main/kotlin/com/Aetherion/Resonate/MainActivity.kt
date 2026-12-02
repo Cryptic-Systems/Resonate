@@ -13,6 +13,9 @@ import com.Aetherion.Resonate.media.Media3PlaybackBridge
 import com.Aetherion.Resonate.media.AudioCommunicationGuard
 import com.aetherion.resonate.dsp.DspEngineJni
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -121,6 +124,13 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("relativePath") ?: "",
                     call.argument<String>("mimeType") ?: "application/octet-stream",
                     call.argument<ByteArray>("bytes") ?: ByteArray(0),
+                    result,
+                )
+                "writeBackupFileFromPath" -> writeBackupFileFromPath(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("relativePath") ?: "",
+                    call.argument<String>("mimeType") ?: "application/octet-stream",
+                    call.argument<String>("sourcePath") ?: "",
                     result,
                 )
                 "scanAudio" -> result.success(folderScanHandler.scanAudio(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Boolean>("includeNonMusic") ?: false))
@@ -667,8 +677,71 @@ class MainActivity : FlutterActivity() {
         bytes: ByteArray,
         result: MethodChannel.Result,
     ) {
-        if (treeUriValue.isBlank() || bytes.isEmpty()) {
-            result.error("BACKUP_INVALID_INPUT", "Backup destination or file content is empty.", null)
+        if (bytes.isEmpty()) {
+            result.error("BACKUP_INVALID_INPUT", "Backup file content is empty.", null)
+            return
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        writeBackupFileAtomically(treeUriValue, relativePath, mimeType, digest, { output ->
+            output.write(bytes)
+            output.flush()
+        }, result)
+    }
+
+    /**
+     * Streams a generated SQLite snapshot from Resonate's private database
+     * directory. Only the exact generated snapshot filename is accepted; the
+     * method cannot be used to export arbitrary app-private files.
+     */
+    private fun writeBackupFileFromPath(
+        treeUriValue: String,
+        relativePath: String,
+        mimeType: String,
+        sourcePath: String,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            if (sourcePath.isBlank()) {
+                throw IllegalArgumentException("Backup source file is missing.")
+            }
+            val source = File(sourcePath).canonicalFile
+            val databaseDirectory = getDatabasePath("resonate.db").parentFile?.canonicalFile
+                ?: throw IllegalStateException("The private database directory is unavailable.")
+            if (source.parentFile != databaseDirectory ||
+                !source.name.matches(Regex("resonate_backup_snapshot_[0-9]+\\.db"))) {
+                throw SecurityException("Only generated Resonate database snapshots can be streamed to backup storage.")
+            }
+            if (!source.isFile || source.length() <= 0L) {
+                throw IllegalStateException("The generated library snapshot is missing or empty.")
+            }
+            val expectedDigest = source.inputStream().use { sha256(it) }
+            writeBackupFileAtomically(treeUriValue, relativePath, mimeType, expectedDigest, { output ->
+                source.inputStream().use { input ->
+                    input.copyTo(output, 64 * 1024)
+                    output.flush()
+                }
+            }, result)
+        } catch (error: SecurityException) {
+            result.error("BACKUP_ACCESS_REVOKED", error.message, null)
+        } catch (error: Throwable) {
+            result.error("BACKUP_WRITE_FAILED", error.message, null)
+        }
+    }
+
+    /**
+     * Stages and verifies a backup file using streaming SHA-256 digests. Large
+     * SQLite files never need to be materialized as a Dart or Kotlin byte array.
+     */
+    private fun writeBackupFileAtomically(
+        treeUriValue: String,
+        relativePath: String,
+        mimeType: String,
+        expectedDigest: ByteArray,
+        writeContent: (OutputStream) -> Unit,
+        result: MethodChannel.Result,
+    ) {
+        if (treeUriValue.isBlank()) {
+            result.error("BACKUP_INVALID_INPUT", "Backup destination is empty.", null)
             return
         }
         val segments = relativePath.split('/').filter { it.isNotBlank() }
@@ -684,7 +757,7 @@ class MainActivity : FlutterActivity() {
             if (!hasPersistedAccess) {
                 throw SecurityException("Backup folder access has been revoked. Choose the backup folder again in Settings.")
             }
-            val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(
+            val tree = DocumentFile.fromTreeUri(
                 this,
                 treeUri,
             ) ?: throw SecurityException("Backup folder access is unavailable. Choose the backup folder again in Settings.")
@@ -704,17 +777,17 @@ class MainActivity : FlutterActivity() {
             val previousName = ".$fileName.$token.previous"
             val temporary = directory.createFile(mimeType, temporaryName)
                 ?: throw IllegalStateException("Android could not stage backup file $fileName.")
-            var previous: androidx.documentfile.provider.DocumentFile? = null
+            var previous: DocumentFile? = null
             try {
                 contentResolver.openOutputStream(temporary.uri, "wt")?.use { stream ->
-                    stream.write(bytes)
+                    writeContent(stream)
                     stream.flush()
                 } ?: throw IllegalStateException("Android could not open the staged backup file.")
 
-                val stagedBytes = contentResolver.openInputStream(temporary.uri)?.use {
-                    it.readBytes()
+                val stagedDigest = contentResolver.openInputStream(temporary.uri)?.use {
+                    sha256(it)
                 } ?: throw IllegalStateException("Android could not verify the staged backup file.")
-                if (!stagedBytes.contentEquals(bytes)) {
+                if (!MessageDigest.isEqual(stagedDigest, expectedDigest)) {
                     throw IllegalStateException("Backup file verification failed; the previous file was preserved.")
                 }
 
@@ -732,22 +805,18 @@ class MainActivity : FlutterActivity() {
                 }
                 val published = directory.findFile(fileName)
                     ?: throw IllegalStateException("The replaced backup file could not be verified.")
-                val publishedBytes = contentResolver.openInputStream(published.uri)?.use {
-                    it.readBytes()
+                val publishedDigest = contentResolver.openInputStream(published.uri)?.use {
+                    sha256(it)
                 } ?: throw IllegalStateException("Android could not verify the replaced backup file.")
-                if (!publishedBytes.contentEquals(bytes)) {
+                if (!MessageDigest.isEqual(publishedDigest, expectedDigest)) {
                     published.delete()
                     previous?.renameTo(fileName)
                     throw IllegalStateException("The replaced backup file failed verification; the previous file was restored.")
                 }
-                // The new file is now verified. Only now may the previous
-                // version be discarded.
                 previous?.delete()
                 result.success(true)
             } catch (error: Throwable) {
                 // Best-effort rollback: never delete the only known-good copy.
-                // Resolve by the staged name as well: some SAF providers
-                // return a stale DocumentFile URI after a rename operation.
                 val current = directory.findFile(fileName)
                 val recoverablePrevious = previous ?: directory.findFile(previousName)
                 if (current == null && recoverablePrevious != null) {
@@ -759,12 +828,23 @@ class MainActivity : FlutterActivity() {
         } catch (error: SecurityException) {
             result.error(
                 "BACKUP_ACCESS_REVOKED",
-                error.message ?: "Backup folder access was revoked. Choose the folder again in Settings.",
+                error.message ?: "Backup folder access was revoked. Choose the backup folder again in Settings.",
                 null,
             )
         } catch (error: Throwable) {
             result.error("BACKUP_WRITE_FAILED", error.message, null)
         }
+    }
+
+    private fun sha256(input: InputStream): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count > 0) digest.update(buffer, 0, count)
+        }
+        return digest.digest()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
