@@ -208,6 +208,7 @@ class EqualizerProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('equalizer_learned_eq', value);
+      BackupChangeTracker.changed();
     } catch (_) {}
     if (value) unawaited(_applyLeanForCurrent());
     notifyListeners();
@@ -317,6 +318,7 @@ class EqualizerProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('equalizer_bt_profiles', value);
+      BackupChangeTracker.changed();
     } catch (_) {}
     if (value) unawaited(_applyLeanForCurrent());
     notifyListeners();
@@ -337,6 +339,7 @@ class EqualizerProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('equalizer_bt_profiles_map', jsonEncode(_btProfilePresets));
+      BackupChangeTracker.changed();
     } catch (_) {}
   }
 
