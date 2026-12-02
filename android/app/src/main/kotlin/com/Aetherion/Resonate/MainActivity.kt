@@ -246,8 +246,11 @@ class MainActivity : FlutterActivity() {
         }
         val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
             ?: throw IllegalStateException("Backup folder permission is no longer available.")
-        val resonate = tree.findFile("Resonate") ?: throw IllegalStateException("Resonate backup folder not found.")
-        val backups = resonate.findFile("Backups") ?: throw IllegalStateException("Backup history not found.")
+        // Prefer the direct-child layout; retain access to backups created by
+        // earlier builds under Resonate/Backups.
+        val backups = tree.findFile("Backups")
+            ?: tree.findFile("Resonate")?.findFile("Backups")
+            ?: throw IllegalStateException("Backup history not found.")
         return backups.findFile(snapshotName)?.takeIf { it.isDirectory }
             ?: throw IllegalStateException("Selected backup snapshot was not found.")
     }
@@ -268,7 +271,7 @@ class MainActivity : FlutterActivity() {
             }
             val tree = DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
                 ?: throw IllegalStateException("Backup folder permission is unavailable.")
-            val backups = tree.findFile("Resonate")?.findFile("Backups")
+            val backups = tree.findFile("Backups")
                 ?: throw IllegalStateException("Backup history folder is missing.")
             val pending = backups.findFile(pendingName)?.takeIf { it.isDirectory }
                 ?: throw IllegalStateException("Staged backup folder is missing.")
@@ -363,7 +366,7 @@ class MainActivity : FlutterActivity() {
         try {
             val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
                 ?: throw IllegalStateException("Backup folder permission is no longer available.")
-            val backups = tree.findFile("Resonate")?.findFile("Backups")
+            val backups = tree.findFile("Backups")
                 ?: run { result.success(0); return }
             // Pending folders are never restore points; remove abandoned staging after 24 hours.
             val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
@@ -385,7 +388,8 @@ class MainActivity : FlutterActivity() {
         try {
             val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
                 ?: throw IllegalStateException("Backup folder permission is no longer available.")
-            val backups = tree.findFile("Resonate")?.findFile("Backups")
+            val backups = tree.findFile("Backups")
+                ?: tree.findFile("Resonate")?.findFile("Backups")
             val snapshots = backups?.listFiles()
                 ?.filter { it.isDirectory && isCompleteBackupSnapshot(it) }
                 ?.sortedByDescending { it.lastModified() }
