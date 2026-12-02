@@ -168,7 +168,7 @@ class DjModeSettingsScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Library analysis runs automatically after Resonate scans your music. It builds BPM, beat-grid, energy and transition profiles for DJ features, pauses while music is playing, and resumes when the player is idle or the app returns to the foreground. Android Battery Saver can defer background work.',
+                    'Library analysis runs in small batches while Resonate is open. It pauses when music starts or the app moves to the background, then resumes when you return. Analysis never blocks normal playback.',
                     style: text.bodySmall,
                   ),
                 ),
