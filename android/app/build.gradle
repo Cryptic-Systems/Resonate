@@ -58,14 +58,17 @@ android {
         unitTests.returnDefaultValues = true
     }
 
-    // Never sign a production release with the debug key. CI can build an
-    // unsigned artifact; supply these environment variables for a Play upload.
+    // Prefer the persistent upload key for distributable/Play builds. CI may
+    // explicitly opt into a temporary debug-key signature for install testing;
+    // that artifact is NOT suitable for Play or upgrades signed by another key.
     def releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
     def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
     def releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
     def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
     def releaseSigningConfigured = releaseStoreFile && releaseStorePassword &&
         releaseKeyAlias && releaseKeyPassword && file(releaseStoreFile).isFile()
+
+    def ciDebugSigning = System.getenv("RESONATE_CI_DEBUG_SIGNING") == "true"
 
     if (releaseSigningConfigured) {
         signingConfigs {
@@ -84,6 +87,8 @@ android {
             shrinkResources false
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.release
+            } else if (ciDebugSigning) {
+                signingConfig = signingConfigs.debug
             }
         }
     }

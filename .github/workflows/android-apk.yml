@@ -98,12 +98,20 @@ jobs:
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/resonate-upload-key.jks" >> "$GITHUB_ENV"
           fi
 
-      - name: Build release APK
+      - name: Build installable release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RESONATE_CI_DEBUG_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' && 'true' || 'false' }}
         run: flutter build apk --release --no-shrink
+
+      - name: Verify release APK signature and package structure
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          apksigner verify --verbose --print-certs "$apk"
+          aapt dump badging "$apk" | grep -E "^package: name='com.Aetherion.Resonate'"
 
       - name: Build installable debug APK for device testing
         run: flutter build apk --debug
@@ -174,6 +182,20 @@ jobs:
           print("Merged release manifest passed target API, playback-service, and restricted-permission checks.")
           print("Declared permissions:", ", ".join(sorted(permissions)))
           PY
+
+      - name: Require persistent upload signing key for Google Play App Bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.build_play_aab
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ env.ANDROID_KEYSTORE_PATH }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_PATH" && test -s "$ANDROID_KEYSTORE_PATH"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
 
       - name: Build optional Google Play App Bundle
         if: github.event_name == 'workflow_dispatch' && inputs.build_play_aab
