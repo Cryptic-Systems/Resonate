@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup_change_tracker.dart';
+
 /// Persists four manual hot-cue slots per track identity for the DJ Console.
 /// Reads the original single-cue format and migrates it into slot 1.
 class DjCuePointStore {
@@ -70,5 +72,6 @@ class DjCuePointStore {
     }
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_storageKey, jsonEncode(normalized));
+    BackupChangeTracker.changed();
   }
 }
