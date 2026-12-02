@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../ui/resonate_glass.dart';
 
 import '../widgets/resonate_logo.dart';
@@ -167,6 +168,18 @@ class AboutScreen extends StatelessWidget {
                 }
                 return SelectableText(snapshot.data!);
               },
+            ),
+          ),
+
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.open_in_new, color: scheme.primary),
+            title: const Text('Open privacy policy online'),
+            subtitle: const Text('Public copy for review and Play Store listing'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => launchUrl(
+              Uri.parse('https://github.com/Cryptic-Systems/Resonate/blob/resonate-voice-audit/PRIVACY_POLICY.md'),
+              mode: LaunchMode.externalApplication,
             ),
           ),
 
