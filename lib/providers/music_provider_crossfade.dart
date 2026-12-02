@@ -407,6 +407,9 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
     final incomingEq = inactiveEqualizer;
     final incomingLoud = inactiveLoudnessEnhancer;
     final master = _effectiveCrossfadeMaster.clamp(0.05, 1.0).toDouble();
+    final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
+        outgoingSong?.id == nextSong.id &&
+        nextIndex == _queueIndex;
     double outgoingVolumeAtStart;
     try {
       outgoingVolumeAtStart = outgoing.volume.clamp(0.0, 1.0);
@@ -475,9 +478,6 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         final session = await AudioSession.instance;
         await session.setActive(true);
       } catch (_) {}
-      final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
-          outgoingSong?.id == nextSong.id &&
-          nextIndex == _queueIndex;
       if (!repeatSelfHandoff) {
         await _prepareDjHandoff(
           outgoing: outgoing,
@@ -1106,6 +1106,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       }
       await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
       if (repeatSelfHandoff) {
+        try { await incoming.stop(); } catch (_) {}
         try { await outgoing.setLoopMode(LoopMode.one); } catch (_) {}
         try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
         debugPrint('Repeat One crossfade failed; preserving the active single-deck loop: $e');
