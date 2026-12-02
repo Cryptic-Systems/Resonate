@@ -10,6 +10,11 @@ class ResonatePermissionService {
   static const MethodChannel _channel =
       MethodChannel('com.aetherion.resonate/media_store');
 
+  /// Most recently observed Android grants. Refreshed on app resume so a
+  /// permission changed in system Settings is not represented by stale state.
+  static ResonatePermissionStatus? _lastKnownStatus;
+  static ResonatePermissionStatus? get lastKnownStatus => _lastKnownStatus;
+
   static Future<ResonatePermissionStatus> status() async {
     final values = await _channel.invokeMapMethod<String, dynamic>(
       'getPermissionStatus',
@@ -20,12 +25,14 @@ class ResonatePermissionService {
         message: 'Android did not return permission capabilities.',
       );
     }
-    return ResonatePermissionStatus(
+    final current = ResonatePermissionStatus(
       sdkInt: (values['sdkInt'] as num?)?.toInt() ?? 0,
       audioLibrary: values['audioLibrary'] == true,
       microphone: values['microphone'] == true,
       notifications: values['notifications'] == true,
     );
+    _lastKnownStatus = current;
+    return current;
   }
 
   static Future<bool> requestAudioLibrary() async =>
