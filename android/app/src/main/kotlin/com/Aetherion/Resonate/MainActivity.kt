@@ -747,8 +747,9 @@ class MainActivity : FlutterActivity() {
             } catch (error: Throwable) {
                 // Best-effort rollback: never delete the only known-good copy.
                 val current = directory.findFile(fileName)
-                if (current == null && previous != null) {
-                    previous.renameTo(fileName)
+                val recoverablePrevious = previous ?: directory.findFile(previousName)
+                if (current == null && recoverablePrevious != null) {
+                    recoverablePrevious.renameTo(fileName)
                 }
                 directory.findFile(temporaryName)?.delete()
                 throw error
