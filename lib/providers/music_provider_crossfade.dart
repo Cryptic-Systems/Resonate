@@ -1073,7 +1073,9 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       }
       // Audible guarantee: UI must not show B playing while engine is silent.
       try {
-        await incoming.setSpeed(1.0);
+        await incoming.setSpeed(
+          repeatSelfHandoff ? outgoingPlaybackSpeed : 1.0,
+        );
         if (transitionWasPreempted()) return false;
         await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
         if (transitionWasPreempted()) return false;
