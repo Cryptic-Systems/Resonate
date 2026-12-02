@@ -709,7 +709,7 @@ class MainActivity : FlutterActivity() {
                 ?: throw IllegalStateException("The private database directory is unavailable.")
             if (source.parentFile != databaseDirectory ||
                 !source.name.matches(Regex("resonate_backup_snapshot_[0-9]+\\.db"))) {
-                throw SecurityException("Only generated Resonate database snapshots can be streamed to backup storage.")
+                throw IllegalArgumentException("Only generated Resonate database snapshots can be streamed to backup storage.")
             }
             if (!source.isFile || source.length() <= 0L) {
                 throw IllegalStateException("The generated library snapshot is missing or empty.")
@@ -723,6 +723,8 @@ class MainActivity : FlutterActivity() {
             }, result)
         } catch (error: SecurityException) {
             result.error("BACKUP_ACCESS_REVOKED", error.message, null)
+        } catch (error: IllegalArgumentException) {
+            result.error("BACKUP_INVALID_SOURCE", error.message, null)
         } catch (error: Throwable) {
             result.error("BACKUP_WRITE_FAILED", error.message, null)
         }
@@ -819,7 +821,11 @@ class MainActivity : FlutterActivity() {
                 // Best-effort rollback: never delete the only known-good copy.
                 val current = directory.findFile(fileName)
                 val recoverablePrevious = previous ?: directory.findFile(previousName)
-                if (current == null && recoverablePrevious != null) {
+                if (recoverablePrevious != null) {
+                    // If publication already renamed the new file into place,
+                    // discard that unverified replacement before restoring the
+                    // previous known-good document.
+                    current?.delete()
                     recoverablePrevious.renameTo(fileName)
                 }
                 directory.findFile(temporaryName)?.delete()
