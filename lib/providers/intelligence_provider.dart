@@ -255,7 +255,7 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList('intelligence_avoided_artists', _avoidedArtists.toList());
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (e) {
       debugPrint('Avoid artist save failed: $e');
     }
@@ -273,7 +273,7 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
     _feedback = <String, double>{};
     try {
       await (await SharedPreferences.getInstance()).remove('intelligence_feedback');
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (e) { debugPrint('Intelligence feedback reset failed: $e'); }
     await refreshRecommendations(notify: false);
     notifyListeners();
@@ -282,7 +282,7 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _persistFeedback() async {
     try {
       await (await SharedPreferences.getInstance()).setString('intelligence_feedback', jsonEncode(_feedback));
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (e) { debugPrint('Intelligence feedback save failed: $e'); }
   }
 
