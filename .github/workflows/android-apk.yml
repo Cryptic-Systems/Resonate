@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [Resonate-True-Apk, resonate-voice-audit]
   workflow_dispatch:
+    inputs:
+      build_play_aab:
+        description: "Also build a Google Play App Bundle (separate, optional artifact)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -169,21 +175,36 @@ jobs:
           print("Declared permissions:", ", ".join(sorted(permissions)))
           PY
 
-      - name: Confirm Play App Bundle generation remains disabled
-        run: |
-          set -euo pipefail
-          if [ -e build/app/outputs/bundle/release/app-release.aab ]; then
-            echo "::error::Play App Bundle generation is disabled during reliability hardening."
-            exit 1
-          fi
+      - name: Build optional Google Play App Bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.build_play_aab
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: flutter build appbundle --release --no-shrink
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
           name: resonate-release-apk
-          path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/flutter-apk/app-debug.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: resonate-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload optional Google Play App Bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.build_play_aab
+        uses: actions/upload-artifact@v4
+        with:
+          name: resonate-play-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 7
           if-no-files-found: error
 
