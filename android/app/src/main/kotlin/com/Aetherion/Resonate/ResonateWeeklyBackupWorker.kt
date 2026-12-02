@@ -62,6 +62,11 @@ class ResonateWeeklyBackupWorker(
             recordStatus("unavailable", "Backup folder access is unavailable; reconnect the folder.")
             return Result.failure()
         }
+        val backupPreferences = applicationContext.getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE)
+        if (!backupPreferences.getBoolean("flutter.resonate_backup_consent_v1", false)) {
+            recordStatus("disabled", "Automatic backups are turned off.")
+            return Result.success()
+        }
         recordStatus("running")
 
         return try {
@@ -87,7 +92,11 @@ class ResonateWeeklyBackupWorker(
             copyExport(tree, "Equalizer/equalizer.json", eqDir, "equalizer.json", copied)
             copyExport(tree, "Intelligence/intelligence_settings.json", intelligenceDir, "intelligence_settings.json", copied)
 
-            val progressRequested = inputData.getBoolean(KEY_INCLUDE_PROGRESS, false)
+            // Re-read the current consent, not only the periodic request's
+            // possibly stale input data. The user may have opted out since it
+            // was scheduled.
+            val progressRequested = inputData.getBoolean(KEY_INCLUDE_PROGRESS, false) &&
+                backupPreferences.getBoolean("flutter.resonate_backup_progress_consent_v1", false)
             var includeProgress = false
             var progressBackupStatus = if (progressRequested) "unavailable" else "not_requested"
             if (progressRequested) {
@@ -163,6 +172,26 @@ class ResonateWeeklyBackupWorker(
                         snapshotFile.delete()
                     }
                 }
+            }
+
+            // Consent can change while a long SQLite snapshot is being
+            // produced. Remove the progress payload before publishing if the
+            // user opted out during this run.
+            if (includeProgress &&
+                !backupPreferences.getBoolean("flutter.resonate_backup_progress_consent_v1", false)) {
+                snapshot.findFile("Progress")?.let { progressDirectory ->
+                    progressDirectory.listFiles().forEach { it.delete() }
+                    progressDirectory.delete()
+                }
+                copied.removeAll { it.startsWith("Progress/") }
+                includeProgress = false
+                progressBackupStatus = "not_requested"
+            }
+            if (!backupPreferences.getBoolean("flutter.resonate_backup_consent_v1", false)) {
+                snapshot.listFiles().forEach { it.delete() }
+                snapshot.delete()
+                recordStatus("disabled", "Automatic backups were turned off before publication.")
+                return Result.success()
             }
 
             val manifest = JSONObject()
