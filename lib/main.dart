@@ -40,6 +40,7 @@ import 'services/workspace_transition_controller.dart';
 import 'services/voice_cue_service.dart';
 import 'services/backup_change_tracker.dart';
 import 'services/resonate_backup_service.dart';
+import 'services/resonate_permission_service.dart';
 
 /// Brand spectrum from the Resonate mark: cyan-blue → violet → pink → orange.
 class ResonateBrand {
@@ -627,6 +628,12 @@ class _LifecycleHomeState extends State<_LifecycleHome>
     final djMode = context.read<DjModeProvider>();
     djMode.setAppForeground(state == AppLifecycleState.resumed);
     if (state == AppLifecycleState.resumed) {
+      // Re-query Android after returning from Settings: users may have granted
+      // or revoked media, microphone, or notification access while away.
+      // Permission refresh is deliberately non-blocking and never gates audio.
+      unawaited(ResonatePermissionService.status()
+          .then<void>((_) {})
+          .catchError((Object _) {}));
       unawaited(context.read<MusicProvider>().onAppForegrounded());
       _startForegroundAnalysisOpportunities();
       try {
