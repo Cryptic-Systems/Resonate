@@ -168,7 +168,7 @@ class DjTransitionPresetStore {
         }
       }
       await prefs.setString(_key, jsonEncode(decoded));
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     });
     _writeTail = write.catchError((Object _) {});
     return write;
@@ -180,7 +180,7 @@ class DjTransitionPresetStore {
       final decoded = _decode(prefs.getString(_key));
       decoded.remove(_pairKey(from, to));
       await prefs.setString(_key, jsonEncode(decoded));
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     });
     _writeTail = write.catchError((Object _) {});
     return write;
