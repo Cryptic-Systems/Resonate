@@ -703,7 +703,12 @@ class ResonateBackupService {
     final db = await DatabaseHelper().database;
     final dbPath = p.join(await getDatabasesPath(), 'resonate.db');
     final dbFile = File(dbPath);
-    if (await dbFile.exists()) {
+    if (!await dbFile.exists() || await dbFile.length() == 0) {
+      throw StateError(
+        'The library database is unavailable, so a complete progress backup cannot be created.',
+      );
+    }
+    {
       // VACUUM INTO materializes a consistent SQLite snapshot while SQLite
       // coordinates concurrent readers/writers. Copying the live DB after a
       // WAL checkpoint can still race with a new write to the WAL file.

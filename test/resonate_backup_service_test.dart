@@ -24,6 +24,8 @@ void main() {
       'dj_mode_enabled': true,
       'crossfade_enabled': true,
       'library_restricted_song_ids': <String>['song-1', 'song-3'],
+      'library_sort_by': 'title',
+      'library_filter_by': 'all',
       'resonate_backup_tree_uri_v1': 'content://private/device/tree',
       'resonate_backup_consent_v1': true,
       'resonate_backup_progress_consent_v1': false,
@@ -208,6 +210,8 @@ void main() {
     expect(settings['crossfade_enabled'], isTrue);
     expect(settings['library_restricted_song_ids'], ['song-1', 'song-3'],
         reason: 'User-selected library visibility is portable configuration.');
+    expect(settings['library_sort_by'], 'title');
+    expect(settings['library_filter_by'], 'all');
     for (final key in const [
       'resonate_backup_tree_uri_v1',
       'resonate_backup_consent_v1',
