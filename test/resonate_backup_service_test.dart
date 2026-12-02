@@ -1,0 +1,103 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:resonate/services/resonate_backup_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const channel = MethodChannel('com.aetherion.resonate/media_store');
+  final writtenFiles = <String, Uint8List>{};
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({
+      ResonateBackupService.consentKey: true,
+      ResonateBackupService.progressConsentKey: false,
+      ResonateBackupService.folderKey: 'content://test/backup-tree',
+      'dj_mode_enabled': true,
+      'crossfade_enabled': true,
+      'eq_lean_song_v1': '{"song-1":"Warm"}',
+      'eq_lean_artist_v1': '{"artist":"Warm"}',
+      'resonate_dj_hot_cues_v2': '{"song-1":[12000,null,null,null]}',
+      'resonate_dj_cue_points_v1': '{"song-1":12000}',
+      'dj_transition_memory_v2': '{"song-1>song-2":{"ok":1}}',
+      'dj_transition_memory_v1': '{"song-1>song-2":{"ok":1}}',
+      'dj_transition_pair_presets_v1': '{"pair":{"durationMs":6000}}',
+      'intelligence_listening_patterns_v1': '{"1_3":{"events":4}}',
+      'intelligence_pattern_learned_events_v1': '["event-1"]',
+      'intelligence_listening_states_v1': '{"total_events":4}',
+      'companion_decision_log_v1': <String>['{"action":"queue"}'],
+      'intelligence_feedback': '{"song-1":1}',
+      'intelligence_avoided_artists': <String>['artist'],
+    });
+    writtenFiles.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      final args = call.arguments is Map
+          ? Map<String, dynamic>.from(call.arguments as Map)
+          : <String, dynamic>{};
+      switch (call.method) {
+        case 'writeBackupFile':
+          writtenFiles[args['relativePath'] as String] =
+              Uint8List.fromList(args['bytes'] as Uint8List);
+          return true;
+        case 'publishBackupSnapshot':
+          return args['snapshotName'] as String;
+        case 'pruneBackupSnapshots':
+          return 0;
+        default:
+          throw MissingPluginException('Unexpected backup method: ${call.method}');
+      }
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  test('settings-only backup excludes all learned progress preferences', () async {
+    await ResonateBackupService.createBackupNow();
+
+    final snapshotPath = writtenFiles.keys.firstWhere(
+      (path) => path.startsWith('Backups/.') &&
+          path.endsWith('/Settings/general_settings.json'),
+    );
+    final document = jsonDecode(utf8.decode(writtenFiles[snapshotPath]!))
+        as Map<String, dynamic>;
+    final settings = document['settings'] as Map<String, dynamic>;
+
+    expect(settings['dj_mode_enabled'], isTrue);
+    expect(settings['crossfade_enabled'], isTrue);
+    for (final key in const [
+      'eq_lean_song_v1',
+      'eq_lean_artist_v1',
+      'resonate_dj_hot_cues_v2',
+      'resonate_dj_cue_points_v1',
+      'dj_transition_memory_v2',
+      'dj_transition_memory_v1',
+      'dj_transition_pair_presets_v1',
+      'intelligence_listening_patterns_v1',
+      'intelligence_pattern_learned_events_v1',
+      'intelligence_listening_states_v1',
+      'companion_decision_log_v1',
+      'intelligence_feedback',
+      'intelligence_avoided_artists',
+    ]) {
+      expect(settings, isNot(contains(key)), reason: '$key must require progress consent');
+    }
+
+    expect(
+      writtenFiles.keys.any((path) => path.contains('/Progress/')),
+      isFalse,
+    );
+    expect(
+      writtenFiles.containsKey('Intelligence/intelligence_memory.json'),
+      isFalse,
+    );
+  });
+}
