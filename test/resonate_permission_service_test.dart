@@ -54,6 +54,32 @@ void main() {
     expect(result.canUseCoreMediaFeatures, isTrue);
   });
 
+  test('refresh stores the latest independently granted capabilities', () async {
+    status = <String, dynamic>{
+      'sdkInt': 35,
+      'audioLibrary': true,
+      'microphone': false,
+      'notifications': false,
+      'coreMediaAvailable': true,
+    };
+    final first = await ResonatePermissionService.status();
+    expect(ResonatePermissionService.lastKnownStatus?.audioLibrary, isTrue);
+    expect(first.canUseCoreMediaFeatures, isTrue);
+
+    status = <String, dynamic>{
+      'sdkInt': 35,
+      'audioLibrary': false,
+      'microphone': true,
+      'notifications': true,
+      'coreMediaAvailable': false,
+    };
+    final refreshed = await ResonatePermissionService.status();
+    expect(ResonatePermissionService.lastKnownStatus?.audioLibrary, isFalse);
+    expect(ResonatePermissionService.lastKnownStatus?.microphone, isTrue);
+    expect(ResonatePermissionService.lastKnownStatus?.notifications, isTrue);
+    expect(refreshed.canUseCoreMediaFeatures, isFalse);
+  });
+
   test('audio library request uses only the core media permission route', () async {
     expect(await ResonatePermissionService.requestAudioLibrary(), isTrue);
     expect(calls, <String>['requestAudioPermission']);
