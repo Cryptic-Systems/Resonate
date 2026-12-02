@@ -15,7 +15,7 @@ class EqLeanStore {
     final map = _decode(prefs.getString(_songKey));
     map[songId] = preset;
     await prefs.setString(_songKey, jsonEncode(map));
-    BackupChangeTracker.changed();
+    BackupChangeTracker.changed(progress: true);
   }
 
   static Future<void> rememberArtist(String artist, String preset) async {
@@ -25,7 +25,7 @@ class EqLeanStore {
     final map = _decode(prefs.getString(_artistKey));
     map[key] = preset;
     await prefs.setString(_artistKey, jsonEncode(map));
-    BackupChangeTracker.changed();
+    BackupChangeTracker.changed(progress: true);
   }
 
   static Future<String?> presetFor({required String songId, String? artist}) async {
