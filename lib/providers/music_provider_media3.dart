@@ -45,7 +45,11 @@ extension MusicProviderMedia3 on MusicProvider {
         _queue[nextIndex].filePath.trim() == next.filePath.trim();
     _crossfadePreloadInFlight = true;
     try {
-      if (_djAnalysis != null &&
+      final repeatSelf = _repeatMode == PlaybackRepeatMode.one &&
+          next.id == outgoing.id &&
+          nextIndex == outgoingIndex;
+      if (!repeatSelf &&
+          _djAnalysis != null &&
           (_djBeatAlignActive || _djTempoMatchActive || _djSfxActive)) {
         _djAnalysis!.scheduleAnalyze(outgoing);
         _djAnalysis!.scheduleAnalyze(next);
@@ -56,11 +60,15 @@ extension MusicProviderMedia3 on MusicProvider {
         }
       }
 
-      final preparation = await _prepareMedia3DjHandoff(
-        outgoingSong: outgoing,
-        incomingSong: next,
-        outgoingPositionMs: session.position.inMilliseconds,
-      );
+      // A self-loop is a transport continuity operation, not a DJ transition:
+      // start the incoming copy at zero with neutral speed/EQ and no phrase cue.
+      final preparation = repeatSelf
+          ? const Media3DjTransitionPreparation()
+          : await _prepareMedia3DjHandoff(
+              outgoingSong: outgoing,
+              incomingSong: next,
+              outgoingPositionMs: session.position.inMilliseconds,
+            );
       if (!stillOwnsPreload()) return;
       await session.preloadNext(
         next,
@@ -88,6 +96,10 @@ extension MusicProviderMedia3 on MusicProvider {
       if (!stillOwnsPreload()) return;
       _media3DjTransitionPreparation = preparation;
       _preloadedNextSongId = next.id;
+      if (repeatSelf) {
+        _repeatSelfHandoffArmed = true;
+        _repeatSelfTargetSongId = next.id;
+      }
       _preloadedNextQueueIndex = nextIndex;
       _preloadedNextPath = next.filePath.trim();
       _preloadedOutgoingSongId = outgoing.id;
@@ -336,10 +348,16 @@ extension MusicProviderMedia3 on MusicProvider {
         return;
       }
 
-      final djActive = _djHandoffsLive;
-      final plannedDurationMs = preparation?.transitionDurationMs;
-      final plannedCueMs =
-          preparation?.outgoingStartPosition?.inMilliseconds;
+      final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
+          outgoingSong.id == nextSong.id &&
+          outgoingIndex == nextIndex;
+      final djActive = !repeatSelfHandoff && _djHandoffsLive;
+      final plannedDurationMs = repeatSelfHandoff
+          ? null
+          : preparation?.transitionDurationMs;
+      final plannedCueMs = repeatSelfHandoff
+          ? null
+          : preparation?.outgoingStartPosition?.inMilliseconds;
       var hasPlannedCue = false;
 
       // A selected outgoing mix point is a time on the outgoing deck, not permission
@@ -492,7 +510,7 @@ extension MusicProviderMedia3 on MusicProvider {
       // them into a stale setVolume snapshot around the native fade.
       await _applyActiveMasterVolume();
       if (!stillOwnsTransition()) return;
-      if (_djSfxActive) {
+      if (!repeatSelfHandoff && _djSfxActive) {
         final plannedSfxMs = preparation?.transitionSfxTriggerMs;
         final sfxDelay = plannedSfxMs == null
             ? Duration.zero
@@ -560,6 +578,12 @@ extension MusicProviderMedia3 on MusicProvider {
         'activeSpeed': preparation?.activeSpeed ?? 1.0,
         'standbySpeed': preparation?.standbySpeed ?? 1.0,
       });
+      if (repeatSelfHandoff) {
+        _repeatSelfHandoffArmed = false;
+        _repeatSelfHandoffInFlight = true;
+        _repeatSelfFadeExecuting = true;
+        _repeatSelfTargetSongId = nextSong.id;
+      }
       await session.crossfade(duration: Duration(milliseconds: durationMs));
 
       var fadeElapsedMs = 0;
@@ -654,6 +678,10 @@ extension MusicProviderMedia3 on MusicProvider {
       _preloadedNextSongId = null;
       _media3DjTransitionPreparation = null;
       _crossfadeRuntime.clearDeferredTransition();
+      _repeatSelfHandoffArmed = false;
+      _repeatSelfHandoffInFlight = false;
+      _repeatSelfFadeExecuting = false;
+      _repeatSelfTargetSongId = null;
       _repeatSelfDjPreparation = null;
       _repeatSelfDjPreloadInFlight = false;
       _lastCompletionSongId = null;
@@ -693,14 +721,16 @@ extension MusicProviderMedia3 on MusicProvider {
       // Only announce a handoff after Media3 has promoted and committed the
       // incoming track. Use the shared event-aware selector so Media3 and the
       // regular crossfade path rotate through the same suitable success cues.
-      unawaited(VoiceCueService.instance.speakForEvent(
+      if (!repeatSelfHandoff) {
+        unawaited(VoiceCueService.instance.speakForEvent(
         eventType: 'transition_outro_intro',
         origin: VoiceCueOrigin.playerAuto,
         eventId: 'media3_auto_crossfade_${transitionGeneration}_${nextSong.id}',
         semanticGroup: 'transition_feedback',
         fallbackCueId: 'dj_transition_performance.voice_dj_nice_transition',
         confirmed: true,
-      ));
+        ));
+      }
     } catch (error) {
       await ResonateDiagnostics.record('transition_failed', {
         'engine': 'media3',
@@ -931,15 +961,32 @@ extension MusicProviderMedia3 on MusicProvider {
       }
       if (transitionGeneration == _automaticTransitionGeneration &&
           transportEpoch == _userTransportEpoch) {
+        _repeatSelfHandoffArmed = false;
+        _repeatSelfHandoffInFlight = false;
+        _repeatSelfFadeExecuting = false;
+        _repeatSelfTargetSongId = null;
         _preloadedNextSongId = null;
         _media3DjTransitionPreparation = null;
         await _restoreDjTransitionSfx();
       }
     } finally {
       if (transitionGeneration == _automaticTransitionGeneration) {
+        _repeatSelfHandoffArmed = false;
+        _repeatSelfHandoffInFlight = false;
+        _repeatSelfFadeExecuting = false;
+        _repeatSelfTargetSongId = null;
         _crossfadeInProgress = false;
         _automaticCrossfadeInFlight = false;
         _transitionArmedAt = null;
+        if (session.isPlaying && _media3ProviderSessionActive) {
+          try {
+            await session.setRepeatMode(switch (_repeatMode) {
+              PlaybackRepeatMode.one => PlaybackQueueRepeatMode.one,
+              PlaybackRepeatMode.all => PlaybackQueueRepeatMode.all,
+              PlaybackRepeatMode.off => PlaybackQueueRepeatMode.off,
+            });
+          } catch (_) {}
+        }
         _djStretchSpeedOut = null;
         _djStretchSpeedIn = null;
         _lastDjIncomingBeatMs = const <int>[];

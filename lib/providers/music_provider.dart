@@ -723,25 +723,35 @@ class MusicProvider extends ChangeNotifier {
   bool get canCrossfadeNext {
     if (!effectiveCrossfadeEnabled) return false;
     if (_crossfadeInProgress || _queue.isEmpty || _queueIndex < 0) return false;
-    if (_repeatMode == PlaybackRepeatMode.one) return false;
+    if (_repeatMode == PlaybackRepeatMode.one) return canRepeatSelfHandoff;
     if (_queueIndex < _queue.length - 1) return true;
     if (_repeatMode == PlaybackRepeatMode.all && _queue.length > 1) return true;
     return false;
   }
 
-  /// Automatic DJ-style same-track replay is intentionally disabled.
-  /// Repeat One remains a normal single-deck loop controlled by the user.
-  bool get canRepeatSelfHandoff => false;
+  /// Repeat One can use the standby deck for a same-track overlap when
+  /// crossfade is enabled. Otherwise the normal single-deck loop owns replay.
+  bool get canRepeatSelfHandoff =>
+      effectiveCrossfadeEnabled &&
+      _repeatMode == PlaybackRepeatMode.one &&
+      currentSong != null &&
+      currentSong!.filePath.trim().isNotEmpty &&
+      _queueIndex >= 0 &&
+      _queueIndex < _queue.length &&
+      _queue[_queueIndex].id == currentSong!.id;
 
   Song? get _crossfadeTargetSong {
     if (_queue.isEmpty || _queueIndex < 0) return null;
-    if (_repeatMode == PlaybackRepeatMode.one) return null;
+    if (_repeatMode == PlaybackRepeatMode.one) {
+      return canRepeatSelfHandoff ? _queue[_queueIndex] : null;
+    }
     if (_queueIndex < _queue.length - 1) return _queue[_queueIndex + 1];
     if (_repeatMode == PlaybackRepeatMode.all && _queue.length > 1) return _queue.first;
     return null;
   }
 
   int get _crossfadeTargetIndex {
+    if (_repeatMode == PlaybackRepeatMode.one) return _queueIndex;
     if (_queueIndex < _queue.length - 1) return _queueIndex + 1;
     if (_repeatMode == PlaybackRepeatMode.all && _queue.isNotEmpty) return 0;
     return _queueIndex;
@@ -1535,9 +1545,9 @@ class MusicProvider extends ChangeNotifier {
         !_automaticCrossfadeInFlight &&
         !_repeatSelfHandoffInFlight;
 
-    // Repeat One is a user-requested loop, not an automatic DJ handoff.
-    // Keep it on the active source even when crossfade is enabled; the DJ
-    // repeat-self crossfade path is retired.
+    // Repeat One without crossfade remains a native single-deck loop. When
+    // crossfade is enabled, the standby deck is prepared with the same track
+    // and promoted through the normal A/B handoff path.
     final activeLoop = switch (_repeatMode) {
       PlaybackRepeatMode.one => LoopMode.one,
       // Repeat-all advances the app queue; native LoopMode.all on a single
@@ -2583,14 +2593,18 @@ class MusicProvider extends ChangeNotifier {
     final remaining = duration - activePosition;
     if (remaining <= Duration.zero) return;
 
-    // Automatic same-track DJ replay is retired. Repeat One is handled by
-    // the normal single-deck loop mode; it must never preload/promote the same
-    // track through a DJ crossfade, which can look like a failed restart.
-    if (_repeatMode == PlaybackRepeatMode.one &&
+    // Repeat One crossfades into a second copy of the current track. Clear a
+    // failed-cycle deferral after the native single-deck loop has wrapped to
+    // the beginning, so a later cycle gets another safe attempt.
+    final repeatSelf = _repeatMode == PlaybackRepeatMode.one;
+    if (repeatSelf &&
         !RepeatModeTransitionPolicy.shouldScheduleAutomaticSelfCrossfade(
           repeatOne: true,
         )) {
       return;
+    }
+    if (repeatSelf && activePosition <= const Duration(seconds: 3)) {
+      _crossfadeRuntime.clearDeferredTransition();
     }
 
     if (!canCrossfadeNext) return;

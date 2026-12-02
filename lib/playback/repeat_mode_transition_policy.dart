@@ -25,9 +25,9 @@ class RepeatModeTransitionPolicy {
   }) =>
       transitionActive && !repeatSelfFadeInProgress && !media3HandoffPromoted;
 
-  /// Same-track DJ-style replay is intentionally retired. Repeat One is a
-  /// normal single-source loop and must not promote the same track via A/B.
+  /// Repeat One uses the standby deck only when crossfade is enabled. With
+  /// crossfade disabled, the active deck's native loop mode remains in charge.
   static bool shouldScheduleAutomaticSelfCrossfade({
     required bool repeatOne,
-  }) => false;
+  }) => repeatOne;
 }
