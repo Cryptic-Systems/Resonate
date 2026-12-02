@@ -4,6 +4,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:resonate/dj_engine/core/dj_policy.dart';
 import 'package:resonate/services/backup_change_tracker.dart';
 import 'package:resonate/services/dj_mode_settings_store.dart';
+import 'package:resonate/services/eq_lean_store.dart';
+import 'package:resonate/services/dj_cue_point_store.dart';
+import 'package:resonate/services/dj_transition_memory.dart';
+import 'package:resonate/services/dj_transition_preset_store.dart';
+import 'package:resonate/services/library_visibility_store.dart';
+import 'package:resonate/services/intelligence_pattern_store.dart';
+import 'package:resonate/services/companion_decision_log.dart';
 import 'package:resonate/services/intelligence_mix_settings_store.dart';
 import 'package:resonate/services/intelligence_settings_store.dart';
 
@@ -65,4 +72,41 @@ void main() {
     await IntelligenceMixSettingsStore.reset();
     expect(changeCount, 2);
   });
+
+  test('DJ and Intelligence learning stores notify the backup tracker', () async {
+    await EqLeanStore.rememberSong('song-1', 'Warm');
+    await DjCuePointStore().saveAll({
+      'song-1': [const Duration(seconds: 12), null, null, null],
+    });
+    await DjTransitionMemory.recordOutcome(
+      fromId: 'song-1',
+      toId: 'song-2',
+      strategy: 'phrase',
+      successful: true,
+    );
+    await DjTransitionPresetStore.save(const DjTransitionPreset(
+      outgoingSongId: 'song-1',
+      incomingSongId: 'song-2',
+      outgoingCueMs: 12000,
+      incomingCueMs: 4000,
+      durationMs: 6000,
+    ));
+    await LibraryVisibilityStore.instance.setRestrictedSongIds({'song-1'});
+    await IntelligencePatternStore.record(
+      time: DateTime.utc(2026, 12, 1, 9),
+      songId: 'song-1',
+      artist: 'artist',
+      completed: true,
+      completionRatio: 1,
+    );
+    await CompanionDecisionLog.record(
+      source: 'autopilot',
+      action: 'queue',
+      detail: 'selected next track',
+      songId: 'song-2',
+    );
+
+    expect(changeCount, 7);
+  });
+
 }
