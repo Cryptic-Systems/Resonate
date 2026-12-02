@@ -228,7 +228,7 @@ void main() {
       'Equalizer/equalizer.json': {
         'format': 'resonate_equalizer_backup',
         'version': 1,
-        'dsp': <String, dynamic>{},
+        'dsp': <String, dynamic>{'version': 7},
         'customPresets': <dynamic>[],
         'customSoundProfiles': <dynamic>[],
       },
