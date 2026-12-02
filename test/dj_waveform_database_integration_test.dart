@@ -518,13 +518,14 @@ void main() {
     var backupChanges = 0;
     BackupChangeTracker.register(() => backupChanges++);
 
-    await helper.insertSong(const Song(
+    await helper.insertSong(Song(
       id: 'tracked-song',
       title: 'Tracked song',
       artist: 'Artist',
       album: 'Album',
       filePath: '/tracked.mp3',
       duration: Duration(minutes: 3),
+      dateAdded: DateTime.utc(2026, 1, 1),
     ));
     await helper.insertPlaylist(Playlist(
       id: 'tracked-playlist',
