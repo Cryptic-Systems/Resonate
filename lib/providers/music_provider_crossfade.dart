@@ -253,7 +253,11 @@ Future<void> _runAutomaticCrossfade() async {
             _repeatSelfFadeExecuting = false;
             _repeatSelfTargetSongId = null;
             unawaited(() async {
-              try { await audioPlayer.setLoopMode(LoopMode.one); } catch (_) {}
+              try {
+                await audioPlayer.setLoopMode(
+                  _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+                );
+              } catch (_) {}
               try { await inactivePlayer.stop(); } catch (_) {}
               unawaited(_synchronizeModePlaybackBoundary());
             }());
@@ -281,7 +285,11 @@ Future<void> _runAutomaticCrossfade() async {
               queueIndex: _queueIndex,
             ) &&
             !_authority.isStale(generation)) {
-          try { await audioPlayer.setLoopMode(LoopMode.one); } catch (_) {}
+          try {
+            await audioPlayer.setLoopMode(
+              _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+            );
+          } catch (_) {}
           try { await inactivePlayer.stop(); } catch (_) {}
         }
         return;
@@ -347,7 +355,11 @@ Future<void> _runAutomaticCrossfade() async {
           ) &&
           !_authority.isStale(generation)) {
         try { await inactivePlayer.stop(); } catch (_) {}
-        try { await audioPlayer.setLoopMode(LoopMode.one); } catch (_) {}
+        try {
+          await audioPlayer.setLoopMode(
+            _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+          );
+        } catch (_) {}
         return;
       }
       if (transitionGuard.matches(
@@ -1164,7 +1176,11 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       if (repeatSelfHandoff) {
         try { await incoming.stop(); } catch (_) {}
         try { await outgoing.setSpeed(outgoingPlaybackSpeed); } catch (_) {}
-        try { await outgoing.setLoopMode(LoopMode.one); } catch (_) {}
+        try {
+          await outgoing.setLoopMode(
+            _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+          );
+        } catch (_) {}
         try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
         debugPrint('Repeat One crossfade failed; preserving the active single-deck loop: $e');
         return false;
