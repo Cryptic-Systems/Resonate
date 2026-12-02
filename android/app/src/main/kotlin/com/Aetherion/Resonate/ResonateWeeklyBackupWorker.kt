@@ -30,14 +30,25 @@ class ResonateWeeklyBackupWorker(
     }
 
     private fun recordStatus(status: String, detail: String? = null) {
+        val at = System.currentTimeMillis()
         val value = JSONObject()
             .put("status", status)
-            .put("at", System.currentTimeMillis())
+            .put("at", at)
         if (!detail.isNullOrBlank()) value.put("detail", detail.take(240))
-        applicationContext.getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE)
+        val editor = applicationContext.getSharedPreferences(STATUS_PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(STATUS_KEY, value.toString())
-            .apply()
+        // Keep Dart's weekly-due check in sync with successful native worker
+        // runs; otherwise app resume immediately creates a duplicate snapshot.
+        if (status == "success") {
+            editor.putString(
+                "flutter.resonate_backup_last_success_v1",
+                Instant.ofEpochMilli(at).toString(),
+            )
+        }
+        // Commit before WorkManager reports success so the due-check timestamp
+        // survives immediate process shutdown.
+        editor.commit()
     }
 
     override fun doWork(): Result {
