@@ -335,6 +335,14 @@ class ResonateBackupService {
             equalizer['format'] != 'resonate_equalizer_backup') {
       throw const FormatException('Backup configuration formats are not recognized.');
     }
+    if (intelligence['format'] != 'resonate_intelligence_settings' ||
+        intelligence['version'] != 1 ||
+        intelligence['settings'] is! Map) {
+      throw const FormatException('Intelligence settings backup is invalid or unsupported.');
+    }
+    if (intelligence['mix'] != null && intelligence['mix'] is! Map) {
+      throw const FormatException('Intelligence mix settings backup is invalid.');
+    }
     final rawSettings = general['settings'];
     if (rawSettings is! Map) throw const FormatException('General settings are missing.');
     final dsp = equalizer['dsp'];

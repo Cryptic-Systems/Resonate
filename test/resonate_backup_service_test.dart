@@ -12,6 +12,7 @@ void main() {
 
   const channel = MethodChannel('com.aetherion.resonate/media_store');
   final writtenFiles = <String, Uint8List>{};
+  final backupDocuments = <String, Map<String, dynamic>>{};
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -41,12 +42,18 @@ void main() {
       'last_queue_saved_at': '2026-12-01T12:00:00Z',
     });
     writtenFiles.clear();
+    backupDocuments.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       final args = call.arguments is Map
           ? Map<String, dynamic>.from(call.arguments as Map)
           : <String, dynamic>{};
       switch (call.method) {
+        case 'readBackupJson':
+          final path = args['relativePath'] as String;
+          final document = backupDocuments[path];
+          if (document == null) throw PlatformException(code: 'MISSING', message: path);
+          return Uint8List.fromList(utf8.encode(jsonEncode(document)));
         case 'writeBackupFile':
           writtenFiles[args['relativePath'] as String] =
               Uint8List.fromList(args['bytes'] as Uint8List);
@@ -64,6 +71,38 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  test('restore rejects invalid Intelligence documents before writing a safety snapshot', () async {
+    backupDocuments.addAll({
+      'manifest.json': {
+        'format': 'resonate_recovery_backup',
+        'schemaVersion': 1,
+        'includesProgress': false,
+      },
+      'Settings/general_settings.json': {
+        'format': 'resonate_general_settings',
+        'version': 1,
+        'settings': <String, dynamic>{},
+      },
+      'Equalizer/equalizer.json': {
+        'format': 'resonate_equalizer_backup',
+        'version': 1,
+        'dsp': <String, dynamic>{},
+      },
+      'Intelligence/intelligence_settings.json': {
+        'format': 'unknown_intelligence_document',
+        'version': 1,
+        'settings': <String, dynamic>{},
+      },
+    });
+
+    await expectLater(
+      ResonateBackupService.restoreSnapshot('snapshot', includeProgress: false),
+      throwsA(isA<FormatException>()),
+    );
+    expect(writtenFiles, isEmpty,
+        reason: 'Invalid backup data must be rejected before the pre-restore snapshot or live settings are touched.');
   });
 
   test('settings-only backup excludes all learned progress preferences', () async {
