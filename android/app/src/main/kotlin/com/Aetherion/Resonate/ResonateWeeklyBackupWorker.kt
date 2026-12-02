@@ -186,9 +186,15 @@ class ResonateWeeklyBackupWorker(
             // Keep the newest 30 complete snapshots, including user-triggered
             // and scheduled copies. Incomplete folders have no manifest and are
             // left for diagnosis rather than being mistaken for good backups.
-            backups.listFiles()
-                .filter { it.isDirectory && it.name?.matches(Regex("""(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)""")) == true && it.findFile("manifest.json")?.isFile == true }
+            val backupDirectories = listOfNotNull(
+                backups,
+                tree.findFile("Resonate")?.findFile("Backups"),
+            ).distinctBy { it.uri }
+            backupDirectories
+                .flatMap { it.listFiles().toList() }
+                .filter { isCompleteSnapshot(it) }
                 .sortedByDescending { it.lastModified() }
+                .distinctBy { it.name }
                 .drop(30)
                 .forEach { it.delete() }
             recordStatus("success")
@@ -199,6 +205,33 @@ class ResonateWeeklyBackupWorker(
         } catch (error: Throwable) {
             recordStatus("retrying", error.message ?: error.javaClass.simpleName)
             Result.retry()
+        }
+    }
+
+    private fun isCompleteSnapshot(snapshot: DocumentFile): Boolean {
+        return try {
+            val name = snapshot.name ?: return false
+            if (!snapshot.isDirectory ||
+                !name.matches(Regex("""(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)"""))) return false
+            val manifestFile = snapshot.findFile("manifest.json")?.takeIf { it.isFile } ?: return false
+            val manifest = applicationContext.contentResolver.openInputStream(manifestFile.uri)
+                ?.bufferedReader()?.use { JSONObject(it.readText()) } ?: return false
+            if (manifest.optInt("schemaVersion") != 1 ||
+                manifest.optString("format") !in setOf(
+                    "resonate_recovery_backup",
+                    "resonate_weekly_recovery_snapshot",
+                )) return false
+            fun hasFile(folder: String, file: String): Boolean =
+                snapshot.findFile(folder)?.findFile(file)?.isFile == true
+            if (!hasFile("Settings", "general_settings.json") ||
+                !hasFile("Equalizer", "equalizer.json") ||
+                !hasFile("Intelligence", "intelligence_settings.json")) return false
+            if (manifest.optBoolean("includesProgress") &&
+                (!hasFile("Progress", "resonate_library.db") ||
+                    !hasFile("Progress", "intelligence_memory.json"))) return false
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 
