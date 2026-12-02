@@ -13,6 +13,7 @@ void main() {
   const channel = MethodChannel('com.aetherion.resonate/media_store');
   final writtenFiles = <String, Uint8List>{};
   final backupDocuments = <String, Map<String, dynamic>>{};
+  final nativeCalls = <String>[];
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -43,11 +44,13 @@ void main() {
     });
     writtenFiles.clear();
     backupDocuments.clear();
+    nativeCalls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       final args = call.arguments is Map
           ? Map<String, dynamic>.from(call.arguments as Map)
           : <String, dynamic>{};
+      nativeCalls.add(call.method);
       switch (call.method) {
         case 'readBackupJson':
           final path = args['relativePath'] as String;
@@ -62,6 +65,9 @@ void main() {
           return args['snapshotName'] as String;
         case 'pruneBackupSnapshots':
           return 0;
+        case 'recoverInterruptedBackupDatabaseRestore':
+        case 'finalizeBackupDatabaseRestore':
+          return true;
         default:
           throw MissingPluginException('Unexpected backup method: ${call.method}');
       }
@@ -103,6 +109,46 @@ void main() {
     );
     expect(writtenFiles, isEmpty,
         reason: 'Invalid backup data must be rejected before the pre-restore snapshot or live settings are touched.');
+  });
+
+  test('interrupted applying restore rolls back database and preferences', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('dj_mode_enabled', true);
+    await prefs.setString('resonate_restore_journal_v1', jsonEncode({
+      'phase': 'applying',
+      'preferences': {
+        'dj_mode_enabled': false,
+        'crossfade_enabled': false,
+        'restored_test_value': 'before-restore',
+        'last_queue_index': 2,
+      },
+    }));
+
+    await ResonateBackupService.recoverInterruptedRestore();
+
+    expect(nativeCalls, contains('recoverInterruptedBackupDatabaseRestore'));
+    expect(nativeCalls, isNot(contains('finalizeBackupDatabaseRestore')));
+    expect(prefs.getBool('dj_mode_enabled'), isFalse);
+    expect(prefs.getBool('crossfade_enabled'), isFalse);
+    expect(prefs.getString('restored_test_value'), 'before-restore');
+    expect(prefs.getInt('last_queue_index'), 2);
+    expect(prefs.getString('resonate_restore_journal_v1'), isNull);
+  });
+
+  test('committed restore finalizes database cleanup without reverting preferences', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('dj_mode_enabled', true);
+    await prefs.setString('resonate_restore_journal_v1', jsonEncode({
+      'phase': 'committed',
+      'preferences': {'dj_mode_enabled': false},
+    }));
+
+    await ResonateBackupService.recoverInterruptedRestore();
+
+    expect(nativeCalls, contains('finalizeBackupDatabaseRestore'));
+    expect(nativeCalls, isNot(contains('recoverInterruptedBackupDatabaseRestore')));
+    expect(prefs.getBool('dj_mode_enabled'), isTrue);
+    expect(prefs.getString('resonate_restore_journal_v1'), isNull);
   });
 
   test('settings-only backup excludes all learned progress preferences', () async {
