@@ -271,10 +271,19 @@ Future<void> _runAutomaticCrossfade() async {
       });
       if (ok) return;
       if (repeatSelfHandoff) {
-        // A failed same-track blend must leave the active deck playing. Restore
-        // native Repeat One and let its normal single-deck loop cover this cycle.
-        try { await audioPlayer.setLoopMode(LoopMode.one); } catch (_) {}
-        try { await inactivePlayer.stop(); } catch (_) {}
+        // A failed same-track blend must leave the active deck playing. Only
+        // repair its loop while this automatic transition still owns transport;
+        // a newer user command may already own either reusable engine.
+        if (transitionGuard.matches(
+              userTransportEpoch: _userTransportEpoch,
+              transitionGeneration: _automaticTransitionGeneration,
+              currentSongId: currentSong?.id,
+              queueIndex: _queueIndex,
+            ) &&
+            !_authority.isStale(generation)) {
+          try { await audioPlayer.setLoopMode(LoopMode.one); } catch (_) {}
+          try { await inactivePlayer.stop(); } catch (_) {}
+        }
         return;
       }
       if (!transitionGuard.matches(
