@@ -80,17 +80,6 @@ class SettingsScreen extends StatelessWidget {
                   Icons.health_and_safety_rounded,
                   const DiagnosticsScreen(),
                 ),
-                _confirmItem(
-                  context,
-                  'Delete Intelligence history',
-                  'Erase recommendation feedback',
-                  Icons.delete_outline_rounded,
-                  'Clear recommendation feedback now?',
-                  Icons.delete_outline_rounded,
-                  () => context
-                      .read<IntelligenceProvider>()
-                      .clearRecommendationFeedback(),
-                ),
               ],
             ),
           ],
@@ -126,23 +115,6 @@ class SettingsScreen extends StatelessWidget {
           context,
           MaterialPageRoute(builder: (_) => screen),
         ),
-      );
-
-  Widget _confirmItem(
-    BuildContext context,
-    String title,
-    String subtitle,
-    IconData icon,
-    String text,
-    IconData trailingIcon,
-    Future<void> Function() action,
-  ) =>
-      ResonateGlassTile(
-        title: title,
-        subtitle: subtitle,
-        icon: icon,
-        trailing: Icon(trailingIcon),
-        onTap: () => _confirm(context, title, text, action),
       );
 
   Future<void> _confirm(

@@ -109,7 +109,7 @@ class AboutScreen extends StatelessWidget {
               'Player & crossfade\n'
               '• Use the queue, seek bar, sleep timer, EQ, and transport controls from the player.\n'
               '• Side menu → Playback Settings → Crossfade controls the transition toggle, duration, and fade curve. Some listening modes intentionally block crossfade.\n'
-              '• Repeat one can crossfade back into the same track when crossfade is enabled. Skip and pause should cancel a transition.\n\n'
+              '• Repeat One is controlled directly from the Player and remains separate from the two-deck crossfade setting.\n\n'
               'Sound & visualization\n'
               '• Player → Equalizer controls tone, preamp, bass, width, and reverb. Playback Settings contains audio automation, voice feedback and audio leveling.\n'
               '• Side menu → Appearance → Visualization & Orb shares audio-response settings between the main visualizer and Ask Resonate, including the saved overlay shape. Spectrum capture is optional and may be unavailable on some devices.\n\n'
