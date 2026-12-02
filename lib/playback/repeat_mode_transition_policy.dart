@@ -11,11 +11,14 @@ class RepeatModeTransitionPolicy {
     required bool media3SessionActive,
     required String? crossfadeStatus,
     required String? preloadedSongId,
+    required String? outgoingSongId,
     required String? media3CurrentSongId,
   }) {
     if (!media3SessionActive) return false;
     return crossfadeStatus == 'completed' ||
-        (preloadedSongId != null && media3CurrentSongId == preloadedSongId);
+        (preloadedSongId != null &&
+            preloadedSongId != outgoingSongId &&
+            media3CurrentSongId == preloadedSongId);
   }
 
   static bool shouldCancelAutomaticWork({

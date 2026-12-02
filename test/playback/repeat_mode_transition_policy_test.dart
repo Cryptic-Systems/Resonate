@@ -26,6 +26,7 @@ void main() {
         media3SessionActive: true,
         crossfadeStatus: 'completed',
         preloadedSongId: 'track-b',
+        outgoingSongId: 'track-a',
         media3CurrentSongId: 'track-b',
       );
 
@@ -46,9 +47,23 @@ void main() {
           media3SessionActive: true,
           crossfadeStatus: 'fading',
           preloadedSongId: 'track-b',
+          outgoingSongId: 'track-a',
           media3CurrentSongId: 'track-b',
         ),
         isTrue,
+      );
+    });
+
+    test('does not mistake a same-track Repeat One preload for promotion', () {
+      expect(
+        RepeatModeTransitionPolicy.isMedia3HandoffPromoted(
+          media3SessionActive: true,
+          crossfadeStatus: 'ready',
+          preloadedSongId: 'track-a',
+          outgoingSongId: 'track-a',
+          media3CurrentSongId: 'track-a',
+        ),
+        isFalse,
       );
     });
 
@@ -57,6 +72,7 @@ void main() {
         media3SessionActive: true,
         crossfadeStatus: 'preparing',
         preloadedSongId: 'track-b',
+        outgoingSongId: 'track-a',
         media3CurrentSongId: 'track-a',
       );
 

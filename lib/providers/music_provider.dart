@@ -1260,6 +1260,7 @@ class MusicProvider extends ChangeNotifier {
       media3SessionActive: _media3ProviderSessionActive,
       crossfadeStatus: _media3ProviderSession?.crossfadeStatus,
       preloadedSongId: _preloadedNextSongId,
+      outgoingSongId: _preloadedOutgoingSongId,
       media3CurrentSongId: _media3ProviderSession?.currentSong?.id,
     );
     final shouldCancelAutomaticWork =
