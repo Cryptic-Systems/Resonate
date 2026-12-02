@@ -503,7 +503,7 @@ class ResonateBackupService {
     final stamp = '${now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-')}_${now.microsecondsSinceEpoch}';
     final snapshotName = 'resonate_backup_$stamp';
     final pendingName = '.$snapshotName.pending';
-    final base = 'Resonate/Backups/$pendingName';
+    final base = 'Backups/$pendingName';
     final progressRequested =
         forceIncludeProgress || _safeBool(prefs, progressConsentKey) == true;
     // Settings-only snapshots must not depend on the native SQLite probe.
@@ -593,14 +593,14 @@ class ResonateBackupService {
 
     // Keep convenient, directly importable latest feature exports beside the
     // dated recovery snapshots, matching the user's requested folder layout.
-    await _writeJson(treeUri, 'Resonate/Settings/general_settings.json', {
+    await _writeJson(treeUri, 'Settings/general_settings.json', {
       'format': 'resonate_general_settings',
       'version': 1,
       'exportedAt': now.toIso8601String(),
       'settings': general,
     });
-    await _writeJson(treeUri, 'Resonate/Equalizer/equalizer.json', eq);
-    await _writeJson(treeUri, 'Resonate/Intelligence/intelligence_settings.json', intelligence);
+    await _writeJson(treeUri, 'Equalizer/equalizer.json', eq);
+    await _writeJson(treeUri, 'Intelligence/intelligence_settings.json', intelligence);
 
     if (includeProgress) {
       await _writeProgressData(treeUri, base, prefs);
@@ -678,7 +678,7 @@ class ResonateBackupService {
       'version': 1,
       'memory': memory,
     });
-    await _writeJson(treeUri, 'Resonate/Intelligence/intelligence_memory.json', {
+    await _writeJson(treeUri, 'Intelligence/intelligence_memory.json', {
       'format': 'resonate_intelligence_memory',
       'version': 1,
       'memory': memory,
