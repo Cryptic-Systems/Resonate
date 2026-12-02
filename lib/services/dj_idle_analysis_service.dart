@@ -288,7 +288,7 @@ class DjIdleAnalysisService {
           }
 
           _scanned++;
-            final before = existing;
+          final before = existing;
           final needsFullProfile = before == null ||
               before.isStale ||
               !hasUsableTags ||
@@ -361,7 +361,7 @@ class DjIdleAnalysisService {
             (isStillIdle?.call() ?? true)) {
           await _drainPriorityWaveforms(
             isStillIdle: isStillIdle ?? () => true,
-            );
+          );
         }
         // Yield to the UI and re-check stop state before the next song.
         await Future<void>.delayed(const Duration(milliseconds: 120));
@@ -383,7 +383,7 @@ class DjIdleAnalysisService {
               song.duration.inMilliseconds <= 0) {
             continue;
           }
-            final processed = await _waveformChunks.processMissingChunks(
+          final processed = await _waveformChunks.processMissingChunks(
             song,
             maxChunks: waveformChunksRemaining,
             isStillIdle: () =>
@@ -445,7 +445,7 @@ class DjIdleAnalysisService {
   /// must not pretend it can interrupt an in-flight platform operation.
   void stop() {
     // Stop both the library batch and any deck-priority analysis holding the
-    // same foreground-service lease. Each drain releases its service in finally.
+    // same analysis pipeline.
     _stopRequested = true;
     _priorityAnalysisStopRequested = true;
     if (_running || _priorityAnalysisDrainRunning) {
