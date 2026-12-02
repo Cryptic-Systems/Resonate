@@ -17,6 +17,16 @@ class AudioEffectsBridge {
     }
   }
 
+  /// Reads the current optional microphone grant without showing a prompt.
+  static Future<bool> hasVisualizationPermission() async {
+    try {
+      return (await ResonatePermissionService.status()).microphone;
+    } catch (e) {
+      debugPrint('Reading visualization permission failed: $e');
+      return false;
+    }
+  }
+
   static Future<void> refreshVisualizers() async {
     try {
       await _channel.invokeMethod('refreshVisualizers');
