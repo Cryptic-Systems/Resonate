@@ -4,6 +4,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:resonate/dj_engine/analysis/dj_waveform_chunk.dart';
 import 'package:resonate/models/dj_analysis.dart';
+import 'package:resonate/models/song.dart';
+import 'package:resonate/models/playlist.dart';
 import 'package:resonate/services/database_helper.dart';
 import 'package:resonate/services/backup_change_tracker.dart';
 
