@@ -70,6 +70,7 @@ class MainActivity : FlutterActivity() {
                         result.error("DJ_ANALYSIS_SERVICE_STOP_FAILED", error.message, null)
                     }
                 }
+                "getPermissionStatus" -> result.success(permissionHelper.permissionStatus())
                 "requestAudioPermission" -> permissionHelper.requestAudioPermission(result)
                 "requestVisualizationPermission" -> permissionHelper.requestVisualizationPermission(result)
                 "requestNotificationPermission" -> permissionHelper.requestNotificationPermission(result)
