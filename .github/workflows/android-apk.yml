@@ -110,8 +110,11 @@ jobs:
         run: |
           set -euo pipefail
           apk="build/app/outputs/flutter-apk/app-release.apk"
-          apksigner verify --verbose --print-certs "$apk"
-          aapt dump badging "$apk" | grep -E "^package: name='com.Aetherion.Resonate'"
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$build_tools/apksigner"
+          test -x "$build_tools/aapt"
+          "$build_tools/apksigner" verify --verbose --print-certs "$apk"
+          "$build_tools/aapt" dump badging "$apk" | grep -E "^package: name='com.Aetherion.Resonate'"
 
       - name: Build installable debug APK for device testing
         run: flutter build apk --debug
