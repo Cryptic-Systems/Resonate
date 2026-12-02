@@ -246,13 +246,17 @@ class MainActivity : FlutterActivity() {
         }
         val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
             ?: throw IllegalStateException("Backup folder permission is no longer available.")
-        // Prefer the direct-child layout; retain access to backups created by
-        // earlier builds under Resonate/Backups.
-        val backups = tree.findFile("Backups")
-            ?: tree.findFile("Resonate")?.findFile("Backups")
-            ?: throw IllegalStateException("Backup history not found.")
-        return backups.findFile(snapshotName)?.takeIf { it.isDirectory }
-            ?: throw IllegalStateException("Selected backup snapshot was not found.")
+        // Prefer a complete direct-child snapshot, then fall back to the
+        // legacy Resonate/Backups location even when the new folder exists.
+        val direct = tree.findFile("Backups")
+            ?.findFile(snapshotName)
+            ?.takeIf { it.isDirectory && isCompleteBackupSnapshot(it) }
+        val legacy = tree.findFile("Resonate")
+            ?.findFile("Backups")
+            ?.findFile(snapshotName)
+            ?.takeIf { it.isDirectory && isCompleteBackupSnapshot(it) }
+        return direct ?: legacy
+            ?: throw IllegalStateException("Selected backup snapshot was not found or is incomplete.")
     }
 
     /** Makes a staged snapshot visible only after every required payload validates. */
