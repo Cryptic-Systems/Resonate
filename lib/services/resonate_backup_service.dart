@@ -57,6 +57,12 @@ class ResonateBackupService {
     'dj_transition_pair_presets_v1',
     'intelligence_feedback',
     'intelligence_avoided_artists',
+    'intelligence_generated_mix_memory_v1',
+    'intelligence_long_mix_memory_v1',
+    'intelligence_seek_memory_v1',
+    'last_queue_song_ids',
+    'last_queue_index',
+    'last_queue_saved_at',
   };
   static Timer? _changeDebounce;
   static bool _pendingSettingsChange = false;
