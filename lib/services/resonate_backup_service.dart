@@ -1,0 +1,825 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../models/dsp_settings.dart';
+import 'database_helper.dart';
+import 'backup_change_tracker.dart';
+import 'intelligence_mix_settings_store.dart';
+import 'intelligence_settings_store.dart';
+
+/// Local-first recovery snapshots written to a user-selected Documents folder.
+///
+/// The selected folder is granted through Android's Storage Access Framework,
+/// so files remain outside app-private storage and survive app removal.
+
+String? _safeString(SharedPreferences prefs, String key) {
+  final value = prefs.get(key);
+  return value is String ? value : null;
+}
+
+bool? _safeBool(SharedPreferences prefs, String key) {
+  final value = prefs.get(key);
+  return value is bool ? value : null;
+}
+
+class ResonateBackupService {
+  ResonateBackupService._();
+
+  static const _channel = MethodChannel('com.aetherion.resonate/media_store');
+  static const consentKey = 'resonate_backup_consent_v1';
+  static const progressConsentKey = 'resonate_backup_progress_consent_v1';
+  static const folderKey = 'resonate_backup_tree_uri_v1';
+  static const lastBackupKey = 'resonate_backup_last_success_v1';
+  static const lastChangeKey = 'resonate_backup_last_change_v1';
+  static const _restoreJournalKey = 'resonate_restore_journal_v1';
+  static const schemaVersion = 1;
+  // These are user progress/learning artifacts, not portable configuration.
+  // They are exported only when the separate progress consent is enabled.
+  static const Set<String> _progressPreferenceKeys = {
+    'intelligence_listening_patterns_v1',
+    'intelligence_pattern_learned_events_v1',
+    'intelligence_listening_states_v1',
+    'companion_decision_log_v1',
+    'eq_lean_song_v1',
+    'eq_lean_artist_v1',
+    'resonate_dj_hot_cues_v2',
+    'resonate_dj_cue_points_v1',
+    'dj_transition_memory_v2',
+    'dj_transition_memory_v1',
+    'dj_transition_pair_presets_v1',
+    'intelligence_feedback',
+    'intelligence_avoided_artists',
+    'intelligence_generated_mix_memory_v1',
+    'intelligence_long_mix_memory_v1',
+    'intelligence_seek_memory_v1',
+    'last_queue_song_ids',
+    'last_queue_index',
+    'last_queue_saved_at',
+  };
+  static Timer? _changeDebounce;
+  static bool _pendingSettingsChange = false;
+  static bool _pendingProgressChange = false;
+  static Future<void> _writeQueue = Future<void>.value();
+  static bool _restoreInProgress = false;
+
+  /// Resolves a restore interrupted by Android process death before the
+  /// database helper or playback providers can open the library database.
+  static Future<void> recoverInterruptedRestore() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = _safeString(prefs, _restoreJournalKey);
+    if (raw == null || raw.isEmpty) return;
+
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map || decoded['preferences'] is! Map) {
+      throw const FormatException('The interrupted restore journal is invalid.');
+    }
+    final phase = decoded['phase']?.toString();
+    if (phase == 'committed') {
+      await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
+      await prefs.remove(_restoreJournalKey);
+      return;
+    }
+    if (phase != 'applying') {
+      throw const FormatException('The interrupted restore journal has an unknown phase.');
+    }
+
+    // The native side checks for the staged pre-restore DB and rolls it back
+    // when activation had occurred, including the kill-before-method-reply case.
+    await _channel.invokeMethod<bool>('recoverInterruptedBackupDatabaseRestore');
+    final rawPreferences = (decoded['preferences'] as Map).map(
+      (key, value) => MapEntry(key.toString(), value),
+    );
+    final snapshot = <String, Object>{};
+    for (final entry in rawPreferences.entries) {
+      final value = entry.value;
+      if (value is bool || value is int || value is double || value is String) {
+        snapshot[entry.key] = value;
+      } else if (value is List && value.every((item) => item is String)) {
+        snapshot[entry.key] = value.cast<String>();
+      }
+    }
+    await _restorePreferencesSnapshot(prefs, snapshot);
+    await prefs.remove(_restoreJournalKey);
+  }
+
+  static Future<bool> isEnabled() async =>
+      (await SharedPreferences.getInstance()).getBool(consentKey) ?? false;
+
+  static Future<bool> includesProgress() async =>
+      (await SharedPreferences.getInstance()).getBool(progressConsentKey) ?? false;
+
+  static Future<DateTime?> lastBackupAt() async {
+    final raw = (await SharedPreferences.getInstance()).getString(lastBackupKey);
+    return raw == null ? null : DateTime.tryParse(raw)?.toLocal();
+  }
+
+  static Future<bool> hasDestination() async =>
+      ((await SharedPreferences.getInstance()).getString(folderKey) ?? '').isNotEmpty;
+
+  /// Reports capabilities of the Android system SQLite engine used by both
+  /// the app database and WorkManager. Settings backups work on all supported
+  /// versions; consistent online progress snapshots require SQLite 3.27+.
+  static Future<Map<String, dynamic>> backupCapabilities() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'getBackupCapabilities',
+    );
+    return result ?? const {
+      'sqliteVersion': 'unknown',
+      'supportsProgressBackup': false,
+    };
+  }
+
+  /// Uses the Android document-tree picker. The selected folder is the
+  /// backup root; Resonate creates only its Backups and feature-data children.
+  static Future<String?> chooseDocumentsFolder() async {
+    final selected = await _channel.invokeMapMethod<String, dynamic>('pickBackupFolder');
+    final uri = selected?['uri']?.toString();
+    if (uri == null || uri.isEmpty) return null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(folderKey, uri);
+    if (_safeBool(prefs, consentKey) == true) {
+      final includeProgress = _safeBool(prefs, progressConsentKey) == true;
+      await _scheduleWeeklyBackup(true, uri, includeProgress);
+      // A newly selected destination has no exports for the worker to copy.
+      // Create its first recovery point immediately instead of waiting a week.
+      await maybeRunScheduledBackup(force: true);
+    }
+    return selected?['name']?.toString() ?? 'Selected folder';
+  }
+
+  static Future<void> setConsent({
+    required bool enabled,
+    required bool includeProgress,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(consentKey, enabled);
+    await prefs.setBool(progressConsentKey, enabled && includeProgress);
+    final treeUri = _safeString(prefs, folderKey) ?? '';
+    await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
+    if (!enabled) {
+      _changeDebounce?.cancel();
+      _pendingSettingsChange = false;
+      _pendingProgressChange = false;
+      return;
+    }
+    await maybeRunScheduledBackup(force: true);
+  }
+
+  static Future<void> _scheduleWeeklyBackup(
+    bool enabled,
+    String treeUri,
+    bool includeProgress,
+  ) async {
+    await _channel.invokeMethod<bool>('setWeeklyBackupSchedule', {
+      'enabled': enabled,
+      'treeUri': treeUri,
+      'includeProgress': includeProgress,
+    });
+  }
+
+  /// Call after durable user-setting changes. Bursts of slider/toggle writes
+  /// collapse into one snapshot instead of repeatedly writing flash storage.
+  static void settingsChanged() {
+    if (_restoreInProgress) return;
+    _pendingSettingsChange = true;
+    _scheduleChangeBackup();
+  }
+
+  /// Progress changes are backed up only when the user separately opted into
+  /// analysis/history recovery. This avoids creating settings-only snapshots
+  /// every time a track is played or analyzed.
+  static void progressChanged() {
+    if (_restoreInProgress) return;
+    _pendingProgressChange = true;
+    _scheduleChangeBackup();
+  }
+
+  static void _scheduleChangeBackup() {
+    _changeDebounce?.cancel();
+    // Coalesce slider drags, database writes and learned-memory updates into
+    // one quiet-period snapshot instead of repeatedly writing flash storage.
+    _changeDebounce = Timer(const Duration(seconds: 30), () {
+      _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
+        final settingsChanged = _pendingSettingsChange;
+        final progressChanged = _pendingProgressChange;
+        _pendingSettingsChange = false;
+        _pendingProgressChange = false;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          if (_safeBool(prefs, consentKey) != true) return;
+          final progressAllowed = _safeBool(prefs, progressConsentKey) == true;
+          if (!settingsChanged && (!progressChanged || !progressAllowed)) return;
+          await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
+          await _createBackup(
+            reason: settingsChanged ? 'settings_changed' : 'progress_changed',
+          );
+        } catch (error, stackTrace) {
+          // A background backup failure must never escape into Flutter's
+          // platform dispatcher as an uncaught asynchronous exception.
+          debugPrint('Resonate change-triggered backup failed: $error\\n$stackTrace');
+        }
+      });
+    });
+  }
+
+  /// Weekly cadence is checked whenever Resonate is opened/resumed. Android
+  /// may defer work while the app is force-stopped or the device is idle.
+  static Future<void> maybeRunScheduledBackup({bool force = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_safeBool(prefs, consentKey) != true) return;
+    final last = DateTime.tryParse(_safeString(prefs, lastBackupKey) ?? '');
+    final changed = DateTime.tryParse(_safeString(prefs, lastChangeKey) ?? '');
+    final weeklyDue = last == null ||
+        DateTime.now().difference(last) >= const Duration(days: 7);
+    final changedSinceBackup = changed != null && (last == null || changed.isAfter(last));
+    if (force || weeklyDue || changedSinceBackup) {
+      _writeQueue = _writeQueue.catchError((_) {}).then((_) => _createBackup(
+            reason: force ? 'consent_enabled' : changedSinceBackup ? 'settings_changed' : 'weekly',
+          ));
+      await _writeQueue;
+    }
+  }
+
+  /// Complete, directly importable EQ/DSP document for the Equalizer screen.
+  static Future<List<Map<String, dynamic>>> listSnapshots() async {
+    final prefs = await SharedPreferences.getInstance();
+    final treeUri = _safeString(prefs, folderKey);
+    if (treeUri == null || treeUri.isEmpty) return const [];
+    final raw = await _channel.invokeListMethod<dynamic>('listBackupSnapshots', {
+      'treeUri': treeUri,
+    });
+    return (raw ?? const [])
+        .whereType<Map>()
+        .map((item) => item.map((key, value) => MapEntry(key.toString(), value)))
+        .toList();
+  }
+
+  static Future<Map<String, dynamic>> _readSnapshotJson(
+    String treeUri,
+    String snapshotName,
+    String relativePath,
+  ) async {
+    final bytes = await _channel.invokeMethod<Uint8List>('readBackupJson', {
+      'treeUri': treeUri,
+      'snapshotName': snapshotName,
+      'relativePath': relativePath,
+    });
+    if (bytes == null || bytes.isEmpty) {
+      throw FormatException('Backup file $relativePath is empty.');
+    }
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map) throw FormatException('Backup file $relativePath is invalid.');
+    return decoded.map((key, value) => MapEntry(key.toString(), value));
+  }
+
+  /// Validates all configuration documents before applying them. If progress
+  /// is selected, the native side validates SQLite integrity and preserves the
+  /// current database before atomically activating the restored copy.
+  /// Serializes restore with all backup writes so no snapshot can capture
+  /// a partially applied configuration or database transition.
+  static Future<void> restoreSnapshot(
+    String snapshotName, {
+    required bool includeProgress,
+  }) async {
+    _changeDebounce?.cancel();
+    _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
+      _restoreInProgress = true;
+      try {
+        await _restoreSnapshotInternal(
+          snapshotName,
+          includeProgress: includeProgress,
+        );
+      } finally {
+        _restoreInProgress = false;
+      }
+    });
+    await _writeQueue;
+  }
+
+  static Future<void> _restoreSnapshotInternal(
+    String snapshotName, {
+    required bool includeProgress,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final treeUri = _safeString(prefs, folderKey);
+    if (treeUri == null || treeUri.isEmpty) {
+      throw StateError('Choose the folder containing your Resonate backups first.');
+    }
+
+    final manifest = await _readSnapshotJson(treeUri, snapshotName, 'manifest.json');
+    final format = manifest['format'];
+    if (format != 'resonate_recovery_backup' &&
+        format != 'resonate_weekly_recovery_snapshot') {
+      throw const FormatException('This is not a supported Resonate recovery backup.');
+    }
+    final general = await _readSnapshotJson(
+      treeUri, snapshotName, 'Settings/general_settings.json',
+    );
+    final equalizer = await _readSnapshotJson(
+      treeUri, snapshotName, 'Equalizer/equalizer.json',
+    );
+    final intelligence = await _readSnapshotJson(
+      treeUri, snapshotName, 'Intelligence/intelligence_settings.json',
+    );
+
+    if (general['format'] != 'resonate_general_settings' ||
+        equalizer['format'] != 'resonate_equalizer_settings' &&
+            equalizer['format'] != 'resonate_equalizer_backup') {
+      throw const FormatException('Backup configuration formats are not recognized.');
+    }
+    if (intelligence['format'] != 'resonate_intelligence_settings' ||
+        intelligence['version'] != 1 ||
+        intelligence['settings'] is! Map) {
+      throw const FormatException('Intelligence settings backup is invalid or unsupported.');
+    }
+    if (intelligence['mix'] != null && intelligence['mix'] is! Map) {
+      throw const FormatException('Intelligence mix settings backup is invalid.');
+    }
+    final rawSettings = general['settings'];
+    if (rawSettings is! Map) throw const FormatException('General settings are missing.');
+    final dsp = equalizer['dsp'];
+    if (dsp is! Map) throw const FormatException('DSP settings are missing.');
+    final validatedDsp = DspSettings.fromJson(
+      dsp.map((key, value) => MapEntry(key.toString(), value)),
+    );
+
+    if (manifest['schemaVersion'] != schemaVersion ||
+        general['version'] != 1 ||
+        equalizer['version'] != 1) {
+      throw const FormatException('This backup uses an unsupported schema version.');
+    }
+    final hasProgress = manifest['includesProgress'] == true ||
+        (manifest['includes'] is Map &&
+            (manifest['includes'] as Map)['analysisProgressAndListeningHistory'] == true);
+    Map<String, dynamic>? memoryDocument;
+    if (includeProgress) {
+      final snapshots = await listSnapshots();
+      final matches = snapshots.where((item) => item['name'] == snapshotName).toList();
+      final selected = matches.isEmpty ? null : matches.first;
+      if (!hasProgress || selected?['hasProgress'] != true) {
+        throw const FormatException('This backup does not contain a complete library progress database.');
+      }
+      memoryDocument = await _readSnapshotJson(
+        treeUri, snapshotName, 'Progress/intelligence_memory.json',
+      );
+      if (memoryDocument['format'] != 'resonate_intelligence_memory' ||
+          memoryDocument['memory'] is! Map) {
+        throw const FormatException('Intelligence memory backup is invalid.');
+      }
+    }
+
+    // A full restore is explicit consent to handle library progress. Preserve
+    // the current database in the safety snapshot even if ongoing progress
+    // backups were previously disabled, before changing any app state.
+    // Restore already owns the serialized write queue. Enqueueing and
+    // awaiting another task behind this same queue would deadlock on itself.
+    await _createBackup(
+      reason: 'pre_restore',
+      allowWhenDisabled: true,
+      forceIncludeProgress: includeProgress,
+    );
+
+    // Capture all local preferences, including device-specific grants and
+    // backup consent, so a failed restore can return to the exact prior state.
+    final previousPreferences = <String, Object>{};
+    for (final key in prefs.getKeys()) {
+      final value = prefs.get(key);
+      if (value != null) previousPreferences[key] = value;
+    }
+    var databaseRestored = false;
+    // Persist the pre-restore settings before touching either the database or
+    // preferences. Android may kill the process at any await boundary.
+    await prefs.setString(_restoreJournalKey, jsonEncode({
+      'phase': 'applying',
+      'preferences': previousPreferences,
+    }));
+    try {
+      if (includeProgress) {
+        await DatabaseHelper.closeForRestore();
+        await _channel.invokeMethod<bool>('restoreBackupDatabase', {
+          'treeUri': treeUri,
+          'snapshotName': snapshotName,
+        });
+        databaseRestored = true;
+      }
+
+    for (final entry in rawSettings.entries) {
+      final key = entry.key.toString();
+      if (!_isPortablePreference(key)) continue;
+      final value = entry.value;
+      if (value is bool) {
+        await prefs.setBool(key, value);
+      } else if (value is int) {
+        await prefs.setInt(key, value);
+      } else if (value is double) {
+        await prefs.setDouble(key, value);
+      } else if (value is String) {
+        await prefs.setString(key, value);
+      } else if (value is List && value.every((item) => item is String)) {
+        await prefs.setStringList(key, value.cast<String>());
+      }
+    }
+
+    await DspSettings.save(validatedDsp);
+    await prefs.setString(
+      'equalizer_custom_presets_v1',
+      jsonEncode(equalizer['customPresets'] is List ? equalizer['customPresets'] : const []),
+    );
+    await prefs.setString(
+      'resonate_custom_sound_profiles_v1',
+      jsonEncode(equalizer['customSoundProfiles'] is List ? equalizer['customSoundProfiles'] : const []),
+    );
+    await IntelligenceSettingsStore.importSettings(intelligence);
+    final intelligenceValues = intelligence['settings'];
+    if (intelligenceValues is Map) {
+      if (intelligenceValues['intelligenceEnabled'] is bool) {
+        await prefs.setBool('intelligence_enabled', intelligenceValues['intelligenceEnabled'] as bool);
+      }
+      if (intelligenceValues['autonomy'] is num) {
+        await prefs.setInt('intelligence_autonomy', (intelligenceValues['autonomy'] as num).round().clamp(0, 2));
+      }
+      if (intelligenceValues['autopilotGraduated'] is bool) {
+        await prefs.setBool('intelligence_autopilot_graduated', intelligenceValues['autopilotGraduated'] as bool);
+      }
+    }
+
+    final mix = intelligence['mix'];
+    if (mix is Map) {
+      if (mix['targetMinutes'] is num) {
+        await IntelligenceMixSettingsStore.setTargetMinutes((mix['targetMinutes'] as num).round());
+      }
+      if (mix['longFormEnabled'] is bool) {
+        await IntelligenceMixSettingsStore.setLongFormEnabled(mix['longFormEnabled'] as bool);
+      }
+      if (mix['minimumLongFormMinutes'] is num) {
+        await IntelligenceMixSettingsStore.setMinimumLongFormMinutes((mix['minimumLongFormMinutes'] as num).round());
+      }
+      if (mix['replaySensitivity'] is num) {
+        await IntelligenceMixSettingsStore.setReplaySensitivity((mix['replaySensitivity'] as num).round());
+      }
+      if (mix['autoEvolutionEnabled'] is bool) {
+        await IntelligenceMixSettingsStore.setAutoEvolutionEnabled(mix['autoEvolutionEnabled'] as bool);
+      }
+    }
+
+    if (includeProgress) {
+      final memoryValues = (memoryDocument!['memory'] as Map);
+      for (final key in _progressPreferenceKeys) {
+        // Older schema-1 backups stored some learned preferences in the
+        // general settings payload. Accept that legacy location only during
+        // an explicitly consented full-progress restore.
+        final value = memoryValues[key] ?? rawSettings[key];
+        if (value is String) await prefs.setString(key, value);
+        if (value is bool) await prefs.setBool(key, value);
+        if (value is int) await prefs.setInt(key, value);
+        if (value is double) await prefs.setDouble(key, value);
+        if (value is List && value.every((item) => item is String)) {
+          await prefs.setStringList(key, value.cast<String>());
+        }
+      }
+    }
+      // Once settings and the optional DB are fully applied, mark the restore
+      // committed before deleting the rollback DB. Startup then finishes cleanup
+      // rather than reverting a restore that had already completed logically.
+      await prefs.setString(_restoreJournalKey, jsonEncode({
+        'phase': 'committed',
+        'preferences': previousPreferences,
+      }));
+      if (includeProgress) {
+        await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
+      }
+      await prefs.remove(_restoreJournalKey);
+      BackupChangeTracker.changed();
+    } catch (error, stackTrace) {
+      // If finalization itself fails, revert the journal to the rollback path.
+      await prefs.setString(_restoreJournalKey, jsonEncode({
+        'phase': 'applying',
+        'preferences': previousPreferences,
+      }));
+      final rollbackErrors = <String>[];
+      if (databaseRestored) {
+        try {
+          await _channel.invokeMethod<bool>('rollbackBackupDatabase');
+        } catch (rollbackError) {
+          rollbackErrors.add('Library rollback failed: $rollbackError');
+        }
+      }
+      try {
+        await _restorePreferencesSnapshot(prefs, previousPreferences);
+      } catch (rollbackError) {
+        rollbackErrors.add('Settings rollback failed: $rollbackError');
+      }
+      if (rollbackErrors.isEmpty) {
+        await prefs.remove(_restoreJournalKey);
+      }
+      if (rollbackErrors.isNotEmpty) {
+        throw StateError(
+          'Restore failed: $error. ${rollbackErrors.join(' ')} '
+          'The pre-restore safety snapshot has been retained for recovery.',
+        );
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  static Future<String> exportEqualizerJson() async {
+    final prefs = await SharedPreferences.getInstance();
+    final document = <String, dynamic>{
+      'format': 'resonate_equalizer_settings',
+      'version': 1,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'dsp': (await DspSettings.load()).toJson(),
+      'customPresets': _decodeList(_safeString(prefs, 'equalizer_custom_presets_v1')),
+      'customSoundProfiles': _decodeList(_safeString(prefs, 'resonate_custom_sound_profiles_v1')),
+    };
+    return const JsonEncoder.withIndent('  ').convert(document);
+  }
+
+  static Future<void> createBackupNow() async {
+    _writeQueue = _writeQueue.catchError((_) {}).then((_) => _createBackup(reason: 'manual'));
+    await _writeQueue;
+  }
+
+  static Future<void> _createBackup({
+    required String reason,
+    bool allowWhenDisabled = false,
+    bool forceIncludeProgress = false,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_safeBool(prefs, consentKey) != true && !allowWhenDisabled) return;
+    final treeUri = _safeString(prefs, folderKey);
+    if (treeUri == null || treeUri.isEmpty) {
+      throw StateError('Choose a Documents folder before creating backups.');
+    }
+
+    final now = DateTime.now().toUtc();
+    final stamp = '${now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-')}_${now.microsecondsSinceEpoch}';
+    final snapshotName = 'resonate_backup_$stamp';
+    final pendingName = '.$snapshotName.pending';
+    final base = 'Backups/$pendingName';
+    final progressRequested =
+        forceIncludeProgress || _safeBool(prefs, progressConsentKey) == true;
+    // Settings-only snapshots must not depend on the native SQLite probe.
+    // Query capability only when progress is actually requested.
+    final capabilities = progressRequested
+        ? await backupCapabilities()
+        : const <String, dynamic>{'supportsProgressBackup': false};
+    final progressSupported = capabilities['supportsProgressBackup'] == true;
+    if (forceIncludeProgress && !progressSupported) {
+      final version = capabilities['sqliteVersion']?.toString() ?? 'unknown';
+      throw StateError(
+        'This device uses SQLite $version. A safe pre-restore progress snapshot '
+        'requires SQLite 3.27 or newer, so a full restore is blocked to protect '
+        'your current library. Settings-only backups and restores remain available.',
+      );
+    }
+    // On older Android SQLite builds, preserve the settings backup and mark
+    // the snapshot as settings-only rather than attempting an unsafe DB copy.
+    final includeProgress = progressRequested && progressSupported;
+    final progressBackupStatus = !progressRequested
+        ? 'not_requested'
+        : includeProgress
+            ? 'complete'
+            : 'unavailable_sqlite_${capabilities['sqliteVersion']?.toString() ?? 'unknown'}';
+
+    final general = <String, dynamic>{};
+    for (final key in prefs.getKeys()) {
+      if (!_isPortablePreference(key)) continue;
+      final value = prefs.get(key);
+      if (value is bool || value is int || value is double || value is String ||
+          value is List<String>) {
+        general[key] = value;
+      }
+    }
+
+    final eq = <String, dynamic>{
+      'format': 'resonate_equalizer_backup',
+      'version': 1,
+      'exportedAt': now.toIso8601String(),
+      'dsp': (await DspSettings.load()).toJson(),
+      'customPresets': _decodeList(_safeString(prefs, 'equalizer_custom_presets_v1')),
+      'customSoundProfiles': _decodeList(_safeString(prefs, 'resonate_custom_sound_profiles_v1')),
+    };
+    final intelligence = await IntelligenceSettingsStore.exportSettings();
+    // All direct exports share one generation timestamp, allowing later
+    // integrity checks to detect a mixed set if a backup is interrupted.
+    intelligence['exportedAt'] = now.toIso8601String();
+    intelligence['mix'] = {
+      'targetMinutes': await IntelligenceMixSettingsStore.targetMinutes(),
+      'longFormEnabled': await IntelligenceMixSettingsStore.longFormEnabled(),
+      'minimumLongFormMinutes': await IntelligenceMixSettingsStore.minimumLongFormMinutes(),
+      'replaySensitivity': await IntelligenceMixSettingsStore.replaySensitivity(),
+      'autoEvolutionEnabled': await IntelligenceMixSettingsStore.autoEvolutionEnabled(),
+    };
+    intelligence['settings']['intelligenceEnabled'] =
+        _safeBool(prefs, 'intelligence_enabled') ?? true;
+    intelligence['settings']['autonomy'] =
+        prefs.getInt('intelligence_autonomy') ?? 1;
+    intelligence['settings']['autopilotGraduated'] =
+        _safeBool(prefs, 'intelligence_autopilot_graduated') ?? false;
+
+    final manifest = <String, dynamic>{
+      'format': 'resonate_recovery_backup',
+      'schemaVersion': schemaVersion,
+      'createdAt': now.toIso8601String(),
+      'reason': reason,
+      'progressBackupStatus': progressBackupStatus,
+      'sqliteVersion': capabilities['sqliteVersion']?.toString() ?? 'not_checked',
+      'appVersion': '0.1.5+6',
+      'includesProgress': includeProgress,
+      'includes': {
+        'generalSettings': true,
+        'equalizerAndDsp': true,
+        'intelligenceSettings': true,
+        'analysisProgressAndListeningHistory': includeProgress,
+        'savedQueueAndMixHistory': includeProgress,
+        'learnedDjAndEqualizerState': includeProgress,
+        'intelligenceLearningMemory': includeProgress,
+      },
+      'restoreNote': 'Music files are not included. Track analysis reconnects when the original files are available again.',
+    };
+
+    // Write payloads first and manifest last. A manifest therefore means the
+    // snapshot completed; an interrupted write cannot look like a good backup.
+    await _writeJson(treeUri, '$base/Settings/general_settings.json', {
+      'format': 'resonate_general_settings',
+      'version': 1,
+      'exportedAt': now.toIso8601String(),
+      'settings': general,
+    });
+    await _writeJson(treeUri, '$base/Equalizer/equalizer.json', eq);
+    await _writeJson(treeUri, '$base/Intelligence/intelligence_settings.json', intelligence);
+
+    // Keep convenient, directly importable latest feature exports beside the
+    // dated recovery snapshots, matching the user's requested folder layout.
+    await _writeJson(treeUri, 'Settings/general_settings.json', {
+      'format': 'resonate_general_settings',
+      'version': 1,
+      'exportedAt': now.toIso8601String(),
+      'settings': general,
+    });
+    await _writeJson(treeUri, 'Equalizer/equalizer.json', eq);
+    await _writeJson(treeUri, 'Intelligence/intelligence_settings.json', intelligence);
+
+    if (includeProgress) {
+      await _writeProgressData(treeUri, base, prefs, now);
+    }
+    await _writeJson(treeUri, '$base/manifest.json', manifest);
+    // Publish only after all payloads and the manifest have been written.
+    await _channel.invokeMethod<String>('publishBackupSnapshot', {
+      'treeUri': treeUri,
+      'pendingName': pendingName,
+      'snapshotName': snapshotName,
+    });
+    await _channel.invokeMethod<int>('pruneBackupSnapshots', {
+      'treeUri': treeUri,
+      'keepCount': 30,
+    });
+    await prefs.setString(lastBackupKey, now.toIso8601String());
+  }
+
+  static Future<void> _writeProgressData(
+    String treeUri,
+    String base,
+    SharedPreferences prefs,
+    DateTime exportedAt,
+  ) async {
+    final db = await DatabaseHelper().database;
+    final dbPath = p.join(await getDatabasesPath(), 'resonate.db');
+    final dbFile = File(dbPath);
+    if (await dbFile.exists()) {
+      // VACUUM INTO materializes a consistent SQLite snapshot while SQLite
+      // coordinates concurrent readers/writers. Copying the live DB after a
+      // WAL checkpoint can still race with a new write to the WAL file.
+      final snapshotPath = p.join(
+        await getDatabasesPath(),
+        'resonate_backup_snapshot_${DateTime.now().microsecondsSinceEpoch}.db',
+      );
+      final escapedPath = snapshotPath.replaceAll("'", "''");
+      try {
+        await db.execute("VACUUM INTO '$escapedPath'");
+        final snapshotFile = File(snapshotPath);
+        if (!await snapshotFile.exists() || await snapshotFile.length() == 0) {
+          throw StateError('SQLite did not produce a complete progress snapshot.');
+        }
+        final validationDb = await openDatabase(snapshotPath, readOnly: true);
+        try {
+          final integrity = await validationDb.rawQuery('PRAGMA integrity_check');
+          if (integrity.isEmpty || integrity.first.values.first != 'ok') {
+            throw StateError('The generated library snapshot failed integrity validation.');
+          }
+        } finally {
+          await validationDb.close();
+        }
+        await _writeBytes(
+          treeUri,
+          '$base/Progress/resonate_library.db',
+          await snapshotFile.readAsBytes(),
+          mimeType: 'application/vnd.sqlite3',
+        );
+      } finally {
+        final snapshotFile = File(snapshotPath);
+        if (await snapshotFile.exists()) await snapshotFile.delete();
+      }
+    }
+
+    final memory = <String, dynamic>{};
+    for (final key in _progressPreferenceKeys) {
+      final value = prefs.get(key);
+      if (value != null) memory[key] = value;
+    }
+    final memoryDocument = {
+      'format': 'resonate_intelligence_memory',
+      'version': 1,
+      'exportedAt': exportedAt.toIso8601String(),
+      'memory': memory,
+    };
+    await _writeJson(treeUri, '$base/Progress/intelligence_memory.json', memoryDocument);
+    await _writeJson(treeUri, 'Intelligence/intelligence_memory.json', memoryDocument);
+  }
+
+  /// Reapplies the exact SharedPreferences state captured before restore.
+  static Future<void> _restorePreferencesSnapshot(
+    SharedPreferences prefs,
+    Map<String, Object> snapshot,
+  ) async {
+    // Preserve the journal until the caller confirms both DB and settings
+    // rollback succeeded; clearing it early would make a failed recovery opaque.
+    final journal = _safeString(prefs, _restoreJournalKey);
+    await prefs.clear();
+    for (final entry in snapshot.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      if (value is bool) {
+        await prefs.setBool(key, value);
+      } else if (value is int) {
+        await prefs.setInt(key, value);
+      } else if (value is double) {
+        await prefs.setDouble(key, value);
+      } else if (value is String) {
+        await prefs.setString(key, value);
+      } else if (value is List<String>) {
+        await prefs.setStringList(key, value);
+      }
+    }
+    if (journal != null) await prefs.setString(_restoreJournalKey, journal);
+  }
+
+  static bool _isPortablePreference(String key) {
+    final k = key.toLowerCase();
+    if (_progressPreferenceKeys.contains(key)) return false;
+    if (k.startsWith('resonate_backup_')) return false;
+    if (k.contains('path') || k.contains('uri') || k.contains('folder') ||
+        k.contains('device') || k.contains('token') || k.contains('secret') ||
+        k.contains('permission') || k.contains('diagnostic') ||
+        k.contains('last_backup') || k.contains('consent')) return false;
+    // The optional progress payload owns these privacy-sensitive keys.
+    if (k.contains('listening_patterns') || k.contains('pattern_learned') ||
+        k.contains('listening_states') || k.contains('decision_log')) return false;
+    return true;
+  }
+
+  static List<dynamic> _decodeList(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is List ? decoded : const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> _writeJson(
+    String treeUri,
+    String relativePath,
+    Map<String, dynamic> document,
+  ) async {
+    final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(document)));
+    await _writeBytes(treeUri, relativePath, bytes, mimeType: 'application/json');
+  }
+
+  static Future<void> _writeBytes(
+    String treeUri,
+    String relativePath,
+    Uint8List bytes, {
+    required String mimeType,
+  }) async {
+    final written = await _channel.invokeMethod<bool>('writeBackupFile', {
+      'treeUri': treeUri,
+      'relativePath': relativePath,
+      'mimeType': mimeType,
+      'bytes': bytes,
+    });
+    if (written != true) {
+      throw StateError('Android did not confirm writing backup file $relativePath.');
+    }
+  }
+}
