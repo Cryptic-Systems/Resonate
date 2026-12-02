@@ -42,6 +42,8 @@ class ResonateBackupService {
   static const _restoreJournalKey = 'resonate_restore_journal_v1';
   static const schemaVersion = 1;
   static Timer? _changeDebounce;
+  static bool _pendingSettingsChange = false;
+  static bool _pendingProgressChange = false;
   static Future<void> _writeQueue = Future<void>.value();
   static bool _restoreInProgress = false;
 
@@ -137,6 +139,8 @@ class ResonateBackupService {
     await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
     if (!enabled) {
       _changeDebounce?.cancel();
+      _pendingSettingsChange = false;
+      _pendingProgressChange = false;
       return;
     }
     await maybeRunScheduledBackup(force: true);
@@ -158,20 +162,42 @@ class ResonateBackupService {
   /// collapse into one snapshot instead of repeatedly writing flash storage.
   static void settingsChanged() {
     if (_restoreInProgress) return;
+    _pendingSettingsChange = true;
+    _scheduleChangeBackup();
+  }
+
+  /// Progress changes are backed up only when the user separately opted into
+  /// analysis/history recovery. This avoids creating settings-only snapshots
+  /// every time a track is played or analyzed.
+  static void progressChanged() {
+    if (_restoreInProgress) return;
+    _pendingProgressChange = true;
+    _scheduleChangeBackup();
+  }
+
+  static void _scheduleChangeBackup() {
     _changeDebounce?.cancel();
-    // Slider drags and rapid preference updates are one logical change, not
-    // separate backup requests. Wait for a quiet period before snapshotting.
+    // Coalesce slider drags, database writes and learned-memory updates into
+    // one quiet-period snapshot instead of repeatedly writing flash storage.
     _changeDebounce = Timer(const Duration(seconds: 30), () {
       _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
+        final settingsChanged = _pendingSettingsChange;
+        final progressChanged = _pendingProgressChange;
+        _pendingSettingsChange = false;
+        _pendingProgressChange = false;
         try {
           final prefs = await SharedPreferences.getInstance();
-          await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
           if (_safeBool(prefs, consentKey) != true) return;
-          await _createBackup(reason: 'settings_changed');
+          final progressAllowed = _safeBool(prefs, progressConsentKey) == true;
+          if (!settingsChanged && (!progressChanged || !progressAllowed)) return;
+          await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
+          await _createBackup(
+            reason: settingsChanged ? 'settings_changed' : 'progress_changed',
+          );
         } catch (error, stackTrace) {
           // A background backup failure must never escape into Flutter's
           // platform dispatcher as an uncaught asynchronous exception.
-          debugPrint('Resonate settings backup failed: $error\\n$stackTrace');
+          debugPrint('Resonate change-triggered backup failed: $error\\n$stackTrace');
         }
       });
     });
