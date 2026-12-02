@@ -60,6 +60,10 @@ class ResonateBackupService {
     'intelligence_generated_mix_memory_v1',
     'intelligence_long_mix_memory_v1',
     'intelligence_seek_memory_v1',
+    // Current QueueStore keys; the older last_queue_* names are retained for
+    // schema-1 backups created before queue persistence was consolidated.
+    'playback_queue_song_ids',
+    'playback_queue_index',
     'last_queue_song_ids',
     'last_queue_index',
     'last_queue_saved_at',

@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:resonate/services/resonate_backup_service.dart';
+import 'package:resonate/playback/queue_store.dart';
+import 'package:resonate/services/backup_change_tracker.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,7 +51,9 @@ void main() {
       'intelligence_generated_mix_memory_v1': <String>['{"id":"mix-1"}'],
       'intelligence_long_mix_memory_v1': <String>['{"songId":"song-1"}'],
       'intelligence_seek_memory_v1': <String>['song-1|10000|2000'],
-      'last_queue_song_ids': <String>['song-1', 'song-2'],
+      'playback_queue_song_ids': <String>['song-1', 'song-2'],
+      'playback_queue_index': 1,
+      'last_queue_song_ids': <String>['legacy-song'],
       'last_queue_index': 1,
       'last_queue_saved_at': '2026-12-01T12:00:00Z',
     });
@@ -246,6 +250,22 @@ void main() {
     expect(nativeCalls, isNot(contains('restoreBackupDatabase')));
   });
 
+  test('persisting the current playback queue schedules a progress backup', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(QueueStore.savedQueueIdsKey, ['song-1']);
+    await prefs.setInt(QueueStore.savedQueueIndexKey, 0);
+    var progressChanges = 0;
+    BackupChangeTracker.register(() {}, onProgressChanged: () {
+      progressChanges++;
+    });
+
+    await QueueStore().persist();
+
+    expect(prefs.getStringList(QueueStore.savedQueueIdsKey), isNull);
+    expect(prefs.getInt(QueueStore.savedQueueIndexKey), isNull);
+    expect(progressChanges, 1);
+  });
+
   test('settings-only backup excludes all learned progress preferences', () async {
     await ResonateBackupService.createBackupNow();
 
@@ -292,6 +312,8 @@ void main() {
       'intelligence_generated_mix_memory_v1',
       'intelligence_long_mix_memory_v1',
       'intelligence_seek_memory_v1',
+      'playback_queue_song_ids',
+      'playback_queue_index',
       'last_queue_song_ids',
       'last_queue_index',
       'last_queue_saved_at',
