@@ -127,6 +127,51 @@ jobs:
           fi
           ls -lh "$apk"
 
+      - name: Audit merged release manifest for Play-sensitive permissions
+        run: |
+          set -euo pipefail
+          manifest="$(find build/app/intermediates/merged_manifests -path '*/release/*' -name AndroidManifest.xml | head -n 1)"
+          test -n "$manifest"
+          python3 - "$manifest" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          path = sys.argv[1]
+          root = ET.parse(path).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          permissions = {
+              item.get(android + "name")
+              for item in root.findall("uses-permission")
+          }
+          forbidden = {
+              "android.permission.MANAGE_EXTERNAL_STORAGE",
+              "android.permission.SCHEDULE_EXACT_ALARM",
+              "android.permission.USE_EXACT_ALARM",
+              "android.permission.WRITE_SETTINGS",
+              "android.permission.READ_MEDIA_IMAGES",
+              "android.permission.READ_MEDIA_VIDEO",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+          }
+          unexpected = sorted(permissions & forbidden)
+          if unexpected:
+              raise SystemExit("Unexpected Play-sensitive permissions: " + ", ".join(unexpected))
+          uses_sdk = root.find("uses-sdk")
+          target = uses_sdk.get(android + "targetSdkVersion") if uses_sdk is not None else None
+          if target != "36":
+              raise SystemExit(f"Expected targetSdk 36 in merged manifest, got {target!r}")
+          service = next(
+              (item for item in root.findall("application/service")
+               if item.get(android + "name", "").endswith("DjAnalysisForegroundService")),
+              None,
+          )
+          if service is None or service.get(android + "foregroundServiceType") != "dataSync":
+              raise SystemExit("DJ analysis service must declare only the dataSync foreground type")
+          if "android.permission.FOREGROUND_SERVICE_DATA_SYNC" not in permissions:
+              raise SystemExit("Missing FOREGROUND_SERVICE_DATA_SYNC permission")
+          print("Merged release manifest passed target API, foreground-service, and restricted-permission checks.")
+          print("Declared permissions:", ", ".join(sorted(permissions)))
+          PY
+
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
