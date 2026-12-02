@@ -22,7 +22,7 @@ Priorities, in order:
 
 - The Android app explicitly targets API 36 (Android 16).
 - Release signing must use a dedicated upload keystore. The Android debug key must never sign a production release.
-- CI currently builds release and debug APKs only. Play AAB generation and AAB artifact publication are intentionally disabled during reliability hardening and will be re-enabled during release preparation. Release APK output remains unsigned unless the dedicated upload keystore is configured.
+- CI publishes release and debug APKs as separate artifacts on normal runs. Play AAB generation is available only through a manual workflow dispatch with the `build_play_aab` input enabled; it is off by default and uploads to a separate artifact. Release APK output remains unsigned unless the dedicated upload keystore is configured.
 - Keep the existing application ID `com.Aetherion.Resonate` and preserve the signing identity for upgrades.
 - Media3's `mediaPlayback` foreground service is retained for user-requested audio playback.
 - Optional DJ library analysis does not use a foreground service. Idle scans and waveform work run in bounded foreground batches and pause when the app backgrounds or playback starts. Deck-priority analysis is constrained to appropriate foreground opportunities.

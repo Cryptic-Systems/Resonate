@@ -5,7 +5,7 @@ This checklist records the Android-side safeguards in Resonate. It does not repl
 ## Build and signing
 
 - The app explicitly targets Android 16 / API 36, the current Google Play submission target for new apps and updates as of 31 August 2026.
-- CI currently builds release and debug APKs for device testing only. Google Play App Bundle (AAB) generation and inclusion in CI artifacts are intentionally disabled during the reliability-hardening phase; re-enable them during the dedicated release-preparation stage.
+- CI publishes the release APK and debug APK as separate, independently downloadable artifacts. Google Play App Bundle (AAB) generation is an opt-in manual workflow-dispatch input (off by default) and, when requested, is published as its own separate artifact.
 - Release builds are **not** signed with the Android debug key. CI artifacts are unsigned unless an upload keystore is supplied.
 - For a signed build, provide these environment variables to Gradle:
   - `ANDROID_KEYSTORE_PATH`: path to the upload keystore file
