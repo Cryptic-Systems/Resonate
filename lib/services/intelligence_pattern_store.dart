@@ -120,7 +120,7 @@ class IntelligencePatternStore {
       profile['streak'] = previousState == state ? previousStreak + 1 : 1;
       profile['last_learned_at'] = DateTime.now().toIso8601String();
       await prefs.setString(_statesKey, jsonEncode(profile));
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 
@@ -154,7 +154,7 @@ class IntelligencePatternStore {
         final ids = learned.toList()..sort();
         final trimmed = ids.length > _maxLearnedEventIds ? ids.sublist(ids.length - _maxLearnedEventIds) : ids;
         await prefs.setString(_learnedEventsKey, jsonEncode(trimmed));
-        BackupChangeTracker.changed();
+        BackupChangeTracker.changed(progress: true);
       }
     } catch (_) {
       // Pattern memory must never interfere with playback.
@@ -198,7 +198,7 @@ class IntelligencePatternStore {
 
       root[key] = bucket;
       await prefs.setString(_key, jsonEncode(root));
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
       final stateBefore = stateFor({
         ...bucket,
         'events': wasEvents,
@@ -228,7 +228,7 @@ class IntelligencePatternStore {
       await prefs.remove(_key);
       await prefs.remove(_learnedEventsKey);
       await prefs.remove(_statesKey);
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 }
