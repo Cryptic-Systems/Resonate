@@ -76,13 +76,11 @@ The selected SAF folder is now the backup root. New snapshots are written under 
 
 ### P0 — Verify every persisted data category
 
-Audit settings and progress ownership against the current app, not just the original backup implementation. Explicitly classify:
-- portable preferences that should be restored;
-- device-specific state, SAF grants, permission state, and transient runtime state that must not be restored;
-- database tables and analysis state that must be preserved for progress recovery;
-- any settings or progress currently omitted from the export.
+The code-level classification audit is in progress. The current preference policy exports ordinary portable configuration by default, while excluding the explicit progress-key set and keys classified as backup/consent, path/URI/folder, device, token/secret, permission, or diagnostics state. Library visibility (`library_restricted_song_ids`) is portable configuration and is retained. Regression coverage now asserts that representative portable settings survive export while the selected SAF destination, both backup-consent values, media-folder URI, permission timestamp, diagnostics token, and local backup path are excluded.
 
-Restore must not overwrite the destination folder grant, backup consent, permission state, or device-specific paths with values from another installation.
+Progress consent owns the complete SQLite library snapshot and the separate learned-memory payload. The database schema currently contains `songs`, `playlists`, `playlist_songs`, `favorites`, `listening_events`, `song_dj_analysis`, `song_dj_profiles`, `dj_waveform_chunks`, and `dj_waveform_manifests`; progress restore must preserve the database as a whole, not just the four core library tables. The four core tables remain the minimum native restore compatibility gate, while SQLite integrity and database-version checks protect the full file.
+
+Remaining audit gates are to inventory every active preference writer and confirm it is either portable, progress-only, or installation-specific; verify all progress mutations are routed to progress tracking; and run full settings-only/full-progress restore tests on a physical device. Restore must never overwrite the destination folder grant, backup consent, permission state, or device-specific paths with values from another installation.
 
 ### P0 — Restore correctness and crash safety
 

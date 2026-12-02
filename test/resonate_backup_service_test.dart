@@ -23,6 +23,14 @@ void main() {
       ResonateBackupService.folderKey: 'content://test/backup-tree',
       'dj_mode_enabled': true,
       'crossfade_enabled': true,
+      'library_restricted_song_ids': <String>['song-1', 'song-3'],
+      'resonate_backup_tree_uri_v1': 'content://private/device/tree',
+      'resonate_backup_consent_v1': true,
+      'resonate_backup_progress_consent_v1': false,
+      'media_library_folder_uri': 'content://private/music',
+      'last_permission_check': '2026-12-02T10:00:00Z',
+      'diagnostics_upload_token': 'device-secret',
+      'last_backup_path': '/private/device/path',
       'eq_lean_song_v1': '{"song-1":"Warm"}',
       'eq_lean_artist_v1': '{"artist":"Warm"}',
       'resonate_dj_hot_cues_v2': '{"song-1":[12000,null,null,null]}',
@@ -198,6 +206,20 @@ void main() {
 
     expect(settings['dj_mode_enabled'], isTrue);
     expect(settings['crossfade_enabled'], isTrue);
+    expect(settings['library_restricted_song_ids'], ['song-1', 'song-3'],
+        reason: 'User-selected library visibility is portable configuration.');
+    for (final key in const [
+      'resonate_backup_tree_uri_v1',
+      'resonate_backup_consent_v1',
+      'resonate_backup_progress_consent_v1',
+      'media_library_folder_uri',
+      'last_permission_check',
+      'diagnostics_upload_token',
+      'last_backup_path',
+    ]) {
+      expect(settings, isNot(contains(key)),
+          reason: '$key is installation-specific or sensitive and must never migrate.');
+    }
     for (final key in const [
       'eq_lean_song_v1',
       'eq_lean_artist_v1',
