@@ -17,11 +17,10 @@ This checklist records the Android-side safeguards in Resonate. It does not repl
 
 ## Foreground service
 
-- The DJ library analysis service uses `dataSync`, not `specialUse`: Android explicitly includes local file processing in the data-sync use cases.
-- The service is non-exported, started by Resonate's own analysis flow, displays an ongoing notification, and uses `START_NOT_STICKY`.
-- Android 15+ imposes a six-hour total daily runtime limit on data-sync foreground services. The native service implements the timeout callback and releases its foreground state.
-- In Play Console, declare the `dataSync` foreground-service use case and accurately describe it as user-visible, local DJ-library file analysis. Explain why the task is user-initiated or user-perceptible, why it cannot be deferred during an active analysis session, and how users can stop analysis in the app. Do not claim that the declaration guarantees approval.
-- Re-check the foreground-service declaration against the current Play Console form and policy before submission.
+- The only app-owned foreground service is Media3 playback, declared as `mediaPlayback` for the core user-initiated audio playback feature.
+- Optional DJ library analysis does **not** use a foreground service. It runs in bounded batches while Resonate is foregrounded, pauses when the app backgrounds or music starts, and resumes when the user returns.
+- This avoids claiming `dataSync` or `specialUse` for optional analysis that Android can safely defer. Do not add a DJ-analysis foreground-service type unless the implementation and Play policy justification are redesigned and reviewed.
+- In Play Console, declare only the foreground-service types actually present in the final merged manifest. For the current implementation, that is the Media3 `mediaPlayback` type.
 
 ## Permissions
 
@@ -34,11 +33,11 @@ This checklist records the Android-side safeguards in Resonate. It does not repl
 
 ## Play Console declarations and pre-submission checks
 
-1. Complete the App content declarations, including the `dataSync` foreground-service type.
+1. Complete the App content declarations for the `mediaPlayback` foreground-service type only.
 2. Complete the Data safety form from the final app behavior and merged manifest. Describe local audio access, optional playback-spectrum permission, diagnostic export, and user-selected backup destinations accurately. Do not claim collection or sharing is absent without checking the final dependency/manifest merge and any future SDK additions.
 3. Publish a public privacy-policy URL and add it to the Play listing. Ensure the in-app About/Privacy entry points to the same policy. The policy must describe local media access, optional spectrum capture, local diagnostics, user-selected backup storage, and Android system backup behavior.
 4. Verify the final merged manifest and AAB, not just the source manifest. Check for permissions contributed by transitive Android libraries.
-5. Test on Android 13, 14, 15, and 16 devices or emulators: denied notifications, denied microphone, revoked media permission, background playback, long-running DJ analysis, task removal, and SAF grant revocation.
+5. Test on Android 13, 14, 15, and 16 devices or emulators: denied notifications, denied microphone, revoked media permission, background playback, foreground-only DJ analysis pause/resume, task removal, and SAF grant revocation.
 6. Test upgrade installation over the previous production build. Do not change the application ID or signing identity for an existing Play listing.
 7. Complete Play pre-launch report, content rating, target audience, app access, store listing, screenshots, and release notes.
 
