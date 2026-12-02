@@ -512,6 +512,15 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         _activeDjExecutionPlan = null;
         _lastDjBassDuckNeeded = false;
         _lastDjCrossfadeBiasMs = 0;
+        _lastDjIncomingBeatMs = const <int>[];
+        _lastDjIncomingBpm = null;
+        _lastDjEnergyScore = 0;
+        _lastDjStrategy = null;
+        _lastDjTransitionScore = null;
+        _lastDjTransitionConfidence = null;
+        _lastDjTransitionRisks = <String>[];
+        _lastDjTransitionDurationMs = null;
+        _lastDjRecoveryAttempts = 0;
       }
       final djExecution = _activeDjExecutionPlan;
       final bassDuckNeeded = _lastDjBassDuckNeeded;
@@ -541,25 +550,27 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         (step) => step?.action == 'trigger_sfx',
         orElse: () => null,
       );
-      final plannedSfxMs = sfxStep?.atMs ?? 0;
-      final fadeWindowMs = milliseconds.clamp(500, 12000);
-      DjTrackProfile? outProfile;
-      try {
-        final id = outgoingSong?.id;
-        if (id != null && _djAnalysis != null) {
-          outProfile = await _djAnalysis!.getProfile(id);
-        }
-      } catch (_) {}
-      await _engageDjTransitionSfx(
-        energyScore: _lastDjEnergyScore,
-        transitionKind: _djTransitionKindFromName(_lastDjStrategy),
-        delay: _snapSfxDelayToPhrase(
-          planned: Duration(milliseconds: plannedSfxMs),
-          fadeMs: fadeWindowMs,
+      if (!repeatSelfHandoff) {
+        final plannedSfxMs = sfxStep?.atMs ?? 0;
+        final fadeWindowMs = milliseconds.clamp(500, 12000);
+        DjTrackProfile? outProfile;
+        try {
+          final id = outgoingSong?.id;
+          if (id != null && _djAnalysis != null) {
+            outProfile = await _djAnalysis!.getProfile(id);
+          }
+        } catch (_) {}
+        await _engageDjTransitionSfx(
+          energyScore: _lastDjEnergyScore,
+          transitionKind: _djTransitionKindFromName(_lastDjStrategy),
+          delay: _snapSfxDelayToPhrase(
+            planned: Duration(milliseconds: plannedSfxMs),
+            fadeMs: fadeWindowMs,
+            outgoingProfile: outProfile,
+          ),
           outgoingProfile: outProfile,
-        ),
-        outgoingProfile: outProfile,
-      );
+        );
+      }
 
       // A user can select a different Library track while preparation awaits
       // analysis/SFX work. Re-check ownership immediately before starting B;
@@ -686,7 +697,8 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       }
 
       // DJ Mode: long fades (8–12s) + stretch/SFX feel mushy and raise static risk.
-      final djActive = _djBeatAlignActive || _djTempoMatchActive || _djSfxActive;
+      final djActive = !repeatSelfHandoff &&
+          (_djBeatAlignActive || _djTempoMatchActive || _djSfxActive);
       final maxMs = djActive ? 6500 : 12000;
       final plannedMs =
           (milliseconds + _lastDjCrossfadeBiasMs).clamp(500, maxMs).toInt();
