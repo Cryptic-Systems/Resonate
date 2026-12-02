@@ -632,6 +632,9 @@ class ResonateBackupService {
         'equalizerAndDsp': true,
         'intelligenceSettings': true,
         'analysisProgressAndListeningHistory': includeProgress,
+        'savedQueueAndMixHistory': includeProgress,
+        'learnedDjAndEqualizerState': includeProgress,
+        'intelligenceLearningMemory': includeProgress,
       },
       'restoreNote': 'Music files are not included. Track analysis reconnects when the original files are available again.',
     };
