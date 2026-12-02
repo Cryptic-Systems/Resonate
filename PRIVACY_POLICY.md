@@ -24,7 +24,7 @@ Diagnostics are not automatically sent to Resonate. If you choose to export a di
 
 ### Backups
 
-Resonate's backup feature writes app configuration and, when selected, supported analysis and progress data to a folder that you choose through Android's Storage Access Framework. Backup exports do not include your original music files. Resonate accesses only the folders you select and the corresponding Android-granted URI permissions.
+Resonate's backup feature writes app configuration to a folder that you choose through Android's Storage Access Framework. A separate, optional **Include analysis & listening progress** choice is required before progress data is added. Depending on the selected backup type, this can include the local library database (track metadata, BPM/key results, DJ analysis profiles, waveform progress, playlists, favorites, and listening history), learned per-track EQ memory, DJ hot cues and transition presets/outcomes, and compact Intelligence listening patterns, feedback, and decision history. These learned and history items are excluded from settings-only backups and are included only when you enable progress backup. Backups never include original music files or audio recordings. Device-specific media paths, folder grants, and permission state are not restored from portable settings. Resonate accesses only the folders you select and the corresponding Android-granted URI permissions.
 
 The Android app currently allows Android system backup. Depending on your device, Google account, and Android backup settings, Android may include eligible app-private data in its own device backup. This system-managed backup is separate from Resonate's user-selected backup feature and is controlled by Android and your device settings.
 
