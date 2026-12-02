@@ -576,6 +576,9 @@ class ResonateBackupService {
       'customSoundProfiles': _decodeList(_safeString(prefs, 'resonate_custom_sound_profiles_v1')),
     };
     final intelligence = await IntelligenceSettingsStore.exportSettings();
+    // All direct exports share one generation timestamp. The native weekly
+    // worker uses it to reject a mixed set if a settings backup is in flight.
+    intelligence['exportedAt'] = now.toIso8601String();
     intelligence['mix'] = {
       'targetMinutes': await IntelligenceMixSettingsStore.targetMinutes(),
       'longFormEnabled': await IntelligenceMixSettingsStore.longFormEnabled(),
@@ -701,16 +704,14 @@ class ResonateBackupService {
       final value = prefs.get(key);
       if (value != null) memory[key] = value;
     }
-    await _writeJson(treeUri, '$base/Progress/intelligence_memory.json', {
+    final memoryDocument = {
       'format': 'resonate_intelligence_memory',
       'version': 1,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'memory': memory,
-    });
-    await _writeJson(treeUri, 'Intelligence/intelligence_memory.json', {
-      'format': 'resonate_intelligence_memory',
-      'version': 1,
-      'memory': memory,
-    });
+    };
+    await _writeJson(treeUri, '$base/Progress/intelligence_memory.json', memoryDocument);
+    await _writeJson(treeUri, 'Intelligence/intelligence_memory.json', memoryDocument);
   }
 
   /// Reapplies the exact SharedPreferences state captured before restore.
