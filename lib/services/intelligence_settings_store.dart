@@ -88,6 +88,7 @@ class IntelligenceSettingsStore {
     await boolValue('autopilotCrossfade', _crossfadeKey);
     await intValue('autopilotCrossfadeMs', _crossfadeDurationKey, 1000, 12000);
     await boolValue('autopilotConsent', _autopilotConsentKey);
+    BackupChangeTracker.changed();
   }
 
   static String encode(Map<String, dynamic> document) => const JsonEncoder.withIndent('  ').convert(document);
