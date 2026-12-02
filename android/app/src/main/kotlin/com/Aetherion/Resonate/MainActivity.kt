@@ -730,6 +730,17 @@ class MainActivity : FlutterActivity() {
                 stream.write(bytes)
                 stream.flush()
             } ?: throw IllegalStateException("Android could not open the backup file.")
+
+            // SAF providers may acknowledge a write before all bytes are
+            // durably readable (for example, interrupted cloud-provider
+            // streams). Verify the completed document before allowing the
+            // caller to publish its containing snapshot.
+            val persistedBytes = contentResolver.openInputStream(parent)?.use {
+                it.readBytes()
+            } ?: throw IllegalStateException("Android could not verify the written backup file.")
+            if (!persistedBytes.contentEquals(bytes)) {
+                throw IllegalStateException("Backup file verification failed; the snapshot was not published.")
+            }
             result.success(true)
         } catch (error: Throwable) {
             result.error("BACKUP_WRITE_FAILED", error.message, null)
