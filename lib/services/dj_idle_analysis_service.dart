@@ -8,7 +8,7 @@ import 'dj_analysis_service.dart';
 import 'dj_waveform_chunk_analysis_service.dart';
 import 'resonate_diagnostics.dart';
 
-/// Background BPM/key tag scan when DJ Mode "Analyze library when idle" is on.
+/// Foreground-only BPM/key tag scan when DJ Mode library analysis is active.
 ///
 /// Idle analysis deliberately awaits each song to completion. A Future.timeout
 /// does not cancel the native decode/analyzer underneath it; timing out and
@@ -427,7 +427,8 @@ class DjIdleAnalysisService {
         );
       }
       final priorityAllowed = _priorityAnalysisAllowed;
-      if (_priorityAnalysisTracks.isNotEmpty &&
+      if (!_priorityAnalysisStopRequested &&
+          _priorityAnalysisTracks.isNotEmpty &&
           priorityAllowed != null && priorityAllowed()) {
         unawaited(_drainPriorityAnalyses(
           isSafeToAnalyze: priorityAllowed,
