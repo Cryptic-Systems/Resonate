@@ -312,6 +312,13 @@ class ResonateApp extends StatelessWidget {
         Provider<PlaybackControlArbiter>(
           create: (_) => PlaybackControlArbiter(
             onDiagnostic: (event) {
+              // Successful low-level writes and lease renewals can occur many
+              // times during one interaction. They add noise without helping
+              // diagnose failures, so retain ownership boundaries and denials.
+              if (event.type == PlaybackControlDiagnosticType.writeAccepted ||
+                  event.type == PlaybackControlDiagnosticType.renewed) {
+                return;
+              }
               unawaited(ResonateDiagnostics.record('playback_control_arbiter', {
                 'type': event.type.name,
                 'generation': event.generation,
