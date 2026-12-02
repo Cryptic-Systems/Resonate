@@ -18,7 +18,7 @@ This checklist records the Android-side safeguards in Resonate. It does not repl
 ## Foreground service
 
 - The only app-owned foreground service is Media3 playback, declared as `mediaPlayback` for the core user-initiated audio playback feature.
-- Optional DJ library analysis does **not** use a foreground service. It runs in bounded batches while Resonate is foregrounded, pauses when the app backgrounds or music starts, and resumes when the user returns.
+- Optional DJ analysis does **not** use a foreground service. Idle library scans and waveform chunks run in bounded batches while Resonate is foregrounded and playback is idle; they pause when the app backgrounds or music starts. Small deck-priority analysis may run during foreground playback. All DJ analysis pauses when the app backgrounds and resumes in later foreground opportunities.
 - This avoids claiming `dataSync` or `specialUse` for optional analysis that Android can safely defer. Do not add a DJ-analysis foreground-service type unless the implementation and Play policy justification are redesigned and reviewed.
 - In Play Console, declare only the foreground-service types actually present in the final merged manifest. For the current implementation, that is the Media3 `mediaPlayback` type.
 
