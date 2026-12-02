@@ -169,6 +169,7 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
 
   Future<void> _requestCapturePermission() async {
     _permissionRequestInFlight = true;
+    notifyListeners();
     try {
       final granted = await AudioEffectsBridge.requestVisualizationPermission();
       if (_disposed) return;
@@ -183,6 +184,7 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
       _capturePermissionGranted = false;
     } finally {
       _permissionRequestInFlight = false;
+      if (!_disposed) notifyListeners();
     }
   }
 
