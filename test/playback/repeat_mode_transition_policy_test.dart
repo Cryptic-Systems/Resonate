@@ -3,12 +3,12 @@ import 'package:resonate/playback/repeat_mode_transition_policy.dart';
 
 void main() {
   group('RepeatModeTransitionPolicy', () {
-    test('Repeat One does not schedule automatic DJ self-crossfade', () {
+    test('Repeat One schedules a self-crossfade when crossfade is enabled', () {
       expect(
         RepeatModeTransitionPolicy.shouldScheduleAutomaticSelfCrossfade(
           repeatOne: true,
         ),
-        isFalse,
+        isTrue,
       );
     });
 

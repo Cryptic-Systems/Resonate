@@ -2011,6 +2011,110 @@ void main() {
       }
     });
 
+    test('Repeat One crossfades the current track across decks when enabled', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final repeated = _song('repeat-one-dual-deck');
+      final following = _song('repeat-one-following');
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(repeated, queue: <Song>[repeated, following]),
+          isTrue,
+        );
+        await provider.setRepeatMode(PlaybackRepeatMode.one);
+        await provider.setCrossfadeDuration(500);
+        await provider.setCrossfadeEnabled(true);
+
+        session.positionValue = const Duration(milliseconds: 170000);
+        session.states.add(_state(
+          song: repeated,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+          repeatMode: 'one',
+        ));
+        for (var attempt = 0;
+            attempt < 100 && session.preloadedSong == null;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        expect(session.preloadedSong?.id, repeated.id);
+        expect(session.preloadedIndex, 0,
+            reason: 'Repeat One must preload the same queue occurrence, not advance.');
+
+        session.positionValue = const Duration(milliseconds: 178000);
+        session.states.add(_state(
+          song: repeated,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+          repeatMode: 'one',
+        ));
+        for (var attempt = 0;
+            attempt < 100 && session.crossfadeDuration == null;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        expect(session.crossfadeDuration, const Duration(milliseconds: 500));
+        expect(session.currentSongValue?.id, repeated.id);
+        expect(session.queueIndexValue, 0);
+        expect(session.activeDeckIdValue, 'B',
+            reason: 'The second copy should become the active physical deck.');
+        expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
+        expect(provider.currentSong?.id, repeated.id);
+        expect(provider.queueIndex, 0);
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('Repeat One stays on one deck when crossfade is disabled', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final repeated = _song('repeat-one-single-deck');
+      final following = _song('repeat-one-single-deck-following');
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(repeated, queue: <Song>[repeated, following]),
+          isTrue,
+        );
+        await provider.setRepeatMode(PlaybackRepeatMode.one);
+        expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
+
+        session.positionValue = const Duration(milliseconds: 170000);
+        session.states.add(_state(
+          song: repeated,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+          repeatMode: 'one',
+        ));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        expect(session.preloadedSong, isNull);
+        expect(session.crossfadeDuration, isNull);
+        expect(session.calls.where((call) => call.startsWith('preloadNext:')), isEmpty);
+        expect(provider.currentSong?.id, repeated.id);
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
     test('shortens a late crossfade to preserve the outgoing deck tail guard', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);

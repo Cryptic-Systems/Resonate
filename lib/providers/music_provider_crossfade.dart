@@ -167,6 +167,9 @@ Future<void> _runAutomaticCrossfade() async {
       outgoingSongId: fromSongId,
       queueIndex: fromIndex,
     );
+    final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
+        _crossfadeTargetSong?.id == currentSong?.id &&
+        _crossfadeTargetIndex == _queueIndex;
     if (_transportInFlight || _loadingSource || _userTransportPending) {
       _automaticCrossfadeInFlight = false;
       _crossfadeInProgress = false;
@@ -174,9 +177,6 @@ Future<void> _runAutomaticCrossfade() async {
       return;
     }
     try {
-      final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
-          _crossfadeTargetSong?.id == currentSong?.id &&
-          _crossfadeTargetIndex == _queueIndex;
       final djActive = !repeatSelfHandoff &&
           (_djBeatAlignActive || _djTempoMatchActive || _djSfxActive);
       final plannedBias = _lastDjCrossfadeBiasMs;
@@ -352,6 +352,9 @@ Future<void> _runAutomaticCrossfade() async {
         _repeatSelfTargetSongId = null;
         _automaticCrossfadeInFlight = false;
         _crossfadeInProgress = false;
+        if (repeatSelfHandoff) {
+          unawaited(_synchronizeModePlaybackBoundary());
+        }
       }
     }
   }
@@ -993,7 +996,11 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       if (repeatSelfHandoff) {
         // The newly active copy must retain Repeat One as a safety net if a
         // later standby preload fails; the idle deck remains non-looping.
-        try { await incoming.setLoopMode(LoopMode.one); } catch (_) {}
+        try {
+          await incoming.setLoopMode(
+            _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+          );
+        } catch (_) {}
         try { await outgoing.setLoopMode(LoopMode.off); } catch (_) {}
       }
       _queueIndex = nextIndex;
@@ -1098,9 +1105,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         return false;
       }
       await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
-      if (_repeatMode == PlaybackRepeatMode.one &&
-          outgoingSong?.id == nextSong.id &&
-          nextIndex == _queueIndex) {
+      if (repeatSelfHandoff) {
         try { await outgoing.setLoopMode(LoopMode.one); } catch (_) {}
         try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
         debugPrint('Repeat One crossfade failed; preserving the active single-deck loop: $e');

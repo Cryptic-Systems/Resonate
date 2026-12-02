@@ -263,6 +263,9 @@ extension MusicProviderMedia3 on MusicProvider {
         nextIndex < _queue.length &&
         _queue[nextIndex].id == nextSong.id &&
         _queue[nextIndex].filePath.trim() == nextSong.filePath.trim();
+    final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
+        outgoingSong.id == nextSong.id &&
+        outgoingIndex == nextIndex;
     bool preloadMatchesTargetOccurrence() =>
         _preloadedNextSongId == nextSong.id &&
         _preloadedNextQueueIndex == nextIndex &&
@@ -348,9 +351,6 @@ extension MusicProviderMedia3 on MusicProvider {
         return;
       }
 
-      final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
-          outgoingSong.id == nextSong.id &&
-          outgoingIndex == nextIndex;
       final djActive = !repeatSelfHandoff && _djHandoffsLive;
       final plannedDurationMs = repeatSelfHandoff
           ? null
@@ -978,8 +978,9 @@ extension MusicProviderMedia3 on MusicProvider {
         _crossfadeInProgress = false;
         _automaticCrossfadeInFlight = false;
         _transitionArmedAt = null;
-        if (session.isPlaying && _media3ProviderSessionActive) {
+        if (repeatSelfHandoff && _media3ProviderSessionActive) {
           try {
+            await _repeatModeCommandTail.catchError((Object _) {});
             await session.setRepeatMode(switch (_repeatMode) {
               PlaybackRepeatMode.one => PlaybackQueueRepeatMode.one,
               PlaybackRepeatMode.all => PlaybackQueueRepeatMode.all,
