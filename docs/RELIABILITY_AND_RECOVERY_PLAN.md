@@ -54,9 +54,9 @@ These are implementation facts, not proof of end-to-end reliability. They still 
 
 ## Backup issues to resolve before calling it reliable
 
-### P0 — Destination layout must match the agreed UX
+### P0 — Destination layout (implementation updated; device verification pending)
 
-The current Dart and Kotlin implementations create a `Resonate/Backups` child directory inside the folder selected by the user. The earlier product decision was to use the user-granted folder directly and avoid creating an unnecessary top-level Resonate folder. Reconcile this discrepancy before proceeding. Preserve compatibility with backups already written to the existing `Resonate/Backups` layout; do not strand existing users' snapshots.
+The selected SAF folder is now the backup root. New snapshots are written under its `Backups` child, with directly importable latest exports under `Settings`, `Equalizer`, and `Intelligence`; the app no longer creates an extra top-level `Resonate` directory. Restore lookup supports both the new direct-child layout and the previous `Resonate/Backups` layout, and backup history merges snapshots from both locations. Existing backups must remain discoverable after upgrading. Verify this migration on device with both a clean destination and a destination containing legacy snapshots.
 
 ### P0 — Verify every persisted data category
 
