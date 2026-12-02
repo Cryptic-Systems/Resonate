@@ -208,6 +208,34 @@ class ResonateWeeklyBackupWorker(
                 it.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
                 it.flush()
             } ?: throw IllegalStateException("Could not write backup manifest.")
+
+            // Close the final consent race between manifest creation and
+            // publication. If progress was withdrawn, remove it and rewrite
+            // the manifest so the published snapshot cannot claim progress.
+            if (!backupPreferences.getBoolean("flutter.resonate_backup_consent_v1", false)) {
+                snapshot.listFiles().forEach { it.delete() }
+                snapshot.delete()
+                recordStatus("disabled", "Automatic backups were turned off before publication.")
+                return Result.success()
+            }
+            if (includeProgress &&
+                !backupPreferences.getBoolean("flutter.resonate_backup_progress_consent_v1", false)) {
+                snapshot.findFile("Progress")?.let { progressDirectory ->
+                    progressDirectory.listFiles().forEach { it.delete() }
+                    progressDirectory.delete()
+                }
+                copied.removeAll { it.startsWith("Progress/") }
+                includeProgress = false
+                progressBackupStatus = "not_requested"
+                manifest.put("includesProgress", false)
+                manifest.put("progressBackupStatus", progressBackupStatus)
+                manifest.put("files", copied)
+                applicationContext.contentResolver.openOutputStream(manifestFile.uri, "wt")?.use {
+                    it.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
+                    it.flush()
+                } ?: throw IllegalStateException("Could not update backup manifest after consent changed.")
+            }
+
             if (!snapshot.renameTo(finalSnapshotName)) {
                 throw IllegalStateException("Could not publish the completed weekly backup.")
             }
