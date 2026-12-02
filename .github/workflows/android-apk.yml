@@ -151,6 +151,7 @@ jobs:
               "android.permission.READ_MEDIA_IMAGES",
               "android.permission.READ_MEDIA_VIDEO",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+              "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
           }
           unexpected = sorted(permissions & forbidden)
           if unexpected:
@@ -159,16 +160,19 @@ jobs:
           target = uses_sdk.get(android + "targetSdkVersion") if uses_sdk is not None else None
           if target != "36":
               raise SystemExit(f"Expected targetSdk 36 in merged manifest, got {target!r}")
-          service = next(
-              (item for item in root.findall("application/service")
-               if item.get(android + "name", "").endswith("DjAnalysisForegroundService")),
+          services = root.findall("application/service")
+          if any(item.get(android + "name", "").endswith("DjAnalysisForegroundService") for item in services):
+              raise SystemExit("Optional DJ analysis must not declare a foreground service")
+          playback = next(
+              (item for item in services
+               if item.get(android + "name", "").endswith("Media3PlaybackService")),
               None,
           )
-          if service is None or service.get(android + "foregroundServiceType") != "dataSync":
-              raise SystemExit("DJ analysis service must declare only the dataSync foreground type")
-          if "android.permission.FOREGROUND_SERVICE_DATA_SYNC" not in permissions:
-              raise SystemExit("Missing FOREGROUND_SERVICE_DATA_SYNC permission")
-          print("Merged release manifest passed target API, foreground-service, and restricted-permission checks.")
+          if playback is None or playback.get(android + "foregroundServiceType") != "mediaPlayback":
+              raise SystemExit("Media3 playback must declare the mediaPlayback foreground type")
+          if "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in permissions:
+              raise SystemExit("Missing FOREGROUND_SERVICE_MEDIA_PLAYBACK permission")
+          print("Merged release manifest passed target API, playback-service, and restricted-permission checks.")
           print("Declared permissions:", ", ".join(sorted(permissions)))
           PY
 
