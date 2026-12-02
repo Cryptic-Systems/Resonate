@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'resonate_permission_service.dart';
 
 class AudioEffectsBridge {
   static const MethodChannel _channel =
@@ -11,7 +12,7 @@ class AudioEffectsBridge {
   /// recordings. Request permission only when the user is using visualization.
   static Future<bool> requestVisualizationPermission() async {
     try {
-      return await _mediaChannel.invokeMethod<bool>('requestVisualizationPermission') ?? false;
+      return await ResonatePermissionService.requestMicrophone();
     } catch (e) {
       debugPrint('Visualization permission request failed: $e');
       return false;
