@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/backup_change_tracker.dart';
+
 import '../models/intelligence_recommendation.dart';
 import '../models/listening_event.dart';
 import '../models/song.dart';
@@ -95,6 +97,7 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('intelligence_quiet_background', value);
+      BackupChangeTracker.changed();
     } catch (_) {}
     notifyListeners();
   }
@@ -172,7 +175,10 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
       _refreshDebounce?.cancel();
       _refreshQueued = false;
     }
-    try { await (await SharedPreferences.getInstance()).setBool('intelligence_enabled', enabled); } catch (e) { debugPrint('Intelligence enabled save failed: $e'); }
+    try {
+      await (await SharedPreferences.getInstance()).setBool('intelligence_enabled', enabled);
+      BackupChangeTracker.changed();
+    } catch (e) { debugPrint('Intelligence enabled save failed: $e'); }
     if (!enabled) {
       _recommendations = const [];
       _candidatePool = const [];
@@ -196,6 +202,7 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('intelligence_autonomy', _autonomy);
       await prefs.setBool('intelligence_autopilot_graduated', _autopilotGraduated);
+      BackupChangeTracker.changed();
     } catch (e) { debugPrint('Intelligence autonomy save failed: $e'); }
     notifyListeners();
   }
@@ -223,6 +230,7 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (!current()) return;
       await prefs.setInt('intelligence_autonomy', 2);
       await prefs.setBool('intelligence_autopilot_graduated', true);
+      BackupChangeTracker.changed();
       if (!current()) return;
       _autonomy = 2;
       _autopilotGraduated = true;
@@ -247,6 +255,7 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList('intelligence_avoided_artists', _avoidedArtists.toList());
+      BackupChangeTracker.changed();
     } catch (e) {
       debugPrint('Avoid artist save failed: $e');
     }
@@ -262,13 +271,19 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> clearRecommendationFeedback() async {
     _feedback = <String, double>{};
-    try { await (await SharedPreferences.getInstance()).remove('intelligence_feedback'); } catch (e) { debugPrint('Intelligence feedback reset failed: $e'); }
+    try {
+      await (await SharedPreferences.getInstance()).remove('intelligence_feedback');
+      BackupChangeTracker.changed();
+    } catch (e) { debugPrint('Intelligence feedback reset failed: $e'); }
     await refreshRecommendations(notify: false);
     notifyListeners();
   }
 
   Future<void> _persistFeedback() async {
-    try { await (await SharedPreferences.getInstance()).setString('intelligence_feedback', jsonEncode(_feedback)); } catch (e) { debugPrint('Intelligence feedback save failed: $e'); }
+    try {
+      await (await SharedPreferences.getInstance()).setString('intelligence_feedback', jsonEncode(_feedback));
+      BackupChangeTracker.changed();
+    } catch (e) { debugPrint('Intelligence feedback save failed: $e'); }
   }
 
   String _artistKey(String? value) {
