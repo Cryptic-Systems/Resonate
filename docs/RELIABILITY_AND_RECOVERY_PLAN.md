@@ -1,0 +1,155 @@
+# Resonate reliability and recovery plan
+
+**Last reviewed:** 2 December 2026  
+**Release objective:** January to mid-February 2027 (provisional; reliability gates take precedence)  
+**Status:** Active engineering plan, not a claim that every item is complete.
+
+This document records the current reliability posture, the Android/Google Play hardening decisions, and the order of work toward a dependable first public release.
+
+## Release philosophy
+
+Resonate should be reliable before it is feature-complete. The release window is a planning target, not a reason to waive testing or ship known data-loss, playback, restore, or lifecycle defects.
+
+Priorities, in order:
+
+1. Protect user data and make backup/restore dependable.
+2. Keep core playback stable across foreground/background transitions, seeking, task removal, audio interruptions, and process recreation.
+3. Make settings, library analysis, and DJ features recoverable and resilient to interruptions.
+4. Keep permissions, Android services, privacy disclosures, and Play Console declarations aligned with actual behavior.
+5. Complete device testing, upgrade testing, and Play pre-launch review before production rollout.
+
+## Google Play / Android decisions recorded
+
+- The Android app explicitly targets API 36 (Android 16).
+- Release signing must use a dedicated upload keystore. The Android debug key must never sign a production release.
+- CI can build a release APK, Play AAB, and debug APK. Release outputs remain unsigned unless the dedicated upload keystore is configured.
+- Keep the existing application ID `com.Aetherion.Resonate` and preserve the signing identity for upgrades.
+- Media3's `mediaPlayback` foreground service is retained for user-requested audio playback.
+- Optional DJ library analysis does not use a foreground service. Idle scans and waveform work run in bounded foreground batches and pause when the app backgrounds or playback starts. Deck-priority analysis is constrained to appropriate foreground opportunities.
+- Do not reintroduce `dataSync` or `specialUse` for optional, deferrable analysis without redesigning the work and reviewing current Android and Play policy.
+- Do not request all-files access, exact alarms, write-settings access, image/video media permissions, or special-use/data-sync foreground-service permissions for the current feature set.
+- Audio-library access uses Android media permissions; user-selected folders use persisted Storage Access Framework URI grants.
+- Playback-spectrum access is optional and requested only after an explicit user action. Playback must not trigger the microphone permission prompt.
+- Notifications and visualization permission denial must not block core music playback.
+- A privacy policy is bundled and linked in About. Before publication, move its URL to a stable public location (normally the merged `main` branch or a hosted policy) and use the same URL in Play Console.
+- The final merged manifest and AAB must be audited; source-manifest review alone is insufficient.
+
+## Current backup and recovery implementation
+
+The current implementation already contains substantial backup infrastructure:
+
+- `ResonateBackupService` stores configuration snapshots through the Android document-tree / Storage Access Framework grant.
+- A user can choose the destination folder; Android read/write URI permission is persisted and used for later backup operations.
+- Configuration includes portable general settings, DSP/equalizer settings and custom presets, Intelligence settings, and mix preferences.
+- Optional progress data includes the library SQLite database and selected Intelligence memory/history keys. Original music files are not copied.
+- SQLite progress snapshots use `VACUUM INTO` when the device SQLite engine is version 3.27 or newer, then validate the resulting database with `PRAGMA integrity_check`.
+- Snapshots are staged in a pending directory, receive a manifest only after payload writes, and are published only after completion. Restore validates formats and schema before applying.
+- Restore captures the previous preferences, keeps a pre-restore database, journals its phase, and has startup recovery/rollback handling for process death during restore.
+- A WorkManager periodic worker is configured for a seven-day cadence. It does not require network access and requests a battery-not-low constraint.
+- Settings changes are debounced (30 seconds) and serialized through a write queue. A restore is serialized against backup writes.
+- Up to 30 complete snapshots are retained by the current pruning logic.
+- Backups exclude original audio files; analysis can reconnect when the original media is available again.
+
+These are implementation facts, not proof of end-to-end reliability. They still require code audit, automated tests, and physical-device restore drills.
+
+## Backup issues to resolve before calling it reliable
+
+### P0 — Destination layout must match the agreed UX
+
+The current Dart and Kotlin implementations create a `Resonate/Backups` child directory inside the folder selected by the user. The earlier product decision was to use the user-granted folder directly and avoid creating an unnecessary top-level Resonate folder. Reconcile this discrepancy before proceeding. Preserve compatibility with backups already written to the existing `Resonate/Backups` layout; do not strand existing users' snapshots.
+
+### P0 — Verify every persisted data category
+
+Audit settings and progress ownership against the current app, not just the original backup implementation. Explicitly classify:
+- portable preferences that should be restored;
+- device-specific state, SAF grants, permission state, and transient runtime state that must not be restored;
+- database tables and analysis state that must be preserved for progress recovery;
+- any settings or progress currently omitted from the export.
+
+Restore must not overwrite the destination folder grant, backup consent, permission state, or device-specific paths with values from another installation.
+
+### P0 — Restore correctness and crash safety
+
+Exercise failure and process-death points before and after:
+- staged database creation;
+- database activation;
+- preference application;
+- restore journal commit;
+- rollback-copy finalization.
+
+Verify the journal and database recovery behavior for both settings-only and full-progress restores. Ensure the old database is never deleted until the restored state is committed and verified. Surface recovery failures clearly without silently discarding the only recoverable copy.
+
+### P0 — Atomicity and partial writes
+
+Validate document-provider behavior for replacement, duplicate names, interrupted streams, low storage, provider errors, and revoked URI grants. A manifest must only represent a fully written snapshot. A failed update must not corrupt the last known-good snapshot or the latest directly importable exports.
+
+### P1 — Scheduling and change detection
+
+Verify that:
+- the weekly worker is unique and updated rather than duplicated;
+- WorkManager reschedules after reboot according to platform behavior;
+- force-stop, battery restrictions, Doze, and OEM background limits are handled honestly;
+- a failed worker records a useful status and retries only when retryable;
+- a missed weekly run is caught up on the next suitable app opportunity;
+- rapid setting changes coalesce and a successful backup advances the correct timestamps;
+- manual backup, settings-triggered backup, weekly backup, and pre-restore safety backup cannot race.
+
+Do not promise an exact weekly execution time: WorkManager periodic work is inexact and Android may defer it.
+
+### P1 — Backup discoverability and user feedback
+
+Make backup status visible and understandable: last successful backup, destination availability, whether progress is included, SQLite capability limitations, and actionable errors when access is revoked or storage is unavailable. Distinguish “settings backed up” from “full progress backed up”; never label a settings-only snapshot as a complete recovery point.
+
+### P1 — Restore compatibility
+
+Maintain explicit schema versions and migration rules. Test restore from older supported backup versions and reject unknown future formats safely. A backup should remain usable across app upgrades and reinstallations.
+
+### P1 — Retention and storage safety
+
+Confirm pruning only removes complete, valid snapshots and never deletes the last known-good restore point. Test retention with mixed manual and scheduled backups and with providers that report incomplete metadata.
+
+## Core playback reliability workstream
+
+Previously observed device issues to keep in regression scope:
+
+- Rapid repeated seeking/fast-forwarding can terminate Resonate unexpectedly.
+- Swiping Resonate from Recents and reopening it during background playback has previously caused a fresh app launch while playback continued.
+- Android may kill the process without a Dart crash; app diagnostics cannot reliably capture an OS-level kill. Use a manually triggered Android bug report when this occurs.
+- Playback must remain owned by the Media3 playback service across UI recreation. Reopening the UI must reconnect to the existing playback session rather than create a second player or reset playback.
+- Transport commands must remain serialized and explicit user intent must supersede stale automatic work.
+- Crossfade, Autopilot, DJ mode, visualization, and Intelligence must not compromise the basic play/pause/seek/next/previous path.
+
+Regression coverage should include repeated seek bursts, background playback, task removal, relaunch during playback, audio focus changes, headset/Bluetooth changes, queue transitions, and process recreation.
+
+## Permission and platform reliability
+
+- Resonate should work with only the required audio-library permission granted.
+- Optional microphone/visualization, notification, and selected-folder permissions must fail gracefully.
+- Re-check persisted SAF grants at use time and provide a reselect-folder path when revoked.
+- Avoid introducing permissions merely to simplify implementation. Prefer existing user-granted folder access and scoped APIs.
+- Verify behavior across Android 13, 14, 15, and 16, including permission denial and revocation.
+
+## Release gates
+
+A production release is not ready until all of the following are true:
+
+1. CI is green for the exact release commit.
+2. P0 backup/restore items are resolved and automated tests cover validation, partial failure, rollback, and schema compatibility.
+3. A physical-device backup and restore drill succeeds, including reinstall/reselection of the destination folder and confirmation that progress resumes against the user's original music files.
+4. Core playback regression tests pass, and the previously reported seek/task-removal scenarios have been exercised on device.
+5. Final merged manifest, target API, AAB, signing, privacy policy, and Play declarations have been checked.
+6. Signed upgrade installation over the previous app build succeeds without losing app identity or playback/library data.
+7. Play pre-launch report issues are reviewed and resolved or explicitly accepted.
+
+## Play submission checklist
+
+- Configure protected CI secrets for `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
+- Enrol in Play App Signing and retain a secure offline copy of the upload key.
+- Update the About privacy-policy URL after merge to a stable URL and publish the same URL in Play Console.
+- Complete Data safety, content rating, target audience, app access, foreground-service declarations, store listing, screenshots, and release notes based on the final app behavior.
+- Review the final AAB and Play pre-launch report.
+- Roll out gradually and monitor crashes, ANRs, playback failures, and user feedback.
+
+## Working rule
+
+Each engineering task should be scoped, implemented, tested, and checked by CI before moving to the next. A green CI run is necessary but does not replace physical-device testing. Do not claim a device scenario is fixed until it has been reproduced or exercised on a device.
