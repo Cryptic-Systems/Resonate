@@ -283,7 +283,20 @@ class DatabaseHelper {
   Future<List<Playlist>> getAllPlaylists() async { try{return (await (await database).query(tablePlaylists,orderBy:'$columnPlaylistName ASC')).map(_playlistFromMap).toList();}catch(e){_markDatabaseFailure('database_operation',e);return [];} }
   Future<int> addSongToPlaylist(String playlistId,String songId,int position) async { try{final id = await (await database).insert(tablePlaylistSongs,{columnPlaylistSongPlaylistId:playlistId,columnPlaylistSongSongId:songId,columnPlaylistSongPosition:position},conflictAlgorithm:ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(); return id;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
   Future<List<Song>> getPlaylistSongs(String playlistId) async { try{return (await (await database).rawQuery('SELECT s.* FROM $tableSongs s INNER JOIN $tablePlaylistSongs ps ON s.$columnSongId=ps.$columnPlaylistSongSongId WHERE ps.$columnPlaylistSongPlaylistId=? ORDER BY ps.$columnPlaylistSongPosition ASC',[playlistId])).map(_songFromMap).toList();}catch(e){_markDatabaseFailure('database_operation',e);return [];} }
-  Future<int> removeSongFromPlaylist(String playlistId,String songId) async { try{return await (await database).delete(tablePlaylistSongs,where:'$columnPlaylistSongPlaylistId = ? AND $columnPlaylistSongSongId = ?',whereArgs:[playlistId,songId]);}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
+  Future<int> removeSongFromPlaylist(String playlistId, String songId) async {
+    try {
+      final count = await (await database).delete(
+        tablePlaylistSongs,
+        where: '$columnPlaylistSongPlaylistId = ? AND $columnPlaylistSongSongId = ?',
+        whereArgs: [playlistId, songId],
+      );
+      if (count > 0) BackupChangeTracker.changed();
+      return count;
+    } catch (e) {
+      _markDatabaseFailure('database_operation', e);
+      return -1;
+    }
+  }
   Future<int> deletePlaylist(String playlistId) async { try{final db=await database;await db.delete(tablePlaylistSongs,where:'$columnPlaylistSongPlaylistId = ?',whereArgs:[playlistId]);final count = await db.delete(tablePlaylists,where:'$columnPlaylistId = ?',whereArgs:[playlistId]); if (count > 0) BackupChangeTracker.changed(); return count;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
   Future<int> addFavorite(String songId) async { try{final id = await (await database).insert(tableFavorites,{columnFavoriteSongId:songId,columnFavoriteDateAdded:DateTime.now().toIso8601String()},conflictAlgorithm:ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(); return id;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
   Future<List<Song>> getFavoriteSongs() async { try{return (await (await database).rawQuery('SELECT s.* FROM $tableSongs s INNER JOIN $tableFavorites f ON s.$columnSongId=f.$columnFavoriteSongId ORDER BY s.$columnSongTitle ASC')).map(_songFromMap).toList();}catch(e){_markDatabaseFailure('database_operation',e);return [];} }
@@ -310,6 +323,7 @@ class DatabaseHelper {
     }
     try {
       final db = await database;
+      var manifestChanged = false;
       await db.transaction((txn) async {
         final rows = await txn.query(
           tableDjWaveformManifests,
@@ -326,6 +340,7 @@ class DatabaseHelper {
               row['expected_chunk_count'] == expectedChunkCount;
         }
         if (!reusable) {
+          manifestChanged = true;
           await txn.delete(
             tableDjWaveformChunks,
             where: 'song_id = ? AND analysis_version = ?',
@@ -348,6 +363,7 @@ class DatabaseHelper {
           });
         }
       });
+      if (manifestChanged) BackupChangeTracker.changed();
     } catch (e) {
       _markDatabaseFailure('prepare_dj_waveform_manifest', e);
       rethrow;
@@ -574,7 +590,7 @@ class DatabaseHelper {
         maxChunks.clamp(0, DjWaveformStoragePolicy.maxChunksLibrary).toInt();
     try {
       final db = await database;
-      return await db.transaction((txn) async {
+      final removed = await db.transaction((txn) async {
         final countRows = await txn.rawQuery(
           'SELECT COUNT(*) AS chunk_count FROM $tableDjWaveformChunks',
         );
@@ -635,6 +651,8 @@ class DatabaseHelper {
         }
         return victims.length;
       });
+      if (removed > 0) BackupChangeTracker.changed();
+      return removed;
     } catch (e) {
       _markDatabaseFailure('prune_dj_waveform_chunks', e);
       rethrow;
@@ -699,11 +717,12 @@ class DatabaseHelper {
 
   Future<void> deleteDjProfile(String songId) async {
     try {
-      await (await database).delete(
+      final deleted = await (await database).delete(
         tableSongDjProfiles,
         where: '$columnDjProfileSongId = ?',
         whereArgs: [songId],
       );
+      if (deleted > 0) BackupChangeTracker.changed();
     } catch (e) {
       _markDatabaseFailure('database_operation', e);
     }
@@ -773,11 +792,12 @@ class DatabaseHelper {
 
   Future<void> deleteDjAnalysis(String songId) async {
     try {
-      await (await database).delete(
+      final deleted = await (await database).delete(
         tableSongDjAnalysis,
         where: '$columnDjSongId = ?',
         whereArgs: [songId],
       );
+      if (deleted > 0) BackupChangeTracker.changed();
     } catch (e) {
       _markDatabaseFailure('database_operation', e);
     }
