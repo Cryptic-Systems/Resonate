@@ -72,6 +72,6 @@ class DjCuePointStore {
     }
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_storageKey, jsonEncode(normalized));
-    BackupChangeTracker.changed();
+    BackupChangeTracker.changed(progress: true);
   }
 }
