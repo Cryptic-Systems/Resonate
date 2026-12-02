@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../dj_engine/core/dj_types.dart';
+import 'backup_change_tracker.dart';
 
 /// User-authored transition settings for one directed track pair.
 /// Pair cues never mutate either track's global DJ analysis profile.
@@ -167,6 +168,7 @@ class DjTransitionPresetStore {
         }
       }
       await prefs.setString(_key, jsonEncode(decoded));
+      BackupChangeTracker.changed();
     });
     _writeTail = write.catchError((Object _) {});
     return write;
