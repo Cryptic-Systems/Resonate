@@ -101,7 +101,6 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
   void setEnabled(bool value) {
     if (enabled == value) return;
     enabled = value;
-    if (value) _permissionChecked = false;
     if (!value) {
       _hasReceivedSpectrumSample = false;
       frequencies = List<double>.filled(32, 0.0);
