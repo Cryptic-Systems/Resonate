@@ -388,12 +388,18 @@ class MainActivity : FlutterActivity() {
         try {
             val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
                 ?: throw IllegalStateException("Backup folder permission is no longer available.")
-            val backups = tree.findFile("Backups")
-                ?: tree.findFile("Resonate")?.findFile("Backups")
-            val snapshots = backups?.listFiles()
-                ?.filter { it.isDirectory && isCompleteBackupSnapshot(it) }
-                ?.sortedByDescending { it.lastModified() }
-                ?.map {
+            // Merge the current direct-child location with the legacy location.
+            // This keeps older recovery points visible after the folder-layout migration.
+            val backupDirectories = listOfNotNull(
+                tree.findFile("Backups"),
+                tree.findFile("Resonate")?.findFile("Backups"),
+            ).distinctBy { it.uri }
+            val snapshots = backupDirectories
+                .flatMap { it.listFiles().toList() }
+                .filter { it.isDirectory && isCompleteBackupSnapshot(it) }
+                .distinctBy { it.name }
+                .sortedByDescending { it.lastModified() }
+                .map {
                     val manifestFile = it.findFile("manifest.json")
                     val manifest = manifestFile?.let { file ->
                         runCatching {
