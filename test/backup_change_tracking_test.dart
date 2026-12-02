@@ -16,11 +16,16 @@ import 'package:resonate/services/intelligence_settings_store.dart';
 
 void main() {
   var changeCount = 0;
+  var progressChangeCount = 0;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     changeCount = 0;
-    BackupChangeTracker.register(() => changeCount++);
+    progressChangeCount = 0;
+    BackupChangeTracker.register(
+      () => changeCount++,
+      onProgressChanged: () => progressChangeCount++,
+    );
   });
 
   tearDown(() {
@@ -106,7 +111,16 @@ void main() {
       songId: 'song-2',
     );
 
-    expect(changeCount, 7);
+    expect(changeCount, 1); // Library visibility is a portable setting.
+    expect(progressChangeCount, 6); // Learned EQ, DJ cues/memory, and Intelligence history.
+  });
+
+
+  test('tracker dispatches settings and progress changes to separate handlers', () {
+    BackupChangeTracker.changed();
+    BackupChangeTracker.changed(progress: true);
+    expect(changeCount, 1);
+    expect(progressChangeCount, 1);
   });
 
 }
