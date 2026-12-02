@@ -26,6 +26,8 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
   /// current capture generation. A zero-valued sample is still valid silence.
   bool get hasLiveSpectrum => _hasReceivedSpectrumSample &&
       enabled && _playbackActive && _capturePermissionGranted;
+  bool get hasVisualizationPermission => _permissionChecked && _capturePermissionGranted;
+  bool get isRequestingVisualizationPermission => _permissionRequestInFlight;
 
   Timer? _captureTimer;
   bool _playbackActive = false;
@@ -51,7 +53,7 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
   }
 
   Future<void> _refreshCaptureAfterResume() async {
-    if (!_preferencesLoaded || !enabled) return;
+    if (!_preferencesLoaded) return;
     // A user may grant or revoke microphone access in Android Settings while
     // Resonate is backgrounded. Re-check without prompting, then restart or
     // stop spectrum capture independently of music playback.
@@ -142,15 +144,27 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
     _captureTimer?.cancel();
     _captureTimer = null;
     if (_disposed || !_preferencesLoaded || !enabled || !_playbackActive) return;
-    if (!_permissionChecked) {
-      if (!_permissionRequestInFlight) _requestCapturePermission();
-      return;
-    }
+    if (!_permissionChecked) return;
     if (!_capturePermissionGranted) return;
     // 15 Hz channel polling is sufficient for visual response and avoids
     // creating a high-frequency Dart/MethodChannel workload.
     _captureTimer = Timer.periodic(const Duration(milliseconds: 66), (_) => _captureSpectrum());
     _captureSpectrum();
+  }
+
+  /// Requests Android playback-spectrum access only after an explicit user action.
+  Future<void> requestVisualizationAccess() async {
+    if (_permissionRequestInFlight || _capturePermissionGranted) return;
+    await _requestCapturePermission();
+  }
+
+  Future<void> _refreshPermissionStatus() async {
+    final granted = await AudioEffectsBridge.hasVisualizationPermission();
+    if (_disposed) return;
+    _permissionChecked = true;
+    _capturePermissionGranted = granted;
+    _syncCapture();
+    notifyListeners();
   }
 
   Future<void> _requestCapturePermission() async {
@@ -249,10 +263,12 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
       smoothAnimation = prefs.getBool('audio_viz_smooth') ?? true;
       frameRate = (prefs.getDouble('audio_viz_fps') ?? 24).clamp(12, 30).toDouble();
       _preferencesLoaded = true;
+      await _refreshPermissionStatus();
       _syncCapture();
       if (!_disposed) notifyListeners();
     } catch (_) {
       _preferencesLoaded = true;
+      await _refreshPermissionStatus();
       _syncCapture();
     }
   }
