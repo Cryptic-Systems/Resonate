@@ -5,8 +5,6 @@ import 'resonate_permission_service.dart';
 class AudioEffectsBridge {
   static const MethodChannel _channel =
       MethodChannel('com.aetherion.resonate/audio_effects');
-  static const MethodChannel _mediaChannel =
-      MethodChannel('com.aetherion.resonate/media_store');
 
   /// Android Visualizer reads a limited playback spectrum, not microphone
   /// recordings. Request permission only when the user is using visualization.
