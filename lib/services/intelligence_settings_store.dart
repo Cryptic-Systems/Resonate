@@ -110,5 +110,6 @@ class IntelligenceSettingsStore {
     ]) {
       await prefs.remove(key);
     }
+    BackupChangeTracker.changed();
   }
 }
