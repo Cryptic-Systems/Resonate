@@ -209,7 +209,7 @@ class DjTransitionMemory {
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_key, jsonEncode(map));
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 
