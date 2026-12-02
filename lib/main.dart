@@ -298,7 +298,10 @@ Future<void> main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  BackupChangeTracker.register(ResonateBackupService.settingsChanged);
+  BackupChangeTracker.register(
+    ResonateBackupService.settingsChanged,
+    onProgressChanged: ResonateBackupService.progressChanged,
+  );
   unawaited(ResonateBackupService.maybeRunScheduledBackup().catchError((_) {}));
   runApp(const ResonateApp());
 }
