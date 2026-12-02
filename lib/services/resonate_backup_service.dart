@@ -163,10 +163,10 @@ class ResonateBackupService {
     // separate backup requests. Wait for a quiet period before snapshotting.
     _changeDebounce = Timer(const Duration(seconds: 30), () {
       _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
-        if (_safeBool(prefs, consentKey) != true) return;
         try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
+          if (_safeBool(prefs, consentKey) != true) return;
           await _createBackup(reason: 'settings_changed');
         } catch (error, stackTrace) {
           // A background backup failure must never escape into Flutter's
@@ -318,11 +318,13 @@ class ResonateBackupService {
     // A full restore is explicit consent to handle library progress. Preserve
     // the current database in the safety snapshot even if ongoing progress
     // backups were previously disabled, before changing any app state.
-    await _writeQueue.catchError((_) {}).then((_) => _createBackup(
-          reason: 'pre_restore',
-          allowWhenDisabled: true,
-          forceIncludeProgress: includeProgress,
-        ));
+    // Restore already owns the serialized write queue. Enqueueing and
+    // awaiting another task behind this same queue would deadlock on itself.
+    await _createBackup(
+      reason: 'pre_restore',
+      allowWhenDisabled: true,
+      forceIncludeProgress: includeProgress,
+    );
 
     // Capture all local preferences, including device-specific grants and
     // backup consent, so a failed restore can return to the exact prior state.
