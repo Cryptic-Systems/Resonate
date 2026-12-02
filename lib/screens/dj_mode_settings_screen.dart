@@ -188,6 +188,22 @@ class DjModeSettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: dj.stopLibraryAnalysis,
+                  icon: const Icon(Icons.stop_circle_outlined),
+                  label: const Text('Stop current library analysis'),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  'Stopping takes effect safely after the current track analysis finishes. Playback is not interrupted.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
             ],
           );
         },
