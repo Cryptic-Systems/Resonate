@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:resonate/dj_engine/analysis/dj_waveform_chunk.dart';
 import 'package:resonate/models/dj_analysis.dart';
 import 'package:resonate/services/database_helper.dart';
+import 'package:resonate/services/backup_change_tracker.dart';
 
 void main() {
   late Database db;
@@ -510,6 +511,80 @@ void main() {
       where: 'song_id = ?',
       whereArgs: ['cancelled-analysis'],
     ), isEmpty);
+  });
+
+
+  test('backup tracker observes playlist removals, DJ deletes and waveform pruning', () async {
+    var backupChanges = 0;
+    BackupChangeTracker.register(() => backupChanges++);
+
+    await helper.insertSong(const Song(
+      id: 'tracked-song',
+      title: 'Tracked song',
+      artist: 'Artist',
+      album: 'Album',
+      filePath: '/tracked.mp3',
+      duration: Duration(minutes: 3),
+    ));
+    await helper.insertPlaylist(Playlist(
+      id: 'tracked-playlist',
+      name: 'Tracked playlist',
+      songIds: const [],
+      createdAt: DateTime.utc(2026, 1, 1),
+    ));
+    await helper.addSongToPlaylist('tracked-playlist', 'tracked-song', 0);
+    backupChanges = 0;
+
+    expect(await helper.removeSongFromPlaylist('tracked-playlist', 'tracked-song'), 1);
+    expect(backupChanges, 1);
+
+    await db.insert('song_dj_profiles', {
+      'song_id': 'tracked-song',
+      'profile_json': '{}',
+      'analysis_version': 1,
+    });
+    await db.insert('song_dj_analysis', {
+      'song_id': 'tracked-song',
+      'analysis_version': 1,
+    });
+    backupChanges = 0;
+    await helper.deleteDjProfile('tracked-song');
+    await helper.deleteDjAnalysis('tracked-song');
+    expect(backupChanges, 2);
+
+    const identity = DjWaveformIdentity(
+      songId: 'tracked-song',
+      analysisVersion: 1,
+      sourceFingerprint: 'tracked-fingerprint',
+      durationMs: 8000,
+      schemaVersion: 1,
+    );
+    await helper.prepareDjWaveformManifest(
+      identity: identity,
+      expectedChunkCount: 1,
+    );
+    await helper.upsertDjWaveformChunk(
+      chunk: DjWaveformChunk(
+        songId: identity.songId,
+        analysisVersion: identity.analysisVersion,
+        chunkIndex: 0,
+        requestedStartMs: 0,
+        requestedEndMs: 8000,
+        actualStartMs: 0,
+        actualEndMs: 8000,
+        sourceFingerprint: identity.sourceFingerprint,
+        durationMs: identity.durationMs,
+        schemaVersion: identity.schemaVersion,
+        sampleRate: 44100,
+        channels: 2,
+        peaks: const [0.2, 0.4],
+        completedAt: DateTime.utc(2026, 1, 1),
+      ),
+      expectedChunkCount: 1,
+    );
+    backupChanges = 0;
+    expect(await helper.pruneDjWaveformChunks(maxChunks: 0), 1);
+    expect(backupChanges, 1);
   });
 
 }
