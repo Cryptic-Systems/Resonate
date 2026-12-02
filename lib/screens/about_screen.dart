@@ -14,6 +14,7 @@ class AboutScreen extends StatelessWidget {
 
   static bool _nativeLicensesRegistered = false;
   static final Future<String> _resonateLicense = rootBundle.loadString('LICENSE');
+  static final Future<String> _privacyPolicy = rootBundle.loadString('PRIVACY_POLICY.md');
 
   static void _registerNativeLicenses() {
     if (_nativeLicensesRegistered) return;
@@ -147,6 +148,25 @@ class AboutScreen extends StatelessWidget {
               '• Local ranking uses listening feedback such as completions, skips, and seeks.\n'
               '• Autopilot has graduated consent controls; automatic queue/play changes require permission.\n'
               '• History, preferences, and analysis are intended to remain on-device; exports contain settings, not audio files.',
+            ),
+          ),
+
+          _tile(
+            context,
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy & data',
+            child: FutureBuilder<String>(
+              future: _privacyPolicy,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return const Text('The bundled privacy policy could not be loaded.');
+                if (!snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: CircularProgressIndicator(),
+                  );
+                }
+                return SelectableText(snapshot.data!);
+              },
             ),
           ),
 
