@@ -766,10 +766,20 @@ extension MusicProviderMedia3 on MusicProvider {
         'error': error.toString(),
       });
       if (stillOwnsTransition()) {
-        final incomingAlreadyPromoted =
+        final incomingIdentityMatches =
             session.currentSong?.id == nextSong.id &&
             session.currentSong?.filePath.trim() == nextSong.filePath.trim() &&
             session.queueIndex == nextIndex;
+        // For Repeat One, outgoing and incoming identities are deliberately
+        // identical. A matching media ID/index therefore cannot prove deck
+        // promotion; require Media3's terminal completion acknowledgement.
+        // Distinct queue occurrences can still be recognized from the
+        // authoritative incoming identity before the terminal status arrives.
+        final incomingAlreadyPromoted = incomingIdentityMatches &&
+            (session.crossfadeStatus == 'completed' ||
+                outgoingSong.id != nextSong.id ||
+                outgoingIndex != nextIndex ||
+                outgoingSong.filePath.trim() != nextSong.filePath.trim());
         var recoveryStage = incomingAlreadyPromoted
             ? 'recover_promoted_deck'
             : 'cancel_unpromoted_transition';
@@ -881,10 +891,17 @@ extension MusicProviderMedia3 on MusicProvider {
           if (incomingAlreadyPromoted) {
             // Promotion is authoritative. Reconcile the current native
             // position and finalize history without loading or playing again.
-            unawaited(_finishHistoryEvent(
-              finalPositionMs: _historySession.positionMs,
-              expectedSongId: outgoingSong.id,
-            ));
+            if (repeatSelfHandoff) {
+              await _finishHistoryEvent(
+                finalPositionMs: _historySession.positionMs,
+                expectedSongId: outgoingSong.id,
+              );
+            } else {
+              unawaited(_finishHistoryEvent(
+                finalPositionMs: _historySession.positionMs,
+                expectedSongId: outgoingSong.id,
+              ));
+            }
             _reconcileMedia3ProviderSession();
             _preloadedNextSongId = null;
             _media3DjTransitionPreparation = null;
@@ -896,7 +913,11 @@ extension MusicProviderMedia3 on MusicProvider {
             _automaticCrossfadeInFlight = false;
             _transitionArmedAt = null;
             await _refreshTrackLevelingFor(nextSong);
-            unawaited(_startHistoryEvent(nextSong));
+            if (repeatSelfHandoff) {
+              await _startHistoryEvent(nextSong);
+            } else {
+              unawaited(_startHistoryEvent(nextSong));
+            }
 
             notifyListeners();
             await ResonateDiagnostics.record('transition_recovered', {
