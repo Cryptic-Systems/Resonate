@@ -1307,7 +1307,12 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       // continuation now that the hand-off is finished.
       if (_completionObservedDuringCrossfade) {
         final completedSongId = _completionObservedSongId;
-        final completedStillCurrent = completedSongId != null &&
+        // A Repeat One self-crossfade deliberately keeps the same song ID
+        // and queue index while replacing the physical playback occurrence.
+        // A completion from the outgoing deck must not restart the newly
+        // promoted copy at zero.
+        final completedStillCurrent = !repeatSelfHandoff &&
+            completedSongId != null &&
             currentSong?.id == completedSongId;
         _completionObservedDuringCrossfade = false;
         _completionObservedSongId = null;
