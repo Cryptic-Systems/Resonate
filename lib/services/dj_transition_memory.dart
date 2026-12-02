@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup_change_tracker.dart';
+
 /// Local-only memory of DJ transition outcomes.
 ///
 /// V2 keeps outcomes at both pair and pair+strategy level. This matters because
@@ -207,6 +209,7 @@ class DjTransitionMemory {
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_key, jsonEncode(map));
+      BackupChangeTracker.changed();
     } catch (_) {}
   }
 
