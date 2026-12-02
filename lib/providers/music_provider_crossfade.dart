@@ -439,6 +439,8 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
     final incomingEq = inactiveEqualizer;
     final incomingLoud = inactiveLoudnessEnhancer;
     final master = _effectiveCrossfadeMaster.clamp(0.05, 1.0).toDouble();
+    final outgoingPlaybackSpeed =
+        outgoing.speed.clamp(0.5, 2.0).toDouble();
     final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
         outgoingSong?.id == nextSong.id &&
         nextIndex == _queueIndex;
@@ -450,6 +452,12 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
     }
     try {
       await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
+      if (repeatSelfHandoff) {
+        // Stretch cleanup resets both reusable engines to 1x. Repeat One is
+        // not a tempo-matched DJ handoff, so preserve the user's chosen rate.
+        await outgoing.setSpeed(outgoingPlaybackSpeed);
+        await incoming.setSpeed(outgoingPlaybackSpeed);
+      }
       await outgoing.setLoopMode(LoopMode.off);
 
       // Gapless concatenating source fights dual-engine crossfade (index jumps,
@@ -1021,7 +1029,9 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       if (transitionWasPreempted()) return false;
       // Hard guarantee: incoming must be audible before we flip active engine.
       try {
-        await incoming.setSpeed(1.0);
+        await incoming.setSpeed(
+          repeatSelfHandoff ? outgoingPlaybackSpeed : 1.0,
+        );
         if (transitionWasPreempted()) return false;
         await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
         if (transitionWasPreempted()) return false;
@@ -1151,6 +1161,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
       if (repeatSelfHandoff) {
         try { await incoming.stop(); } catch (_) {}
+        try { await outgoing.setSpeed(outgoingPlaybackSpeed); } catch (_) {}
         try { await outgoing.setLoopMode(LoopMode.one); } catch (_) {}
         try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
         debugPrint('Repeat One crossfade failed; preserving the active single-deck loop: $e');
@@ -1221,6 +1232,10 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         unawaited(_refreshTrackLevelingFor(currentSong));
         try {
           await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
+          if (repeatSelfHandoff) {
+            await audioPlayer.setSpeed(outgoingPlaybackSpeed);
+            await inactivePlayer.setSpeed(1.0);
+          }
         } catch (_) {}
         try {
           await _restoreDjTransitionSfx();
