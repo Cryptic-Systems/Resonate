@@ -746,6 +746,8 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
             } catch (error: Throwable) {
                 // Best-effort rollback: never delete the only known-good copy.
+                // Resolve by the staged name as well: some SAF providers
+                // return a stale DocumentFile URI after a rename operation.
                 val current = directory.findFile(fileName)
                 val recoverablePrevious = previous ?: directory.findFile(previousName)
                 if (current == null && recoverablePrevious != null) {
