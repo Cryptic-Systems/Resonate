@@ -247,6 +247,17 @@ Future<void> _runAutomaticCrossfade() async {
           _automaticCrossfadeInFlight = false;
           _crossfadeInProgress = false;
           _transitionArmedAt = null;
+          if (repeatSelfHandoff) {
+            _repeatSelfHandoffArmed = false;
+            _repeatSelfHandoffInFlight = false;
+            _repeatSelfFadeExecuting = false;
+            _repeatSelfTargetSongId = null;
+            unawaited(() async {
+              try { await audioPlayer.setLoopMode(LoopMode.one); } catch (_) {}
+              try { await inactivePlayer.stop(); } catch (_) {}
+              unawaited(_synchronizeModePlaybackBoundary());
+            }());
+          }
           unawaited(ResonateDiagnostics.record('crossfade_timeout_invalidated', {
             'transitionGeneration': transitionMarker,
             'currentGeneration': _automaticTransitionGeneration,
@@ -318,6 +329,18 @@ Future<void> _runAutomaticCrossfade() async {
       }
     } catch (e) {
       debugPrint('automatic crossfade error: $e');
+      if (repeatSelfHandoff &&
+          transitionGuard.matches(
+            userTransportEpoch: _userTransportEpoch,
+            transitionGeneration: _automaticTransitionGeneration,
+            currentSongId: currentSong?.id,
+            queueIndex: _queueIndex,
+          ) &&
+          !_authority.isStale(generation)) {
+        try { await inactivePlayer.stop(); } catch (_) {}
+        try { await audioPlayer.setLoopMode(LoopMode.one); } catch (_) {}
+        return;
+      }
       if (transitionGuard.matches(
             userTransportEpoch: _userTransportEpoch,
             transitionGeneration: _automaticTransitionGeneration,
