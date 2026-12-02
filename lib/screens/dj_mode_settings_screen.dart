@@ -168,7 +168,7 @@ class DjModeSettingsScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Library analysis runs in small batches while Resonate is open. It pauses when music starts or the app moves to the background, then resumes when you return. Analysis never blocks normal playback.',
+                    'Library scans and waveform work run in small batches while Resonate is open and playback is idle. They pause when music starts or the app backgrounds, then resume when you return. A small deck-priority analysis may run during foreground playback; no DJ analysis is kept alive in the background.',
                     style: text.bodySmall,
                   ),
                 ),
