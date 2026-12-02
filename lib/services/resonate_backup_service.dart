@@ -41,6 +41,23 @@ class ResonateBackupService {
   static const lastChangeKey = 'resonate_backup_last_change_v1';
   static const _restoreJournalKey = 'resonate_restore_journal_v1';
   static const schemaVersion = 1;
+  // These are user progress/learning artifacts, not portable configuration.
+  // They are exported only when the separate progress consent is enabled.
+  static const Set<String> _progressPreferenceKeys = {
+    'intelligence_listening_patterns_v1',
+    'intelligence_pattern_learned_events_v1',
+    'intelligence_listening_states_v1',
+    'companion_decision_log_v1',
+    'eq_lean_song_v1',
+    'eq_lean_artist_v1',
+    'resonate_dj_hot_cues_v2',
+    'resonate_dj_cue_points_v1',
+    'dj_transition_memory_v2',
+    'dj_transition_memory_v1',
+    'dj_transition_pair_presets_v1',
+    'intelligence_feedback',
+    'intelligence_avoided_artists',
+  };
   static Timer? _changeDebounce;
   static bool _pendingSettingsChange = false;
   static bool _pendingProgressChange = false;
@@ -437,13 +454,11 @@ class ResonateBackupService {
 
     if (includeProgress) {
       final memoryValues = (memoryDocument!['memory'] as Map);
-      for (final key in const [
-        'intelligence_listening_patterns_v1',
-        'intelligence_pattern_learned_events_v1',
-        'intelligence_listening_states_v1',
-        'companion_decision_log_v1',
-      ]) {
-        final value = memoryValues[key];
+      for (final key in _progressPreferenceKeys) {
+        // Older schema-1 backups stored some learned preferences in the
+        // general settings payload. Accept that legacy location only during
+        // an explicitly consented full-progress restore.
+        final value = memoryValues[key] ?? rawSettings[key];
         if (value is String) await prefs.setString(key, value);
         if (value is bool) await prefs.setBool(key, value);
         if (value is int) await prefs.setInt(key, value);
@@ -696,12 +711,7 @@ class ResonateBackupService {
     }
 
     final memory = <String, dynamic>{};
-    for (final key in const [
-      'intelligence_listening_patterns_v1',
-      'intelligence_pattern_learned_events_v1',
-      'intelligence_listening_states_v1',
-      'companion_decision_log_v1',
-    ]) {
+    for (final key in _progressPreferenceKeys) {
       final value = prefs.get(key);
       if (value != null) memory[key] = value;
     }
@@ -744,6 +754,7 @@ class ResonateBackupService {
 
   static bool _isPortablePreference(String key) {
     final k = key.toLowerCase();
+    if (_progressPreferenceKeys.contains(key)) return false;
     if (k.startsWith('resonate_backup_')) return false;
     if (k.contains('path') || k.contains('uri') || k.contains('folder') ||
         k.contains('device') || k.contains('token') || k.contains('secret') ||
