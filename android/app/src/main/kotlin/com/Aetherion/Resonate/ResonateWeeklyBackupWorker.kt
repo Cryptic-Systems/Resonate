@@ -254,19 +254,20 @@ class ResonateWeeklyBackupWorker(
             source = source.findFile(part) ?: throw IllegalStateException("Required backup export $relative is missing.")
         }
         if (!source.isFile) throw IllegalStateException("Required backup export $relative is not a file.")
-        val sourceJson = applicationContext.contentResolver.openInputStream(source.uri)?.bufferedReader()?.use {
-            JSONObject(it.readText())
+        // Read once, validate those exact bytes, then write the same bytes.
+        // Reopening the source for copying could otherwise mix two generations
+        // if Dart refreshes the latest exports while this worker is running.
+        val bytes = applicationContext.contentResolver.openInputStream(source.uri)?.use {
+            it.readBytes()
         } ?: throw IllegalStateException("Could not read required backup export $relative.")
-        if (sourceJson.length() == 0) throw IllegalStateException("Required backup export $relative is empty.")
+        if (bytes.isEmpty()) throw IllegalStateException("Required backup export $relative is empty.")
+        JSONObject(String(bytes, Charsets.UTF_8))
         val output = destination.createFile("application/json", targetName)
             ?: throw IllegalStateException("Could not create $targetName.")
-        applicationContext.contentResolver.openInputStream(source.uri).use { input ->
-            if (input == null) throw IllegalStateException("Could not read $relative.")
-            applicationContext.contentResolver.openOutputStream(output.uri, "wt").use { stream ->
-                if (stream == null) throw IllegalStateException("Could not write $targetName.")
-                input.copyTo(stream)
-                stream.flush()
-            }
+        applicationContext.contentResolver.openOutputStream(output.uri, "wt").use { stream ->
+            if (stream == null) throw IllegalStateException("Could not write $targetName.")
+            stream.write(bytes)
+            stream.flush()
         }
         copied.add(relative)
     }
