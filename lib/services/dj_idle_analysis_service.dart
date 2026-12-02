@@ -47,7 +47,8 @@ class DjIdleAnalysisService {
   static const Duration _retryCooldown = Duration(hours: 6);
 
   bool get isRunning => _running;
-  bool get canContinueInBackground => false;
+  bool get isAnalysisRunning =>
+      _running || _priorityAnalysisDrainRunning || _priorityWaveformDrainRunning;
   int get scanned => _scanned;
   int get updated => _updated;
   int get failed => _failed;
