@@ -61,7 +61,7 @@ class CompanionDecisionLog {
       ).toJson());
       final next = <String>[entry, ...raw];
       await prefs.setStringList(_key, next.take(_max).toList());
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 
@@ -90,7 +90,7 @@ class CompanionDecisionLog {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_key);
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 }
