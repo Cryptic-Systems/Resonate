@@ -576,8 +576,8 @@ class ResonateBackupService {
       'customSoundProfiles': _decodeList(_safeString(prefs, 'resonate_custom_sound_profiles_v1')),
     };
     final intelligence = await IntelligenceSettingsStore.exportSettings();
-    // All direct exports share one generation timestamp. The native weekly
-    // worker uses it to reject a mixed set if a settings backup is in flight.
+    // All direct exports share one generation timestamp, allowing later
+    // integrity checks to detect a mixed set if a backup is interrupted.
     intelligence['exportedAt'] = now.toIso8601String();
     intelligence['mix'] = {
       'targetMinutes': await IntelligenceMixSettingsStore.targetMinutes(),
