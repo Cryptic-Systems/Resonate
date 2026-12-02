@@ -85,6 +85,9 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release --no-shrink
 
+      - name: Build Google Play Android App Bundle
+        run: flutter build appbundle --release --no-shrink
+
       - name: Verify release APK and enforce size budget
         env:
           APK_SIZE_LIMIT_MB: "100"
@@ -107,7 +110,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: resonate-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
           if-no-files-found: error
 
