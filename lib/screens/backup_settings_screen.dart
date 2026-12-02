@@ -159,7 +159,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     if (value) {
       final accepted = await _confirm(
         'Include analysis and listening progress?',
-        'This adds your library database to backups, including BPM and key results, DJ analysis profiles and waveform progress, playlists, listening history, and compact learned Intelligence memory. It may contain listening patterns and track metadata. Music files and audio are never copied.',
+        'This adds your library database and learned progress to backups: BPM and key results, DJ analysis and waveforms, playlists, listening history, hot cues, transition presets and learning, per-track EQ memory, and compact Intelligence memory and feedback. It may contain listening patterns and track metadata. Music files and audio are never copied.',
       );
       if (!accepted) return;
     }
@@ -353,7 +353,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     title: const Text('Include analysis & listening progress'),
                     subtitle: Text(
                       _progressBackupSupported
-                          ? 'BPM, key, DJ analysis, waveform progress, playlists and optional Intelligence memory.'
+                          ? 'BPM, key, DJ analysis, waveforms, playlists, listening history, DJ cues and learned DJ/Intelligence memory.'
                           : 'Unavailable on this device (SQLite $_sqliteVersion). Safe progress snapshots require SQLite 3.27 or newer; settings backups remain available.',
                     ),
                     value: _includeProgress && _progressBackupSupported,
