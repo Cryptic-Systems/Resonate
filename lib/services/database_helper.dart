@@ -216,21 +216,21 @@ class DatabaseHelper {
       );
       if (duplicate.isNotEmpty) return 0;
       final inserted = await db.insert(tableListeningEvents, event.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
       return inserted;
     } catch (e) { _markDatabaseFailure('database_operation', e);
       print('Error inserting listening event: $e');
       return -1;
     }
   }
-  Future<int> updateListeningEvent(ListeningEvent event) async { try { final count = await (await database).update(tableListeningEvents, event.toMap(), where: '$columnEventId = ?', whereArgs: [event.id]); if (count > 0) BackupChangeTracker.changed(); return count; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error updating listening event: $e'); return -1; } }
+  Future<int> updateListeningEvent(ListeningEvent event) async { try { final count = await (await database).update(tableListeningEvents, event.toMap(), where: '$columnEventId = ?', whereArgs: [event.id]); if (count > 0) BackupChangeTracker.changed(progress: true); return count; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error updating listening event: $e'); return -1; } }
   Future<List<ListeningEvent>> getRecentListeningEvents({int limit = 100}) async { try { final maps = await (await database).query(tableListeningEvents, orderBy: '$columnEventStartedAt DESC', limit: limit); return maps.map(ListeningEvent.fromMap).toList(); } catch (e) { _markDatabaseFailure('database_operation', e); print('Error fetching listening events: $e'); return []; } }
   Future<List<ListeningEvent>> getListeningHistory({int limit = 200, int offset = 0}) async { try { final maps = await (await database).query(tableListeningEvents, orderBy: '$columnEventStartedAt DESC', limit: limit, offset: offset); return maps.map(ListeningEvent.fromMap).toList(); } catch (e) { _markDatabaseFailure('database_operation', e); print('Error fetching listening history: $e'); return []; } }
   Future<Map<String, dynamic>> getListeningHistoryStatistics() async { try { final db = await database; final rows = await db.rawQuery('SELECT COUNT(*) AS events, COALESCE(SUM($columnEventDurationPlayedMs),0) AS played_ms, COALESCE(SUM(CASE WHEN $columnEventCompleted = 1 THEN 1 ELSE 0 END),0) AS completed, COALESCE(SUM(CASE WHEN $columnEventSkipped = 1 THEN 1 ELSE 0 END),0) AS skipped FROM $tableListeningEvents'); final r = rows.first; return {'events': (r['events'] as num?)?.toInt() ?? 0, 'playedMs': (r['played_ms'] as num?)?.toInt() ?? 0, 'completed': (r['completed'] as num?)?.toInt() ?? 0, 'skipped': (r['skipped'] as num?)?.toInt() ?? 0}; } catch (e) { _markDatabaseFailure('database_operation', e); return {'events': 0, 'playedMs': 0, 'completed': 0, 'skipped': 0}; } }
-  Future<int> clearListeningHistory() async { try { final count = await (await database).delete(tableListeningEvents); if (count > 0) BackupChangeTracker.changed(); return count; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error clearing listening history: $e'); return -1; } }
+  Future<int> clearListeningHistory() async { try { final count = await (await database).delete(tableListeningEvents); if (count > 0) BackupChangeTracker.changed(progress: true); return count; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error clearing listening history: $e'); return -1; } }
   Future<List<Map<String, dynamic>>> getTransitionCounts(String songId) async { try { return await (await database).rawQuery('SELECT $columnEventSongId AS next_song_id, COUNT(*) AS transition_count FROM $tableListeningEvents WHERE $columnEventPreviousSongId = ? GROUP BY $columnEventSongId ORDER BY transition_count DESC', [songId]); } catch (e) { _markDatabaseFailure('database_operation', e); return []; } }
-  Future<int> insertSong(Song song) async { try { final id = await (await database).insert(tableSongs, {columnSongId:song.id,columnSongTitle:song.title,columnSongArtist:song.artist,columnSongAlbum:song.album,columnSongFilePath:song.filePath,columnSongDuration:song.duration.inMilliseconds,columnSongDateAdded:song.dateAdded.toIso8601String(),columnSongAlbumArt:song.albumArt,columnSongPlayCount:0,columnSongLastPlayed:null}, conflictAlgorithm: ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(); return id; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error inserting song: $e'); return -1; } }
-  Future<int> insertSongs(List<Song> songs) async { final db=await database; var count=0; for(final song in songs){try{await db.insert(tableSongs,{columnSongId:song.id,columnSongTitle:song.title,columnSongArtist:song.artist,columnSongAlbum:song.album,columnSongFilePath:song.filePath,columnSongDuration:song.duration.inMilliseconds,columnSongDateAdded:song.dateAdded.toIso8601String(),columnSongAlbumArt:song.albumArt,columnSongPlayCount:0,columnSongLastPlayed:null},conflictAlgorithm:ConflictAlgorithm.ignore);count++;}catch(e){_markDatabaseFailure('database_operation',e);print('Error inserting song ${song.title}: $e');}} if (count > 0) BackupChangeTracker.changed(); return count; }
+  Future<int> insertSong(Song song) async { try { final id = await (await database).insert(tableSongs, {columnSongId:song.id,columnSongTitle:song.title,columnSongArtist:song.artist,columnSongAlbum:song.album,columnSongFilePath:song.filePath,columnSongDuration:song.duration.inMilliseconds,columnSongDateAdded:song.dateAdded.toIso8601String(),columnSongAlbumArt:song.albumArt,columnSongPlayCount:0,columnSongLastPlayed:null}, conflictAlgorithm: ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(progress: true); return id; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error inserting song: $e'); return -1; } }
+  Future<int> insertSongs(List<Song> songs) async { final db=await database; var count=0; for(final song in songs){try{await db.insert(tableSongs,{columnSongId:song.id,columnSongTitle:song.title,columnSongArtist:song.artist,columnSongAlbum:song.album,columnSongFilePath:song.filePath,columnSongDuration:song.duration.inMilliseconds,columnSongDateAdded:song.dateAdded.toIso8601String(),columnSongAlbumArt:song.albumArt,columnSongPlayCount:0,columnSongLastPlayed:null},conflictAlgorithm:ConflictAlgorithm.ignore);count++;}catch(e){_markDatabaseFailure('database_operation',e);print('Error inserting song ${song.title}: $e');}} if (count > 0) BackupChangeTracker.changed(progress: true); return count; }
   Future<List<Song>> getAllSongs() async { try { return (await (await database).query(tableSongs,orderBy:'$columnSongTitle ASC')).map(_songFromMap).toList(); } catch(e){_markDatabaseFailure('database_operation',e);print('Error fetching all songs: $e');return [];} }
   Future<List<Song>> searchSongs(String query) async { try { final q='%$query%'; return (await (await database).query(tableSongs,where:'$columnSongTitle LIKE ? OR $columnSongArtist LIKE ? OR $columnSongAlbum LIKE ?',whereArgs:[q,q,q],orderBy:'$columnSongTitle ASC')).map(_songFromMap).toList(); }catch(e){_markDatabaseFailure('database_operation',e);return [];} }
   Future<List<Song>> getSongsByArtist(String artist) async { try{return (await (await database).query(tableSongs,where:'$columnSongArtist = ?',whereArgs:[artist],orderBy:'$columnSongTitle ASC')).map(_songFromMap).toList();}catch(e){_markDatabaseFailure('database_operation',e);return [];} }
@@ -243,7 +243,7 @@ class DatabaseHelper {
       final last = DateTime.tryParse(rows.first[columnSongLastPlayed]?.toString() ?? '');
       if (last != null && DateTime.now().difference(last).inSeconds < 5) return 0;
       final count = await db.rawUpdate('UPDATE $tableSongs SET $columnSongPlayCount=COALESCE($columnSongPlayCount,0)+1,$columnSongLastPlayed=? WHERE $columnSongId=?',[DateTime.now().toIso8601String(),songId]);
-      if (count > 0) BackupChangeTracker.changed();
+      if (count > 0) BackupChangeTracker.changed(progress: true);
       return count;
     } catch(e){_markDatabaseFailure('database_operation',e);return -1;}
   }
@@ -272,16 +272,16 @@ class DatabaseHelper {
         await txn.delete(tableSongDjAnalysis, where: '$columnDjSongId = ?', whereArgs: [songId]);
         return txn.delete(tableSongs, where: '$columnSongId = ?', whereArgs: [songId]);
       });
-      if (deleted > 0) BackupChangeTracker.changed();
+      if (deleted > 0) BackupChangeTracker.changed(progress: true);
       return deleted;
     } catch (e) {
       _markDatabaseFailure('database_operation', e);
       return -1;
     }
   }
-  Future<int> insertPlaylist(Playlist playlist) async { try{final id = await (await database).insert(tablePlaylists,{columnPlaylistId:playlist.id,columnPlaylistName:playlist.name,columnPlaylistCreatedAt:playlist.createdAt.toIso8601String(),columnPlaylistDescription:playlist.description},conflictAlgorithm:ConflictAlgorithm.replace); BackupChangeTracker.changed(); return id;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
+  Future<int> insertPlaylist(Playlist playlist) async { try{final id = await (await database).insert(tablePlaylists,{columnPlaylistId:playlist.id,columnPlaylistName:playlist.name,columnPlaylistCreatedAt:playlist.createdAt.toIso8601String(),columnPlaylistDescription:playlist.description},conflictAlgorithm:ConflictAlgorithm.replace); BackupChangeTracker.changed(progress: true); return id;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
   Future<List<Playlist>> getAllPlaylists() async { try{return (await (await database).query(tablePlaylists,orderBy:'$columnPlaylistName ASC')).map(_playlistFromMap).toList();}catch(e){_markDatabaseFailure('database_operation',e);return [];} }
-  Future<int> addSongToPlaylist(String playlistId,String songId,int position) async { try{final id = await (await database).insert(tablePlaylistSongs,{columnPlaylistSongPlaylistId:playlistId,columnPlaylistSongSongId:songId,columnPlaylistSongPosition:position},conflictAlgorithm:ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(); return id;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
+  Future<int> addSongToPlaylist(String playlistId,String songId,int position) async { try{final id = await (await database).insert(tablePlaylistSongs,{columnPlaylistSongPlaylistId:playlistId,columnPlaylistSongSongId:songId,columnPlaylistSongPosition:position},conflictAlgorithm:ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(progress: true); return id;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
   Future<List<Song>> getPlaylistSongs(String playlistId) async { try{return (await (await database).rawQuery('SELECT s.* FROM $tableSongs s INNER JOIN $tablePlaylistSongs ps ON s.$columnSongId=ps.$columnPlaylistSongSongId WHERE ps.$columnPlaylistSongPlaylistId=? ORDER BY ps.$columnPlaylistSongPosition ASC',[playlistId])).map(_songFromMap).toList();}catch(e){_markDatabaseFailure('database_operation',e);return [];} }
   Future<int> removeSongFromPlaylist(String playlistId, String songId) async {
     try {
@@ -290,18 +290,18 @@ class DatabaseHelper {
         where: '$columnPlaylistSongPlaylistId = ? AND $columnPlaylistSongSongId = ?',
         whereArgs: [playlistId, songId],
       );
-      if (count > 0) BackupChangeTracker.changed();
+      if (count > 0) BackupChangeTracker.changed(progress: true);
       return count;
     } catch (e) {
       _markDatabaseFailure('database_operation', e);
       return -1;
     }
   }
-  Future<int> deletePlaylist(String playlistId) async { try{final db=await database;await db.delete(tablePlaylistSongs,where:'$columnPlaylistSongPlaylistId = ?',whereArgs:[playlistId]);final count = await db.delete(tablePlaylists,where:'$columnPlaylistId = ?',whereArgs:[playlistId]); if (count > 0) BackupChangeTracker.changed(); return count;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
-  Future<int> addFavorite(String songId) async { try{final id = await (await database).insert(tableFavorites,{columnFavoriteSongId:songId,columnFavoriteDateAdded:DateTime.now().toIso8601String()},conflictAlgorithm:ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(); return id;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
+  Future<int> deletePlaylist(String playlistId) async { try{final db=await database;await db.delete(tablePlaylistSongs,where:'$columnPlaylistSongPlaylistId = ?',whereArgs:[playlistId]);final count = await db.delete(tablePlaylists,where:'$columnPlaylistId = ?',whereArgs:[playlistId]); if (count > 0) BackupChangeTracker.changed(progress: true); return count;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
+  Future<int> addFavorite(String songId) async { try{final id = await (await database).insert(tableFavorites,{columnFavoriteSongId:songId,columnFavoriteDateAdded:DateTime.now().toIso8601String()},conflictAlgorithm:ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(progress: true); return id;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
   Future<List<Song>> getFavoriteSongs() async { try{return (await (await database).rawQuery('SELECT s.* FROM $tableSongs s INNER JOIN $tableFavorites f ON s.$columnSongId=f.$columnFavoriteSongId ORDER BY s.$columnSongTitle ASC')).map(_songFromMap).toList();}catch(e){_markDatabaseFailure('database_operation',e);return [];} }
   Future<bool> isFavorite(String songId) async { try{return (await (await database).query(tableFavorites,where:'$columnFavoriteSongId = ?',whereArgs:[songId],limit:1)).isNotEmpty;}catch(e){_markDatabaseFailure('database_operation',e);return false;} }
-  Future<int> removeFavorite(String songId) async { try{final count = await (await database).delete(tableFavorites,where:'$columnFavoriteSongId = ?',whereArgs:[songId]); if (count > 0) BackupChangeTracker.changed(); return count;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
+  Future<int> removeFavorite(String songId) async { try{final count = await (await database).delete(tableFavorites,where:'$columnFavoriteSongId = ?',whereArgs:[songId]); if (count > 0) BackupChangeTracker.changed(progress: true); return count;}catch(e){_markDatabaseFailure('database_operation',e);return -1;} }
   Future<Map<String,dynamic>> getStatistics() async { try{final db=await database;final totalSongs=Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $tableSongs'))??0;final totalPlaylists=Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $tablePlaylists'))??0;final favoriteCount=Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $tableFavorites'))??0;final totalPlayCount=Sqflite.firstIntValue(await db.rawQuery('SELECT COALESCE(SUM($columnSongPlayCount),0) FROM $tableSongs'))??0;return {'totalSongs':totalSongs,'totalPlaylists':totalPlaylists,'favoriteCount':favoriteCount,'totalPlayCount':totalPlayCount};}catch(e){_markDatabaseFailure('database_operation',e);return {'totalSongs':0,'totalPlaylists':0,'favoriteCount':0,'totalPlayCount':0};} }
   Song _songFromMap(Map<String,dynamic> map) => Song(id:map[columnSongId] as String,title:map[columnSongTitle] as String,artist:map[columnSongArtist]?.toString() ?? 'Unknown Artist',album:map[columnSongAlbum]?.toString() ?? 'Unknown Album',filePath:map[columnSongFilePath] as String,duration:Duration(milliseconds:(map[columnSongDuration] as num?)?.toInt()??0),dateAdded:DateTime.tryParse(map[columnSongDateAdded]?.toString()??'')??DateTime.now(),albumArt:map[columnSongAlbumArt]?.toString());
   Playlist _playlistFromMap(Map<String,dynamic> map) => Playlist(id:map[columnPlaylistId] as String,name:map[columnPlaylistName] as String,songIds:const [],createdAt:DateTime.tryParse(map[columnPlaylistCreatedAt]?.toString()??'')??DateTime.now(),description:map[columnPlaylistDescription]?.toString());
@@ -363,7 +363,7 @@ class DatabaseHelper {
           });
         }
       });
-      if (manifestChanged) BackupChangeTracker.changed();
+      if (manifestChanged) BackupChangeTracker.changed(progress: true);
     } catch (e) {
       _markDatabaseFailure('prepare_dj_waveform_manifest', e);
       rethrow;
@@ -494,7 +494,7 @@ class DatabaseHelper {
           whereArgs: [chunk.songId, chunk.analysisVersion],
         );
       });
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (e) {
       _markDatabaseFailure('upsert_dj_waveform_chunk', e);
       rethrow;
@@ -651,7 +651,7 @@ class DatabaseHelper {
         }
         return victims.length;
       });
-      if (removed > 0) BackupChangeTracker.changed();
+      if (removed > 0) BackupChangeTracker.changed(progress: true);
       return removed;
     } catch (e) {
       _markDatabaseFailure('prune_dj_waveform_chunks', e);
@@ -707,7 +707,7 @@ class DatabaseHelper {
           throw StateError('DJ profile write cancelled before transaction commit');
         }
       });
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (e) {
       if (shouldCommit != null && !shouldCommit()) return;
       _markDatabaseFailure('database_operation', e);
@@ -722,7 +722,7 @@ class DatabaseHelper {
         where: '$columnDjProfileSongId = ?',
         whereArgs: [songId],
       );
-      if (deleted > 0) BackupChangeTracker.changed();
+      if (deleted > 0) BackupChangeTracker.changed(progress: true);
     } catch (e) {
       _markDatabaseFailure('database_operation', e);
     }
@@ -782,7 +782,7 @@ class DatabaseHelper {
           throw StateError('DJ analysis write cancelled before transaction commit');
         }
       });
-      BackupChangeTracker.changed();
+      BackupChangeTracker.changed(progress: true);
     } catch (e) {
       if (shouldCommit != null && !shouldCommit()) return;
       _markDatabaseFailure('database_operation', e);
@@ -797,7 +797,7 @@ class DatabaseHelper {
         where: '$columnDjSongId = ?',
         whereArgs: [songId],
       );
-      if (deleted > 0) BackupChangeTracker.changed();
+      if (deleted > 0) BackupChangeTracker.changed(progress: true);
     } catch (e) {
       _markDatabaseFailure('database_operation', e);
     }
