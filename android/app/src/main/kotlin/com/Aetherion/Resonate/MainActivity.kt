@@ -366,14 +366,29 @@ class MainActivity : FlutterActivity() {
         try {
             val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
                 ?: throw IllegalStateException("Backup folder permission is no longer available.")
-            val backups = tree.findFile("Backups")
-                ?: run { result.success(0); return }
+            // Apply retention across both the current direct-child layout and
+            // the legacy Resonate/Backups location so upgrades do not strand
+            // old snapshots or allow the combined history to grow indefinitely.
+            val backupDirectories = listOfNotNull(
+                tree.findFile("Backups"),
+                tree.findFile("Resonate")?.findFile("Backups"),
+            ).distinctBy { it.uri }
+            if (backupDirectories.isEmpty()) {
+                result.success(0)
+                return
+            }
             // Pending folders are never restore points; remove abandoned staging after 24 hours.
             val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
-            backups.listFiles().filter { it.isDirectory && it.name?.endsWith(".pending") == true && it.lastModified() in 1..staleBefore }.forEach { it.delete() }
-            val snapshots = backups.listFiles()
+            backupDirectories.forEach { directory ->
+                directory.listFiles()
+                    .filter { it.isDirectory && it.name?.endsWith(".pending") == true && it.lastModified() in 1..staleBefore }
+                    .forEach { it.delete() }
+            }
+            val snapshots = backupDirectories
+                .flatMap { it.listFiles().toList() }
                 .filter { it.isDirectory && isCompleteBackupSnapshot(it) }
                 .sortedByDescending { it.lastModified() }
+                .distinctBy { it.name }
             var removed = 0
             snapshots.drop(keepCount.coerceAtLeast(1)).forEach {
                 if (it.delete()) removed++
