@@ -158,12 +158,20 @@ class ResonateBackupService {
   static void settingsChanged() {
     if (_restoreInProgress) return;
     _changeDebounce?.cancel();
-    _changeDebounce = Timer(const Duration(seconds: 12), () {
+    // Slider drags and rapid preference updates are one logical change, not
+    // separate backup requests. Wait for a quiet period before snapshotting.
+    _changeDebounce = Timer(const Duration(seconds: 30), () {
       _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(lastChangeKey, DateTime.now().toUtc().toIso8601String());
         if (_safeBool(prefs, consentKey) != true) return;
-        await _createBackup(reason: 'settings_changed');
+        try {
+          await _createBackup(reason: 'settings_changed');
+        } catch (error, stackTrace) {
+          // A background backup failure must never escape into Flutter's
+          // platform dispatcher as an uncaught asynchronous exception.
+          debugPrint('Resonate settings backup failed: $error\\n$stackTrace');
+        }
       });
     });
   }
@@ -741,11 +749,14 @@ class ResonateBackupService {
     Uint8List bytes, {
     required String mimeType,
   }) async {
-    await _channel.invokeMethod<String>('writeBackupFile', {
+    final written = await _channel.invokeMethod<bool>('writeBackupFile', {
       'treeUri': treeUri,
       'relativePath': relativePath,
       'mimeType': mimeType,
       'bytes': bytes,
     });
+    if (written != true) {
+      throw StateError('Android did not confirm writing backup file $relativePath.');
+    }
   }
 }
