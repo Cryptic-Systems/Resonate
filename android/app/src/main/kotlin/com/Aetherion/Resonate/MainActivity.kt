@@ -677,10 +677,17 @@ class MainActivity : FlutterActivity() {
             return
         }
         try {
+            val treeUri = Uri.parse(treeUriValue)
+            val hasPersistedAccess = contentResolver.persistedUriPermissions.any {
+                it.uri == treeUri && it.isReadPermission && it.isWritePermission
+            }
+            if (!hasPersistedAccess) {
+                throw SecurityException("Backup folder access has been revoked. Choose the backup folder again in Settings.")
+            }
             val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(
                 this,
-                Uri.parse(treeUriValue),
-            ) ?: throw IllegalStateException("Backup folder permission is no longer available.")
+                treeUri,
+            ) ?: throw SecurityException("Backup folder access is unavailable. Choose the backup folder again in Settings.")
             var directory = tree
             for (segment in segments.dropLast(1)) {
                 directory = directory.findFile(segment)
@@ -746,6 +753,12 @@ class MainActivity : FlutterActivity() {
                 directory.findFile(temporaryName)?.delete()
                 throw error
             }
+        } catch (error: SecurityException) {
+            result.error(
+                "BACKUP_ACCESS_REVOKED",
+                error.message ?: "Backup folder access was revoked. Choose the folder again in Settings.",
+                null,
+            )
         } catch (error: Throwable) {
             result.error("BACKUP_WRITE_FAILED", error.message, null)
         }
