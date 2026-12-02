@@ -2400,18 +2400,25 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** Atomically restore primary A and load a fresh user-selected queue. */
     fun seekTo(positionMs: Long): Boolean? {
-        if (!::activePlayer.isInitialized) return null
-        if (positionMs < 0L) return false
+        if (!::activePlayer.isInitialized || isDestroyed) return null
+        val player = activePlayer
+        val targetPositionMs = Media3SeekPolicy.resolve(
+            requestedPositionMs = positionMs,
+            durationMs = player.duration.takeIf { it != C.TIME_UNSET },
+            isSeekable = player.isCurrentMediaItemSeekable,
+        ) ?: return false
         return try {
+            player.seekTo(targetPositionMs)
+            // Retire an A/B loop only after the native player accepted the seek.
+            // A rejected seek must not silently change the operator's loop state.
             if (djDualDeckMode) {
                 val loop = djLoops[activeDeckId]
                 if (loop != null &&
-                    (positionMs < loop.range.startMs || positionMs >= loop.range.endMs)
+                    (targetPositionMs < loop.range.startMs || targetPositionMs >= loop.range.endMs)
                 ) {
                     clearDjDeckLoopInternal(activeDeckId)
                 }
             }
-            activePlayer.seekTo(positionMs)
             true
         } catch (_: Exception) {
             false
