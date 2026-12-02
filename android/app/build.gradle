@@ -12,7 +12,8 @@ android {
     defaultConfig {
         applicationId = "com.Aetherion.Resonate"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        // Explicit Google Play target API.
+    targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "false"
@@ -57,11 +58,33 @@ android {
         unitTests.returnDefaultValues = true
     }
 
+    // Never sign a production release with the debug key. CI can build an
+    // unsigned artifact; supply these environment variables for a Play upload.
+    def releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
+    def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    def releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    def releaseSigningConfigured = releaseStoreFile && releaseStorePassword &&
+        releaseKeyAlias && releaseKeyPassword && file(releaseStoreFile).isFile()
+
+    if (releaseSigningConfigured) {
+        signingConfigs {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
             shrinkResources false
-            signingConfig = signingConfigs.debug
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.release
+            }
         }
     }
 }
