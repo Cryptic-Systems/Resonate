@@ -677,71 +677,75 @@ class MainActivity : FlutterActivity() {
             return
         }
         try {
-            val treeUri = Uri.parse(treeUriValue)
-            var parent = DocumentsContract.buildDocumentUriUsingTree(
-                treeUri,
-                DocumentsContract.getTreeDocumentId(treeUri),
-            )
-            for (index in segments.indices) {
-                val name = segments[index]
-                val isFile = index == segments.lastIndex
-                val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
-                    treeUri,
-                    DocumentsContract.getDocumentId(parent),
-                )
-                var child: Uri? = null
-                contentResolver.query(
-                    childrenUri,
-                    arrayOf(
-                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    ),
-                    null,
-                    null,
-                    null,
-                )?.use { cursor ->
-                    val idColumn = cursor.getColumnIndexOrThrow(
-                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                    )
-                    val nameColumn = cursor.getColumnIndexOrThrow(
-                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    )
-                    while (cursor.moveToNext()) {
-                        if (cursor.getString(nameColumn) == name) {
-                            child = DocumentsContract.buildDocumentUriUsingTree(
-                                treeUri,
-                                cursor.getString(idColumn),
-                            )
-                            break
-                        }
-                    }
+            val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(
+                this,
+                Uri.parse(treeUriValue),
+            ) ?: throw IllegalStateException("Backup folder permission is no longer available.")
+            var directory = tree
+            for (segment in segments.dropLast(1)) {
+                directory = directory.findFile(segment)
+                    ?: directory.createDirectory(segment)
+                    ?: throw IllegalStateException("Android could not create backup folder $segment.")
+                if (!directory.isDirectory) {
+                    throw IllegalStateException("Backup path component $segment is not a folder.")
                 }
-                if (child == null) {
-                    child = DocumentsContract.createDocument(
-                        contentResolver,
-                        parent,
-                        if (isFile) mimeType else DocumentsContract.Document.MIME_TYPE_DIR,
-                        name,
-                    ) ?: throw IllegalStateException("Android could not create $name.")
-                }
-                parent = child!!
             }
-            contentResolver.openOutputStream(parent, "wt")?.use { stream ->
-                stream.write(bytes)
-                stream.flush()
-            } ?: throw IllegalStateException("Android could not open the backup file.")
 
-            // SAF providers may acknowledge a write before all bytes are
-            // durably readable (for example, interrupted cloud-provider
-            // streams). Verify the completed document before allowing the
-            // caller to publish its containing snapshot.
-            val persistedBytes = contentResolver.openInputStream(parent)?.use {
-                it.readBytes()
-            } ?: throw IllegalStateException("Android could not verify the written backup file.")
-            if (!persistedBytes.contentEquals(bytes)) {
-                throw IllegalStateException("Backup file verification failed; the snapshot was not published.")
+            val fileName = segments.last()
+            val token = java.util.UUID.randomUUID().toString().replace("-", "")
+            val temporaryName = ".$fileName.$token.pending"
+            val previousName = ".$fileName.$token.previous"
+            val temporary = directory.createFile(mimeType, temporaryName)
+                ?: throw IllegalStateException("Android could not stage backup file $fileName.")
+            var previous: androidx.documentfile.provider.DocumentFile? = null
+            try {
+                contentResolver.openOutputStream(temporary.uri, "wt")?.use { stream ->
+                    stream.write(bytes)
+                    stream.flush()
+                } ?: throw IllegalStateException("Android could not open the staged backup file.")
+
+                val stagedBytes = contentResolver.openInputStream(temporary.uri)?.use {
+                    it.readBytes()
+                } ?: throw IllegalStateException("Android could not verify the staged backup file.")
+                if (!stagedBytes.contentEquals(bytes)) {
+                    throw IllegalStateException("Backup file verification failed; the previous file was preserved.")
+                }
+
+                val existing = directory.findFile(fileName)
+                if (existing != null) {
+                    if (!existing.isFile || !existing.renameTo(previousName)) {
+                        throw IllegalStateException("Android could not safely stage the previous backup file.")
+                    }
+                    previous = directory.findFile(previousName)
+                        ?: throw IllegalStateException("The previous backup file could not be located after staging.")
+                }
+
+                if (!temporary.renameTo(fileName)) {
+                    throw IllegalStateException("Android could not atomically replace backup file $fileName.")
+                }
+                val published = directory.findFile(fileName)
+                    ?: throw IllegalStateException("The replaced backup file could not be verified.")
+                val publishedBytes = contentResolver.openInputStream(published.uri)?.use {
+                    it.readBytes()
+                } ?: throw IllegalStateException("Android could not verify the replaced backup file.")
+                if (!publishedBytes.contentEquals(bytes)) {
+                    published.delete()
+                    previous?.renameTo(fileName)
+                    throw IllegalStateException("The replaced backup file failed verification; the previous file was restored.")
+                }
+                // The new file is now verified. Only now may the previous
+                // version be discarded.
+                previous?.delete()
+                result.success(true)
+            } catch (error: Throwable) {
+                // Best-effort rollback: never delete the only known-good copy.
+                val current = directory.findFile(fileName)
+                if (current == null && previous != null) {
+                    previous.renameTo(fileName)
+                }
+                directory.findFile(temporaryName)?.delete()
+                throw error
             }
-            result.success(true)
         } catch (error: Throwable) {
             result.error("BACKUP_WRITE_FAILED", error.message, null)
         }
