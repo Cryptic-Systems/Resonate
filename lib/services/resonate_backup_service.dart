@@ -403,6 +403,7 @@ class ResonateBackupService {
       if (value != null) previousPreferences[key] = value;
     }
     var databaseRestored = false;
+    var databaseFinalized = false;
     // Persist the pre-restore settings before touching either the database or
     // preferences. Android may kill the process at any await boundary.
     await prefs.setString(_restoreJournalKey, jsonEncode({
@@ -412,10 +413,13 @@ class ResonateBackupService {
     try {
       if (includeProgress) {
         await DatabaseHelper.closeForRestore();
-        await _channel.invokeMethod<bool>('restoreBackupDatabase', {
+        final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
           'treeUri': treeUri,
           'snapshotName': snapshotName,
         });
+        if (activated != true) {
+          throw StateError('Android did not confirm activation of the restored library database.');
+        }
         databaseRestored = true;
       }
 
@@ -502,12 +506,23 @@ class ResonateBackupService {
         'preferences': previousPreferences,
       }));
       if (includeProgress) {
-        await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
+        final finalized = await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
+        if (finalized != true) {
+          throw StateError('Android did not confirm finalization of the restored library database.');
+        }
+        databaseFinalized = true;
       }
       await prefs.remove(_restoreJournalKey);
       BackupChangeTracker.changed();
     } catch (error, stackTrace) {
-      // If finalization itself fails, revert the journal to the rollback path.
+      // Once native finalization succeeds, the new database is committed and
+      // its rollback copy may no longer exist. Keep the committed journal so
+      // startup can safely retry journal cleanup instead of attempting rollback.
+      if (databaseFinalized) {
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+      // Before finalization, retain the applying journal until both database
+      // and preferences have been restored to their pre-restore state.
       await prefs.setString(_restoreJournalKey, jsonEncode({
         'phase': 'applying',
         'preferences': previousPreferences,
@@ -515,7 +530,10 @@ class ResonateBackupService {
       final rollbackErrors = <String>[];
       if (databaseRestored) {
         try {
-          await _channel.invokeMethod<bool>('rollbackBackupDatabase');
+          final rolledBack = await _channel.invokeMethod<bool>('rollbackBackupDatabase');
+          if (rolledBack != true) {
+            throw StateError('Android did not confirm rollback of the library database.');
+          }
         } catch (rollbackError) {
           rollbackErrors.add('Library rollback failed: $rollbackError');
         }

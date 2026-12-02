@@ -195,6 +195,57 @@ void main() {
     expect(prefs.getString('resonate_restore_journal_v1'), journal);
   });
 
+  test('settings-only restore preserves installation-specific preferences', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('media_library_folder_uri', 'content://this-device/music');
+    await prefs.setString('resonate_backup_tree_uri_v1', 'content://this-device/backups');
+    await prefs.setBool('resonate_backup_consent_v1', true);
+    await prefs.setString('last_permission_check', 'this-device-permission-state');
+    await prefs.setString('dj_mode_enabled', 'old-value');
+
+    backupDocuments.addAll({
+      'manifest.json': {
+        'format': 'resonate_recovery_backup',
+        'schemaVersion': 1,
+        'includesProgress': false,
+      },
+      'Settings/general_settings.json': {
+        'format': 'resonate_general_settings',
+        'version': 1,
+        'settings': {
+          'dj_mode_enabled': false,
+          'crossfade_enabled': false,
+          'media_library_folder_uri': 'content://other-device/music',
+          'resonate_backup_tree_uri_v1': 'content://other-device/backups',
+          'resonate_backup_consent_v1': false,
+          'last_permission_check': 'other-device-permission-state',
+        },
+      },
+      'Equalizer/equalizer.json': {
+        'format': 'resonate_equalizer_backup',
+        'version': 1,
+        'dsp': <String, dynamic>{},
+        'customPresets': <dynamic>[],
+        'customSoundProfiles': <dynamic>[],
+      },
+      'Intelligence/intelligence_settings.json': {
+        'format': 'resonate_intelligence_settings',
+        'version': 1,
+        'settings': <String, dynamic>{},
+      },
+    });
+
+    await ResonateBackupService.restoreSnapshot('snapshot', includeProgress: false);
+
+    expect(prefs.getBool('dj_mode_enabled'), isFalse);
+    expect(prefs.getBool('crossfade_enabled'), isFalse);
+    expect(prefs.getString('media_library_folder_uri'), 'content://this-device/music');
+    expect(prefs.getString('resonate_backup_tree_uri_v1'), 'content://this-device/backups');
+    expect(prefs.getBool('resonate_backup_consent_v1'), isTrue);
+    expect(prefs.getString('last_permission_check'), 'this-device-permission-state');
+    expect(nativeCalls, isNot(contains('restoreBackupDatabase')));
+  });
+
   test('settings-only backup excludes all learned progress preferences', () async {
     await ResonateBackupService.createBackupNow();
 
