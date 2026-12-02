@@ -62,8 +62,13 @@ extension MusicProviderMedia3 on MusicProvider {
 
       // A self-loop is a transport continuity operation, not a DJ transition:
       // start the incoming copy at zero with neutral speed/EQ and no phrase cue.
+      final repeatPlaybackSpeed =
+          session.playbackSpeed.clamp(0.5, 2.0).toDouble();
       final preparation = repeatSelf
-          ? const Media3DjTransitionPreparation()
+          ? Media3DjTransitionPreparation(
+              activeSpeed: repeatPlaybackSpeed,
+              standbySpeed: repeatPlaybackSpeed,
+            )
           : await _prepareMedia3DjHandoff(
               outgoingSong: outgoing,
               incomingSong: next,
