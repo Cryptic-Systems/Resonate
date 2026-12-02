@@ -47,10 +47,13 @@ The current implementation already contains substantial backup infrastructure:
 - Restore captures the previous preferences, keeps a pre-restore database, journals its phase, and has startup recovery/rollback handling for process death during restore.
 - A WorkManager periodic worker is configured for a seven-day cadence. It does not require network access and requests a battery-not-low constraint.
 - Settings changes are debounced (30 seconds) and serialized through a write queue. A restore is serialized against backup writes.
+- Change tracking now distinguishes portable settings from user-progress mutations. Settings changes trigger a settings snapshot; database analysis/history, DJ learned data, hot cues, transition memory and Intelligence learning/decision history trigger a progress snapshot only when the separate progress consent is enabled. This avoids repeatedly writing settings-only snapshots during playback or analysis when progress backup is disabled.
+- The weekly Android worker writes its successful completion time into the same SharedPreferences key used by Dart's weekly-due check, preventing an immediate duplicate backup after a successful worker run.
+- Restore's mandatory pre-restore safety snapshot runs inside the already-held serialized queue. It must not enqueue and await the same queue from inside its own operation, which would deadlock.
 - Up to 30 complete snapshots are retained by the current pruning logic.
 - Backups exclude original audio files; analysis can reconnect when the original media is available again.
 
-These are implementation facts, not proof of end-to-end reliability. They still require code audit, automated tests, and physical-device restore drills.
+These are implementation facts, not proof of end-to-end reliability. Automated regression coverage now includes backup change routing, settings/DJ/Intelligence persistence notifications, playlist and DJ database mutations, waveform retention changes, and restore-queue safety review. The SAF provider, scheduled-worker concurrency, interrupted restore and full reinstall/restore paths still require physical-device drills.
 
 ## Backup issues to resolve before calling it reliable
 
