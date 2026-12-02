@@ -52,12 +52,17 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
 
   Future<void> _refreshCaptureAfterResume() async {
     if (!_preferencesLoaded || !enabled || !_playbackActive) return;
-    if (_capturePermissionGranted) {
+    // A user may grant or revoke microphone access in Android Settings while
+    // Resonate is backgrounded. Re-check without prompting, then restart or
+    // stop spectrum capture independently of music playback.
+    final granted = await AudioEffectsBridge.hasVisualizationPermission();
+    if (_disposed) return;
+    _permissionChecked = true;
+    _capturePermissionGranted = granted;
+    if (granted) {
       await AudioEffectsBridge.refreshVisualizers();
-      if (!_disposed) _syncCapture();
-    } else if (!_permissionChecked && !_permissionRequestInFlight) {
-      _syncCapture();
     }
+    if (!_disposed) _syncCapture();
   }
 
   /// Bind capture lifetime to the actual playback owner. Without this binding,
