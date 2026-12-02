@@ -22,7 +22,7 @@ Priorities, in order:
 
 - The Android app explicitly targets API 36 (Android 16).
 - Release signing must use a dedicated upload keystore. The Android debug key must never sign a production release.
-- CI can build a release APK, Play AAB, and debug APK. Release outputs remain unsigned unless the dedicated upload keystore is configured.
+- CI currently builds release and debug APKs only. Play AAB generation and AAB artifact publication are intentionally disabled during reliability hardening and will be re-enabled during release preparation. Release APK output remains unsigned unless the dedicated upload keystore is configured.
 - Keep the existing application ID `com.Aetherion.Resonate` and preserve the signing identity for upgrades.
 - Media3's `mediaPlayback` foreground service is retained for user-requested audio playback.
 - Optional DJ library analysis does not use a foreground service. Idle scans and waveform work run in bounded foreground batches and pause when the app backgrounds or playback starts. Deck-priority analysis is constrained to appropriate foreground opportunities.
@@ -49,7 +49,7 @@ The current implementation already contains substantial backup infrastructure:
 - Settings changes are debounced (30 seconds) and serialized through a write queue. A restore is serialized against backup writes.
 - Change tracking now distinguishes portable settings from user-progress mutations. Settings changes trigger a settings snapshot; database analysis/history, DJ learned data, hot cues, transition memory and Intelligence learning/decision history trigger a progress snapshot only when the separate progress consent is enabled. This avoids repeatedly writing settings-only snapshots during playback or analysis when progress backup is disabled.
 - The weekly Android worker writes its successful completion time into the same SharedPreferences key used by Dart's weekly-due check, preventing an immediate duplicate backup after a successful worker run.
-- The weekly worker validates that the general-settings, equalizer, and Intelligence exports share one `exportedAt` generation before publishing. If Dart refreshes those separate exports mid-copy, the worker rejects the mixed set and retries; the source generation is recorded in the manifest.
+- The weekly worker validates that the general-settings, equalizer, and Intelligence exports share one `exportedAt` generation before publishing. It now reopens and byte-verifies each copied configuration export and manifest after writing; the potentially large SQLite payload is checked with a streaming SHA-256 comparison to avoid loading the whole database into memory. If Dart refreshes those separate exports mid-copy, the worker rejects the mixed set and retries; the source generation is recorded in the manifest.
 - Restore's mandatory pre-restore safety snapshot runs inside the already-held serialized queue. It must not enqueue and await the same queue from inside its own operation, which would deadlock.
 - Up to 30 complete snapshots are retained by the current pruning logic.
 - Backups exclude original audio files; analysis can reconnect when the original media is available again.
