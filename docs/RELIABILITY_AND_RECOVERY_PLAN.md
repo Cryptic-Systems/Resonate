@@ -41,7 +41,7 @@ The current implementation already contains substantial backup infrastructure:
 - `ResonateBackupService` stores configuration snapshots through the Android document-tree / Storage Access Framework grant.
 - A user can choose the destination folder; Android read/write URI permission is persisted and used for later backup operations.
 - Configuration includes portable general settings, DSP/equalizer settings and custom presets, Intelligence settings, and mix preferences.
-- Optional progress data includes the library SQLite database plus learned EQ memory, DJ hot cues and transition learning/presets, Intelligence feedback/avoided artists, compact listening-pattern memory, and Companion decision history. These are excluded from settings-only snapshots and are exported/restored only with explicit progress consent. Original music files are not copied.
+- Optional progress data includes the library SQLite database plus the saved playback queue, learned EQ memory, DJ hot cues and transition learning/presets, generated-mix metadata, long-form and seek/replay learning, Intelligence feedback/avoided artists, compact listening-pattern memory, and Companion decision history. These are excluded from settings-only snapshots and are exported/restored only with explicit progress consent. Original music files are not copied.
 - SQLite progress snapshots use `VACUUM INTO` when the device SQLite engine is version 3.27 or newer, then validate the resulting database with `PRAGMA integrity_check`.
 - Snapshots are staged in a pending directory, receive a manifest only after payload writes, and are published only after completion. Restore validates formats and schema before applying.
 - Restore captures the previous preferences, keeps a pre-restore database, journals its phase, and has startup recovery/rollback handling for process death during restore.
@@ -53,7 +53,7 @@ The current implementation already contains substantial backup infrastructure:
 - Up to 30 complete snapshots are retained by the current pruning logic.
 - Backups exclude original audio files; analysis can reconnect when the original media is available again.
 
-These are implementation facts, not proof of end-to-end reliability. Automated regression coverage now includes backup change routing, settings/DJ/Intelligence persistence notifications, playlist and DJ database mutations, waveform retention changes, and restore-queue safety review. The SAF provider, scheduled-worker concurrency, interrupted restore and full reinstall/restore paths still require physical-device drills.
+These are implementation facts, not proof of end-to-end reliability. Automated regression coverage now includes backup change routing, consent separation for learned data, settings/DJ/Intelligence persistence notifications, queue and mix-memory notifications, playlist and DJ database mutations, and waveform retention changes. The restore-queue deadlock was corrected by keeping the safety snapshot inside the existing serialized operation; physical restore-interruption testing remains outstanding. The SAF provider, scheduled-worker concurrency, interrupted restore and full reinstall/restore paths still require physical-device drills.
 
 ## Backup issues to resolve before calling it reliable
 
