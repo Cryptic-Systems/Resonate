@@ -71,7 +71,7 @@ class DjModeProvider extends ChangeNotifier {
         harmonicMix: harmonicMixActive,
       );
   bool get analyzeIdleActive => _analyzeIdle;
-  bool get isLibraryAnalysisRunning => _idle.isRunning || _idle.canContinueInBackground;
+  bool get isLibraryAnalysisRunning => _idle.isAnalysisRunning;
 
   /// User-facing cancellation for the current bounded background analysis batch.
   void stopLibraryAnalysis() {
