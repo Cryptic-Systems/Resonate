@@ -671,10 +671,21 @@ extension MusicProviderMedia3 on MusicProvider {
       // delivers its media-item transition. Finalize the outgoing history row
       // explicitly here and start the incoming row after reconciling its position.
       // expectedSongId makes this idempotent if the state stream got there first.
-      unawaited(_finishHistoryEvent(
-        finalPositionMs: _historySession.positionMs,
-        expectedSongId: outgoingSong.id,
-      ));
+      if (repeatSelfHandoff) {
+        // The outgoing and incoming IDs are identical for Repeat One, so
+        // serialize history boundaries to prevent a delayed close from
+        // accidentally closing the newly-created replay event.
+        await _finishHistoryEvent(
+          finalPositionMs: _historySession.positionMs,
+          expectedSongId: outgoingSong.id,
+        );
+        if (!stillOwnsTransition()) return;
+      } else {
+        unawaited(_finishHistoryEvent(
+          finalPositionMs: _historySession.positionMs,
+          expectedSongId: outgoingSong.id,
+        ));
+      }
       _preloadedNextSongId = null;
       _media3DjTransitionPreparation = null;
       _crossfadeRuntime.clearDeferredTransition();
@@ -692,7 +703,11 @@ extension MusicProviderMedia3 on MusicProvider {
       // The shared Media3 master gain now belongs to the promoted track. Apply
       // its cached leveling trim only after the native deck handoff commits.
       await _refreshTrackLevelingFor(nextSong);
-      unawaited(_startHistoryEvent(nextSong));
+      if (repeatSelfHandoff) {
+        await _startHistoryEvent(nextSong);
+      } else {
+        unawaited(_startHistoryEvent(nextSong));
+      }
 
       notifyListeners();
       await ResonateDiagnostics.record('transition_committed', {

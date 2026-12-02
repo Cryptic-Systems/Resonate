@@ -251,6 +251,7 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
         playWhenReady: playingValue,
         activeDeckId: activeDeckIdValue,
         crossfadeStatus: crossfadeStatusValue,
+        repeatMode: repeatModeSet?.nativeValue ?? 'off',
       ));
     }
   }
