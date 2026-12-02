@@ -222,7 +222,7 @@ class DjModeProvider extends ChangeNotifier {
   bool _isDeckAnalysisSafe() =>
       !_disposed &&
       !music.transitionInProgress &&
-      (_appForeground || _idle.canContinueInBackground);
+      _appForeground;
 
   void _resumePriorityAnalysis() {
     if (!_loaded || _disposed || !_isDeckAnalysisSafe()) return;
@@ -233,8 +233,8 @@ class DjModeProvider extends ChangeNotifier {
   }
 
   void _maybeStartIdleScan() {
-    // Start the Android foreground service while the Activity is visible.
-    // Once started, the current serial scan may continue after backgrounding.
+    // Analysis is deliberately foreground-only; Android background work is
+    // reserved for tasks with an approved, deferrable WorkManager design.
     if (!_loaded || !_appForeground || !_isAnalysisStillIdle()) return;
     // Keep automatic work to a small resumable batch. Further opportunities
     // can continue the library scan without monopolizing the process.
@@ -246,10 +246,10 @@ class DjModeProvider extends ChangeNotifier {
   }
 
   bool _isAnalysisStillIdle() =>
-      !music.isPlaying && !music.transitionInProgress;
+      _appForeground && !music.isPlaying && !music.transitionInProgress;
 
-  /// A new scan must be started while the Activity is foregrounded. An
-  /// already-running foreground service may continue the scan in background.
+  /// Scans run only while the Activity is foregrounded and resume in bounded
+  /// batches when the user returns to Resonate.
   /// Console visibility and route changes are not treated as foreground proof.
   void setAppForeground(bool foreground) {
     if (_appForeground == foreground) return;
@@ -257,9 +257,8 @@ class DjModeProvider extends ChangeNotifier {
     if (!foreground) {
       _eventScanDebounce?.cancel();
       _eventScanDebounce = null;
-      // Do not cancel an already-started scan: its native foreground service
-      // and partial wake lock now support background execution.
-      if (!_idle.canContinueInBackground) _idle.stop();
+      // Pause optional CPU-intensive analysis as soon as the app backgrounds.
+      _idle.stop();
     } else {
       _maybeStartIdleScan();
     }
