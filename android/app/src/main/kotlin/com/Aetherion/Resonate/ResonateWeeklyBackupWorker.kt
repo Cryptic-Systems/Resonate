@@ -57,8 +57,9 @@ class ResonateWeeklyBackupWorker(
             val now = Instant.now()
             val stamp = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS")
                 .withZone(ZoneOffset.UTC).format(now)
-            val resonate = childDirectory(tree, "Resonate")
-            val backups = childDirectory(resonate, "Backups")
+            // The user-selected SAF folder is the backup root; avoid creating
+            // an additional Resonate/ wrapper inside it.
+            val backups = childDirectory(tree, "Backups")
             // A killed worker can leave a hidden staging directory. Never reuse it.
             val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
             backups.listFiles()
@@ -71,9 +72,9 @@ class ResonateWeeklyBackupWorker(
             val intelligenceDir = childDirectory(snapshot, "Intelligence")
 
             val copied = mutableListOf<String>()
-            copyExport(resonate, "Settings/general_settings.json", settingsDir, "general_settings.json", copied)
-            copyExport(resonate, "Equalizer/equalizer.json", eqDir, "equalizer.json", copied)
-            copyExport(resonate, "Intelligence/intelligence_settings.json", intelligenceDir, "intelligence_settings.json", copied)
+            copyExport(tree, "Settings/general_settings.json", settingsDir, "general_settings.json", copied)
+            copyExport(tree, "Equalizer/equalizer.json", eqDir, "equalizer.json", copied)
+            copyExport(tree, "Intelligence/intelligence_settings.json", intelligenceDir, "intelligence_settings.json", copied)
 
             val progressRequested = inputData.getBoolean(KEY_INCLUDE_PROGRESS, false)
             var includeProgress = false
@@ -105,7 +106,7 @@ class ResonateWeeklyBackupWorker(
             }
             if (includeProgress) {
                 val progressDir = childDirectory(snapshot, "Progress")
-                copyExport(resonate, "Intelligence/intelligence_memory.json", progressDir, "intelligence_memory.json", copied)
+                copyExport(tree, "Intelligence/intelligence_memory.json", progressDir, "intelligence_memory.json", copied)
                 val database = applicationContext.getDatabasePath("resonate.db")
                 if (database.exists()) {
                     // VACUUM INTO creates a transactionally consistent, standalone
