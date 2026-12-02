@@ -29,5 +29,6 @@ class IntelligenceMixSettingsStore {
     for (final key in const [_durationKey, _longMixKey, _minimumKey, _replayKey, _evolutionKey]) {
       await prefs.remove(key);
     }
+    BackupChangeTracker.changed();
   }
 }
