@@ -180,6 +180,7 @@ class DjTransitionPresetStore {
       final decoded = _decode(prefs.getString(_key));
       decoded.remove(_pairKey(from, to));
       await prefs.setString(_key, jsonEncode(decoded));
+      BackupChangeTracker.changed();
     });
     _writeTail = write.catchError((Object _) {});
     return write;
