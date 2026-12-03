@@ -106,6 +106,31 @@ TEST(limiter) {
     dsp_destroy(eng);
 }
 
+TEST(limiter_fast_transient_ceiling_guard) {
+    DspEngine* eng = create_engine();
+    EXPECT_EQ(dsp_limiter_enable(eng, 1), DSP_OK);
+    EXPECT_EQ(dsp_limiter_set_mode(eng, DSP_LIMITER_FAST), DSP_OK);
+    EXPECT_EQ(dsp_limiter_set_ceiling(eng, -1.0f), DSP_OK);
+    EXPECT_EQ(dsp_limiter_set_attack_ms(eng, 0.1f), DSP_OK);
+    dsp_eq_enable(eng, 0);
+    dsp_dvc_set_gain_db(eng, 0.f);
+
+    constexpr int frames = 256;
+    std::vector<float> in(frames * 2, 0.f), out(frames * 2, 0.f);
+    in[0] = 2.0f;
+    in[1] = 2.0f;
+    EXPECT_EQ(dsp_process(eng, in.data(), out.data(), frames), DSP_OK);
+
+    const float ceiling = std::pow(10.0f, -1.0f / 20.0f);
+    float peak = 0.f;
+    for (float sample : out) {
+        EXPECT_TRUE(std::isfinite(sample));
+        peak = std::max(peak, std::fabs(sample));
+    }
+    EXPECT_LT(peak, ceiling + 1e-4f);
+    dsp_destroy(eng);
+}
+
 TEST(dither) {
     DspEngine* eng = create_engine();
     dsp_eq_enable(eng, 0); dsp_limiter_enable(eng, 0); dsp_dvc_set_gain_db(eng, 0.f);
