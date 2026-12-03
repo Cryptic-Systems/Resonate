@@ -20,6 +20,17 @@ class ResonateBackupFileCryptoTest {
     private val context = "Progress/resonate_library.db"
 
     @Test
+    fun pbkdf2MatchesUtf8Sha256PortableFormatVector() {
+        val salt = ByteArray(16) { it.toByte() }
+        val expected = "ef177144eec9420cbc1093d2a8b344a92bc506d0d4ec9c028dd19f8324d8c1e6"
+            .chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        assertArrayEquals(
+            expected,
+            ResonateBackupFileCrypto.deriveKey("correct horse battery staple", salt),
+        )
+    }
+
+    @Test
     fun streamsLargePayloadAndAuthenticatesBeforeSuccess() {
         val original = ByteArray(3 * 1024 * 1024 + 137).also { Random(42).nextBytes(it) }
         val plain = File(temporaryFolder.root, "library.db")
