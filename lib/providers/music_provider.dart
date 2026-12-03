@@ -1214,6 +1214,9 @@ class MusicProvider extends ChangeNotifier {
     }));
   }
 
+  /// Re-read restored playback automation and leveling preferences.
+  Future<void> reloadPlaybackSettingsAfterRestore() => _loadPlaybackSettings();
+
   Future<void> _loadPlaybackSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
