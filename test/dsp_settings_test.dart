@@ -231,6 +231,25 @@ void main() {
       expect(restored.parametricEqBands[3].type, 1);
       expect(restored.parametricEqBands[5].q, 4.0);
       expect(restored.parametricEqBands[4].q, 4.3);
+
+      // A user may have saved a variation under a custom name before the
+      // original advanced-profile Q default was corrected.
+      final renamedVariation = DspSettings.fromJson({
+        'version': DspSettings.schemaVersion,
+        'preset': 'My Subforge Variation',
+        'parametricEqBands': [
+          for (var i = 0; i < frequencies.length; i++)
+            {
+              'frequencyHz': frequencies[i],
+              'gainDb': i == 4 ? 3.0 : 0.0,
+              'q': i == 3 ? 0.707 : i == 5 ? 4.0 : 1.0,
+              'type': i == 3 ? 1 : 0,
+            },
+        ],
+      });
+      expect(renamedVariation.parametricEqBands[0].q, 4.3);
+      expect(renamedVariation.parametricEqBands[3].q, 0.707);
+      expect(renamedVariation.parametricEqBands[5].q, 4.0);
     });
 
     test('schema v5 migrates intelligence controls to safe independent defaults', () {
