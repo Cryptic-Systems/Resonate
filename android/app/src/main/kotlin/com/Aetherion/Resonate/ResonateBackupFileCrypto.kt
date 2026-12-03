@@ -224,10 +224,19 @@ internal object ResonateBackupFileCrypto {
         }
     }
 
-    private class GHash(private val h: ByteArray) {
+    private class GHash(h: ByteArray) {
         private val state = ByteArray(16)
         private val pending = ByteArray(16)
         private var pendingSize = 0
+        // A byte-position lookup table reduces each GHASH block from 128
+        // bit-serial field steps to 16 table lookups and bounded XOR work.
+        private val table: Array<Array<ByteArray>> = Array(16) { position ->
+            Array(256) { value ->
+                val basis = ByteArray(16)
+                basis[position] = value.toByte()
+                multiplySlow(basis, h)
+            }
+        }
 
         fun update(bytes: ByteArray, offset: Int, length: Int) {
             var position = offset
@@ -257,16 +266,21 @@ internal object ResonateBackupFileCrypto {
         fun digest(): ByteArray = state.copyOf()
 
         private fun process(block: ByteArray) {
-            val value = ByteArray(16) { index -> (state[index].toInt() xor block[index].toInt()).toByte() }
-            val product = multiply(value, h)
+            val product = ByteArray(16)
+            for (position in 0 until 16) {
+                val value = (state[position].toInt() xor block[position].toInt()) and 0xff
+                val contribution = table[position][value]
+                for (index in 0 until 16) {
+                    product[index] = (product[index].toInt() xor contribution[index].toInt()).toByte()
+                }
+            }
             System.arraycopy(product, 0, state, 0, 16)
-            value.fill(0)
             product.fill(0)
         }
     }
 
     /** NIST SP 800-38D multiplication in GF(2^128), with the GCM reduction polynomial. */
-    private fun multiply(x: ByteArray, y: ByteArray): ByteArray {
+    private fun multiplySlow(x: ByteArray, y: ByteArray): ByteArray {
         val z = ByteArray(16)
         val v = y.copyOf()
         for (bit in 0 until 128) {
