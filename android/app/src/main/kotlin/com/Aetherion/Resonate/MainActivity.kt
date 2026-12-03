@@ -500,6 +500,7 @@ class MainActivity : FlutterActivity() {
                         "createdAt" to it.lastModified(),
                         "hasProgress" to (it.findFile("Progress")?.findFile("resonate_library.db")?.isFile == true),
                         "progressBackupStatus" to manifest?.optString("progressBackupStatus", "unknown"),
+                        "encrypted" to (manifest?.optString("encryption") == "AES-256-GCM"),
                         "reason" to manifest?.optString("reason", "weekly"),
                     )
                 } ?: emptyList()
