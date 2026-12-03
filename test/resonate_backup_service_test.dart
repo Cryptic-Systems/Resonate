@@ -28,6 +28,10 @@ void main() {
       'library_restricted_song_ids': <String>['song-1', 'song-3'],
       'library_sort_by': 'title',
       'library_filter_by': 'all',
+      'library_auto_scan': true,
+      'library_min_duration_ms': 30000,
+      'future_unknown_preference': 'must-not-leak',
+      'new_diagnostics_flag': true,
       'resonate_backup_tree_uri_v1': 'content://private/device/tree',
       'resonate_backup_consent_v1': true,
       'resonate_backup_progress_consent_v1': false,
@@ -283,6 +287,12 @@ void main() {
         reason: 'User-selected library visibility is portable configuration.');
     expect(settings['library_sort_by'], 'title');
     expect(settings['library_filter_by'], 'all');
+    expect(settings['library_auto_scan'], isTrue);
+    expect(settings['library_min_duration_ms'], 30000);
+    expect(settings, isNot(contains('future_unknown_preference')),
+        reason: 'Unreviewed preference keys must be excluded by default.');
+    expect(settings, isNot(contains('new_diagnostics_flag')),
+        reason: 'Unknown future keys must never be assumed portable.');
     for (final key in const [
       'resonate_backup_tree_uri_v1',
       'resonate_backup_consent_v1',

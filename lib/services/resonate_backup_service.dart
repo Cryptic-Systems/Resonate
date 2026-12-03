@@ -811,19 +811,23 @@ class ResonateBackupService {
     if (journal != null) await prefs.setString(_restoreJournalKey, journal);
   }
 
-  static bool _isPortablePreference(String key) {
-    final k = key.toLowerCase();
-    if (_progressPreferenceKeys.contains(key)) return false;
-    if (k.startsWith('resonate_backup_')) return false;
-    if (k.contains('path') || k.contains('uri') || k.contains('folder') ||
-        k.contains('device') || k.contains('token') || k.contains('secret') ||
-        k.contains('permission') || k.contains('diagnostic') ||
-        k.contains('last_backup') || k.contains('consent')) return false;
-    // The optional progress payload owns these privacy-sensitive keys.
-    if (k.contains('listening_patterns') || k.contains('pattern_learned') ||
-        k.contains('listening_states') || k.contains('decision_log')) return false;
-    return true;
-  }
+  /// Only explicitly reviewed, device-independent settings may cross devices.
+  /// Unknown future preference keys are excluded by default until they are
+  /// deliberately classified here. Progress/learning state has its own
+  /// separate consent-controlled payload above.
+  static const Set<String> _portablePreferenceKeys = {
+    'dj_mode_enabled',
+    'crossfade_enabled',
+    'library_restricted_song_ids',
+    'library_sort_by',
+    'library_filter_by',
+    'library_auto_scan',
+    'library_min_duration_ms',
+  };
+
+  static bool _isPortablePreference(String key) =>
+      _portablePreferenceKeys.contains(key) &&
+      !_progressPreferenceKeys.contains(key);
 
   static List<dynamic> _decodeList(String? raw) {
     if (raw == null || raw.isEmpty) return const [];
