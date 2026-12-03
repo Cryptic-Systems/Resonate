@@ -418,7 +418,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       );
       if (mounted) {
         _rememberViewState();
-        _message(enabled ? 'Automatic backup consent saved.' : 'Automatic backups paused.
+        _message(enabled ? 'Automatic backup consent saved.' : 'Automatic backups paused.');
       }
       if (enabled) {
         // Generate the first recovery point separately. A slow SAF provider or
