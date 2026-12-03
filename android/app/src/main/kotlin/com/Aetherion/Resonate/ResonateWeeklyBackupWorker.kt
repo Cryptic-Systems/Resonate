@@ -72,6 +72,8 @@ class ResonateWeeklyBackupWorker(
             "resonate_voice_feedback_enabled",
             "playback_speed",
             "playback_pitch",
+            "normalization_enabled",
+            "target_loudness",
             "audio_viz_enabled",
             "audio_viz_type",
             "audio_viz_sensitivity",
