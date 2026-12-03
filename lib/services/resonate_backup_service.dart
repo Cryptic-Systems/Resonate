@@ -87,6 +87,18 @@ class ResonateBackupService {
       if (saved != true) {
         throw StateError('Android could not protect the recovery passphrase.');
       }
+      final prefs = await SharedPreferences.getInstance();
+      if (_safeBool(prefs, consentKey) == true) {
+        final treeUri = _safeString(prefs, folderKey) ?? '';
+        if (treeUri.isNotEmpty) {
+          await _scheduleWeeklyBackup(
+            true,
+            treeUri,
+            _safeBool(prefs, progressConsentKey) == true,
+          );
+          await maybeRunScheduledBackup(force: true);
+        }
+      }
     });
     _writeQueue = operation;
     await operation;
@@ -223,13 +235,14 @@ class ResonateBackupService {
     String treeUri,
     bool includeProgress,
   ) async {
-    // The legacy native worker writes plaintext files. Cancel its schedule
-    // until it has been migrated to the same authenticated encrypted format.
-    await _channel.invokeMethod<bool>('setWeeklyBackupSchedule', {
-      'enabled': false,
-      'treeUri': '',
-      'includeProgress': false,
+    final scheduled = await _channel.invokeMethod<bool>('setWeeklyBackupSchedule', {
+      'enabled': enabled,
+      'treeUri': treeUri,
+      'includeProgress': includeProgress,
     });
+    if (enabled && scheduled != true) {
+      throw StateError('Android could not schedule encrypted weekly backups.');
+    }
   }
 
   /// Call after durable user-setting changes. Bursts of slider/toggle writes
