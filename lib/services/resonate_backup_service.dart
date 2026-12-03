@@ -113,6 +113,10 @@ class ResonateBackupService {
       if (cleared != true) {
         throw StateError('Android could not clear the recovery passphrase.');
       }
+      // A worker without its recovery key cannot create a portable encrypted
+      // snapshot. Cancel its periodic request immediately rather than letting
+      // it wake up later and repeatedly fail.
+      await _scheduleWeeklyBackup(false, '', false);
     });
     _writeQueue = operation;
     await operation;
