@@ -376,6 +376,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       final passphrase = await _requestRestorePassphrase();
       if (passphrase == null) return;
       try {
+        await ResonateBackupService.verifyRecoveryPassphrase(name, passphrase);
         await ResonateBackupService.setRecoveryPassphrase(
           passphrase,
           createInitialBackup: false,
