@@ -370,7 +370,10 @@ class MainActivity : FlutterActivity() {
             val manifest = readJson(pending, "manifest.json")
             require(manifest.optString("format") == "resonate_recovery_backup" &&
                 manifest.optInt("schemaVersion") == 1) { "Backup manifest format is unsupported." }
-            val encrypted = manifest.optString("encryption") == "AES-256-GCM"
+            require(manifest.optString("encryption") == "AES-256-GCM") {
+                "New recovery snapshots must use authenticated AES-256-GCM encryption."
+            }
+            val encrypted = true
             val recoveryPassphrase = if (encrypted) {
                 passphrase?.takeIf { it.length >= 12 }
                     ?: throw IllegalStateException("The recovery passphrase is unavailable for this backup.")
