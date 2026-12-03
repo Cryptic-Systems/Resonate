@@ -248,6 +248,10 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
 
   Future<void> _toggleBackups(bool value) async {
     if (value) {
+      if (!_hasRecoveryPassphrase) {
+        await _configureRecoveryPassphrase();
+        if (!_hasRecoveryPassphrase) return;
+      }
       if (!await ResonateBackupService.hasDestination()) {
         await _chooseFolder();
         if (!await ResonateBackupService.hasDestination()) return;
