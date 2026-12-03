@@ -132,6 +132,44 @@ TEST(limiter_fast_transient_ceiling_guard) {
     dsp_destroy(eng);
 }
 
+TEST(two_band_limiter_crossover_is_phase_aligned) {
+    DspEngine* eng = create_engine();
+    EXPECT_EQ(dsp_eq_enable(eng, 0), DSP_OK);
+    EXPECT_EQ(dsp_dvc_set_gain_db(eng, 0.f), DSP_OK);
+    EXPECT_EQ(dsp_limiter_set_mode(eng, DSP_LIMITER_TWOBAND), DSP_OK);
+    EXPECT_EQ(dsp_limiter_enable(eng, 1), DSP_OK);
+
+    constexpr int frames = 2048;
+    constexpr int blocks = 6;
+    constexpr float frequency = 120.f;
+    constexpr float amplitude = 0.05f;
+    std::vector<float> in(frames * 2, 0.f), out(frames * 2, 0.f);
+    double inputEnergy = 0.0;
+    double outputEnergy = 0.0;
+    for (int block = 0; block < blocks; ++block) {
+        for (int i = 0; i < frames; ++i) {
+            const int sample = block * frames + i;
+            const float value = amplitude * std::sin(
+                2.f * 3.14159265358979323846f * frequency * sample / 48000.f);
+            in[i * 2] = value;
+            in[i * 2 + 1] = value;
+        }
+        EXPECT_EQ(dsp_process(eng, in.data(), out.data(), frames), DSP_OK);
+        if (block >= 2) {
+            for (int i = 0; i < frames * 2; ++i) {
+                inputEnergy += static_cast<double>(in[i]) * in[i];
+                outputEnergy += static_cast<double>(out[i]) * out[i];
+            }
+        }
+    }
+    const double ratio = inputEnergy > 0.0
+        ? std::sqrt(outputEnergy / inputEnergy)
+        : 0.0;
+    EXPECT_GT(ratio, 0.90);
+    EXPECT_LT(ratio, 1.10);
+    dsp_destroy(eng);
+}
+
 TEST(dither) {
     DspEngine* eng = create_engine();
     dsp_eq_enable(eng, 0); dsp_limiter_enable(eng, 0); dsp_dvc_set_gain_db(eng, 0.f);
