@@ -108,6 +108,39 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     });
   }
 
+  /// Refresh only backup metadata after an operation. Keep the existing
+  /// screen and controls mounted; a completed backup should not replay the
+  /// initial loading flow or reset unrelated UI state.
+  Future<void> _refreshSnapshots() async {
+    try {
+      final snapshots = await ResonateBackupService.listSnapshots();
+      final prefs = await SharedPreferences.getInstance();
+      final preferenceBackup = DateTime.tryParse(
+        _safeString(prefs, ResonateBackupService.lastBackupKey) ?? '',
+      )?.toLocal();
+      final snapshotBackup = snapshots
+          .map((snapshot) => snapshot['createdAt'] is num
+              ? DateTime.fromMillisecondsSinceEpoch(
+                  (snapshot['createdAt'] as num).toInt(),
+                ).toLocal()
+              : null)
+          .whereType<DateTime>()
+          .fold<DateTime?>(null, (latest, value) =>
+              latest == null || value.isAfter(latest) ? value : latest);
+      if (!mounted) return;
+      setState(() {
+        _snapshots = snapshots;
+        _lastBackup = preferenceBackup == null ||
+                (snapshotBackup != null && snapshotBackup.isAfter(preferenceBackup))
+            ? snapshotBackup
+            : preferenceBackup;
+        _destinationStatus = 'accessible';
+      });
+    } catch (_) {
+      if (mounted) setState(() => _destinationStatus = 'unavailable');
+    }
+  }
+
   Future<void> _chooseFolder() async {
     setState(() => _busy = true);
     try {
@@ -222,7 +255,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         name,
         includeProgress: choice == 'full',
       );
-      await _load();
+      await _refreshSnapshots();
       if (mounted) {
         _message(choice == 'full'
             ? 'Settings and library progress restored. Restart Resonate, then rescan your music folders to reconnect tracks.'
@@ -239,7 +272,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     setState(() => _busy = true);
     try {
       await ResonateBackupService.createBackupNow();
-      await _load();
+      await _refreshSnapshots();
       if (mounted) _message('Recovery backup created successfully.');
     } catch (error) {
       if (mounted) _message('Backup could not be completed: $error');
