@@ -154,8 +154,14 @@ struct TwoBandLimiter {
         attack  = 1.f - std::exp(-1.f / (0.001f * atk * sample_rate));
         release = 1.f - std::exp(-1.f / (0.001f * rel * sample_rate));
         for (int c = 0; c < 8; ++c) {
-            lp[c] = Biquad::lowpass(crossover_hz, sample_rate, 0.7071f);
-            hp[c] = Biquad::highpass(crossover_hz, sample_rate, 0.7071f);
+            /*
+             * A second-order Linkwitz–Riley crossover is formed by two
+             * cascaded first-order sections (Q=0.5). Butterworth Q=0.707
+             * low/high-pass sections are not phase-aligned when summed and
+             * create a deep cancellation notch at the crossover.
+             */
+            lp[c] = Biquad::lowpass(crossover_hz, sample_rate, 0.5f);
+            hp[c] = Biquad::highpass(crossover_hz, sample_rate, 0.5f);
         }
     }
 
