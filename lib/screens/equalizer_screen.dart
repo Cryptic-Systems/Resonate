@@ -366,7 +366,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
               maxLines: 14,
               keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
-                hintText: 'Paste a Resonate sound profile JSON backup',
+                hintText: 'Paste a Resonate sound profile JSON backup. Imported profiles are added to Your custom profiles; select one to apply it.',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -390,7 +390,11 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       final count = await context.read<EqualizerProvider>().importSoundProfilesJson(source);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Imported $count complete sound profile(s)')),
+        SnackBar(
+          content: Text(
+            'Added $count sound profile(s) to Your custom profiles. Select a profile to apply it; importing does not change the current sound.',
+          ),
+        ),
       );
     } catch (error) {
       if (!context.mounted) return;
