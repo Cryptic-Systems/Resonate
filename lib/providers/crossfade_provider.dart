@@ -79,6 +79,12 @@ class CrossfadeProvider extends ChangeNotifier {
 
   Future<void> applyPreset(double value) => setDuration(value);
 
+  /// Re-read crossfade preferences after restoring a portable settings bundle.
+  Future<void> reloadFromSavedSettings() async {
+    _userChangedSettings = false;
+    await _load();
+  }
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
