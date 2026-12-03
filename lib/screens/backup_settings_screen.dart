@@ -619,7 +619,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     }),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: _busy || !_enabled ? null : _backupNow,
+                    onPressed: _busy ? null : _backupNow,
                     icon: const Icon(Icons.save_rounded),
                     label: const Text('Create backup now'),
                   ),
