@@ -215,6 +215,50 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     }
   }
 
+  Future<String?> _requestRestorePassphrase() async {
+    final controller = TextEditingController();
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Unlock encrypted backup'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Enter the exact recovery passphrase used when this backup was created. '
+              'This is required when restoring on a new phone or after reinstalling Resonate.',
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              obscureText: true,
+              onSubmitted: (value) => Navigator.pop(dialogContext, value),
+              decoration: const InputDecoration(labelText: 'Recovery passphrase'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('Unlock'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (entered == null) return null;
+    if (entered.trim().length < 12) {
+      _message('The recovery passphrase must contain at least 12 characters.');
+      return null;
+    }
+    return entered;
+  }
+
   Future<void> _chooseFolder() async {
     setState(() => _busy = true);
     try {
@@ -328,6 +372,20 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       ),
     );
     if (choice == null) return;
+    if (snapshot['encrypted'] == true) {
+      final passphrase = await _requestRestorePassphrase();
+      if (passphrase == null) return;
+      try {
+        await ResonateBackupService.setRecoveryPassphrase(
+          passphrase,
+          createInitialBackup: false,
+        );
+        if (mounted) setState(() => _hasRecoveryPassphrase = true);
+      } catch (error) {
+        if (mounted) _message('Could not unlock recovery passphrase: $error');
+        return;
+      }
+    }
     setState(() => _busy = true);
     try {
       await ResonateBackupService.restoreSnapshot(
@@ -348,6 +406,14 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   }
 
   Future<void> _backupNow() async {
+    if (!_hasRecoveryPassphrase) {
+      await _configureRecoveryPassphrase();
+      if (!_hasRecoveryPassphrase) return;
+    }
+    if (!await ResonateBackupService.hasDestination()) {
+      await _chooseFolder();
+      if (!await ResonateBackupService.hasDestination()) return;
+    }
     setState(() => _busy = true);
     try {
       await ResonateBackupService.createBackupNow();
