@@ -524,11 +524,19 @@ class MainActivity : FlutterActivity() {
                 require(currentBackupPrefs.getBoolean("flutter.resonate_backup_consent_v1", false)) {
                     "Automatic backup consent was revoked before publication."
                 }
+                require(
+                    currentBackupPrefs.getString("flutter.resonate_backup_consent_revision_v1", "0") ==
+                        manifest.optString("consentRevision", "0"),
+                ) { "Automatic backup consent changed while this snapshot was being created." }
             }
             if (manifest.optBoolean("includesProgress") && reason != "pre_restore") {
                 require(currentBackupPrefs.getBoolean("flutter.resonate_backup_progress_consent_v1", false)) {
                     "Progress backup consent was revoked before publication."
                 }
+                require(
+                    currentBackupPrefs.getString("flutter.resonate_backup_progress_consent_revision_v1", "0") ==
+                        manifest.optString("progressConsentRevision", "0"),
+                ) { "Progress backup consent changed while this snapshot was being created." }
             }
             require(currentBackupPrefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUriValue) {
                 "The backup destination changed before publication."
