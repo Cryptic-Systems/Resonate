@@ -106,6 +106,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
+                "getAppVersion" -> result.success("${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}")
                 "getPermissionStatus" -> result.success(permissionHelper.permissionStatus())
                 "requestAudioPermission" -> permissionHelper.requestAudioPermission(result)
                 "requestVisualizationPermission" -> permissionHelper.requestVisualizationPermission(result)
