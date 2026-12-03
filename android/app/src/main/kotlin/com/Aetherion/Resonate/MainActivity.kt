@@ -111,6 +111,29 @@ class MainActivity : FlutterActivity() {
                 "setSystemVolume" -> setSystemVolume(call.argument<Double>("value") ?: 1.0, result)
                 "pickFolder" -> pickFolder(result)
                 "pickBackupFolder" -> pickBackupFolder(result)
+                "setBackupPassphrase" -> {
+                    try {
+                        BackupPassphraseVault.save(applicationContext, call.argument<String>("passphrase") ?: "")
+                        result.success(true)
+                    } catch (error: Throwable) {
+                        result.error("BACKUP_PASSPHRASE_SAVE_FAILED", error.message, null)
+                    }
+                }
+                "getBackupPassphrase" -> {
+                    try {
+                        result.success(BackupPassphraseVault.load(applicationContext))
+                    } catch (error: Throwable) {
+                        result.error("BACKUP_PASSPHRASE_READ_FAILED", error.message, null)
+                    }
+                }
+                "clearBackupPassphrase" -> {
+                    try {
+                        BackupPassphraseVault.clear(applicationContext)
+                        result.success(true)
+                    } catch (error: Throwable) {
+                        result.error("BACKUP_PASSPHRASE_CLEAR_FAILED", error.message, null)
+                    }
+                }
                 "saveDiagnosticReport" -> saveDiagnosticReport(call.argument<String>("fileName") ?: "resonate-diagnostics.json", call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
                 "publishBackupSnapshot" -> runBackupIo(result) { backupResult -> publishBackupSnapshot(
                     call.argument<String>("treeUri") ?: "",
