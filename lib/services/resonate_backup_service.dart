@@ -73,6 +73,30 @@ class ResonateBackupService {
   static bool _pendingProgressChange = false;
   static Future<void> _writeQueue = Future<void>.value();
   static bool _restoreInProgress = false;
+  /// The recovery passphrase is encrypted at rest by Android Keystore and
+  /// is never stored in SharedPreferences or copied into portable backups.
+  static Future<void> setRecoveryPassphrase(String passphrase) async {
+    if (passphrase.trim().length < 12) {
+      throw ArgumentError('Use a recovery passphrase of at least 12 characters.');
+    }
+    final saved = await _channel.invokeMethod<bool>('setBackupPassphrase', {
+      'passphrase': passphrase,
+    });
+    if (saved != true) {
+      throw StateError('Android could not protect the recovery passphrase.');
+    }
+  }
+
+  static Future<String?> getRecoveryPassphrase() =>
+      _channel.invokeMethod<String>('getBackupPassphrase');
+
+  static Future<void> clearRecoveryPassphrase() async {
+    final cleared = await _channel.invokeMethod<bool>('clearBackupPassphrase');
+    if (cleared != true) {
+      throw StateError('Android could not clear the recovery passphrase.');
+    }
+  }
+
 
   /// Resolves a restore interrupted by Android process death before the
   /// database helper or playback providers can open the library database.
