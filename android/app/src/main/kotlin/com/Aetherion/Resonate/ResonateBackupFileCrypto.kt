@@ -95,17 +95,15 @@ internal object ResonateBackupFileCrypto {
             require(source.isFile && source.length() >= (HEADER_BYTES + TAG_BYTES)) {
                 "Encrypted progress database is truncated."
             }
-            val keyBytes: ByteArray
-            val salt: ByteArray
-            val nonce: ByteArray
-            FileInputStream(source).use { input ->
+            val header = FileInputStream(source).use { input ->
                 require(readExact(input, MAGIC.size).contentEquals(MAGIC)) {
                     "The progress database is not an encrypted Resonate payload."
                 }
-                salt = readExact(input, SALT_BYTES)
-                nonce = readExact(input, NONCE_BYTES)
+                Pair(readExact(input, SALT_BYTES), readExact(input, NONCE_BYTES))
             }
-            keyBytes = deriveKey(passphrase, salt)
+            val salt = header.first
+            val nonce = header.second
+            val keyBytes = deriveKey(passphrase, salt)
             try {
                 verifyTag(source, keyBytes, salt, nonce, context)
                 decryptCtr(source, destination, keyBytes, nonce)
