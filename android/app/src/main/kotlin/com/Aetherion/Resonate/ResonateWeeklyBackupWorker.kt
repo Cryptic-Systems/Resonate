@@ -310,11 +310,14 @@ class ResonateWeeklyBackupWorker(
             return JSONObject(String(plain, Charsets.UTF_8))
         }
         val general = decrypt("Settings", "general_settings.json")
-        require(general.optString("format") == "resonate_general_settings" && general.optJSONObject("settings") != null)
+        require(general.optString("format") == "resonate_general_settings" &&
+            general.optInt("version") == 1 && general.optJSONObject("settings") != null)
         val equalizer = decrypt("Equalizer", "equalizer.json")
-        require(equalizer.optString("format") == "resonate_equalizer_backup" && equalizer.optJSONObject("dsp") != null)
+        require(equalizer.optString("format") in setOf("resonate_equalizer_backup", "resonate_equalizer_settings") &&
+            equalizer.optInt("version") == 1 && equalizer.optJSONObject("dsp") != null)
         val intelligence = decrypt("Intelligence", "intelligence_settings.json")
-        require(intelligence.optString("format") == "resonate_intelligence_settings" && intelligence.optJSONObject("settings") != null)
+        require(intelligence.optString("format") == "resonate_intelligence_settings" &&
+            intelligence.optInt("version") == 1 && intelligence.optJSONObject("settings") != null)
         val authFile = snapshot.findFile("manifest.auth.json") ?: throw IllegalStateException("Authenticated manifest is missing.")
         val plainManifestFile = snapshot.findFile("manifest.json")
             ?: throw IllegalStateException("Backup manifest is missing.")
@@ -326,7 +329,9 @@ class ResonateWeeklyBackupWorker(
             "The backup manifest authentication check failed."
         }
         if (manifest.optBoolean("includesProgress")) {
-            decrypt("Progress", "intelligence_memory.json")
+            val memory = decrypt("Progress", "intelligence_memory.json")
+            require(memory.optString("format") == "resonate_intelligence_memory" &&
+                memory.optInt("version") == 1 && memory.optJSONObject("memory") != null)
             val encrypted = snapshot.findFile("Progress")?.findFile("resonate_library.db")
                 ?: throw IllegalStateException("Progress database is missing.")
             val staged = File(applicationContext.cacheDir, "resonate_weekly_validate_${System.currentTimeMillis()}.db")
