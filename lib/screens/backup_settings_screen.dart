@@ -338,7 +338,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       if (mounted) {
         setState(() {
           _enabled = enabled;
-          _includeProgress = enabled && includeProgress;
+          _includeProgress = includeProgress;
         });
         // Do not re-query the SAF tree or reload the whole screen after a
         // consent toggle. The toggle state is already authoritative locally;
