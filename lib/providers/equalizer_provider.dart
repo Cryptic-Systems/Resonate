@@ -534,7 +534,11 @@ class EqualizerProvider extends ChangeNotifier {
         ParametricEqBand(
           frequencyHz: hz,
           gainDb: gains[hz] ?? 0,
-          q: qValues[hz] ?? 1.0,
+          // The studio grid is spaced at roughly one-third octave. A Q of 1.0
+          // makes adjacent peak filters overlap much more than intended and
+          // can create substantial cumulative boost. Keep the neutral studio
+          // default narrow; intentional shelves and custom Q values are explicit.
+          q: qValues[hz] ?? 4.3,
           type: filterTypes[hz] ?? 0,
         ),
     ];
