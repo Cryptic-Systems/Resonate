@@ -909,7 +909,7 @@ class ResonateBackupService {
     final envelope = await ResonateBackupCrypto.encrypt(
       plaintext,
       passphrase: passphrase,
-      context: relativePath,
+      context: _encryptionContext(relativePath),
     );
     final bytes = Uint8List.fromList(
       utf8.encode(const JsonEncoder.withIndent('  ').convert(envelope)),
