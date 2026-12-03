@@ -33,6 +33,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   List<Map<String, dynamic>> _snapshots = const [];
   bool _busy = false;
   bool _progressBackupSupported = false;
+  bool _hasRecoveryPassphrase = false;
   String _sqliteVersion = 'unknown';
   String _destinationStatus = 'unknown';
   String _workerStatus = 'unknown';
@@ -57,6 +58,9 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         destinationStatus = 'unavailable';
       }
     }
+    final hasPassphrase = await ResonateBackupService.getRecoveryPassphrase()
+        .then((value) => value != null && value.isNotEmpty)
+        .catchError((_) => false);
     final workerRaw = _safeString(prefs, 'resonate_backup_worker_status_v1');
     Map<String, dynamic>? workerStatus;
     if (workerRaw != null) {
@@ -97,6 +101,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       _snapshots = snapshots;
       _progressBackupSupported =
           capabilities['supportsProgressBackup'] == true;
+      _hasRecoveryPassphrase = hasPassphrase;
       _sqliteVersion = capabilities['sqliteVersion']?.toString() ?? 'unknown';
       _destinationStatus = destinationStatus;
       _workerStatus = workerStatus?['status']?.toString() ?? 'unknown';
@@ -138,6 +143,74 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       });
     } catch (_) {
       if (mounted) setState(() => _destinationStatus = 'unavailable');
+    }
+  }
+
+
+  Future<void> _configureRecoveryPassphrase() async {
+    final passphrase = TextEditingController();
+    final confirmation = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Recovery passphrase'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'This passphrase will protect portable backups so they can be restored on another phone. Resonate keeps a locally encrypted copy protected by Android Keystore, but the passphrase is never included in a backup. Keep your recovery passphrase somewhere safe.',
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: passphrase,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Passphrase (at least 12 characters)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: confirmation,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Confirm passphrase'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Save securely'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) {
+      passphrase.dispose();
+      confirmation.dispose();
+      return;
+    }
+    try {
+      if (passphrase.text.trim().length < 12 ||
+          passphrase.text != confirmation.text) {
+        throw ArgumentError(
+          'Passphrases must match and contain at least 12 characters.',
+        );
+      }
+      await ResonateBackupService.setRecoveryPassphrase(passphrase.text);
+      if (mounted) {
+        setState(() => _hasRecoveryPassphrase = true);
+        _message('Recovery passphrase protected by Android Keystore.');
+      }
+    } catch (error) {
+      if (mounted) _message('Could not save recovery passphrase: $error');
+    } finally {
+      passphrase.dispose();
+      confirmation.dispose();
     }
   }
 
@@ -374,6 +447,19 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           : _workerStatus == 'retrying' || _workerStatus == 'failed'
                               ? 'Last worker status: $_workerStatus${_workerStatusDetail == null ? '' : ' · $_workerStatusDetail'}'
                               : 'No worker result recorded yet. Android may defer work while the device is idle or battery-restricted.',
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.password_rounded),
+                    title: const Text('Recovery passphrase'),
+                    subtitle: Text(
+                      _hasRecoveryPassphrase
+                          ? 'A passphrase is protected on this device. Keep your recovery copy safe.'
+                          : 'Set a passphrase before creating encrypted backups.',
+                    ),
+                    trailing: TextButton(
+                      onPressed: _busy ? null : _configureRecoveryPassphrase,
+                      child: Text(_hasRecoveryPassphrase ? 'Change' : 'Set up'),
                     ),
                   ),
                   SwitchListTile.adaptive(
