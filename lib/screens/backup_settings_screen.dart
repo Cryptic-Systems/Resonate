@@ -400,7 +400,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            'Encrypted snapshots are created after saved settings changes, when Resonate opens after the weekly interval, and by Android's weekly background scheduler.',
+                            'Encrypted snapshots are created after saved settings changes, when Resonate opens after the weekly interval, and by Android’s weekly background scheduler.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
