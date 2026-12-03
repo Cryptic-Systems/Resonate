@@ -792,7 +792,7 @@ class MainActivity : FlutterActivity() {
                     "detail",
                     "Weekly background snapshots are paused until the encrypted headless snapshot pipeline is available.",
                 )
-            getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
                 .edit()
                 .putString("flutter.resonate_backup_worker_status_v1", status.toString())
                 .commit()
