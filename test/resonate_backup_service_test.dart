@@ -179,6 +179,44 @@ void main() {
     );
   });
 
+  test('encrypted manifest authentication rejects metadata tampering', () async {
+    final authenticatedManifest = <String, dynamic>{
+      'format': 'resonate_recovery_backup',
+      'encryption': 'AES-256-GCM',
+      'schemaVersion': 1,
+      'includesProgress': false,
+      'reason': 'manual',
+    };
+    final modifiedPlaintextManifest = <String, dynamic>{
+      ...authenticatedManifest,
+      'reason': 'weekly',
+    };
+    backupDocuments.addAll({
+      'manifest.json': modifiedPlaintextManifest,
+      'manifest.auth.json': await ResonateBackupCrypto.encrypt(
+        utf8.encode(jsonEncode(authenticatedManifest)),
+        passphrase: 'correct horse battery staple',
+        context: 'manifest.auth.json',
+      ),
+    });
+
+    await expectLater(
+      ResonateBackupService.restoreSnapshot('snapshot', includeProgress: false),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('manifest authentication failed'),
+        ),
+      ),
+    );
+    expect(
+      writtenFiles,
+      isEmpty,
+      reason: 'Modified manifest metadata must be rejected before a safety snapshot or live state changes.',
+    );
+  });
+
   test('interrupted applying restore rolls back database and preferences', () async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('dj_mode_enabled', true);
