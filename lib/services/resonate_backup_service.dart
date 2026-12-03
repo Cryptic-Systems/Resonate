@@ -35,7 +35,7 @@ Future<Uint8List> _encryptBackupPayloadInBackground(
   );
 }
 
-Future<Uint8List> _decryptBackupPayloadInBackground(
+Future<Map<String, dynamic>> _decryptBackupPayloadInBackground(
   Map<String, Object?> input,
 ) async {
   final envelope = (input['envelope'] as Map).map(
@@ -46,7 +46,11 @@ Future<Uint8List> _decryptBackupPayloadInBackground(
     passphrase: input['passphrase'] as String,
     context: input['context'] as String,
   );
-  return Uint8List.fromList(plaintext);
+  final decoded = jsonDecode(utf8.decode(plaintext));
+  if (decoded is! Map) {
+    throw const FormatException('Decrypted backup payload must be a JSON object.');
+  }
+  return decoded.map((key, value) => MapEntry(key.toString(), value));
 }
 
 /// Local-first recovery snapshots written to a user-selected Documents folder.
@@ -188,7 +192,7 @@ class ResonateBackupService {
       throw const FormatException('This snapshot does not use the portable encrypted format.');
     }
     final envelope = await readDocument('manifest.auth.json');
-    final plaintext = await compute<Map<String, Object?>, Uint8List>(
+    final decoded = await compute<Map<String, Object?>, Map<String, dynamic>>(
       _decryptBackupPayloadInBackground,
       <String, Object?>{
         'envelope': envelope,
@@ -197,9 +201,7 @@ class ResonateBackupService {
       },
       debugLabel: 'Verify recovery passphrase',
     );
-    final decoded = jsonDecode(utf8.decode(plaintext));
-    if (decoded is! Map ||
-        jsonEncode(decoded) != jsonEncode(manifest)) {
+    if (jsonEncode(decoded) != jsonEncode(manifest)) {
       throw const FormatException(
         'That recovery passphrase does not unlock this backup, or its manifest has been modified.',
       );
@@ -449,7 +451,7 @@ class ResonateBackupService {
       if (passphrase == null || passphrase.isEmpty) {
         throw StateError('Configure the recovery passphrase before restoring this backup.');
       }
-      final plaintext = await compute<Map<String, Object?>, Uint8List>(
+      final payload = await compute<Map<String, Object?>, Map<String, dynamic>>(
         _decryptBackupPayloadInBackground,
         <String, Object?>{
           'envelope': document,
@@ -458,9 +460,7 @@ class ResonateBackupService {
         },
         debugLabel: 'Resonate backup decryption',
       );
-      final payload = jsonDecode(utf8.decode(plaintext));
-      if (payload is! Map) throw FormatException('Decrypted backup file $relativePath is invalid.');
-      return payload.map((key, value) => MapEntry(key.toString(), value));
+      return payload;
     }
     // Plaintext is accepted only for explicitly identified legacy snapshots.
     // An encrypted manifest requires every payload to use the authenticated
