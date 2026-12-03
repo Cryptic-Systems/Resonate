@@ -92,6 +92,22 @@ class ResonateWeeklyBackupWorker(
             val passphrase = BackupPassphraseVault.load(applicationContext)
                 ?: throw IllegalStateException("Set the recovery passphrase before automatic backups.")
 
+            // Foreground weekly checks and change-triggered backups share the
+            // same last-success timestamp. Avoid creating a duplicate weekly
+            // snapshot if the app already produced a fresh recovery point.
+            val lastBackupRaw = prefs.getString(LAST_BACKUP, null)
+            val lastBackupDate = lastBackupRaw?.let { raw ->
+                runCatching {
+                    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                    }.parse(raw)
+                }.getOrNull()
+            }
+            if (lastBackupDate != null && System.currentTimeMillis() - lastBackupDate.time < TimeUnit.DAYS.toMillis(7)) {
+                recordStatus("success", "Skipped: a verified recovery snapshot was already created within the last seven days.")
+                return Result.success()
+            }
+
             val treeUriParsed = Uri.parse(treeUri)
             val hasAccess = resolver.persistedUriPermissions.any {
                 it.uri == treeUriParsed && it.isReadPermission && it.isWritePermission
