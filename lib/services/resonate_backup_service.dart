@@ -198,7 +198,7 @@ class ResonateBackupService {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(consentKey, enabled);
-    await prefs.setBool(progressConsentKey, enabled && includeProgress);
+    await prefs.setBool(progressConsentKey, false);
     final treeUri = _safeString(prefs, folderKey) ?? '';
     await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
     if (!enabled) {
@@ -215,10 +215,12 @@ class ResonateBackupService {
     String treeUri,
     bool includeProgress,
   ) async {
+    // The legacy native worker writes plaintext files. Cancel its schedule
+    // until it has been migrated to the same authenticated encrypted format.
     await _channel.invokeMethod<bool>('setWeeklyBackupSchedule', {
-      'enabled': enabled,
-      'treeUri': treeUri,
-      'includeProgress': includeProgress,
+      'enabled': false,
+      'treeUri': '',
+      'includeProgress': false,
     });
   }
 
