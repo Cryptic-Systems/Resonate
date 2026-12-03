@@ -288,6 +288,23 @@ class ResonateWeeklyBackupWorker(
             )
             writeJsonAtomically(pending, "manifest.auth.json", auth)
 
+            // Consent can be revoked while SQLite is being copied or the
+            // encrypted payloads are being written. Recheck immediately before
+            // promotion so a stale worker cannot publish after revocation.
+            require(prefs.getBoolean(BACKUP_CONSENT, false)) {
+                "Automatic backup consent was revoked before publication."
+            }
+            if (includeProgress) {
+                require(prefs.getBoolean(PROGRESS_CONSENT, false)) {
+                    "Progress backup consent was revoked before publication."
+                }
+            }
+            require(prefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUri.toString()) {
+                "The backup destination changed before publication."
+            }
+            require(BackupPassphraseVault.load(applicationContext) == passphrase) {
+                "The recovery passphrase changed before publication."
+            }
             validateSnapshot(pending, manifest, passphrase)
             if (!pending.renameTo(snapshotName)) {
                 throw IOException("Android could not publish the completed recovery snapshot.")
