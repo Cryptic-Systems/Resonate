@@ -770,7 +770,12 @@ class ResonateBackupService {
   }
 
   static Future<void> createBackupNow() async {
-    _writeQueue = _writeQueue.catchError((_) {}).then((_) => _createBackup(reason: 'manual'));
+    // A manual backup is an explicit user action and must remain available
+    // even when recurring automatic backups are paused.
+    _writeQueue = _writeQueue.catchError((_) {}).then((_) => _createBackup(
+          reason: 'manual',
+          allowWhenDisabled: true,
+        ));
     await _writeQueue;
   }
 
