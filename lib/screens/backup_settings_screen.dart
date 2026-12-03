@@ -313,9 +313,10 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Restore this backup?'),
         content: Text(
-          hasProgress
-              ? 'Choose what to restore. Full recovery replaces the current library database with the saved copy, including BPM, key, DJ analysis, waveform progress, playlists and listening history. A validated pre-restore copy is retained locally.'
-              : 'This snapshot contains configuration only. It will restore general settings, EQ/DSP and Intelligence preferences. It does not contain analysis progress.',
+          '${snapshot['encrypted'] == true ? 'Encrypted backup: enter the same recovery passphrase used when it was created. ' : 'Legacy plaintext backup: this older snapshot is not password-protected. '}' +
+              (hasProgress
+                  ? 'Choose what to restore. Full recovery replaces the current library database with the saved copy, including BPM, key, DJ analysis, waveform progress, playlists and listening history. A validated pre-restore copy is retained locally.'
+                  : 'This snapshot contains configuration only. It will restore general settings, EQ/DSP and Intelligence preferences. It does not contain analysis progress.'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
@@ -533,7 +534,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                       return ListTile(
                         leading: Icon(hasProgress ? Icons.library_music_rounded : Icons.settings_backup_restore_rounded),
                         title: Text(snapshot['name']?.toString() ?? 'Resonate backup'),
-                        subtitle: Text('${created ?? 'Date unavailable'} · ${hasProgress ? 'Settings + analysis progress' : 'Settings only'}'),
+                        subtitle: Text('${created ?? 'Date unavailable'} · ${snapshot['encrypted'] == true ? 'Encrypted settings' : 'Legacy plaintext'}'),
                         trailing: const Icon(Icons.restore_rounded),
                         onTap: _busy ? null : () => _restoreSnapshot(snapshot),
                       );
