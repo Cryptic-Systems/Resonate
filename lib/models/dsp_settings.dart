@@ -368,11 +368,21 @@ class DspSettings {
       200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
       2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
     ];
-    // Schema v4 and earlier stored the 31 one-third-octave studio
-    // controls with Q=1.0. That is too broad for this spacing and causes
-    // adjacent bands to overlap excessively. Migrate only the recognizable
-    // untouched studio bank; preserve intentionally tuned parametric Q values.
-    final isLegacyBroadStudioBank = version < schemaVersion &&
+    // Older studio banks and the original built-in advanced profiles used
+    // Q=1.0 on every one-third-octave peak section. That is too broad for this
+    // spacing and causes adjacent bands to overlap excessively. Migrate only
+    // the recognizable untouched bank; preserve individually tuned Q values.
+    // The preset-name exception also repairs already-saved v7 copies of those
+    // original built-ins without rewriting unrelated custom parametric EQs.
+    const legacyBroadAdvancedPresets = {
+      'Resonate Subforge',
+      'Resonate Midrange Atlas',
+      'Resonate Titan Pulse',
+      'Resonate Velvet Drive',
+    };
+    final isLegacyBroadStudioBank =
+        (version < schemaVersion ||
+            legacyBroadAdvancedPresets.contains(json['preset'])) &&
         rawParametric is List &&
         parametricBands.length == frequencies.length &&
         parametricBands.asMap().entries.every((entry) =>
