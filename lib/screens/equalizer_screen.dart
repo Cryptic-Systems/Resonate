@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../providers/audio_effects_provider.dart';
 import '../providers/equalizer_provider.dart';
 import '../models/resonate_sound_profile.dart';
+import '../models/dsp_settings.dart';
 import '../services/audio_effects_bridge.dart';
 import '../services/resonate_backup_service.dart';
 import 'dsp_live_meter_policy.dart';
@@ -366,7 +367,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
               maxLines: 14,
               keyboardType: TextInputType.multiline,
               decoration: const InputDecoration(
-                hintText: 'Paste a Resonate sound profile JSON backup. Imported profiles are added to Your custom profiles; select one to apply it.',
+                hintText: 'Paste a Resonate EQ/DSP settings JSON export. Its current sound settings will be applied, and included custom presets and profiles will be added to your catalog.',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -387,19 +388,43 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     controller.dispose();
     if (source == null || source.trim().isEmpty || !context.mounted) return;
     try {
-      final count = await context.read<EqualizerProvider>().importSoundProfilesJson(source);
+      final bundle = await ResonateBackupService.importEqualizerJson(source);
+      final equalizer = context.read<EqualizerProvider>();
+      final presets = bundle['customPresets'] as List;
+      final profiles = bundle['customSoundProfiles'] as List<ResonateSoundProfile>;
+      var importedPresets = 0;
+      var importedProfiles = 0;
+
+      if (presets.isNotEmpty) {
+        importedPresets = await equalizer.importPresetsJson(jsonEncode({
+          'format': 'resonate-eq-presets',
+          'version': 1,
+          'presets': presets,
+        }));
+      }
+      if (profiles.isNotEmpty) {
+        importedProfiles = await equalizer.importSoundProfilesJson(jsonEncode({
+          'format': 'resonate-sound-profiles',
+          'version': 1,
+          'profiles': profiles.map((profile) => profile.toJson()).toList(),
+        }));
+      }
+
+      await DspSettings.save(bundle['dsp'] as DspSettings);
+      await equalizer.reloadFromSavedSettings();
+      await context.read<AudioEffectsProvider>().reloadFromSavedSettings();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Added $count sound profile(s) to Your custom profiles. Select a profile to apply it; importing does not change the current sound.',
+            'EQ/DSP settings applied. Added $importedPresets preset(s) and $importedProfiles sound profile(s).',
           ),
         ),
       );
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not import profiles: $error')),
+        SnackBar(content: Text('Could not import EQ/DSP settings: $error')),
       );
     }
   }
