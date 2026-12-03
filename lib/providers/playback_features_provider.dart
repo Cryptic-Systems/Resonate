@@ -333,6 +333,9 @@ class PlaybackFeaturesProvider extends ChangeNotifier implements WorkspaceLifecy
     return '${seconds}s';
   }
 
+  /// Reapply restored speed, pitch and normalization preferences to playback.
+  Future<void> reloadFromSavedSettings() => _load();
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
