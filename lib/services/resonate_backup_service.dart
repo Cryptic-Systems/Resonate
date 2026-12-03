@@ -35,6 +35,20 @@ Future<Uint8List> _encryptBackupPayloadInBackground(
   );
 }
 
+Future<Uint8List> _decryptBackupPayloadInBackground(
+  Map<String, Object?> input,
+) async {
+  final envelope = (input['envelope'] as Map).map(
+    (key, value) => MapEntry(key.toString(), value),
+  );
+  final plaintext = await ResonateBackupCrypto.decrypt(
+    envelope,
+    passphrase: input['passphrase'] as String,
+    context: input['context'] as String,
+  );
+  return Uint8List.fromList(plaintext);
+}
+
 /// Local-first recovery snapshots written to a user-selected Documents folder.
 ///
 /// The selected folder is granted through Android's Storage Access Framework,
@@ -378,10 +392,14 @@ class ResonateBackupService {
       if (passphrase == null || passphrase.isEmpty) {
         throw StateError('Configure the recovery passphrase before restoring this backup.');
       }
-      final plaintext = await ResonateBackupCrypto.decrypt(
-        document,
-        passphrase: passphrase,
-        context: _encryptionContext(relativePath),
+      final plaintext = await compute<Map<String, Object?>, Uint8List>(
+        _decryptBackupPayloadInBackground,
+        <String, Object?>{
+          'envelope': document,
+          'passphrase': passphrase,
+          'context': _encryptionContext(relativePath),
+        },
+        debugLabel: 'Resonate backup decryption',
       );
       final payload = jsonDecode(utf8.decode(plaintext));
       if (payload is! Map) throw FormatException('Decrypted backup file $relativePath is invalid.');
