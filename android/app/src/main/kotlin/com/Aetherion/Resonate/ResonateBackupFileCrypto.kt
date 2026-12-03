@@ -138,6 +138,39 @@ internal object ResonateBackupFileCrypto {
     }
 
     /**
+     * Creates the portable JSON envelope used by Dart's ResonateBackupCrypto.
+     * Envelope fields, KDF, nonce size and AAD are kept byte-for-byte compatible.
+     */
+    fun encryptJsonPayload(plaintext: ByteArray, passphrase: String, context: String): org.json.JSONObject {
+        require(context.isNotBlank()) { "Backup payload context is required." }
+        val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
+        val nonce = ByteArray(NONCE_BYTES).also(SecureRandom()::nextBytes)
+        val key = deriveKey(passphrase, salt)
+        try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+            cipher.updateAAD("resonate-recovery-v1:$context".toByteArray(StandardCharsets.UTF_8))
+            val sealed = cipher.doFinal(plaintext)
+            val ciphertext = sealed.copyOfRange(0, sealed.size - TAG_BYTES)
+            val tag = sealed.copyOfRange(sealed.size - TAG_BYTES, sealed.size)
+            return org.json.JSONObject()
+                .put("format", "resonate_encrypted_payload")
+                .put("version", 1)
+                .put("algorithm", "AES-256-GCM")
+                .put("kdf", "PBKDF2-HMAC-SHA256")
+                .put("iterations", ITERATIONS)
+                .put("salt", android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP))
+                .put("nonce", android.util.Base64.encodeToString(nonce, android.util.Base64.NO_WRAP))
+                .put("mac", android.util.Base64.encodeToString(tag, android.util.Base64.NO_WRAP))
+                .put("ciphertext", android.util.Base64.encodeToString(ciphertext, android.util.Base64.NO_WRAP))
+        } finally {
+            key.fill(0)
+            salt.fill(0)
+            nonce.fill(0)
+        }
+    }
+
+    /**
      * Decrypts a small JSON envelope produced by Dart's ResonateBackupCrypto.
      * The exact AAD and PBKDF2 parameters are shared with the portable format.
      */
