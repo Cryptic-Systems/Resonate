@@ -394,7 +394,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            'When enabled, Resonate backs up after saved settings changes and on a weekly schedule. Android may defer scheduled work while the device is idle.',
+                            'Encrypted settings snapshots are created after saved settings changes. Weekly backups and library-progress snapshots are temporarily paused during the encryption migration.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -472,15 +472,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   SwitchListTile.adaptive(
                     secondary: const Icon(Icons.analytics_outlined),
                     title: const Text('Include analysis & listening progress'),
-                    subtitle: Text(
-                      _progressBackupSupported
-                          ? 'BPM, key, DJ analysis, waveforms, playlists, listening history, saved queue, DJ cues, and learned DJ/Intelligence memory.'
-                          : 'Unavailable on this device (SQLite $_sqliteVersion). Safe progress snapshots require SQLite 3.27 or newer; settings backups remain available.',
+                    subtitle: const Text(
+                      'Temporarily paused while encrypted database streaming is completed. No library database or listening history will be written in plaintext.',
                     ),
                     value: _includeProgress && _progressBackupSupported,
-                    onChanged: _busy || !_enabled || !_progressBackupSupported
-                        ? null
-                        : _toggleProgress,
+                    onChanged: null,
                   ),
                   const Divider(),
                   ListTile(
@@ -550,7 +546,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   ],
                   const SizedBox(height: 12),
                   Text(
-                    'Android schedules a weekly offline backup and may defer it for battery or system conditions. A force-stopped app may not run scheduled work until it is opened again. After reinstalling, reselect this same backup destination. Music files are never copied; restore your progress, regrant your music-folder access, and rescan to reconnect tracks.',
+                    'Weekly backups and library-progress snapshots are temporarily paused while their native writers are migrated to encrypted storage. After reinstalling, reselect this same backup destination and enter your recovery passphrase. Music files are never copied.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
