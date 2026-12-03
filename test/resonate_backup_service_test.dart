@@ -31,6 +31,39 @@ void main() {
       'library_filter_by': 'all',
       'library_auto_scan': true,
       'library_min_duration_ms': 30000,
+      'isDarkMode': true,
+      'useSystemTheme': false,
+      'pureBlack': true,
+      'dj_mode_beat_align': false,
+      'dj_mode_tempo_match': true,
+      'dj_mode_harmonic_mix': true,
+      'dj_mode_max_stretch_percent': 5,
+      'dj_mode_analyze_idle': true,
+      'dj_mode_transition_sfx': false,
+      'dj_mode_aggressiveness': 'balanced',
+      'dj_mode_min_confidence': 45,
+      'crossfade_duration': 4500.0,
+      'crossfade_fade_type': 'ease_in_out',
+      'audio_focus_automation_enabled': true,
+      'audio_focus_automation_level': 3,
+      'audio_focus_pause_resume_fade_enabled': false,
+      'audio_leveling_enabled_v1': true,
+      'audio_leveling_target_rms_dbfs_v1': -18.0,
+      'resonate_voice_feedback_enabled': false,
+      'playback_speed': 1.15,
+      'playback_pitch': 0.95,
+      'audio_viz_enabled': true,
+      'audio_viz_type': 'waveform',
+      'audio_viz_sensitivity': 0.7,
+      'audio_viz_smoothing': 0.6,
+      'audio_viz_waveform': true,
+      'audio_viz_particles': true,
+      'audio_viz_mirror': true,
+      'audio_viz_bass': false,
+      'audio_viz_orb_reactive': true,
+      'audio_viz_smooth': false,
+      'audio_viz_fps': 30.0,
+      'ask_resonate_selected_shape_v1': 'orbital',
       'future_unknown_preference': 'must-not-leak',
       'new_diagnostics_flag': true,
       'resonate_backup_tree_uri_v1': 'content://private/device/tree',
@@ -415,6 +448,30 @@ void main() {
     expect(settings['library_filter_by'], 'all');
     expect(settings['library_auto_scan'], isTrue);
     expect(settings['library_min_duration_ms'], 30000);
+    expect(settings['isDarkMode'], isTrue);
+    expect(settings['useSystemTheme'], isFalse);
+    expect(settings['pureBlack'], isTrue);
+    expect(settings['dj_mode_beat_align'], isFalse);
+    expect(settings['dj_mode_tempo_match'], isTrue);
+    expect(settings['dj_mode_harmonic_mix'], isTrue);
+    expect(settings['dj_mode_max_stretch_percent'], 5);
+    expect(settings['dj_mode_analyze_idle'], isTrue);
+    expect(settings['dj_mode_transition_sfx'], isFalse);
+    expect(settings['dj_mode_aggressiveness'], 'balanced');
+    expect(settings['dj_mode_min_confidence'], 45);
+    expect(settings['crossfade_duration'], 4500.0);
+    expect(settings['crossfade_fade_type'], 'ease_in_out');
+    expect(settings['audio_focus_automation_enabled'], isTrue);
+    expect(settings['audio_focus_automation_level'], 3);
+    expect(settings['audio_focus_pause_resume_fade_enabled'], isFalse);
+    expect(settings['audio_leveling_enabled_v1'], isTrue);
+    expect(settings['audio_leveling_target_rms_dbfs_v1'], -18.0);
+    expect(settings['resonate_voice_feedback_enabled'], isFalse);
+    expect(settings['playback_speed'], 1.15);
+    expect(settings['playback_pitch'], 0.95);
+    expect(settings['audio_viz_type'], 'waveform');
+    expect(settings['audio_viz_fps'], 30.0);
+    expect(settings['ask_resonate_selected_shape_v1'], 'orbital');
     expect(settings, isNot(contains('future_unknown_preference')),
         reason: 'Unreviewed preference keys must be excluded by default.');
     expect(settings, isNot(contains('new_diagnostics_flag')),
