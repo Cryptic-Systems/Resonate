@@ -885,7 +885,30 @@ class ResonateBackupService {
     String relativePath,
     Map<String, dynamic> document,
   ) async {
-    final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(document)));
+    final passphrase = await getRecoveryPassphrase();
+    if (passphrase == null || passphrase.isEmpty) {
+      throw StateError('Set a recovery passphrase before creating encrypted backups.');
+    }
+    final plaintext = utf8.encode(const JsonEncoder.withIndent('  ').convert(document));
+    final envelope = await ResonateBackupCrypto.encrypt(
+      plaintext,
+      passphrase: passphrase,
+      context: relativePath,
+    );
+    final bytes = Uint8List.fromList(
+      utf8.encode(const JsonEncoder.withIndent('  ').convert(envelope)),
+    );
+    await _writeBytes(treeUri, relativePath, bytes, mimeType: 'application/json');
+  }
+
+  static Future<void> _writePlainJson(
+    String treeUri,
+    String relativePath,
+    Map<String, dynamic> document,
+  ) async {
+    final bytes = Uint8List.fromList(
+      utf8.encode(const JsonEncoder.withIndent('  ').convert(document)),
+    );
     await _writeBytes(treeUri, relativePath, bytes, mimeType: 'application/json');
   }
 
