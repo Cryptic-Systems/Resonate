@@ -347,14 +347,12 @@ class MainActivity : FlutterActivity() {
             ?: throw IllegalStateException("Backup folder permission is no longer available.")
         // Prefer a complete direct-child snapshot, then fall back to the
         // legacy Resonate/Backups location even when the new folder exists.
-        val direct = tree.findFile("Backups")
-            ?.findFile(snapshotName)
-            ?.takeIf { it.isDirectory && isCompleteBackupSnapshot(it) }
-        val legacy = tree.findFile("Resonate")
-            ?.findFile("Backups")
-            ?.findFile(snapshotName)
-            ?.takeIf { it.isDirectory && isCompleteBackupSnapshot(it) }
-        return direct ?: legacy
+        val candidates = listOfNotNull(
+            tree.findFile(snapshotName),
+            tree.findFile("Backups")?.findFile(snapshotName),
+            tree.findFile("Resonate")?.findFile("Backups")?.findFile(snapshotName),
+        )
+        return candidates.firstOrNull { it.isDirectory && isCompleteBackupSnapshot(it) }
             ?: throw IllegalStateException("Selected backup snapshot was not found or is incomplete.")
     }
 
@@ -559,7 +557,12 @@ class MainActivity : FlutterActivity() {
             // Apply retention across both the current direct-child layout and
             // the legacy Resonate/Backups location so upgrades do not strand
             // old snapshots or allow the combined history to grow indefinitely.
+            // Accept all supported selection shapes:
+            // 1) the parent folder containing Backups/,
+            // 2) the Backups folder itself (common when importing an existing archive),
+            // 3) the legacy Resonate/Backups location.
             val backupDirectories = listOfNotNull(
+                tree,
                 tree.findFile("Backups"),
                 tree.findFile("Resonate")?.findFile("Backups"),
             ).distinctBy { it.uri }
