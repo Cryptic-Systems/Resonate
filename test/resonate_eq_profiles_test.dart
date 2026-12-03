@@ -56,6 +56,26 @@ void main() {
       }
     });
 
+    test('advanced profiles use the studio-grid Q unless a filter is intentional', () {
+      final profiles = EqualizerProvider.advancedSoundProfileCatalog;
+      expect(profiles, hasLength(4));
+      for (final profile in profiles) {
+        final filters = profile.settings.parametricEqBands;
+        expect(filters, hasLength(EqualizerProvider.studioFrequencies.length),
+            reason: profile.name);
+        expect(
+          filters.every((band) => band.q != 1.0),
+          isTrue,
+          reason: '${profile.name} must not inherit the overly broad Q=1.0 default',
+        );
+        expect(
+          filters.every((band) => band.q >= 0.1 && band.q <= 18),
+          isTrue,
+          reason: profile.name,
+        );
+      }
+    });
+
     test('each profile has a distinct curve', () {
       final curves = EqualizerProvider.resonatePresets
           .map((preset) => preset.gains.join(','))
