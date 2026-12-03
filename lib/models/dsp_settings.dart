@@ -380,18 +380,29 @@ class DspSettings {
       'Resonate Titan Pulse',
       'Resonate Velvet Drive',
     };
-    final isLegacyBroadStudioBank =
-        (version < schemaVersion ||
-            legacyBroadAdvancedPresets.contains(json['preset'])) &&
-        rawParametric is List &&
+    final isStudioFrequencyGrid = rawParametric is List &&
         parametricBands.length == frequencies.length &&
         parametricBands.asMap().entries.every((entry) =>
-            (entry.value.frequencyHz - frequencies[entry.key]).abs() < 0.1 &&
-            (entry.value.q - 1.0).abs() < 0.05 &&
-            entry.value.type == 0);
+            (entry.value.frequencyHz - frequencies[entry.key]).abs() < 0.1);
+    final isLegacyBroadStudioBank = version < schemaVersion &&
+        isStudioFrequencyGrid &&
+        parametricBands.every((band) =>
+            (band.q - 1.0).abs() < 0.05 && band.type == 0);
+    // The original advanced profiles mixed intentional shelf/narrow-Q sections
+    // with the overly broad Q=1.0 default on the remaining peak filters. Repair
+    // only those defaulted peak sections; retain the explicit shelf/Q choices.
+    final isOriginalAdvancedProfile =
+        legacyBroadAdvancedPresets.contains(json['preset']) &&
+            isStudioFrequencyGrid;
+    final shouldMigrateBroadQ =
+        isLegacyBroadStudioBank || isOriginalAdvancedProfile;
     final migratedParametric = rawParametric is List
-        ? (isLegacyBroadStudioBank
-            ? parametricBands.map((band) => band.copyWith(q: 4.3)).toList()
+        ? (shouldMigrateBroadQ
+            ? parametricBands
+                .map((band) => band.type == 0 && (band.q - 1.0).abs() < 0.05
+                    ? band.copyWith(q: 4.3)
+                    : band)
+                .toList()
             : parametricBands)
         : [
             for (var i = 0; i < bands.length && i < frequencies.length; i++)
