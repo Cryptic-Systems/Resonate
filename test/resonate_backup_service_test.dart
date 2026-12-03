@@ -136,6 +136,49 @@ void main() {
         reason: 'Invalid backup data must be rejected before the pre-restore snapshot or live settings are touched.');
   });
 
+  test('encrypted manifest rejects plaintext payload substitution', () async {
+    final manifest = <String, dynamic>{
+      'format': 'resonate_recovery_backup',
+      'encryption': 'AES-256-GCM',
+      'schemaVersion': 1,
+      'includesProgress': false,
+    };
+    final authenticatedManifest = await ResonateBackupCrypto.encrypt(
+      utf8.encode(jsonEncode(manifest)),
+      passphrase: 'correct horse battery staple',
+      context: 'manifest.auth.json',
+    );
+    backupDocuments.addAll({
+      'manifest.json': manifest,
+      'manifest.auth.json': authenticatedManifest,
+      'Settings/general_settings.json': {
+        'format': 'resonate_general_settings',
+        'version': 1,
+        'settings': <String, dynamic>{},
+      },
+      'Equalizer/equalizer.json': {
+        'format': 'resonate_equalizer_backup',
+        'version': 1,
+        'dsp': <String, dynamic>{},
+      },
+      'Intelligence/intelligence_settings.json': {
+        'format': 'resonate_intelligence_settings',
+        'version': 1,
+        'settings': <String, dynamic>{},
+      },
+    });
+
+    await expectLater(
+      ResonateBackupService.restoreSnapshot('snapshot', includeProgress: false),
+      throwsA(isA<FormatException>()),
+    );
+    expect(
+      writtenFiles,
+      isEmpty,
+      reason: 'A plaintext substitution must be rejected before a safety snapshot or live state changes.',
+    );
+  });
+
   test('interrupted applying restore rolls back database and preferences', () async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('dj_mode_enabled', true);
