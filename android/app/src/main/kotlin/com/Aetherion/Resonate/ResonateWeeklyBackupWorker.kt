@@ -297,26 +297,18 @@ class ResonateWeeklyBackupWorker(
             // Consent can be revoked while SQLite is being copied or the
             // encrypted payloads are being written. Recheck immediately before
             // promotion so a stale worker cannot publish after revocation.
-            require(prefs.getBoolean(BACKUP_CONSENT, false)) {
-                "Automatic backup consent was revoked before publication."
-            }
-            require(prefs.getString(CONSENT_REVISION, "0") == consentRevision) {
-                "Automatic backup consent changed while this snapshot was being created."
-            }
-            if (includeProgress) {
-                require(prefs.getBoolean(PROGRESS_CONSENT, false)) {
-                    "Progress backup consent was revoked before publication."
-                }
-                require(prefs.getString(PROGRESS_CONSENT_REVISION, "0") == progressConsentRevision) {
-                    "Progress backup consent changed while this snapshot was being created."
-                }
-            }
-            require(prefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUri.toString()) {
-                "The backup destination changed before publication."
-            }
-            require(BackupPassphraseVault.load(applicationContext) == passphrase) {
-                "The recovery passphrase changed before publication."
-            }
+            BackupConsentPublicationPolicy.validate(
+                automaticConsentRequired = true,
+                automaticConsentGranted = prefs.getBoolean(BACKUP_CONSENT, false),
+                expectedConsentRevision = consentRevision,
+                currentConsentRevision = prefs.getString(CONSENT_REVISION, "0") ?: "0",
+                progressConsentRequired = includeProgress,
+                progressConsentGranted = prefs.getBoolean(PROGRESS_CONSENT, false),
+                expectedProgressRevision = progressConsentRevision,
+                currentProgressRevision = prefs.getString(PROGRESS_CONSENT_REVISION, "0") ?: "0",
+                destinationUnchanged = prefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUri.toString(),
+                passphraseUnchanged = BackupPassphraseVault.load(applicationContext) == passphrase,
+            )
             validateSnapshot(pending, manifest, passphrase)
             if (!pending.renameTo(snapshotName)) {
                 throw IOException("Android could not publish the completed recovery snapshot.")
