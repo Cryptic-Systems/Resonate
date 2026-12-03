@@ -249,6 +249,9 @@ class AudioVisualizationProvider extends ChangeNotifier with WidgetsBindingObser
     notifyListeners();
   }
 
+  /// Rehydrate visual preferences after a portable settings restore.
+  Future<void> reloadFromSavedSettings() => _load();
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
