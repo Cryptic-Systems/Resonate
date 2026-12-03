@@ -38,6 +38,8 @@ class ResonateWeeklyBackupWorker(
         private const val PREFS_NAME = "FlutterSharedPreferences"
         private const val BACKUP_CONSENT = "flutter.resonate_backup_consent_v1"
         private const val PROGRESS_CONSENT = "flutter.resonate_backup_progress_consent_v1"
+        private const val CONSENT_REVISION = "flutter.resonate_backup_consent_revision_v1"
+        private const val PROGRESS_CONSENT_REVISION = "flutter.resonate_backup_progress_consent_revision_v1"
         private const val LAST_BACKUP = "flutter.resonate_backup_last_success_v1"
         private const val SCHEMA_VERSION = 1
         private const val KEEP_COUNT = 30
@@ -164,6 +166,8 @@ class ResonateWeeklyBackupWorker(
     }
 
     private fun createSnapshot(treeUri: Uri, passphrase: String, includeProgress: Boolean) {
+        val consentRevision = prefs.getString(CONSENT_REVISION, "0") ?: "0"
+        val progressConsentRevision = prefs.getString(PROGRESS_CONSENT_REVISION, "0") ?: "0"
         val now = Date()
         val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
@@ -247,6 +251,8 @@ class ResonateWeeklyBackupWorker(
                 .put("progressBackupStatus", if (includeProgress) "complete" else "not_requested")
                 .put("sqliteVersion", if (includeProgress) createDatabaseSnapshot(databaseSnapshot) else "not_checked")
                 .put("appVersion", "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}")
+                .put("consentRevision", consentRevision)
+                .put("progressConsentRevision", progressConsentRevision)
                 .put("includesProgress", includeProgress)
                 .put("includes", JSONObject()
                     .put("generalSettings", true)
@@ -294,9 +300,15 @@ class ResonateWeeklyBackupWorker(
             require(prefs.getBoolean(BACKUP_CONSENT, false)) {
                 "Automatic backup consent was revoked before publication."
             }
+            require(prefs.getString(CONSENT_REVISION, "0") == consentRevision) {
+                "Automatic backup consent changed while this snapshot was being created."
+            }
             if (includeProgress) {
                 require(prefs.getBoolean(PROGRESS_CONSENT, false)) {
                     "Progress backup consent was revoked before publication."
+                }
+                require(prefs.getString(PROGRESS_CONSENT_REVISION, "0") == progressConsentRevision) {
+                    "Progress backup consent changed while this snapshot was being created."
                 }
             }
             require(prefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUri.toString()) {
