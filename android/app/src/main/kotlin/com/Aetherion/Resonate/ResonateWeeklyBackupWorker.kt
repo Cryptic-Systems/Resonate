@@ -154,7 +154,7 @@ class ResonateWeeklyBackupWorker(
 
             val intelligenceSettings = JSONObject()
                 .put("exploration", prefs.getInt("flutter.intelligence_exploration", 35))
-                .put("confidenceThreshold", prefs.getFloat("flutter.intelligence_confidence_threshold", 0.65f).toDouble())
+                .put("confidenceThreshold", prefDouble("intelligence_confidence_threshold", 0.65))
                 .put("automaticQueue", prefs.getBoolean("flutter.intelligence_automatic_queue", true))
                 .put("artistRepeat", prefs.getBoolean("flutter.intelligence_artist_repeat", false))
                 .put("sessionIntelligence", prefs.getBoolean("flutter.intelligence_session_enabled", true))
@@ -344,13 +344,24 @@ class ResonateWeeklyBackupWorker(
         writeBytesAtomically(parent, relativePath, "application/json", value.toString().toByteArray(Charsets.UTF_8))
     }
 
+    /** Stream large database ciphertext without ever materializing it in a ByteArray. */
     private fun writeFileAtomically(parent: DocumentFile, name: String, mimeType: String, source: File) {
-        val temp = File(applicationContext.cacheDir, "resonate_weekly_copy_${System.currentTimeMillis()}.tmp")
+        require(source.isFile && source.length() > 0L) { "Encrypted database snapshot is missing or empty." }
+        val tempName = ".$name.${java.util.UUID.randomUUID()}.pending"
+        val temp = parent.createFile(mimeType, tempName) ?: throw IOException("Could not stage backup file $name.")
         try {
-            source.inputStream().use { input -> temp.outputStream().use { output -> input.copyTo(output, 64 * 1024); output.fd.sync() } }
-            writeBytesAtomically(parent, name, mimeType, temp.readBytes())
-        } finally {
+            val expected = source.inputStream().use { sha256(it) }
+            resolver.openOutputStream(temp.uri, "wt")?.use { output ->
+                source.inputStream().use { input -> input.copyTo(output, 64 * 1024) }
+                output.flush()
+            } ?: throw IOException("Could not write backup file $name.")
+            val staged = resolver.openInputStream(temp.uri)?.use { sha256(it) }
+                ?: throw IOException("Could not verify backup file $name.")
+            require(MessageDigest.isEqual(expected, staged)) { "Backup file $name failed its write verification." }
+            if (!temp.renameTo(name)) throw IOException("Could not publish backup file $name.")
+        } catch (error: Throwable) {
             temp.delete()
+            throw error
         }
     }
 
@@ -386,6 +397,16 @@ class ResonateWeeklyBackupWorker(
         val text = resolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() }
             ?: throw IOException("Could not read backup JSON.")
         return JSONObject(text)
+    }
+
+    private fun prefDouble(key: String, fallback: Double): Double {
+        val raw = prefs.all["flutter.$key"]
+        val value = when (raw) {
+            is Number -> raw.toDouble()
+            is String -> raw.toDoubleOrNull()
+            else -> null
+        }
+        return value?.takeIf { it.isFinite() } ?: fallback
     }
 
     private fun decodeArray(raw: String?): JSONArray {
