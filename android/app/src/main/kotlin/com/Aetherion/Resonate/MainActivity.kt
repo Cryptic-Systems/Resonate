@@ -472,6 +472,8 @@ class MainActivity : FlutterActivity() {
             val format = manifest.optString("format")
             if (format !in setOf("resonate_recovery_backup", "resonate_weekly_recovery_snapshot") ||
                 manifest.optInt("schemaVersion") != 1) return false
+            if (manifest.optString("encryption") == "AES-256-GCM" &&
+                snapshot.findFile("manifest.auth.json")?.isFile != true) return false
             if (!hasFile("Settings", "general_settings.json") ||
                 !hasFile("Equalizer", "equalizer.json") ||
                 !hasFile("Intelligence", "intelligence_settings.json")) return false
