@@ -7,6 +7,12 @@ import 'package:provider/provider.dart';
 import '../services/resonate_backup_service.dart';
 import '../providers/equalizer_provider.dart';
 import '../providers/audio_effects_provider.dart';
+import '../providers/crossfade_provider.dart';
+import '../providers/playback_features_provider.dart';
+import '../providers/music_provider.dart';
+import '../providers/theme_provider.dart';
+import '../providers/audio_visualization_provider.dart';
+import '../widgets/ask_resonate/ask_resonate_controller.dart';
 import '../ui/resonate_glass.dart';
 
 
@@ -456,6 +462,12 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       // settings take effect immediately instead of appearing to do nothing.
       await context.read<EqualizerProvider>().reloadFromSavedSettings();
       await context.read<AudioEffectsProvider>().reloadFromSavedSettings();
+      await context.read<MusicProvider>().reloadPlaybackSettingsAfterRestore();
+      await context.read<CrossfadeProvider>().reloadFromSavedSettings();
+      await context.read<PlaybackFeaturesProvider>().reloadFromSavedSettings();
+      await context.read<ThemeProvider>().loadFromPrefs();
+      await context.read<AudioVisualizationProvider>().reloadFromSavedSettings();
+      await context.read<AskResonateController>().reloadFromSavedSettings();
       await _refreshSnapshots();
       if (mounted) {
         _message(choice == 'full'
