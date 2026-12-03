@@ -42,9 +42,7 @@ class ResonateBackupFileCryptoTest {
         assertTrue(BufferedInputStream(FileInputStream(encrypted)).use {
             ResonateBackupFileCrypto.isEncrypted(it)
         })
-        ResonateBackupFileCrypto.decryptFile(
-            BufferedInputStream(FileInputStream(encrypted)), restored, passphrase, context,
-        )
+        ResonateBackupFileCrypto.decryptFile(encrypted, restored, passphrase, context)
         assertArrayEquals(original, restored.readBytes())
     }
 
@@ -58,8 +56,7 @@ class ResonateBackupFileCryptoTest {
 
         try {
             ResonateBackupFileCrypto.decryptFile(
-                BufferedInputStream(FileInputStream(encrypted)), restored,
-                "a completely different recovery passphrase", context,
+                encrypted, restored, "a completely different recovery passphrase", context,
             )
             throw AssertionError("Wrong passphrase unexpectedly authenticated.")
         } catch (_: Exception) {
@@ -71,9 +68,7 @@ class ResonateBackupFileCryptoTest {
         bytes[bytes.lastIndex] = (bytes.last().toInt() xor 0x40).toByte()
         corrupted.writeBytes(bytes)
         try {
-            ResonateBackupFileCrypto.decryptFile(
-                BufferedInputStream(FileInputStream(corrupted)), restored, passphrase, context,
-            )
+            ResonateBackupFileCrypto.decryptFile(corrupted, restored, passphrase, context)
             throw AssertionError("Tampered ciphertext unexpectedly authenticated.")
         } catch (_: Exception) {
             assertFalse(restored.exists() && restored.length() > 0L)
@@ -90,8 +85,7 @@ class ResonateBackupFileCryptoTest {
 
         try {
             ResonateBackupFileCrypto.decryptFile(
-                BufferedInputStream(FileInputStream(encrypted)), restored, passphrase,
-                "Progress/another_database.db",
+                encrypted, restored, passphrase, "Progress/another_database.db",
             )
             throw AssertionError("A substituted logical file unexpectedly authenticated.")
         } catch (_: Exception) {
