@@ -346,7 +346,17 @@ class ResonateWeeklyBackupWorker(
     }
 
     private fun writeJsonAtomically(parent: DocumentFile, relativePath: String, value: JSONObject) {
-        writeBytesAtomically(parent, relativePath, "application/json", value.toString().toByteArray(Charsets.UTF_8))
+        val segments = relativePath.split('/').filter { it.isNotBlank() }
+        require(segments.isNotEmpty() && segments.none { it == "." || it == ".." }) {
+            "Invalid backup JSON path."
+        }
+        val directory = if (segments.size == 1) parent else ensureDirectory(parent, segments.dropLast(1).joinToString("/"))
+        writeBytesAtomically(
+            directory,
+            segments.last(),
+            "application/json",
+            value.toString().toByteArray(Charsets.UTF_8),
+        )
     }
 
     /** Stream large database ciphertext without ever materializing it in a ByteArray. */
