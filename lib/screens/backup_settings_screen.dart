@@ -32,6 +32,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   DateTime? _lastBackup;
   List<Map<String, dynamic>> _snapshots = const [];
   bool _busy = false;
+  bool _backupRunning = false;
+  bool _scanningSnapshots = false;
   bool _progressBackupSupported = false;
   bool _hasRecoveryPassphrase = false;
   String _sqliteVersion = 'unknown';
@@ -48,16 +50,12 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    var destinationStatus = 'not_selected';
-    List<Map<String, dynamic>> snapshots = const [];
-    if ((_safeString(prefs, ResonateBackupService.folderKey) ?? '').isNotEmpty) {
-      try {
-        snapshots = await ResonateBackupService.listSnapshots();
-        destinationStatus = 'accessible';
-      } catch (_) {
-        destinationStatus = 'unavailable';
-      }
-    }
+    final hasDestination =
+        (_safeString(prefs, ResonateBackupService.folderKey) ?? '').isNotEmpty;
+    final destinationStatus = hasDestination ? 'checking' : 'not_selected';
+    // Render cached recovery history immediately. SAF providers (especially
+    // removable and cloud storage) can take seconds to enumerate.
+    final snapshots = ResonateBackupService.cachedSnapshots;
     final hasPassphrase = await ResonateBackupService.getRecoveryPassphrase()
         .then((value) => value != null && value.isNotEmpty)
         .catchError((_) => false);
@@ -111,13 +109,20 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           ? DateTime.fromMillisecondsSinceEpoch((workerStatus!['at'] as num).toInt()).toLocal()
           : null;
       _loading = false;
+      _scanningSnapshots = hasDestination;
     });
+    if (hasDestination) {
+      // Refresh in the background without replacing the visible screen with a
+      // loading page every time the user opens Backup & Restore.
+      _refreshSnapshots();
+    }
   }
 
   /// Refresh only backup metadata after an operation. Keep the existing
   /// screen and controls mounted; a completed backup should not replay the
   /// initial loading flow or reset unrelated UI state.
   Future<void> _refreshSnapshots() async {
+    if (mounted) setState(() => _scanningSnapshots = true);
     try {
       final snapshots = await ResonateBackupService.listSnapshots();
       final prefs = await SharedPreferences.getInstance();
@@ -144,6 +149,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       });
     } catch (_) {
       if (mounted) setState(() => _destinationStatus = 'unavailable');
+    } finally {
+      if (mounted) setState(() => _scanningSnapshots = false);
     }
   }
 
@@ -269,8 +276,14 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       if (name != null) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('resonate_backup_folder_label_v1', name);
-        if (mounted) setState(() => _folderName = name);
-        _message('Backup destination set to $name. Resonate will use this folder directly and create a Backups subfolder.');
+        if (mounted) setState(() {
+          _folderName = name;
+          _destinationStatus = 'checking';
+        });
+        // Discover existing snapshots immediately after selecting a folder.
+        // Importing must never depend on automatic-backup consent or a new run.
+        await _refreshSnapshots();
+        _message('Backup destination set to $name. Existing Resonate backups are being checked; new backups will be stored in a dedicated Backups subfolder.');
       }
     } catch (error) {
       if (mounted) _message('Could not select a backup folder: $error');
@@ -325,31 +338,62 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   }
 
   Future<void> _applyConsent(bool enabled, bool includeProgress) async {
-    setState(() => _busy = true);
+    final previousEnabled = _enabled;
+    final previousProgress = _includeProgress;
+    // Switches reflect the user's choice immediately; persistence and worker
+    // scheduling happen afterwards and do not wait for a complete backup.
+    setState(() {
+      _enabled = enabled;
+      _includeProgress = includeProgress;
+      _busy = true;
+    });
     try {
       if (enabled && !await ResonateBackupService.hasDestination()) {
         await _chooseFolder();
-        if (!await ResonateBackupService.hasDestination()) return;
+        if (!await ResonateBackupService.hasDestination()) {
+          if (mounted) setState(() {
+            _enabled = previousEnabled;
+            _includeProgress = previousProgress;
+          });
+          return;
+        }
       }
       await ResonateBackupService.setConsent(
         enabled: enabled,
         includeProgress: includeProgress,
       );
       if (mounted) {
-        setState(() {
-          _enabled = enabled;
-          _includeProgress = includeProgress;
-        });
-        // Do not re-query the SAF tree or reload the whole screen after a
-        // consent toggle. The toggle state is already authoritative locally;
-        // snapshot discovery is reserved for initial entry and explicit refresh.
         _message(enabled ? 'Automatic backup consent saved.' : 'Automatic backups paused.');
       }
+      if (enabled) {
+        // Generate the first recovery point separately. A slow SAF provider or
+        // PBKDF2 operation must not hold the switch in its old position.
+        _startInitialBackup();
+      }
     } catch (error) {
-      if (mounted) _message('Could not update backup settings: $error');
+      if (mounted) {
+        setState(() {
+          _enabled = previousEnabled;
+          _includeProgress = previousProgress;
+        });
+        _message('Could not update backup settings: $error');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _startInitialBackup() {
+    if (_backupRunning) return;
+    setState(() => _backupRunning = true);
+    ResonateBackupService.maybeRunScheduledBackup(force: true).then((_) async {
+      await _refreshSnapshots();
+      if (mounted) _message('Initial recovery backup completed.');
+    }).catchError((Object error) {
+      if (mounted) _message('Backup scheduling was saved, but the initial backup failed: $error');
+    }).whenComplete(() {
+      if (mounted) setState(() => _backupRunning = false);
+    });
   }
 
   Future<void> _restoreSnapshot(Map<String, dynamic> snapshot) async {
@@ -452,7 +496,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           const SizedBox(height: 10),
                           Text('Keep your Resonate progress safe', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                           const SizedBox(height: 8),
-                          const Text('Backups are written to shared Documents storage and can remain available after Resonate is uninstalled. After reinstalling, select the same folder again so Android can grant Resonate access to your existing backups.'),
+                          const Text('Choose a dedicated, preferably empty folder for Resonate backups. Resonate creates a Backups subfolder and keeps recovery snapshots there. After reinstalling, select the same folder again to reconnect your existing backups.'),
                           const SizedBox(height: 10),
                           Text(
                             !_enabled
@@ -547,7 +591,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   SwitchListTile.adaptive(
                     secondary: const Icon(Icons.backup_rounded),
                     title: const Text('Automatic backups'),
-                    subtitle: const Text('Back up after saved settings changes, when Resonate opens after the weekly interval, and weekly in the background when Android permits.'),
+                    subtitle: Text(_hasRecoveryPassphrase ? 'Back up after saved settings changes and weekly. Android may defer background work.' : 'A recovery passphrase is required before automatic backups can run.'),
                     value: _enabled,
                     onChanged: _busy ? null : _toggleBackups,
                   ),
@@ -571,6 +615,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     subtitle: const Text('No cloud upload. Configuration backups exclude device paths and permissions. Listening history and analysis are included only with the separate progress consent above.'),
                   ),
                   const SizedBox(height: 18),
+                  if (_scanningSnapshots) const ListTile(leading: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)), title: Text('Checking selected folder for existing backups…')),
                   if (_snapshots.isNotEmpty) Builder(
                     builder: (context) {
                       final latest = _snapshots.reduce((a, b) {
@@ -598,13 +643,28 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                       );
                     },
                   ),
-                  Text('Recovery history', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Recovery history', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+                      IconButton(
+                        tooltip: 'Find existing backups',
+                        onPressed: _busy || _scanningSnapshots || _folderName == null
+                            ? null
+                            : _refreshSnapshots,
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 6),
                   if (_snapshots.isEmpty)
-                    const ListTile(
-                      leading: Icon(Icons.history_rounded),
-                      title: Text('No recovery snapshots found'),
-                      subtitle: Text('Snapshots appear here after Resonate completes its first backup.'),
+                    ListTile(
+                      leading: const Icon(Icons.history_rounded),
+                      title: const Text('No recovery snapshots found'),
+                      subtitle: Text(_folderName == null
+                          ? 'Choose the folder that already contains your Resonate Backups folder.'
+                          : _scanningSnapshots
+                              ? 'Searching the selected folder…'
+                              : 'No compatible snapshots were found. You can scan again or select the folder that directly contains your existing backup folders.'),
                     )
                   else
                     ..._snapshots.map((snapshot) {
@@ -626,7 +686,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     icon: const Icon(Icons.save_rounded),
                     label: const Text('Create backup now'),
                   ),
-                  if (_busy) ...[
+                  if (_busy || _backupRunning) ...[
                     const SizedBox(height: 16),
                     const LinearProgressIndicator(),
                   ],
