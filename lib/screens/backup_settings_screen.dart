@@ -77,11 +77,12 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         'supportsProgressBackup': false,
       },
     );
+    final progressSupported = capabilities['supportsProgressBackup'] == true;
     if (!mounted) return;
     setState(() {
       _enabled = (_safeBool(prefs, ResonateBackupService.consentKey) ?? false) && hasPassphrase;
       _includeProgress = (_safeBool(prefs, ResonateBackupService.progressConsentKey) ?? false) &&
-          _progressBackupSupported;
+          progressSupported;
       _folderName = _safeString(prefs, 'resonate_backup_folder_label_v1');
       final preferenceBackup = DateTime.tryParse(
         _safeString(prefs, ResonateBackupService.lastBackupKey) ?? '',
@@ -100,8 +101,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           ? snapshotBackup
           : preferenceBackup;
       _snapshots = snapshots;
-      _progressBackupSupported =
-          capabilities['supportsProgressBackup'] == true;
+      _progressBackupSupported = progressSupported;
       _hasRecoveryPassphrase = hasPassphrase;
       _sqliteVersion = capabilities['sqliteVersion']?.toString() ?? 'unknown';
       _destinationStatus = destinationStatus;
