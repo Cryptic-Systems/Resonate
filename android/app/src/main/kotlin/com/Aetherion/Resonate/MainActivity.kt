@@ -418,16 +418,22 @@ class MainActivity : FlutterActivity() {
                     if (encrypted) {
                         val passphrase = BackupPassphraseVault.load(applicationContext)
                             ?: throw IllegalStateException("Set the recovery passphrase before publishing a progress backup.")
-                        val input = contentResolver.openInputStream(database.uri)
-                            ?: throw IllegalStateException("Could not read progress database.")
-                        input.use {
-                            val buffered = java.io.BufferedInputStream(it)
-                            require(ResonateBackupFileCrypto.isEncrypted(buffered)) {
-                                "The progress database is not encrypted."
-                            }
+                        val encryptedSource = File(cacheDir, "resonate_publish_encrypted_${System.currentTimeMillis()}.bin")
+                        try {
+                            contentResolver.openInputStream(database.uri)?.use { input ->
+                                encryptedSource.outputStream().use { output ->
+                                    input.copyTo(output, 64 * 1024)
+                                    output.fd.sync()
+                                }
+                            } ?: throw IllegalStateException("Could not read progress database.")
+                            require(java.io.BufferedInputStream(encryptedSource.inputStream()).use {
+                                ResonateBackupFileCrypto.isEncrypted(it)
+                            }) { "The progress database is not encrypted." }
                             ResonateBackupFileCrypto.decryptFile(
-                                buffered, temp, passphrase, "Progress/resonate_library.db",
+                                encryptedSource, temp, passphrase, "Progress/resonate_library.db",
                             )
+                        } finally {
+                            encryptedSource.delete()
                         }
                     } else {
                         contentResolver.openInputStream(database.uri)?.use { input ->
@@ -608,16 +614,22 @@ class MainActivity : FlutterActivity() {
             if (encrypted) {
                 val passphrase = BackupPassphraseVault.load(applicationContext)
                     ?: throw IllegalStateException("Set the recovery passphrase before restoring this progress backup.")
-                val rawInput = contentResolver.openInputStream(source.uri)
-                    ?: throw IllegalStateException("Could not read the saved library database.")
-                rawInput.use { input ->
-                    val buffered = java.io.BufferedInputStream(input)
-                    require(ResonateBackupFileCrypto.isEncrypted(buffered)) {
-                        "The saved library database is not encrypted."
-                    }
+                val encryptedSource = File(cacheDir, "resonate_restore_encrypted_${System.currentTimeMillis()}.bin")
+                try {
+                    contentResolver.openInputStream(source.uri)?.use { input ->
+                        encryptedSource.outputStream().use { output ->
+                            input.copyTo(output, 64 * 1024)
+                            output.fd.sync()
+                        }
+                    } ?: throw IllegalStateException("Could not read the saved library database.")
+                    require(java.io.BufferedInputStream(encryptedSource.inputStream()).use {
+                        ResonateBackupFileCrypto.isEncrypted(it)
+                    }) { "The saved library database is not encrypted." }
                     ResonateBackupFileCrypto.decryptFile(
-                        buffered, staging, passphrase, "Progress/resonate_library.db",
+                        encryptedSource, staging, passphrase, "Progress/resonate_library.db",
                     )
+                } finally {
+                    encryptedSource.delete()
                 }
             } else {
                 contentResolver.openInputStream(source.uri)?.use { input ->
