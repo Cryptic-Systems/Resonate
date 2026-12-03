@@ -321,7 +321,9 @@ class ResonateBackupService {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(consentKey, enabled);
-    await prefs.setBool(progressConsentKey, enabled && includeProgress);
+    // Progress inclusion is a separate privacy choice and also governs
+    // user-initiated manual backups while recurring backups are paused.
+    await prefs.setBool(progressConsentKey, includeProgress);
     final treeUri = _safeString(prefs, folderKey) ?? '';
     await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
     if (!enabled) {
