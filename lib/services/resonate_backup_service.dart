@@ -111,6 +111,18 @@ class ResonateBackupService {
   static bool _pendingProgressChange = false;
   static Future<void> _writeQueue = Future<void>.value();
   static bool _restoreInProgress = false;
+  // In-memory discovery cache keeps the backup screen responsive when it is
+  // reopened. The SAF directory is refreshed separately and never blocks
+  // the initial screen render.
+  static List<Map<String, dynamic>>? _snapshotCache;
+
+  static List<Map<String, dynamic>> get cachedSnapshots =>
+      _snapshotCache == null
+          ? const []
+          : _snapshotCache!
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList(growable: false);
+
   /// The recovery passphrase is encrypted at rest by Android Keystore and
   /// is never stored in SharedPreferences or copied into portable backups.
   static Future<void> setRecoveryPassphrase(
@@ -332,9 +344,10 @@ class ResonateBackupService {
       _changeDebounce?.cancel();
       _pendingSettingsChange = false;
       _pendingProgressChange = false;
-      return;
     }
-    await maybeRunScheduledBackup(force: true);
+    // Consent changes must not wait for a full encrypted snapshot. The UI
+    // updates immediately; the caller starts the initial snapshot separately.
+
   }
 
   static Future<void> _scheduleWeeklyBackup(
@@ -419,14 +432,19 @@ class ResonateBackupService {
   static Future<List<Map<String, dynamic>>> listSnapshots() async {
     final prefs = await SharedPreferences.getInstance();
     final treeUri = _safeString(prefs, folderKey);
-    if (treeUri == null || treeUri.isEmpty) return const [];
+    if (treeUri == null || treeUri.isEmpty) {
+      _snapshotCache = const [];
+      return const [];
+    }
     final raw = await _channel.invokeListMethod<dynamic>('listBackupSnapshots', {
       'treeUri': treeUri,
     });
-    return (raw ?? const [])
+    final snapshots = (raw ?? const [])
         .whereType<Map>()
         .map((item) => item.map((key, value) => MapEntry(key.toString(), value)))
-        .toList();
+        .toList(growable: false);
+    _snapshotCache = snapshots;
+    return snapshots.map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
   static Future<Map<String, dynamic>> _readSnapshotJson(
