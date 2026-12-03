@@ -36,6 +36,27 @@ class MainActivity : FlutterActivity() {
         const val CURRENT_RESTORE_DATABASE_VERSION = 10
     }
 
+    /**
+     * JSONObject.similar is not present in every Android org.json implementation.
+     * Compare parsed JSON recursively so object key ordering is irrelevant while
+     * array ordering and primitive values remain significant.
+     */
+    private fun jsonValuesEqual(left: Any?, right: Any?): Boolean {
+        if (left is org.json.JSONObject && right is org.json.JSONObject) {
+            val leftKeys = left.keys().asSequence().toSet()
+            val rightKeys = right.keys().asSequence().toSet()
+            if (leftKeys != rightKeys) return false
+            return leftKeys.all { key -> jsonValuesEqual(left.opt(key), right.opt(key)) }
+        }
+        if (left is org.json.JSONArray && right is org.json.JSONArray) {
+            if (left.length() != right.length()) return false
+            return (0 until left.length()).all { index ->
+                jsonValuesEqual(left.opt(index), right.opt(index))
+            }
+        }
+        return left == right || (left != null && right != null && left.toString() == right.toString())
+    }
+
     private val channelName = "com.aetherion.resonate/media_store"
     private val folderRequestCode = 6168
     private val diagnosticFileRequestCode = 6170
@@ -438,7 +459,7 @@ class MainActivity : FlutterActivity() {
                         StandardCharsets.UTF_8,
                     ),
                 )
-                require(authenticatedManifest.similar(manifest)) {
+                require(jsonValuesEqual(authenticatedManifest, manifest)) {
                     "Backup manifest authentication failed; the snapshot metadata was modified."
                 }
             }
