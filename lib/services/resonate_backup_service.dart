@@ -373,6 +373,16 @@ class ResonateBackupService {
         format != 'resonate_weekly_recovery_snapshot') {
       throw const FormatException('This is not a supported Resonate recovery backup.');
     }
+    if (manifest['encryption'] == 'AES-256-GCM') {
+      final authenticatedManifest = await _readSnapshotJson(
+        treeUri, snapshotName, 'manifest.auth.json',
+      );
+      if (jsonEncode(authenticatedManifest) != jsonEncode(manifest)) {
+        throw const FormatException(
+          'Backup manifest authentication failed. The snapshot may have been modified.',
+        );
+      }
+    }
     final general = await _readSnapshotJson(
       treeUri, snapshotName, 'Settings/general_settings.json',
     );
