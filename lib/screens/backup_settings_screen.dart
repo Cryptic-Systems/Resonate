@@ -2,8 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
 
 import '../services/resonate_backup_service.dart';
+import '../providers/equalizer_provider.dart';
+import '../providers/audio_effects_provider.dart';
 import '../ui/resonate_glass.dart';
 
 
@@ -447,11 +450,16 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         name,
         includeProgress: choice == 'full',
       );
+      // SharedPreferences is the durable source, but providers and the native
+      // DSP engine may already be alive. Rehydrate them now so restored sound
+      // settings take effect immediately instead of appearing to do nothing.
+      await context.read<EqualizerProvider>().reloadFromSavedSettings();
+      await context.read<AudioEffectsProvider>().reloadFromSavedSettings();
       await _refreshSnapshots();
       if (mounted) {
         _message(choice == 'full'
-            ? 'Settings and library progress restored. Restart Resonate, then rescan your music folders to reconnect tracks.'
-            : 'Settings restored successfully. Restart Resonate to apply every restored preference.');
+            ? 'Settings and library progress restored. Audio settings are active; restart Resonate and rescan music folders to reconnect tracks.'
+            : 'Settings restored and audio settings applied immediately.');
       }
     } catch (error) {
       if (mounted) _message('Restore could not be completed: $error');
