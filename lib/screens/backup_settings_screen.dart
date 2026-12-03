@@ -45,6 +45,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   List<Map<String, dynamic>> _snapshots = const [];
   bool _busy = false;
   bool _backupRunning = false;
+  bool _backupRequestedAgain = false;
   bool _scanningSnapshots = false;
   bool _progressBackupSupported = false;
   bool _hasRecoveryPassphrase = false;
@@ -440,7 +441,10 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   }
 
   void _startInitialBackup() {
-    if (_backupRunning) return;
+    if (_backupRunning) {
+      _backupRequestedAgain = true;
+      return;
+    }
     setState(() => _backupRunning = true);
     ResonateBackupService.maybeRunScheduledBackup(force: true).then((_) async {
       await _refreshSnapshots();
@@ -448,7 +452,15 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     }).catchError((Object error) {
       if (mounted) _message('Backup scheduling was saved, but the initial backup failed: $error');
     }).whenComplete(() {
-      if (mounted) setState(() => _backupRunning = false);
+      if (mounted) {
+        setState(() => _backupRunning = false);
+        if (_backupRequestedAgain && _enabled) {
+          _backupRequestedAgain = false;
+          _startInitialBackup();
+        } else {
+          _backupRequestedAgain = false;
+        }
+      }
     });
   }
 
