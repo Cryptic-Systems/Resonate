@@ -818,6 +818,10 @@ class ResonateBackupService {
     // Capture once so every file in this snapshot, including the streamed
     // SQLite database, is encrypted with the same key if the user changes the
     // locally stored passphrase while a backup is in progress.
+    final appVersion = await _channel
+        .invokeMethod<String>('getAppVersion')
+        .then((value) => value ?? 'unknown')
+        .catchError((_) => 'unknown');
     final now = DateTime.now().toUtc();
     final stamp = '${now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-')}_${now.microsecondsSinceEpoch}';
     final snapshotName = 'resonate_backup_$stamp';
@@ -894,7 +898,7 @@ class ResonateBackupService {
       'reason': reason,
       'progressBackupStatus': progressBackupStatus,
       'sqliteVersion': capabilities['sqliteVersion']?.toString() ?? 'not_checked',
-      'appVersion': '0.1.5+6',
+      'appVersion': appVersion,
       'includesProgress': includeProgress,
       'includes': {
         'generalSettings': true,
