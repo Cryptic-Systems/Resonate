@@ -151,6 +151,61 @@ class ResonateBackupService {
   static Future<String?> getRecoveryPassphrase() =>
       _channel.invokeMethod<String>('getBackupPassphrase');
 
+  /// Verifies a candidate passphrase against the authenticated manifest before
+  /// replacing the device's existing Keystore passphrase. A typo must never
+  /// overwrite a working key and silently break access to earlier snapshots.
+  static Future<void> verifyRecoveryPassphrase(
+    String snapshotName,
+    String candidate,
+  ) async {
+    if (candidate.trim().length < 12) {
+      throw ArgumentError('Use a recovery passphrase of at least 12 characters.');
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final treeUri = _safeString(prefs, folderKey);
+    if (treeUri == null || treeUri.isEmpty) {
+      throw StateError('Choose the folder containing your Resonate backups first.');
+    }
+
+    Future<Map<String, dynamic>> readDocument(String relativePath) async {
+      final bytes = await _channel.invokeMethod<Uint8List>('readBackupJson', {
+        'treeUri': treeUri,
+        'snapshotName': snapshotName,
+        'relativePath': relativePath,
+      });
+      if (bytes == null || bytes.isEmpty) {
+        throw FormatException('Backup file $relativePath is missing or empty.');
+      }
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is! Map) {
+        throw FormatException('Backup file $relativePath is invalid.');
+      }
+      return decoded.map((key, value) => MapEntry(key.toString(), value));
+    }
+
+    final manifest = await readDocument('manifest.json');
+    if (manifest['encryption'] != 'AES-256-GCM') {
+      throw const FormatException('This snapshot does not use the portable encrypted format.');
+    }
+    final envelope = await readDocument('manifest.auth.json');
+    final plaintext = await compute<Map<String, Object?>, Uint8List>(
+      _decryptBackupPayloadInBackground,
+      <String, Object?>{
+        'envelope': envelope,
+        'passphrase': candidate,
+        'context': 'manifest.auth.json',
+      },
+      debugLabel: 'Verify recovery passphrase',
+    );
+    final decoded = jsonDecode(utf8.decode(plaintext));
+    if (decoded is! Map ||
+        jsonEncode(decoded) != jsonEncode(manifest)) {
+      throw const FormatException(
+        'That recovery passphrase does not unlock this backup, or its manifest has been modified.',
+      );
+    }
+  }
+
   static Future<void> clearRecoveryPassphrase() async {
     final operation = _writeQueue.catchError((_) {}).then((_) async {
       final cleared = await _channel.invokeMethod<bool>('clearBackupPassphrase');
