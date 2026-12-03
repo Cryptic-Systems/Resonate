@@ -505,6 +505,32 @@ class MainActivity : FlutterActivity() {
                     } finally { check.close() }
                 } finally { temp.delete() }
             }
+            // Recheck consent at the native publication boundary. A user may
+            // revoke automatic/progress consent while a large snapshot is being
+            // encrypted; such a snapshot must never become a visible recovery point.
+            val currentBackupPrefs = getSharedPreferences(
+                "FlutterSharedPreferences", android.content.Context.MODE_PRIVATE,
+            )
+            val reason = manifest.optString("reason")
+            val automaticRun = reason in setOf(
+                "weekly", "settings_changed", "progress_changed", "consent_enabled",
+            )
+            if (automaticRun) {
+                require(currentBackupPrefs.getBoolean("flutter.resonate_backup_consent_v1", false)) {
+                    "Automatic backup consent was revoked before publication."
+                }
+            }
+            if (manifest.optBoolean("includesProgress") && reason != "pre_restore") {
+                require(currentBackupPrefs.getBoolean("flutter.resonate_backup_progress_consent_v1", false)) {
+                    "Progress backup consent was revoked before publication."
+                }
+            }
+            require(currentBackupPrefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUriValue) {
+                "The backup destination changed before publication."
+            }
+            require(BackupPassphraseVault.load(applicationContext) == recoveryPassphrase) {
+                "The recovery passphrase changed before publication."
+            }
             if (!pending.renameTo(snapshotName)) {
                 throw IllegalStateException("Android could not publish the completed backup snapshot.")
             }
