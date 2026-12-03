@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:resonate/services/resonate_backup_crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -72,6 +73,10 @@ void main() {
           : <String, dynamic>{};
       nativeCalls.add(call.method);
       switch (call.method) {
+        case 'getBackupPassphrase':
+          return 'correct horse battery staple';
+        case 'setWeeklyBackupSchedule':
+          return true;
         case 'readBackupJson':
           final path = args['relativePath'] as String;
           final document = backupDocuments[path];
@@ -277,8 +282,14 @@ void main() {
       (path) => path.startsWith('Backups/.') &&
           path.endsWith('/Settings/general_settings.json'),
     );
-    final document = jsonDecode(utf8.decode(writtenFiles[snapshotPath]!))
+    final envelope = jsonDecode(utf8.decode(writtenFiles[snapshotPath]!))
         as Map<String, dynamic>;
+    final plaintext = await ResonateBackupCrypto.decrypt(
+      envelope,
+      passphrase: 'correct horse battery staple',
+      context: 'Settings/general_settings.json',
+    );
+    final document = jsonDecode(utf8.decode(plaintext)) as Map<String, dynamic>;
     final settings = document['settings'] as Map<String, dynamic>;
 
     expect(settings['dj_mode_enabled'], isTrue);
