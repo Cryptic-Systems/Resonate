@@ -178,6 +178,13 @@ class MainActivity : FlutterActivity() {
                     call.argument<ByteArray>("bytes") ?: ByteArray(0),
                     backupResult,
                 ) }
+                "writeBackupEncryptedDatabaseFromPath" -> runBackupIo(result) { backupResult -> writeBackupEncryptedDatabaseFromPath(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("relativePath") ?: "",
+                    call.argument<String>("mimeType") ?: "application/octet-stream",
+                    call.argument<String>("sourcePath") ?: "",
+                    backupResult,
+                ) }
                 "writeBackupFileFromPath" -> runBackupIo(result) { backupResult -> writeBackupFileFromPath(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<String>("relativePath") ?: "",
@@ -359,27 +366,74 @@ class MainActivity : FlutterActivity() {
             val manifest = readJson(pending, "manifest.json")
             require(manifest.optString("format") == "resonate_recovery_backup" &&
                 manifest.optInt("schemaVersion") == 1) { "Backup manifest format is unsupported." }
-            require(readJson(pending.findFile("Settings") ?: throw IllegalStateException("Settings folder is missing."), "general_settings.json")
-                .optString("format") == "resonate_general_settings") { "General settings payload is invalid." }
-            require(readJson(pending.findFile("Equalizer") ?: throw IllegalStateException("Equalizer folder is missing."), "equalizer.json")
-                .optString("format").let { it == "resonate_equalizer_backup" || it == "resonate_equalizer_settings" }) {
-                "Equalizer payload is invalid."
+            val encrypted = manifest.optString("encryption") == "AES-256-GCM"
+            fun requirePayload(folderName: String, fileName: String) {
+                val payload = readJson(
+                    pending.findFile(folderName) ?: throw IllegalStateException("$folderName folder is missing."),
+                    fileName,
+                )
+                if (encrypted) {
+                    require(payload.optString("format") == "resonate_encrypted_payload" &&
+                        payload.optInt("version") == 1 &&
+                        payload.optString("algorithm") == "AES-256-GCM" &&
+                        payload.optString("kdf") == "PBKDF2-HMAC-SHA256" &&
+                        payload.optInt("iterations") == 600000) {
+                        "Encrypted backup payload $folderName/$fileName is invalid."
+                    }
+                } else {
+                    val expected = when (fileName) {
+                        "general_settings.json" -> "resonate_general_settings"
+                        "equalizer.json" -> null
+                        "intelligence_settings.json" -> "resonate_intelligence_settings"
+                        "intelligence_memory.json" -> "resonate_intelligence_memory"
+                        else -> null
+                    }
+                    if (expected != null) require(payload.optString("format") == expected) {
+                        "Backup payload $folderName/$fileName is invalid."
+                    }
+                    if (fileName == "equalizer.json") require(
+                        payload.optString("format") in setOf("resonate_equalizer_backup", "resonate_equalizer_settings")
+                    ) { "Equalizer payload is invalid." }
+                }
             }
-            readJson(pending.findFile("Intelligence") ?: throw IllegalStateException("Intelligence folder is missing."), "intelligence_settings.json")
+            requirePayload("Settings", "general_settings.json")
+            requirePayload("Equalizer", "equalizer.json")
+            requirePayload("Intelligence", "intelligence_settings.json")
+            if (encrypted) {
+                val auth = readJson(pending, "manifest.auth.json")
+                require(auth.optString("format") == "resonate_encrypted_payload" &&
+                    auth.optInt("version") == 1 &&
+                    auth.optString("algorithm") == "AES-256-GCM") {
+                    "Authenticated backup manifest is missing or invalid."
+                }
+            }
             if (manifest.optBoolean("includesProgress")) {
                 val progress = pending.findFile("Progress")
                     ?: throw IllegalStateException("Progress folder is missing.")
                 val database = progress.findFile("resonate_library.db")?.takeIf { it.isFile }
                     ?: throw IllegalStateException("Progress database is missing.")
-                require(readJson(progress, "intelligence_memory.json")
-                    .optString("format") == "resonate_intelligence_memory") {
-                    "Intelligence memory payload is invalid."
-                }
+                requirePayload("Progress", "intelligence_memory.json")
                 val temp = File(cacheDir, "resonate_publish_check_${System.currentTimeMillis()}.db")
                 try {
-                    contentResolver.openInputStream(database.uri)?.use { input ->
-                        temp.outputStream().use { output -> input.copyTo(output); output.fd.sync() }
-                    } ?: throw IllegalStateException("Could not read progress database.")
+                    if (encrypted) {
+                        val passphrase = BackupPassphraseVault.load(applicationContext)
+                            ?: throw IllegalStateException("Set the recovery passphrase before publishing a progress backup.")
+                        val input = contentResolver.openInputStream(database.uri)
+                            ?: throw IllegalStateException("Could not read progress database.")
+                        input.use {
+                            val buffered = java.io.BufferedInputStream(it)
+                            require(ResonateBackupFileCrypto.isEncrypted(buffered)) {
+                                "The progress database is not encrypted."
+                            }
+                            ResonateBackupFileCrypto.decryptFile(
+                                buffered, temp, passphrase, "Progress/resonate_library.db",
+                            )
+                        }
+                    } else {
+                        contentResolver.openInputStream(database.uri)?.use { input ->
+                            temp.outputStream().use { output -> input.copyTo(output); output.fd.sync() }
+                        } ?: throw IllegalStateException("Could not read progress database.")
+                    }
                     val check = SQLiteDatabase.openDatabase(temp.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
                     try {
                         check.rawQuery("PRAGMA integrity_check", null).use { cursor ->
@@ -545,9 +599,29 @@ class MainActivity : FlutterActivity() {
             val source = snapshot.findFile("Progress")
                 ?.findFile("resonate_library.db")
                 ?: throw IllegalStateException("This backup does not contain analysis progress.")
-            contentResolver.openInputStream(source.uri)?.use { input ->
-                staging.outputStream().use { output -> input.copyTo(output); output.fd.sync() }
-            } ?: throw IllegalStateException("Could not read the saved library database.")
+            val snapshotManifest = snapshot.findFile("manifest.json")?.let { file ->
+                contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { org.json.JSONObject(it.readText()) }
+            } ?: throw IllegalStateException("The backup manifest is missing.")
+            val encrypted = snapshotManifest.optString("encryption") == "AES-256-GCM"
+            if (encrypted) {
+                val passphrase = BackupPassphraseVault.load(applicationContext)
+                    ?: throw IllegalStateException("Set the recovery passphrase before restoring this progress backup.")
+                val rawInput = contentResolver.openInputStream(source.uri)
+                    ?: throw IllegalStateException("Could not read the saved library database.")
+                rawInput.use { input ->
+                    val buffered = java.io.BufferedInputStream(input)
+                    require(ResonateBackupFileCrypto.isEncrypted(buffered)) {
+                        "The saved library database is not encrypted."
+                    }
+                    ResonateBackupFileCrypto.decryptFile(
+                        buffered, staging, passphrase, "Progress/resonate_library.db",
+                    )
+                }
+            } else {
+                contentResolver.openInputStream(source.uri)?.use { input ->
+                    staging.outputStream().use { output -> input.copyTo(output); output.fd.sync() }
+                } ?: throw IllegalStateException("Could not read the saved library database.")
+            }
 
             val check = android.database.sqlite.SQLiteDatabase.openDatabase(
                 staging.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
@@ -780,6 +854,45 @@ class MainActivity : FlutterActivity() {
             result.error("BACKUP_INVALID_SOURCE", error.message, null)
         } catch (error: Throwable) {
             result.error("BACKUP_WRITE_FAILED", error.message, null)
+        }
+    }
+
+    /**
+     * Encrypts a generated SQLite snapshot in bounded memory before atomically
+     * publishing it to the user-selected backup folder.
+     */
+    private fun writeBackupEncryptedDatabaseFromPath(
+        treeUriValue: String,
+        relativePath: String,
+        mimeType: String,
+        sourcePath: String,
+        result: MethodChannel.Result,
+    ) {
+        val encryptedFile = File(cacheDir, "resonate_encrypted_backup_${System.currentTimeMillis()}.bin")
+        try {
+            val source = File(sourcePath).canonicalFile
+            val databaseDirectory = getDatabasePath("resonate.db").parentFile?.canonicalFile
+                ?: throw IllegalStateException("The private database directory is unavailable.")
+            if (source.parentFile != databaseDirectory ||
+                !source.name.matches(Regex("resonate_backup_snapshot_[0-9]+\\.db"))) {
+                throw IllegalArgumentException("Only generated Resonate database snapshots can be encrypted.")
+            }
+            val passphrase = BackupPassphraseVault.load(applicationContext)
+                ?: throw IllegalStateException("Set the recovery passphrase before creating a progress backup.")
+            ResonateBackupFileCrypto.encryptFile(
+                source, encryptedFile, passphrase, "Progress/resonate_library.db",
+            )
+            val digest = encryptedFile.inputStream().use { sha256(it) }
+            writeBackupFileAtomically(treeUriValue, relativePath, mimeType, digest, { output ->
+                encryptedFile.inputStream().use { input ->
+                    input.copyTo(output, 64 * 1024)
+                    output.flush()
+                }
+            }, result)
+        } catch (error: Throwable) {
+            result.error("BACKUP_ENCRYPT_FAILED", error.message, null)
+        } finally {
+            encryptedFile.delete()
         }
     }
 
