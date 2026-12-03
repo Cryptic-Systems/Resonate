@@ -272,7 +272,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     return entered;
   }
 
-  Future<void> _chooseFolder() async {
+  Future<void> _chooseFolder({bool createInitialBackup = true}) async {
     setState(() => _busy = true);
     try {
       final name = await ResonateBackupService.chooseDocumentsFolder();
@@ -287,6 +287,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         // Importing must never depend on automatic-backup consent or a new run.
         await _refreshSnapshots();
         _message('Backup destination set to $name. Existing Resonate backups are being checked; new backups will be stored in a dedicated Backups subfolder.');
+        if (createInitialBackup && _enabled) _startInitialBackup();
       }
     } catch (error) {
       if (mounted) _message('Could not select a backup folder: $error');
@@ -352,7 +353,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     });
     try {
       if (enabled && !await ResonateBackupService.hasDestination()) {
-        await _chooseFolder();
+        await _chooseFolder(createInitialBackup: false);
         if (!await ResonateBackupService.hasDestination()) {
           if (mounted) setState(() {
             _enabled = previousEnabled;
