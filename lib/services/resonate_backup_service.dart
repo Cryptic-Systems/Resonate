@@ -638,6 +638,11 @@ class ResonateBackupService {
     final base = 'Backups/$pendingName';
     final progressRequested =
         forceIncludeProgress || _safeBool(prefs, progressConsentKey) == true;
+    if (progressRequested) {
+      throw StateError(
+        'Encrypted library-database backup is still being integrated. Progress backup is temporarily paused; no plaintext database will be written.',
+      );
+    }
     // Settings-only snapshots must not depend on the native SQLite probe.
     // Query capability only when progress is actually requested.
     final capabilities = progressRequested
@@ -699,6 +704,7 @@ class ResonateBackupService {
 
     final manifest = <String, dynamic>{
       'format': 'resonate_recovery_backup',
+      'encryption': 'AES-256-GCM',
       'schemaVersion': schemaVersion,
       'createdAt': now.toIso8601String(),
       'reason': reason,
@@ -729,21 +735,11 @@ class ResonateBackupService {
     await _writeJson(treeUri, '$base/Equalizer/equalizer.json', eq);
     await _writeJson(treeUri, '$base/Intelligence/intelligence_settings.json', intelligence);
 
-    // Keep convenient, directly importable latest feature exports beside the
-    // dated recovery snapshots, matching the user's requested folder layout.
-    await _writeJson(treeUri, 'Settings/general_settings.json', {
-      'format': 'resonate_general_settings',
-      'version': 1,
-      'exportedAt': now.toIso8601String(),
-      'settings': general,
-    });
-    await _writeJson(treeUri, 'Equalizer/equalizer.json', eq);
-    await _writeJson(treeUri, 'Intelligence/intelligence_settings.json', intelligence);
-
     if (includeProgress) {
       await _writeProgressData(treeUri, base, prefs, now);
     }
-    await _writeJson(treeUri, '$base/manifest.json', manifest);
+    await _writePlainJson(treeUri, '$base/manifest.json', manifest);
+    await _writeJson(treeUri, '$base/manifest.auth.json', manifest);
     // Publish only after all payloads and the manifest have been written.
     await _channel.invokeMethod<String>('publishBackupSnapshot', {
       'treeUri': treeUri,
