@@ -269,6 +269,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       );
       if (mounted) {
         setState(() => _hasRecoveryPassphrase = true);
+        _rememberViewState();
         _message('Recovery passphrase protected by Android Keystore.');
       }
     } catch (error) {
