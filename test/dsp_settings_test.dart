@@ -207,6 +207,32 @@ void main() {
       expect(custom.parametricEqBands[16].q, 2.5);
     });
 
+    test('repairs only default-Q peak sections in saved advanced profiles', () {
+      const frequencies = [
+        20.0, 25, 32, 40, 50, 63, 80, 100, 125, 160,
+        200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
+        2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
+      ];
+      final restored = DspSettings.fromJson({
+        'version': DspSettings.schemaVersion,
+        'preset': 'Resonate Subforge',
+        'parametricEqBands': [
+          for (var i = 0; i < frequencies.length; i++)
+            {
+              'frequencyHz': frequencies[i],
+              'gainDb': i == 4 ? 5.0 : 0.0,
+              'q': i == 3 ? 0.707 : i == 5 ? 4.0 : 1.0,
+              'type': i == 3 ? 1 : 0,
+            },
+        ],
+      });
+      expect(restored.parametricEqBands[0].q, 4.3);
+      expect(restored.parametricEqBands[3].q, 0.707);
+      expect(restored.parametricEqBands[3].type, 1);
+      expect(restored.parametricEqBands[5].q, 4.0);
+      expect(restored.parametricEqBands[4].q, 4.3);
+    });
+
     test('schema v5 migrates intelligence controls to safe independent defaults', () {
       final restored = DspSettings.fromJson({
         'version': 5,
