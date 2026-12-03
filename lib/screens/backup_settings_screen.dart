@@ -148,7 +148,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   }
 
 
-  Future<void> _configureRecoveryPassphrase() async {
+  Future<void> _configureRecoveryPassphrase({bool createInitialBackup = true}) async {
     final passphrase = TextEditingController();
     final confirmation = TextEditingController();
     final accepted = await showDialog<bool>(
@@ -202,7 +202,10 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           'Passphrases must match and contain at least 12 characters.',
         );
       }
-      await ResonateBackupService.setRecoveryPassphrase(passphrase.text);
+      await ResonateBackupService.setRecoveryPassphrase(
+        passphrase.text,
+        createInitialBackup: createInitialBackup,
+      );
       if (mounted) {
         setState(() => _hasRecoveryPassphrase = true);
         _message('Recovery passphrase protected by Android Keystore.');
@@ -408,7 +411,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
 
   Future<void> _backupNow() async {
     if (!_hasRecoveryPassphrase) {
-      await _configureRecoveryPassphrase();
+      await _configureRecoveryPassphrase(createInitialBackup: false);
       if (!_hasRecoveryPassphrase) return;
     }
     if (!await ResonateBackupService.hasDestination()) {
