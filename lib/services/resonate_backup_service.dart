@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../models/dsp_settings.dart';
+import '../models/resonate_sound_profile.dart';
 import 'database_helper.dart';
 import 'resonate_backup_crypto.dart';
 import 'backup_change_tracker.dart';
@@ -823,6 +824,87 @@ class ResonateBackupService {
       'customSoundProfiles': _decodeList(_safeString(prefs, 'resonate_custom_sound_profiles_v1')),
     };
     return const JsonEncoder.withIndent('  ').convert(document);
+  }
+
+  /// Validates a complete EQ/DSP export before the UI applies any part of it.
+  /// Returns parsed models and raw preset data without mutating local settings.
+  static Future<Map<String, dynamic>> importEqualizerJson(String source) async {
+    if (source.length > 1024 * 1024) {
+      throw const FormatException('EQ settings files must be smaller than 1 MB.');
+    }
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(source);
+    } on FormatException {
+      throw const FormatException('This file is not valid JSON.');
+    }
+    if (decoded is! Map) {
+      throw const FormatException('Expected a Resonate EQ/DSP settings bundle.');
+    }
+    final bundle = Map<String, dynamic>.from(decoded);
+    if ((bundle['format'] != 'resonate_equalizer_settings' &&
+            bundle['format'] != 'resonate_equalizer_backup') ||
+        bundle['version'] != 1 ||
+        bundle['dsp'] is! Map) {
+      throw const FormatException('Unsupported or incomplete Resonate EQ/DSP export.');
+    }
+
+    final dspMap = (bundle['dsp'] as Map).map(
+      (key, value) => MapEntry(key.toString(), value),
+    );
+    final dsp = DspSettings.fromJson(dspMap);
+
+    final rawPresets = bundle['customPresets'] ?? const [];
+    if (rawPresets is! List || rawPresets.length > 100) {
+      throw const FormatException('Custom EQ preset data is malformed or oversized.');
+    }
+    for (final item in rawPresets) {
+      if (item is! Map) {
+        throw const FormatException('A custom EQ preset entry is malformed.');
+      }
+      final preset = Map<String, dynamic>.from(item);
+      final name = preset['name'];
+      final category = preset['category'];
+      final gains = preset['gains'];
+      if (name is! String || name.trim().isEmpty || name.length > 64 ||
+          category is! String || category.trim().isEmpty ||
+          gains is! List ||
+          (gains.length != 10 && gains.length != 31) ||
+          gains.any((value) =>
+              value is! num ||
+              !value.toDouble().isFinite ||
+              value.toDouble() < -12 ||
+              value.toDouble() > 12)) {
+        throw const FormatException('A custom EQ preset contains invalid fields or gains.');
+      }
+    }
+
+    final rawProfiles = bundle['customSoundProfiles'] ?? const [];
+    if (rawProfiles is! List || rawProfiles.length > 100) {
+      throw const FormatException('Custom sound profile data is malformed or oversized.');
+    }
+    final profiles = <ResonateSoundProfile>[];
+    for (final item in rawProfiles) {
+      if (item is! Map) {
+        throw const FormatException('A custom sound profile entry is malformed.');
+      }
+      final profile = ResonateSoundProfile.fromJson(
+        Map<String, dynamic>.from(item),
+      );
+      if (profile.name.length > 64 ||
+          profile.description.length > 280 ||
+          profile.settings.eqBandGainsDb.length > 31 ||
+          profile.settings.parametricEqBands.length > 31) {
+        throw const FormatException('A custom sound profile exceeds supported limits.');
+      }
+      profiles.add(profile);
+    }
+
+    return {
+      'dsp': dsp,
+      'customPresets': rawPresets,
+      'customSoundProfiles': profiles,
+    };
   }
 
   static Future<void> createBackupNow() async {
