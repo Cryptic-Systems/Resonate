@@ -831,25 +831,64 @@ class MainActivity : FlutterActivity() {
         includeProgress: Boolean,
         result: MethodChannel.Result,
     ) {
-        // Fail closed at the native boundary as well as in Dart. The worker is
-        // intentionally inert until it can build a fresh snapshot from current
-        // persisted settings and progress using the authenticated writer.
-        // This also cancels schedules left behind by older app versions.
         try {
-            WorkManager.getInstance(applicationContext)
-                .cancelUniqueWork(ResonateWeeklyBackupWorker.UNIQUE_WORK_NAME)
-            val status = org.json.JSONObject()
-                .put("status", "paused")
-                .put("at", System.currentTimeMillis())
-                .put(
-                    "detail",
-                    "Weekly background snapshots are paused until the encrypted headless snapshot pipeline is available.",
+            val workManager = WorkManager.getInstance(applicationContext)
+            if (!enabled) {
+                workManager.cancelUniqueWork(ResonateWeeklyBackupWorker.UNIQUE_WORK_NAME)
+                val paused = org.json.JSONObject()
+                    .put("status", "paused")
+                    .put("at", System.currentTimeMillis())
+                    .put("detail", "Automatic weekly backups are disabled.")
+                getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("flutter.resonate_backup_worker_status_v1", paused.toString())
+                    .commit()
+                result.success(true)
+                return
+            }
+
+            require(treeUri.isNotBlank()) { "Choose a backup folder before enabling weekly backups." }
+            val passphrase = BackupPassphraseVault.load(applicationContext)
+            require(passphrase != null && passphrase.length >= 12) {
+                "Set a recovery passphrase before enabling weekly backups."
+            }
+            val uri = Uri.parse(treeUri)
+            val access = contentResolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission && it.isWritePermission
+            }
+            require(access) { "Backup folder access is not available. Choose the folder again." }
+            val prefs = getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
+            require(prefs.getBoolean("flutter.resonate_backup_consent_v1", false)) {
+                "Automatic backup consent is disabled."
+            }
+            val progressAllowed = includeProgress &&
+                prefs.getBoolean("flutter.resonate_backup_progress_consent_v1", false)
+            val request = PeriodicWorkRequestBuilder<ResonateWeeklyBackupWorker>(7, TimeUnit.DAYS)
+                .setInputData(
+                    androidx.work.Data.Builder()
+                        .putString(ResonateWeeklyBackupWorker.KEY_TREE_URI, treeUri)
+                        .putBoolean(ResonateWeeklyBackupWorker.KEY_INCLUDE_PROGRESS, progressAllowed)
+                        .build(),
                 )
-            getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
-                .edit()
-                .putString("flutter.resonate_backup_worker_status_v1", status.toString())
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiresBatteryNotLow(true)
+                        .build(),
+                )
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                ResonateWeeklyBackupWorker.UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request,
+            )
+            val scheduled = org.json.JSONObject()
+                .put("status", "scheduled")
+                .put("at", System.currentTimeMillis())
+                .put("detail", "Encrypted weekly snapshots are scheduled. Android may defer execution while the device is idle or battery is low.")
+            prefs.edit()
+                .putString("flutter.resonate_backup_worker_status_v1", scheduled.toString())
                 .commit()
-            result.success(!enabled)
+            result.success(true)
         } catch (error: Throwable) {
             result.error("BACKUP_SCHEDULING_FAILED", error.message, null)
         }
