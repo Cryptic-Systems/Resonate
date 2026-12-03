@@ -1221,7 +1221,7 @@ class EqualizerProvider extends ChangeNotifier {
       // The graphic EQ gain slider cannot alter a low/high-pass response;
       // convert that band back to a peak filter so the visible control works.
       type: existingFilter.type >= 3 ? 0 : existingFilter.type,
-      q: existingFilter.type >= 3 ? 1 : existingFilter.q,
+      q: existingFilter.type >= 3 ? 4.3 : existingFilter.q,
     );
     bands[studioBands[index].label] = studioBands[index].gainDb;
     preset = 'Custom';
