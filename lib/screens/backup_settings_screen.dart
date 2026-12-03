@@ -471,7 +471,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   SwitchListTile.adaptive(
                     secondary: const Icon(Icons.backup_rounded),
                     title: const Text('Automatic backups'),
-                    subtitle: const Text('Back up after settings changes and when the weekly interval is due.'),
+                    subtitle: const Text('Back up after settings changes and when Resonate next opens after the weekly interval.'),
                     value: _enabled,
                     onChanged: _busy ? null : _toggleBackups,
                   ),
