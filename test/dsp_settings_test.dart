@@ -327,6 +327,65 @@ void main() {
       expect(restored.parametricEqBands, isEmpty);
     });
 
+    test('rejects malformed or oversized EQ arrays without shifting bands', () {
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'eqBandGainsDb': [1.0, 'bad', 3.0],
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'eqBandGainsDb': List<double>.filled(32, 0),
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'parametricEqBands': List.generate(
+            32,
+            (i) => {'frequencyHz': 100 + i},
+          ),
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'parametricEqBands': [
+            {'frequencyHz': double.nan, 'gainDb': 2},
+          ],
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'parametricEqBands': [
+            {'frequencyHz': 1000, 'gainDb': 'loud'},
+          ],
+        }),
+        throwsFormatException,
+      );
+    });
+
+    test('keeps valid legacy parametric bands with omitted optional fields', () {
+      final restored = DspSettings.fromJson({
+        'version': 3,
+        'parametricEqBands': [
+          {'frequencyHz': 1000, 'gainDb': 2},
+        ],
+      });
+      expect(restored.parametricEqBands, hasLength(1));
+      expect(restored.parametricEqBands.single.frequencyHz, 1000);
+      expect(restored.parametricEqBands.single.gainDb, 2);
+      expect(restored.parametricEqBands.single.q, 4.3);
+      expect(restored.parametricEqBands.single.type, 0);
+    });
+
     test('clamps controls independently and rejects unknown schema', () {
       final settings = DspSettings().copyWith(
         preampDb: 20,
