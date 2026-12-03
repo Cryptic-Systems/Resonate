@@ -77,6 +77,8 @@ class ResonateBackupService {
   static const folderKey = 'resonate_backup_tree_uri_v1';
   static const lastBackupKey = 'resonate_backup_last_success_v1';
   static const lastChangeKey = 'resonate_backup_last_change_v1';
+  static const _consentRevisionKey = 'resonate_backup_consent_revision_v1';
+  static const _progressConsentRevisionKey = 'resonate_backup_progress_consent_revision_v1';
   static const _restoreJournalKey = 'resonate_restore_journal_v1';
   static const schemaVersion = 1;
   // These are user progress/learning artifacts, not portable configuration.
@@ -327,6 +329,12 @@ class ResonateBackupService {
     return selected?['name']?.toString() ?? 'Selected folder';
   }
 
+  static String _nextConsentRevision(String? current) {
+    final previous = int.tryParse(current ?? '') ?? 0;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    return (now > previous ? now : previous + 1).toString();
+  }
+
   static Future<void> setConsent({
     required bool enabled,
     required bool includeProgress,
@@ -334,18 +342,38 @@ class ResonateBackupService {
     final prefs = await SharedPreferences.getInstance();
     final previousEnabled = _safeBool(prefs, consentKey) ?? false;
     final previousProgress = _safeBool(prefs, progressConsentKey) ?? false;
-    // Progress inclusion is a separate privacy choice and also governs
-    // user-initiated manual backups while recurring backups are paused.
+    final previousConsentRevision = _safeString(prefs, _consentRevisionKey);
+    final previousProgressRevision = _safeString(prefs, _progressConsentRevisionKey);
+    final consentRevision = _nextConsentRevision(previousConsentRevision);
+    final progressRevision = previousProgress == includeProgress
+        ? (previousProgressRevision ?? '0')
+        : _nextConsentRevision(previousProgressRevision);
+    // Persist the new generation before scheduling. An in-flight backup can
+    // then detect even a quick off/on cycle, not just the final switch value.
     await prefs.setBool(consentKey, enabled);
     await prefs.setBool(progressConsentKey, includeProgress);
+    await prefs.setString(_consentRevisionKey, consentRevision);
+    if (previousProgress != includeProgress) {
+      await prefs.setString(_progressConsentRevisionKey, progressRevision);
+    }
     final treeUri = _safeString(prefs, folderKey) ?? '';
     try {
       await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
     } catch (_) {
-      // Keep the persisted switches aligned with the scheduler. Otherwise a
-      // failed enable could appear enabled again on the next screen opening.
+      // Keep the persisted switches and their generation aligned with the
+      // scheduler. A failed enable must not reappear as enabled next launch.
       await prefs.setBool(consentKey, previousEnabled);
       await prefs.setBool(progressConsentKey, previousProgress);
+      if (previousConsentRevision == null) {
+        await prefs.remove(_consentRevisionKey);
+      } else {
+        await prefs.setString(_consentRevisionKey, previousConsentRevision);
+      }
+      if (previousProgressRevision == null) {
+        await prefs.remove(_progressConsentRevisionKey);
+      } else {
+        await prefs.setString(_progressConsentRevisionKey, previousProgressRevision);
+      }
       rethrow;
     }
     if (!enabled) {
@@ -818,6 +846,9 @@ class ResonateBackupService {
     if (treeUri == null || treeUri.isEmpty) {
       throw StateError('Choose a Documents folder before creating backups.');
     }
+    final consentRevision = _safeString(prefs, _consentRevisionKey) ?? '0';
+    final progressConsentRevision =
+        _safeString(prefs, _progressConsentRevisionKey) ?? '0';
 
     final recoveryPassphrase = await getRecoveryPassphrase();
     if (recoveryPassphrase == null || recoveryPassphrase.isEmpty) {
@@ -907,6 +938,8 @@ class ResonateBackupService {
       'progressBackupStatus': progressBackupStatus,
       'sqliteVersion': capabilities['sqliteVersion']?.toString() ?? 'not_checked',
       'appVersion': appVersion,
+      'consentRevision': consentRevision,
+      'progressConsentRevision': progressConsentRevision,
       'includesProgress': includeProgress,
       'includes': {
         'generalSettings': true,
@@ -922,6 +955,8 @@ class ResonateBackupService {
 
     // Write payloads first and manifest last. A manifest therefore means the
     // snapshot completed; an interrupted write cannot look like a good backup.
+    var published = false;
+    try {
     await _writeJson(treeUri, '$base/Settings/general_settings.json', {
       'format': 'resonate_general_settings',
       'version': 1,
@@ -936,18 +971,55 @@ class ResonateBackupService {
     }
     await _writePlainJson(treeUri, '$base/manifest.json', manifest);
     await _writeJson(treeUri, '$base/manifest.auth.json', manifest, passphrase: recoveryPassphrase);
-    // Publish only after all payloads and the manifest have been written.
+    // Check consent generations and the key again before publication. This
+    // rejects snapshots whose privacy choices changed while encryption ran.
+    final latestPrefs = await SharedPreferences.getInstance();
+    if (!allowWhenDisabled &&
+        (_safeBool(latestPrefs, consentKey) != true ||
+            _safeString(latestPrefs, _consentRevisionKey) != consentRevision)) {
+      throw StateError('Automatic backup consent changed while this snapshot was being created.');
+    }
+    if (includeProgress && !forceIncludeProgress &&
+        (_safeBool(latestPrefs, progressConsentKey) != true ||
+            _safeString(latestPrefs, _progressConsentRevisionKey) != progressConsentRevision)) {
+      throw StateError('Analysis and listening-progress consent changed while this snapshot was being created.');
+    }
+    if (_safeString(latestPrefs, folderKey) != treeUri) {
+      throw StateError('The backup destination changed while this snapshot was being created.');
+    }
+    if (await getRecoveryPassphrase() != recoveryPassphrase) {
+      throw StateError('The recovery passphrase changed while this snapshot was being created.');
+    }
+    // Publish only after all payloads and the manifest have been written and
+    // the latest consent/key state has been authenticated by Android.
     await _channel.invokeMethod<String>('publishBackupSnapshot', {
       'treeUri': treeUri,
       'pendingName': pendingName,
       'snapshotName': snapshotName,
       'passphrase': recoveryPassphrase,
     });
-    await _channel.invokeMethod<int>('pruneBackupSnapshots', {
-      'treeUri': treeUri,
-      'keepCount': 30,
-    });
+    published = true;
     await prefs.setString(lastBackupKey, now.toIso8601String());
+    try {
+      await _channel.invokeMethod<int>('pruneBackupSnapshots', {
+        'treeUri': treeUri,
+        'keepCount': 30,
+      });
+    } catch (error) {
+      debugPrint('Recovery snapshot was saved, but retention cleanup failed: $error');
+    }
+    } finally {
+      if (!published) {
+        try {
+          await _channel.invokeMethod<bool>('discardBackupSnapshot', {
+            'treeUri': treeUri,
+            'pendingName': pendingName,
+          });
+        } catch (error) {
+          debugPrint('Could not discard incomplete recovery snapshot: $error');
+        }
+      }
+    }
   }
 
   static Future<void> _writeProgressData(
