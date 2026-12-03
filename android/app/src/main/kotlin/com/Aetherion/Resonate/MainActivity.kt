@@ -401,12 +401,29 @@ class MainActivity : FlutterActivity() {
                     "intelligence_memory.json" -> "resonate_intelligence_memory"
                     else -> null
                 }
-                if (expected != null) require(payload.optString("format") == expected) {
-                    "Backup payload $folderName/$fileName is invalid."
+                if (expected != null) require(
+                    payload.optString("format") == expected && payload.optInt("version") == 1,
+                ) {
+                    "Backup payload $folderName/$fileName has an unsupported format or version."
                 }
-                if (fileName == "equalizer.json") require(
-                    payload.optString("format") in setOf("resonate_equalizer_backup", "resonate_equalizer_settings")
-                ) { "Equalizer payload is invalid." }
+                when (fileName) {
+                    "general_settings.json" -> require(payload.optJSONObject("settings") != null) {
+                        "General settings payload is incomplete."
+                    }
+                    "equalizer.json" -> {
+                        require(
+                            payload.optString("format") in setOf("resonate_equalizer_backup", "resonate_equalizer_settings") &&
+                                payload.optInt("version") == 1 &&
+                                payload.optJSONObject("dsp") != null,
+                        ) { "Equalizer payload is invalid or incomplete." }
+                    }
+                    "intelligence_settings.json" -> require(payload.optJSONObject("settings") != null) {
+                        "Intelligence settings payload is incomplete."
+                    }
+                    "intelligence_memory.json" -> require(payload.optJSONObject("memory") != null) {
+                        "Intelligence memory payload is incomplete."
+                    }
+                }
             }
             requirePayload("Settings", "general_settings.json")
             requirePayload("Equalizer", "equalizer.json")
