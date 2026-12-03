@@ -139,6 +139,7 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("treeUri") ?: "",
                     call.argument<String>("pendingName") ?: "",
                     call.argument<String>("snapshotName") ?: "",
+                    call.argument<String>("passphrase"),
                     backupResult,
                 ) }
                 "pruneBackupSnapshots" -> runBackupIo(result) { backupResult -> pruneBackupSnapshots(
@@ -183,6 +184,7 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("relativePath") ?: "",
                     call.argument<String>("mimeType") ?: "application/octet-stream",
                     call.argument<String>("sourcePath") ?: "",
+                    call.argument<String>("passphrase") ?: "",
                     backupResult,
                 ) }
                 "writeBackupFileFromPath" -> runBackupIo(result) { backupResult -> writeBackupFileFromPath(
@@ -339,6 +341,7 @@ class MainActivity : FlutterActivity() {
         treeUriValue: String,
         pendingName: String,
         snapshotName: String,
+        passphrase: String?,
         result: MethodChannel.Result,
     ) {
         try {
@@ -416,8 +419,8 @@ class MainActivity : FlutterActivity() {
                 val temp = File(cacheDir, "resonate_publish_check_${System.currentTimeMillis()}.db")
                 try {
                     if (encrypted) {
-                        val passphrase = BackupPassphraseVault.load(applicationContext)
-                            ?: throw IllegalStateException("Set the recovery passphrase before publishing a progress backup.")
+                        val recoveryPassphrase = passphrase
+                            ?: throw IllegalStateException("The recovery passphrase is unavailable for this backup.")
                         val encryptedSource = File(cacheDir, "resonate_publish_encrypted_${System.currentTimeMillis()}.bin")
                         try {
                             contentResolver.openInputStream(database.uri)?.use { input ->
@@ -430,7 +433,7 @@ class MainActivity : FlutterActivity() {
                                 ResonateBackupFileCrypto.isEncrypted(it)
                             }) { "The progress database is not encrypted." }
                             ResonateBackupFileCrypto.decryptFile(
-                                encryptedSource, temp, passphrase, "Progress/resonate_library.db",
+                                encryptedSource, temp, recoveryPassphrase, "Progress/resonate_library.db",
                             )
                         } finally {
                             encryptedSource.delete()
@@ -880,6 +883,7 @@ class MainActivity : FlutterActivity() {
         relativePath: String,
         mimeType: String,
         sourcePath: String,
+        passphrase: String,
         result: MethodChannel.Result,
     ) {
         val encryptedFile = File(cacheDir, "resonate_encrypted_backup_${System.currentTimeMillis()}.bin")
@@ -891,8 +895,6 @@ class MainActivity : FlutterActivity() {
                 !source.name.matches(Regex("resonate_backup_snapshot_[0-9]+\\.db"))) {
                 throw IllegalArgumentException("Only generated Resonate database snapshots can be encrypted.")
             }
-            val passphrase = BackupPassphraseVault.load(applicationContext)
-                ?: throw IllegalStateException("Set the recovery passphrase before creating a progress backup.")
             ResonateBackupFileCrypto.encryptFile(
                 source, encryptedFile, passphrase, "Progress/resonate_library.db",
             )
