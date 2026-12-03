@@ -165,6 +165,11 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("passphrase"),
                     backupResult,
                 ) }
+                "discardBackupSnapshot" -> runBackupIo(result) { backupResult -> discardBackupSnapshot(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("pendingName") ?: "",
+                    backupResult,
+                ) }
                 "pruneBackupSnapshots" -> runBackupIo(result) { backupResult -> pruneBackupSnapshots(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<Int>("keepCount") ?: 30,
@@ -570,6 +575,33 @@ class MainActivity : FlutterActivity() {
             true
         } catch (_: Throwable) {
             false
+        }
+    }
+
+    /** Removes only the exact unpublished staging folder for an aborted snapshot. */
+    private fun discardBackupSnapshot(
+        treeUriValue: String,
+        pendingName: String,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            require(pendingName.matches(Regex("""\.resonate_backup_[A-Za-z0-9T._-]+\.pending"""))) {
+                "Invalid pending backup name."
+            }
+            val tree = DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+                ?: throw IllegalStateException("Backup folder permission is unavailable.")
+            val pending = tree.findFile("Backups")?.findFile(pendingName)
+            if (pending != null) {
+                require(pending.isDirectory) { "Pending backup path is not a directory." }
+                fun deleteRecursively(item: DocumentFile) {
+                    if (item.isDirectory) item.listFiles().forEach(::deleteRecursively)
+                    if (!item.delete()) throw IllegalStateException("Could not remove incomplete backup data.")
+                }
+                deleteRecursively(pending)
+            }
+            result.success(true)
+        } catch (error: Throwable) {
+            result.error("BACKUP_DISCARD_FAILED", error.message, null)
         }
     }
 
