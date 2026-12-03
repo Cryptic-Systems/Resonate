@@ -80,22 +80,30 @@ class ResonateBackupService {
     if (passphrase.trim().length < 12) {
       throw ArgumentError('Use a recovery passphrase of at least 12 characters.');
     }
-    final saved = await _channel.invokeMethod<bool>('setBackupPassphrase', {
-      'passphrase': passphrase,
+    final operation = _writeQueue.catchError((_) {}).then((_) async {
+      final saved = await _channel.invokeMethod<bool>('setBackupPassphrase', {
+        'passphrase': passphrase,
+      });
+      if (saved != true) {
+        throw StateError('Android could not protect the recovery passphrase.');
+      }
     });
-    if (saved != true) {
-      throw StateError('Android could not protect the recovery passphrase.');
-    }
+    _writeQueue = operation;
+    await operation;
   }
 
   static Future<String?> getRecoveryPassphrase() =>
       _channel.invokeMethod<String>('getBackupPassphrase');
 
   static Future<void> clearRecoveryPassphrase() async {
-    final cleared = await _channel.invokeMethod<bool>('clearBackupPassphrase');
-    if (cleared != true) {
-      throw StateError('Android could not clear the recovery passphrase.');
-    }
+    final operation = _writeQueue.catchError((_) {}).then((_) async {
+      final cleared = await _channel.invokeMethod<bool>('clearBackupPassphrase');
+      if (cleared != true) {
+        throw StateError('Android could not clear the recovery passphrase.');
+      }
+    });
+    _writeQueue = operation;
+    await operation;
   }
 
 
