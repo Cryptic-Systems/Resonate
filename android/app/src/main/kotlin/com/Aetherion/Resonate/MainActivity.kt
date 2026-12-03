@@ -370,44 +370,55 @@ class MainActivity : FlutterActivity() {
             require(manifest.optString("format") == "resonate_recovery_backup" &&
                 manifest.optInt("schemaVersion") == 1) { "Backup manifest format is unsupported." }
             val encrypted = manifest.optString("encryption") == "AES-256-GCM"
-            fun requirePayload(folderName: String, fileName: String) {
+            val recoveryPassphrase = if (encrypted) {
+                passphrase?.takeIf { it.length >= 12 }
+                    ?: throw IllegalStateException("The recovery passphrase is unavailable for this backup.")
+            } else null
+
+            fun readAuthenticatedPayload(folderName: String, fileName: String): org.json.JSONObject {
                 val payload = readJson(
                     pending.findFile(folderName) ?: throw IllegalStateException("$folderName folder is missing."),
                     fileName,
                 )
-                if (encrypted) {
-                    require(payload.optString("format") == "resonate_encrypted_payload" &&
-                        payload.optInt("version") == 1 &&
-                        payload.optString("algorithm") == "AES-256-GCM" &&
-                        payload.optString("kdf") == "PBKDF2-HMAC-SHA256" &&
-                        payload.optInt("iterations") == 600000) {
-                        "Encrypted backup payload $folderName/$fileName is invalid."
-                    }
-                } else {
-                    val expected = when (fileName) {
-                        "general_settings.json" -> "resonate_general_settings"
-                        "equalizer.json" -> null
-                        "intelligence_settings.json" -> "resonate_intelligence_settings"
-                        "intelligence_memory.json" -> "resonate_intelligence_memory"
-                        else -> null
-                    }
-                    if (expected != null) require(payload.optString("format") == expected) {
-                        "Backup payload $folderName/$fileName is invalid."
-                    }
-                    if (fileName == "equalizer.json") require(
-                        payload.optString("format") in setOf("resonate_equalizer_backup", "resonate_equalizer_settings")
-                    ) { "Equalizer payload is invalid." }
+                if (!encrypted) return payload
+                val context = "$folderName/$fileName"
+                val plaintext = ResonateBackupFileCrypto.decryptJsonPayload(
+                    payload, recoveryPassphrase!!, context,
+                )
+                return org.json.JSONObject(String(plaintext, StandardCharsets.UTF_8))
+            }
+
+            fun requirePayload(folderName: String, fileName: String) {
+                val payload = readAuthenticatedPayload(folderName, fileName)
+                val expected = when (fileName) {
+                    "general_settings.json" -> "resonate_general_settings"
+                    "equalizer.json" -> null
+                    "intelligence_settings.json" -> "resonate_intelligence_settings"
+                    "intelligence_memory.json" -> "resonate_intelligence_memory"
+                    else -> null
                 }
+                if (expected != null) require(payload.optString("format") == expected) {
+                    "Backup payload $folderName/$fileName is invalid."
+                }
+                if (fileName == "equalizer.json") require(
+                    payload.optString("format") in setOf("resonate_equalizer_backup", "resonate_equalizer_settings")
+                ) { "Equalizer payload is invalid." }
             }
             requirePayload("Settings", "general_settings.json")
             requirePayload("Equalizer", "equalizer.json")
             requirePayload("Intelligence", "intelligence_settings.json")
             if (encrypted) {
-                val auth = readJson(pending, "manifest.auth.json")
-                require(auth.optString("format") == "resonate_encrypted_payload" &&
-                    auth.optInt("version") == 1 &&
-                    auth.optString("algorithm") == "AES-256-GCM") {
-                    "Authenticated backup manifest is missing or invalid."
+                val authEnvelope = readJson(pending, "manifest.auth.json")
+                val authenticatedManifest = org.json.JSONObject(
+                    String(
+                        ResonateBackupFileCrypto.decryptJsonPayload(
+                            authEnvelope, recoveryPassphrase!!, "manifest.auth.json",
+                        ),
+                        StandardCharsets.UTF_8,
+                    ),
+                )
+                require(authenticatedManifest.similar(manifest)) {
+                    "Backup manifest authentication failed; the snapshot metadata was modified."
                 }
             }
             if (manifest.optBoolean("includesProgress")) {
