@@ -77,6 +77,16 @@ void main() {
           return 'correct horse battery staple';
         case 'setWeeklyBackupSchedule':
           return true;
+        case 'listBackupSnapshots':
+          return [
+            {
+              'name': 'resonate_backup_existing',
+              'createdAt': 1796200000000,
+              'hasProgress': false,
+              'encrypted': true,
+              'reason': 'manual',
+            },
+          ];
         case 'readBackupJson':
           final path = args['relativePath'] as String;
           final document = backupDocuments[path];
@@ -102,6 +112,30 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  test('consent toggles persist and schedule without waiting for a snapshot write', () async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await ResonateBackupService.setConsent(
+      enabled: true,
+      includeProgress: true,
+    );
+
+    expect(prefs.getBool(ResonateBackupService.consentKey), isTrue);
+    expect(prefs.getBool(ResonateBackupService.progressConsentKey), isTrue);
+    expect(nativeCalls, contains('setWeeklyBackupSchedule'));
+    expect(nativeCalls, isNot(contains('writeBackupFile')),
+        reason: 'A switch update must not wait for expensive snapshot creation.');
+  });
+
+  test('snapshot discovery refreshes and retains a process cache', () async {
+    final snapshots = await ResonateBackupService.listSnapshots();
+
+    expect(snapshots, hasLength(1));
+    expect(snapshots.single['name'], 'resonate_backup_existing');
+    expect(ResonateBackupService.cachedSnapshots, hasLength(1));
+    expect(ResonateBackupService.cachedSnapshots.single['encrypted'], isTrue);
   });
 
   test('restore rejects invalid Intelligence documents before writing a safety snapshot', () async {
