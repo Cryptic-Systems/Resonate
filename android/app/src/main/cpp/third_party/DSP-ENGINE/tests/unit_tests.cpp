@@ -7,6 +7,7 @@
 #include "audio/ring_buffer.h"
 #include "utils/math_utils.h"
 #include "core/resampler.h"
+#include <algorithm>
 #include <vector>
 #include <cmath>
 #include <cstring>
