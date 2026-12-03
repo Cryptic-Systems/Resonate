@@ -776,6 +776,10 @@ class EqualizerProvider extends ChangeNotifier {
     return candidate;
   }
 
+  /// Re-read and apply the canonical persisted DSP profile after recovery.
+  /// This synchronizes the live provider and native engine without a restart.
+  Future<void> reloadFromSavedSettings() => _initialize();
+
   Future<void> _initialize() async {
     try {
       // Do NOT await legacy hardware equalizer.parameters here. That completer finishes
