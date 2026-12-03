@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:resonate/services/resonate_backup_service.dart';
+import 'package:resonate/models/dsp_settings.dart';
+import 'package:resonate/models/resonate_sound_profile.dart';
 import 'package:resonate/playback/queue_store.dart';
 import 'package:resonate/services/backup_change_tracker.dart';
 
@@ -157,6 +159,64 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  test('complete EQ export format validates DSP settings and custom libraries', () async {
+    final profile = ResonateSoundProfile(
+      id: 'custom:studio',
+      name: 'Studio Custom',
+      settings: DspSettings(
+        preset: 'Studio Custom',
+        preampDb: -3,
+        parametricEqBands: const [
+          ParametricEqBand(frequencyHz: 1000, gainDb: 2, q: 4.3),
+        ],
+      ),
+    );
+    final source = jsonEncode({
+      'format': 'resonate_equalizer_settings',
+      'version': 1,
+      'dsp': DspSettings(preampDb: -3, limiterMode: 2).toJson(),
+      'customPresets': [
+        {
+          'name': 'Warm Custom',
+          'category': 'Custom',
+          'gains': List<double>.filled(10, 1.0),
+          'isCustom': true,
+        },
+      ],
+      'customSoundProfiles': [profile.toJson()],
+    });
+
+    final imported = await ResonateBackupService.importEqualizerJson(source);
+    final dsp = imported['dsp'] as DspSettings;
+    expect(dsp.preampDb, -3);
+    expect(dsp.limiterMode, 2);
+    expect(imported['customPresets'], hasLength(1));
+    final profiles = imported['customSoundProfiles'] as List<ResonateSoundProfile>;
+    expect(profiles, hasLength(1));
+    expect(profiles.single.name, 'Studio Custom');
+  });
+
+  test('complete EQ import rejects malformed custom preset data before applying', () async {
+    final source = jsonEncode({
+      'format': 'resonate_equalizer_settings',
+      'version': 1,
+      'dsp': DspSettings().toJson(),
+      'customPresets': [
+        {
+          'name': 'Unsafe',
+          'category': 'Custom',
+          'gains': List<double>.filled(10, 20.0),
+        },
+      ],
+      'customSoundProfiles': [],
+    });
+
+    await expectLater(
+      ResonateBackupService.importEqualizerJson(source),
+      throwsFormatException,
+    );
   });
 
   test('automatic backup aborts if consent is revoked while files are being written', () async {
