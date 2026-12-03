@@ -391,9 +391,18 @@ class DspSettings {
     // The original advanced profiles mixed intentional shelf/narrow-Q sections
     // with the overly broad Q=1.0 default on the remaining peak filters. Repair
     // only those defaulted peak sections; retain the explicit shelf/Q choices.
+    final hasOriginalAdvancedQSignature = isStudioFrequencyGrid &&
+        parametricBands.any((band) => (band.q - 1.0).abs() < 0.05) &&
+        parametricBands.any((band) => (band.q - 1.0).abs() >= 0.05) &&
+        parametricBands.every((band) =>
+            (band.q - 1.0).abs() < 0.05 ||
+            band.q <= 0.8 ||
+            band.q >= 3.0) &&
+        parametricBands.any((band) => band.gainDb.abs() > 0.01);
     final isOriginalAdvancedProfile =
-        legacyBroadAdvancedPresets.contains(json['preset']) &&
-            isStudioFrequencyGrid;
+        isStudioFrequencyGrid &&
+        (legacyBroadAdvancedPresets.contains(json['preset']) ||
+            hasOriginalAdvancedQSignature);
     final shouldMigrateBroadQ =
         isLegacyBroadStudioBank || isOriginalAdvancedProfile;
     final migratedParametric = rawParametric is List
