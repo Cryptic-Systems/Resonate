@@ -16,6 +16,25 @@ import 'backup_change_tracker.dart';
 import 'intelligence_mix_settings_store.dart';
 import 'intelligence_settings_store.dart';
 
+/// Performs JSON encoding and the expensive PBKDF2/AES-GCM operation away
+/// from Flutter's UI isolate so backup work cannot stall playback controls.
+Future<Uint8List> _encryptBackupPayloadInBackground(
+  Map<String, Object?> input,
+) async {
+  final document = input['document'] as Map<String, dynamic>;
+  final passphrase = input['passphrase'] as String;
+  final context = input['context'] as String;
+  final plaintext = utf8.encode(const JsonEncoder.withIndent('  ').convert(document));
+  final envelope = await ResonateBackupCrypto.encrypt(
+    plaintext,
+    passphrase: passphrase,
+    context: context,
+  );
+  return Uint8List.fromList(
+    utf8.encode(const JsonEncoder.withIndent('  ').convert(envelope)),
+  );
+}
+
 /// Local-first recovery snapshots written to a user-selected Documents folder.
 ///
 /// The selected folder is granted through Android's Storage Access Framework,
@@ -76,7 +95,10 @@ class ResonateBackupService {
   static bool _restoreInProgress = false;
   /// The recovery passphrase is encrypted at rest by Android Keystore and
   /// is never stored in SharedPreferences or copied into portable backups.
-  static Future<void> setRecoveryPassphrase(String passphrase) async {
+  static Future<void> setRecoveryPassphrase(
+    String passphrase, {
+    bool createInitialBackup = true,
+  }) async {
     if (passphrase.trim().length < 12) {
       throw ArgumentError('Use a recovery passphrase of at least 12 characters.');
     }
@@ -106,7 +128,8 @@ class ResonateBackupService {
     // Calling maybeRunScheduledBackup from inside _writeQueue would enqueue
     // work behind the operation that is awaiting it, creating a queue cycle.
     final prefs = await SharedPreferences.getInstance();
-    if (_safeBool(prefs, consentKey) == true && (_safeString(prefs, folderKey) ?? '').isNotEmpty) {
+    if (createInitialBackup && _safeBool(prefs, consentKey) == true &&
+        (_safeString(prefs, folderKey) ?? '').isNotEmpty) {
       await maybeRunScheduledBackup(force: true);
     }
   }
@@ -956,14 +979,14 @@ class ResonateBackupService {
     Map<String, dynamic> document, {
     required String passphrase,
   }) async {
-    final plaintext = utf8.encode(const JsonEncoder.withIndent('  ').convert(document));
-    final envelope = await ResonateBackupCrypto.encrypt(
-      plaintext,
-      passphrase: passphrase,
-      context: _encryptionContext(relativePath),
-    );
-    final bytes = Uint8List.fromList(
-      utf8.encode(const JsonEncoder.withIndent('  ').convert(envelope)),
+    final bytes = await compute<Map<String, Object?>, Uint8List>(
+      _encryptBackupPayloadInBackground,
+      <String, Object?>{
+        'document': document,
+        'passphrase': passphrase,
+        'context': _encryptionContext(relativePath),
+      },
+      debugLabel: 'Resonate backup encryption',
     );
     await _writeBytes(treeUri, relativePath, bytes, mimeType: 'application/json');
   }
