@@ -304,8 +304,9 @@ class ResonateBackupService {
   static Future<Map<String, dynamic>> _readSnapshotJson(
     String treeUri,
     String snapshotName,
-    String relativePath,
-  ) async {
+    String relativePath, {
+    bool requireEncryption = false,
+  }) async {
     final bytes = await _channel.invokeMethod<Uint8List>('readBackupJson', {
       'treeUri': treeUri,
       'snapshotName': snapshotName,
@@ -331,7 +332,12 @@ class ResonateBackupService {
       if (payload is! Map) throw FormatException('Decrypted backup file $relativePath is invalid.');
       return payload.map((key, value) => MapEntry(key.toString(), value));
     }
-    // Schema-1 snapshots created before encryption remain importable.
+    // Plaintext is accepted only for explicitly identified legacy snapshots.
+    // An encrypted manifest requires every payload to use the authenticated
+    // envelope; otherwise an attacker could replace one file with plaintext.
+    if (requireEncryption) {
+      throw FormatException('Encrypted backup file $relativePath is unexpectedly plaintext.');
+    }
     return document;
   }
 
@@ -371,6 +377,10 @@ class ResonateBackupService {
 
     final manifest = await _readSnapshotJson(treeUri, snapshotName, 'manifest.json');
     final format = manifest['format'];
+    final encryptedSnapshot = manifest['encryption'] == 'AES-256-GCM';
+    if (manifest['encryption'] != null && !encryptedSnapshot) {
+      throw const FormatException('This backup uses an unsupported encryption format.');
+    }
     if (format != 'resonate_recovery_backup' &&
         format != 'resonate_weekly_recovery_snapshot') {
       throw const FormatException('This is not a supported Resonate recovery backup.');
@@ -378,6 +388,7 @@ class ResonateBackupService {
     if (manifest['encryption'] == 'AES-256-GCM') {
       final authenticatedManifest = await _readSnapshotJson(
         treeUri, snapshotName, 'manifest.auth.json',
+        requireEncryption: true,
       );
       if (jsonEncode(authenticatedManifest) != jsonEncode(manifest)) {
         throw const FormatException(
@@ -387,12 +398,15 @@ class ResonateBackupService {
     }
     final general = await _readSnapshotJson(
       treeUri, snapshotName, 'Settings/general_settings.json',
+      requireEncryption: encryptedSnapshot,
     );
     final equalizer = await _readSnapshotJson(
       treeUri, snapshotName, 'Equalizer/equalizer.json',
+      requireEncryption: encryptedSnapshot,
     );
     final intelligence = await _readSnapshotJson(
       treeUri, snapshotName, 'Intelligence/intelligence_settings.json',
+      requireEncryption: encryptedSnapshot,
     );
 
     if (general['format'] != 'resonate_general_settings' ||
@@ -434,6 +448,7 @@ class ResonateBackupService {
       }
       memoryDocument = await _readSnapshotJson(
         treeUri, snapshotName, 'Progress/intelligence_memory.json',
+        requireEncryption: encryptedSnapshot,
       );
       if (memoryDocument['format'] != 'resonate_intelligence_memory' ||
           memoryDocument['memory'] is! Map) {
