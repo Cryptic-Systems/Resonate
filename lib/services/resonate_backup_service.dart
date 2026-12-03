@@ -332,19 +332,29 @@ class ResonateBackupService {
     required bool includeProgress,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(consentKey, enabled);
+    final previousEnabled = _safeBool(prefs, consentKey) ?? false;
+    final previousProgress = _safeBool(prefs, progressConsentKey) ?? false;
     // Progress inclusion is a separate privacy choice and also governs
     // user-initiated manual backups while recurring backups are paused.
+    await prefs.setBool(consentKey, enabled);
     await prefs.setBool(progressConsentKey, includeProgress);
     final treeUri = _safeString(prefs, folderKey) ?? '';
-    await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
+    try {
+      await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
+    } catch (_) {
+      // Keep the persisted switches aligned with the scheduler. Otherwise a
+      // failed enable could appear enabled again on the next screen opening.
+      await prefs.setBool(consentKey, previousEnabled);
+      await prefs.setBool(progressConsentKey, previousProgress);
+      rethrow;
+    }
     if (!enabled) {
       _changeDebounce?.cancel();
       _pendingSettingsChange = false;
       _pendingProgressChange = false;
     }
-    // Consent changes must not wait for a full encrypted snapshot. The UI
-    // updates immediately; the caller starts the initial snapshot separately.
+    // Consent changes never wait for a full encrypted snapshot. The UI starts
+    // the first snapshot separately after the switches have been persisted.
 
   }
 
