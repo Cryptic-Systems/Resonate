@@ -52,6 +52,8 @@ void main() {
       'resonate_voice_feedback_enabled': false,
       'playback_speed': 1.15,
       'playback_pitch': 0.95,
+      'normalization_enabled': true,
+      'target_loudness': -16.0,
       'audio_viz_enabled': true,
       'audio_viz_type': 'waveform',
       'audio_viz_sensitivity': 0.7,
@@ -469,6 +471,8 @@ void main() {
     expect(settings['resonate_voice_feedback_enabled'], isFalse);
     expect(settings['playback_speed'], 1.15);
     expect(settings['playback_pitch'], 0.95);
+    expect(settings['normalization_enabled'], isTrue);
+    expect(settings['target_loudness'], -16.0);
     expect(settings['audio_viz_type'], 'waveform');
     expect(settings['audio_viz_fps'], 30.0);
     expect(settings['ask_resonate_selected_shape_v1'], 'orbital');
