@@ -319,12 +319,10 @@ class ResonateBackupService {
     if (uri == null || uri.isEmpty) return null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(folderKey, uri);
+    _snapshotCache = null;
     if (_safeBool(prefs, consentKey) == true) {
       final includeProgress = _safeBool(prefs, progressConsentKey) == true;
       await _scheduleWeeklyBackup(true, uri, includeProgress);
-      // A newly selected destination has no exports for the worker to copy.
-      // Create its first recovery point immediately instead of waiting a week.
-      await maybeRunScheduledBackup(force: true);
     }
     return selected?['name']?.toString() ?? 'Selected folder';
   }
