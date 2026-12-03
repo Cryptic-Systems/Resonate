@@ -323,7 +323,7 @@ class ResonateBackupService {
       final plaintext = await ResonateBackupCrypto.decrypt(
         document,
         passphrase: passphrase,
-        context: relativePath,
+        context: _encryptionContext(relativePath),
       );
       final payload = jsonDecode(utf8.decode(plaintext));
       if (payload is! Map) throw FormatException('Decrypted backup file $relativePath is invalid.');
@@ -878,6 +878,14 @@ class ResonateBackupService {
     } catch (_) {
       return const [];
     }
+  }
+
+  static String _encryptionContext(String relativePath) {
+    final parts = relativePath.split('/');
+    if (parts.length >= 3 && parts.first == 'Backups') {
+      return parts.skip(2).join('/');
+    }
+    return relativePath;
   }
 
   static Future<void> _writeJson(
