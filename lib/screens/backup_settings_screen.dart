@@ -450,9 +450,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     subtitle: Text(
                       _workerStatus == 'success'
                           ? 'Last worker run succeeded${_workerStatusAt == null ? '' : ' · $_workerStatusAt'}'
-                          : _workerStatus == 'retrying' || _workerStatus == 'failed' || _workerStatus == 'paused'
-                              ? 'Last worker status: $_workerStatus${_workerStatusDetail == null ? '' : ' · $_workerStatusDetail'}'
-                              : '_workerStatus == 'scheduled' ? 'Encrypted weekly backups are scheduled. Android may defer them while the device is idle or battery-restricted.' : 'No worker result recorded yet. Android may defer work while the device is idle or battery-restricted.'',
+                          : _workerStatus == 'scheduled'
+                              ? 'Encrypted weekly backups are scheduled. Android may defer them while the device is idle or battery-restricted.'
+                              : _workerStatus == 'retrying' || _workerStatus == 'failed' || _workerStatus == 'paused'
+                                  ? 'Last worker status: $_workerStatus${_workerStatusDetail == null ? '' : ' · $_workerStatusDetail'}'
+                                  : 'No worker result recorded yet. Android may defer work while the device is idle or battery-restricted.',
                     ),
                   ),
                   ListTile(
