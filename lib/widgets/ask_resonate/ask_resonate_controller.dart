@@ -15,12 +15,12 @@ class AskResonateController extends ChangeNotifier {
 
   AskResonateController() { _loadShape(); }
 
-  Future<void> _loadShape() async {
+  Future<void> _loadShape({bool force = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final stored = prefs.getString(_shapePreferenceKey);
       final match = AskResonateShape.values.where((value) => value.name == stored);
-      if (!_shapeTouched && match.isNotEmpty && match.first != _shape) {
+      if ((force || !_shapeTouched) && match.isNotEmpty && match.first != _shape) {
         _shape = match.first;
         notifyListeners();
       }
@@ -34,6 +34,9 @@ class AskResonateController extends ChangeNotifier {
   AskResonateShape _shape = AskResonateShape.blob;
   String _contextLabel = 'For You';
   Offset? _orbGlobalPosition;
+
+  /// Re-read the portable orb appearance preference after a settings restore.
+  Future<void> reloadFromSavedSettings() => _loadShape(force: true);
 
   bool get isOpen => _isOpen;
   AskResonateShape get shape => _shape;
