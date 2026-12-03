@@ -182,7 +182,9 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           _enabled = enabled;
           _includeProgress = enabled && includeProgress;
         });
-        await _load();
+        // Do not re-query the SAF tree or reload the whole screen after a
+        // consent toggle. The toggle state is already authoritative locally;
+        // snapshot discovery is reserved for initial entry and explicit refresh.
         _message(enabled ? 'Automatic backup consent saved.' : 'Automatic backups paused.');
       }
     } catch (error) {
