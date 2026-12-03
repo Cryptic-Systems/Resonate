@@ -96,12 +96,19 @@ class ResonateBackupService {
             treeUri,
             _safeBool(prefs, progressConsentKey) == true,
           );
-          await maybeRunScheduledBackup(force: true);
         }
       }
     });
     _writeQueue = operation;
     await operation;
+
+    // Run the first snapshot after the serialized vault update has completed.
+    // Calling maybeRunScheduledBackup from inside _writeQueue would enqueue
+    // work behind the operation that is awaiting it, creating a queue cycle.
+    final prefs = await SharedPreferences.getInstance();
+    if (_safeBool(prefs, consentKey) == true && (_safeString(prefs, folderKey) ?? '').isNotEmpty) {
+      await maybeRunScheduledBackup(force: true);
+    }
   }
 
   static Future<String?> getRecoveryPassphrase() =>
