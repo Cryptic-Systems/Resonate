@@ -80,7 +80,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     final progressSupported = capabilities['supportsProgressBackup'] == true;
     if (!mounted) return;
     setState(() {
-      _enabled = (_safeBool(prefs, ResonateBackupService.consentKey) ?? false) && hasPassphrase;
+      _enabled = _safeBool(prefs, ResonateBackupService.consentKey) ?? false;
       _includeProgress = (_safeBool(prefs, ResonateBackupService.progressConsentKey) ?? false) &&
           progressSupported;
       _folderName = _safeString(prefs, 'resonate_backup_folder_label_v1');
@@ -452,7 +452,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           const Text('Backups are written to shared Documents storage and can remain available after Resonate is uninstalled. After reinstalling, select the same folder again so Android can grant Resonate access to your existing backups.'),
                           const SizedBox(height: 10),
                           Text(
-                            _enabled ? 'Automatic backups are on' : 'Automatic backups are paused',
+                            !_enabled
+                                ? 'Automatic backups are paused'
+                                : _hasRecoveryPassphrase
+                                    ? 'Automatic backups are on'
+                                    : 'Automatic backups need a recovery passphrase',
                             style: Theme.of(context).textTheme.titleSmall?.copyWith(
                               color: _enabled
                                   ? Theme.of(context).colorScheme.primary
@@ -615,7 +619,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     }),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: _busy || !_enabled || !_hasRecoveryPassphrase ? null : _backupNow,
+                    onPressed: _busy || !_enabled ? null : _backupNow,
                     icon: const Icon(Icons.save_rounded),
                     label: const Text('Create backup now'),
                   ),
