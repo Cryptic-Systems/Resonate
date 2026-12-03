@@ -1440,10 +1440,16 @@ extension MusicProviderMedia3 on MusicProvider {
         unawaited(_handleMedia3ProviderCompletion(completedId));
       }
     } else if (state.hasError) {
-      unawaited(ResonateDiagnostics.record('media3_provider_state_error', {
-        'songId': currentSong?.id,
-        'error': state.error,
-      }));
+      final errorFingerprint = '${currentSong?.id ?? 'unknown'}|${state.error ?? 'unknown'}';
+      if (_lastMedia3ProviderErrorFingerprint != errorFingerprint) {
+        _lastMedia3ProviderErrorFingerprint = errorFingerprint;
+        unawaited(ResonateDiagnostics.record('media3_provider_state_error', {
+          'songId': currentSong?.id,
+          'error': state.error,
+        }));
+      }
+    } else {
+      _lastMedia3ProviderErrorFingerprint = null;
     }
 
     notifyListeners();

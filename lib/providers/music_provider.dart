@@ -105,6 +105,7 @@ class MusicProvider extends ChangeNotifier {
   StreamSubscription<int?>? _media3AudioSessionSub;
   StreamSubscription<Media3ProviderState>? _media3StateSub;
   Media3ProviderState? _media3ShadowState;
+  String? _lastMedia3ProviderErrorFingerprint;
   bool _djDualDeckModeRequested = false;
   final Map<String, List<double>> _djDeckEqGains = <String, List<double>>{
     'A': <double>[0.0, 0.0, 0.0],
@@ -999,6 +1000,21 @@ class MusicProvider extends ChangeNotifier {
     return session;
   }
 
+  Future<bool> _waitForMedia3ResumeSeekReadiness(
+    PlaybackEngineSession session,
+  ) async {
+    if (session.isReady) return true;
+    if (session is! PlaybackStateRefreshSession) return session.isReady;
+    final timer = Stopwatch()..start();
+    while (timer.elapsed < const Duration(seconds: 8)) {
+      await (session as PlaybackStateRefreshSession).refreshState();
+      if (session.isReady) return true;
+      if (session.hasError || _disposed) return false;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    return session.isReady;
+  }
+
   Future<void> _prepareMedia3ProviderSession() async {
     final session = _media3ProviderSession;
     if (session == null) {
@@ -1075,9 +1091,30 @@ class MusicProvider extends ChangeNotifier {
         // item survived. Never apply stale persisted position over live service
         // playback during Activity/Flutter-engine reattachment.
         if (currentPosition > Duration.zero) {
-          await session.seek(currentPosition);
-          if (session is PlaybackStateRefreshSession) {
-            await (session as PlaybackStateRefreshSession).refreshState();
+          // loadQueue acknowledges the command, not decoder preparation. A
+          // seek issued before ExoPlayer reaches STATE_READY is rejected and
+          // used to abort the entire provider handoff, leaving the UI stuck on
+          // "Media3 starting". Wait for a real ready snapshot and treat resume
+          // seek failure as non-fatal so ordinary playback remains available.
+          final seekReady = await _waitForMedia3ResumeSeekReadiness(session);
+          if (seekReady && !_disposed) {
+            try {
+              await session.seek(currentPosition);
+              if (session is PlaybackStateRefreshSession) {
+                await (session as PlaybackStateRefreshSession).refreshState();
+              }
+            } catch (error) {
+              await ResonateDiagnostics.record('media3_resume_seek_skipped', {
+                'positionMs': currentPosition.inMilliseconds,
+                'reason': 'native_seek_rejected_after_queue_load',
+                'error': error.toString(),
+              });
+            }
+          } else {
+            await ResonateDiagnostics.record('media3_resume_seek_skipped', {
+              'positionMs': currentPosition.inMilliseconds,
+              'reason': session.hasError ? 'native_player_error' : 'player_not_ready',
+            });
           }
         }
       }

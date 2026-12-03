@@ -50,6 +50,35 @@ class MainActivity : FlutterActivity() {
     private val pcmAnalysisHandler = PcmAnalysisHandler(this)
     private val folderScanHandler = FolderScanHandler(this) { permissionHelper.hasAudioPermission() }
     private val psychicAnalysisExecutor = Executors.newSingleThreadExecutor()
+    // SAF providers can block for seconds while querying cloud/removable storage.
+    // Serialize backup I/O away from Flutter's platform/UI thread.
+    private val backupIoExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ResonateBackupIO").apply { isDaemon = true }
+    }
+
+    private fun runBackupIo(
+        originalResult: MethodChannel.Result,
+        operation: (MethodChannel.Result) -> Unit,
+    ) {
+        backupIoExecutor.execute {
+            val mainThreadResult = object : MethodChannel.Result {
+                override fun success(value: Any?) {
+                    runOnUiThread { originalResult.success(value) }
+                }
+                override fun error(code: String, message: String?, details: Any?) {
+                    runOnUiThread { originalResult.error(code, message, details) }
+                }
+                override fun notImplemented() {
+                    runOnUiThread { originalResult.notImplemented() }
+                }
+            }
+            try {
+                operation(mainThreadResult)
+            } catch (error: Throwable) {
+                mainThreadResult.error("BACKUP_IO_FAILED", error.message, null)
+            }
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -83,35 +112,35 @@ class MainActivity : FlutterActivity() {
                 "pickFolder" -> pickFolder(result)
                 "pickBackupFolder" -> pickBackupFolder(result)
                 "saveDiagnosticReport" -> saveDiagnosticReport(call.argument<String>("fileName") ?: "resonate-diagnostics.json", call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
-                "publishBackupSnapshot" -> publishBackupSnapshot(
+                "publishBackupSnapshot" -> runBackupIo(result) { backupResult -> publishBackupSnapshot(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<String>("pendingName") ?: "",
                     call.argument<String>("snapshotName") ?: "",
-                    result,
-                )
-                "pruneBackupSnapshots" -> pruneBackupSnapshots(
+                    backupResult,
+                ) }
+                "pruneBackupSnapshots" -> runBackupIo(result) { backupResult -> pruneBackupSnapshots(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<Int>("keepCount") ?: 30,
-                    result,
-                )
-                "listBackupSnapshots" -> listBackupSnapshots(
+                    backupResult,
+                ) }
+                "listBackupSnapshots" -> runBackupIo(result) { backupResult -> listBackupSnapshots(
                     call.argument<String>("treeUri") ?: "",
-                    result,
-                )
-                "readBackupJson" -> readBackupJson(
+                    backupResult,
+                ) }
+                "readBackupJson" -> runBackupIo(result) { backupResult -> readBackupJson(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<String>("snapshotName") ?: "",
                     call.argument<String>("relativePath") ?: "",
-                    result,
-                )
-                "restoreBackupDatabase" -> restoreBackupDatabase(
+                    backupResult,
+                ) }
+                "restoreBackupDatabase" -> runBackupIo(result) { backupResult -> restoreBackupDatabase(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<String>("snapshotName") ?: "",
-                    result,
-                )
-                "rollbackBackupDatabase" -> rollbackBackupDatabase(result)
-                "recoverInterruptedBackupDatabaseRestore" -> recoverInterruptedBackupDatabaseRestore(result)
-                "finalizeBackupDatabaseRestore" -> finalizeBackupDatabaseRestore(result)
+                    backupResult,
+                ) }
+                "rollbackBackupDatabase" -> runBackupIo(result, ::rollbackBackupDatabase)
+                "recoverInterruptedBackupDatabaseRestore" -> runBackupIo(result, ::recoverInterruptedBackupDatabaseRestore)
+                "finalizeBackupDatabaseRestore" -> runBackupIo(result, ::finalizeBackupDatabaseRestore)
                 "getBackupCapabilities" -> getBackupCapabilities(result)
                 "setWeeklyBackupSchedule" -> setWeeklyBackupSchedule(
                     call.argument<Boolean>("enabled") ?: false,
@@ -119,20 +148,20 @@ class MainActivity : FlutterActivity() {
                     call.argument<Boolean>("includeProgress") ?: false,
                     result,
                 )
-                "writeBackupFile" -> writeBackupFile(
+                "writeBackupFile" -> runBackupIo(result) { backupResult -> writeBackupFile(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<String>("relativePath") ?: "",
                     call.argument<String>("mimeType") ?: "application/octet-stream",
                     call.argument<ByteArray>("bytes") ?: ByteArray(0),
-                    result,
-                )
-                "writeBackupFileFromPath" -> writeBackupFileFromPath(
+                    backupResult,
+                ) }
+                "writeBackupFileFromPath" -> runBackupIo(result) { backupResult -> writeBackupFileFromPath(
                     call.argument<String>("treeUri") ?: "",
                     call.argument<String>("relativePath") ?: "",
                     call.argument<String>("mimeType") ?: "application/octet-stream",
                     call.argument<String>("sourcePath") ?: "",
-                    result,
-                )
+                    backupResult,
+                ) }
                 "scanAudio" -> result.success(folderScanHandler.scanAudio(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Boolean>("includeNonMusic") ?: false))
                 "scanModeFolder" -> folderScanHandler.scanModeFolderAsync(call.argument<String>("folderUri") ?: "", result)
                 "getAudioSize" -> result.success(folderScanHandler.getAudioSize(call.argument<List<String>>("folders") ?: emptyList()))
@@ -950,6 +979,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        backupIoExecutor.shutdown()
         media3PlaybackBridge?.release()
         media3PlaybackBridge = null
         effectsChannelHandler.release()
