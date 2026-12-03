@@ -858,6 +858,9 @@ class MainActivity : FlutterActivity() {
             }
             require(access) { "Backup folder access is not available. Choose the folder again." }
             val prefs = getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
+            require(prefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUri) {
+                "The selected backup destination changed. Reopen Backup & Restore and try again."
+            }
             require(prefs.getBoolean("flutter.resonate_backup_consent_v1", false)) {
                 "Automatic backup consent is disabled."
             }
