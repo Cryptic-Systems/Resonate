@@ -400,7 +400,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            'Encrypted settings snapshots are created after saved settings changes. Weekly background scheduling remains paused while its native worker is migrated.',
+                            'Encrypted snapshots are created after saved settings changes, when Resonate opens after the weekly interval, and by Android's weekly background scheduler.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -452,7 +452,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           ? 'Last worker run succeeded${_workerStatusAt == null ? '' : ' · $_workerStatusAt'}'
                           : _workerStatus == 'retrying' || _workerStatus == 'failed' || _workerStatus == 'paused'
                               ? 'Last worker status: $_workerStatus${_workerStatusDetail == null ? '' : ' · $_workerStatusDetail'}'
-                              : 'No worker result recorded yet. Android may defer work while the device is idle or battery-restricted.',
+                              : '_workerStatus == 'scheduled' ? 'Encrypted weekly backups are scheduled. Android may defer them while the device is idle or battery-restricted.' : 'No worker result recorded yet. Android may defer work while the device is idle or battery-restricted.'',
                     ),
                   ),
                   ListTile(
@@ -471,7 +471,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   SwitchListTile.adaptive(
                     secondary: const Icon(Icons.backup_rounded),
                     title: const Text('Automatic backups'),
-                    subtitle: const Text('Back up after settings changes and when Resonate next opens after the weekly interval.'),
+                    subtitle: const Text('Back up after saved settings changes, when Resonate opens after the weekly interval, and weekly in the background when Android permits.'),
                     value: _enabled,
                     onChanged: _busy ? null : _toggleBackups,
                   ),
@@ -556,7 +556,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   ],
                   const SizedBox(height: 12),
                   Text(
-                    'Weekly background scheduling remains paused while its native worker is migrated. Settings and consented progress snapshots are encrypted before they leave app-private storage. After reinstalling, reselect this same backup destination and enter your recovery passphrase. Music files are never copied.',
+                    'Automatic snapshots use authenticated encryption before leaving app-private storage. Android may defer weekly work until the device is available. After reinstalling, reselect this same backup destination and enter your recovery passphrase. Music files are never copied.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
