@@ -85,6 +85,9 @@ class ResonateWeeklyBackupWorker(
             val treeUri = inputData.getString(KEY_TREE_URI)?.takeIf { it.isNotBlank() }
                 ?: prefs.getString("flutter.resonate_backup_tree_uri_v1", null)
                 ?: throw IllegalStateException("The selected backup folder is unavailable.")
+            require(prefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUri) {
+                "The backup destination changed; the outdated weekly request has been rejected."
+            }
             require(prefs.getBoolean(BACKUP_CONSENT, false)) {
                 "Automatic backup consent is disabled."
             }
