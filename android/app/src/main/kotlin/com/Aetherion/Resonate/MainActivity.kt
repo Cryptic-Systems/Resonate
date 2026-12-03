@@ -520,30 +520,28 @@ class MainActivity : FlutterActivity() {
             val automaticRun = reason in setOf(
                 "weekly", "settings_changed", "progress_changed", "consent_enabled",
             )
-            if (automaticRun) {
-                require(currentBackupPrefs.getBoolean("flutter.resonate_backup_consent_v1", false)) {
-                    "Automatic backup consent was revoked before publication."
-                }
-                require(
-                    currentBackupPrefs.getString("flutter.resonate_backup_consent_revision_v1", "0") ==
-                        manifest.optString("consentRevision", "0"),
-                ) { "Automatic backup consent changed while this snapshot was being created." }
-            }
-            if (manifest.optBoolean("includesProgress") && reason != "pre_restore") {
-                require(currentBackupPrefs.getBoolean("flutter.resonate_backup_progress_consent_v1", false)) {
-                    "Progress backup consent was revoked before publication."
-                }
-                require(
-                    currentBackupPrefs.getString("flutter.resonate_backup_progress_consent_revision_v1", "0") ==
-                        manifest.optString("progressConsentRevision", "0"),
-                ) { "Progress backup consent changed while this snapshot was being created." }
-            }
-            require(currentBackupPrefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUriValue) {
-                "The backup destination changed before publication."
-            }
-            require(BackupPassphraseVault.load(applicationContext) == recoveryPassphrase) {
-                "The recovery passphrase changed before publication."
-            }
+            BackupConsentPublicationPolicy.validate(
+                automaticConsentRequired = automaticRun,
+                automaticConsentGranted = currentBackupPrefs.getBoolean(
+                    "flutter.resonate_backup_consent_v1", false,
+                ),
+                expectedConsentRevision = manifest.optString("consentRevision", "0"),
+                currentConsentRevision = currentBackupPrefs.getString(
+                    "flutter.resonate_backup_consent_revision_v1", "0",
+                ) ?: "0",
+                progressConsentRequired = manifest.optBoolean("includesProgress") && reason != "pre_restore",
+                progressConsentGranted = currentBackupPrefs.getBoolean(
+                    "flutter.resonate_backup_progress_consent_v1", false,
+                ),
+                expectedProgressRevision = manifest.optString("progressConsentRevision", "0"),
+                currentProgressRevision = currentBackupPrefs.getString(
+                    "flutter.resonate_backup_progress_consent_revision_v1", "0",
+                ) ?: "0",
+                destinationUnchanged = currentBackupPrefs.getString(
+                    "flutter.resonate_backup_tree_uri_v1", null,
+                ) == treeUriValue,
+                passphraseUnchanged = BackupPassphraseVault.load(applicationContext) == recoveryPassphrase,
+            )
             if (!pending.renameTo(snapshotName)) {
                 throw IllegalStateException("Android could not publish the completed backup snapshot.")
             }
