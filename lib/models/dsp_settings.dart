@@ -47,10 +47,16 @@ class ParametricEqBand {
     }
     double number(String key, double fallback, double min, double max) {
       final raw = value[key];
-      if (raw is! num || !raw.toDouble().isFinite) return fallback;
+      if (raw == null) return fallback;
+      if (raw is! num || !raw.toDouble().isFinite) {
+        throw FormatException('Invalid parametric EQ band field: $key.');
+      }
       return raw.toDouble().clamp(min, max).toDouble();
     }
     final rawType = value['type'];
+    if (rawType != null && (rawType is! num || !rawType.toDouble().isFinite)) {
+      throw const FormatException('Invalid parametric EQ band type.');
+    }
     final type = rawType is num ? rawType.toInt().clamp(0, 4).toInt() : 0;
     return ParametricEqBand(
       frequencyHz: number('frequencyHz', 1000, 20, 20000),
@@ -355,10 +361,26 @@ class DspSettings {
     }
 
     final rawBands = json['eqBandGainsDb'];
+    if (rawBands != null && rawBands is! List) {
+      throw const FormatException('Invalid graphic EQ band list.');
+    }
+    if (rawBands is List && rawBands.length > 31) {
+      throw const FormatException('Graphic EQ cannot contain more than 31 bands.');
+    }
+    if (rawBands is List &&
+        rawBands.any((value) => value is! num || !value.toDouble().isFinite)) {
+      throw const FormatException('Graphic EQ contains an invalid band value.');
+    }
     final bands = rawBands is List
-        ? rawBands.whereType<num>().map((v) => _clamp(v.toDouble(), -12, 12)).toList()
+        ? rawBands.map((v) => _clamp((v as num).toDouble(), -12, 12)).toList()
         : <double>[];
     final rawParametric = json['parametricEqBands'];
+    if (rawParametric != null && rawParametric is! List) {
+      throw const FormatException('Invalid parametric EQ band list.');
+    }
+    if (rawParametric is List && rawParametric.length > 31) {
+      throw const FormatException('Parametric EQ cannot contain more than 31 bands.');
+    }
     final parametricBands = rawParametric is List
         ? rawParametric.map(ParametricEqBand.fromJson).toList()
         : <ParametricEqBand>[];
