@@ -172,7 +172,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.content_paste_rounded),
-                  title: Text('Import profile backup JSON'),
+                  title: Text('Import EQ settings JSON'),
                 ),
               ),
             ],
@@ -356,7 +356,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     final source = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Import sound profiles'),
+        title: const Text('Import EQ/DSP settings'),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
