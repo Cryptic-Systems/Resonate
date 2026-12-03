@@ -79,8 +79,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     );
     if (!mounted) return;
     setState(() {
-      _enabled = _safeBool(prefs, ResonateBackupService.consentKey) ?? false;
-      _includeProgress = _safeBool(prefs, ResonateBackupService.progressConsentKey) ?? false;
+      _enabled = (_safeBool(prefs, ResonateBackupService.consentKey) ?? false) && hasPassphrase;
+      _includeProgress = false;
       _folderName = _safeString(prefs, 'resonate_backup_folder_label_v1');
       final preferenceBackup = DateTime.tryParse(
         _safeString(prefs, ResonateBackupService.lastBackupKey) ?? '',
@@ -158,7 +158,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'This passphrase will protect portable backups so they can be restored on another phone. Resonate keeps a locally encrypted copy protected by Android Keystore, but the passphrase is never included in a backup. Keep your recovery passphrase somewhere safe.',
+              'This passphrase will protect portable backups so they can be restored on another phone. Resonate keeps a locally encrypted copy protected by Android Keystore, but the passphrase is never included in a backup. Changing it does not re-encrypt older snapshots; keep the old passphrase to restore those. Keep your recovery passphrase somewhere safe.',
             ),
             const SizedBox(height: 14),
             TextField(
@@ -449,7 +449,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     subtitle: Text(
                       _workerStatus == 'success'
                           ? 'Last worker run succeeded${_workerStatusAt == null ? '' : ' · $_workerStatusAt'}'
-                          : _workerStatus == 'retrying' || _workerStatus == 'failed'
+                          : _workerStatus == 'retrying' || _workerStatus == 'failed' || _workerStatus == 'paused'
                               ? 'Last worker status: $_workerStatus${_workerStatusDetail == null ? '' : ' · $_workerStatusDetail'}'
                               : 'No worker result recorded yet. Android may defer work while the device is idle or battery-restricted.',
                     ),
@@ -541,7 +541,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     }),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: _busy || !_enabled ? null : _backupNow,
+                    onPressed: _busy || !_enabled || !_hasRecoveryPassphrase ? null : _backupNow,
                     icon: const Icon(Icons.save_rounded),
                     label: const Text('Create backup now'),
                   ),
