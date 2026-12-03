@@ -52,6 +52,13 @@ class ResonateWeeklyBackupWorker(
     }
 
     override fun doWork(): Result {
+        // Fail closed during the encryption migration. Older queued WorkManager
+        // requests must never publish a new plaintext snapshot after upgrade.
+        recordStatus(
+            "paused",
+            "Weekly backup is paused until the encrypted portable snapshot writer is enabled.",
+        )
+        return Result.failure()
         val treeValue = inputData.getString(KEY_TREE_URI)
         if (treeValue.isNullOrBlank()) {
             recordStatus("failed", "No backup folder is configured.")
