@@ -34,6 +34,9 @@ class BackupSettingsScreen extends StatefulWidget {
 }
 
 class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
+  // Retain the last rendered view model across route re-entry; SAF scanning is background work.
+  static Map<String, dynamic>? _viewStateCache;
+
   bool _loading = true;
   bool _enabled = false;
   bool _includeProgress = false;
@@ -54,7 +57,43 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    final cached = _viewStateCache;
+    if (cached != null) {
+      _enabled = cached['enabled'] == true;
+      _includeProgress = cached['includeProgress'] == true;
+      _folderName = cached['folderName'] as String?;
+      _lastBackup = cached['lastBackup'] as DateTime?;
+      _snapshots = (cached['snapshots'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => item.map((key, value) => MapEntry(key.toString(), value)))
+          .toList(growable: false);
+      _progressBackupSupported = cached['progressSupported'] == true;
+      _hasRecoveryPassphrase = cached['hasPassphrase'] == true;
+      _sqliteVersion = cached['sqliteVersion']?.toString() ?? 'unknown';
+      _destinationStatus = cached['destinationStatus']?.toString() ?? 'unknown';
+      _workerStatus = cached['workerStatus']?.toString() ?? 'unknown';
+      _workerStatusDetail = cached['workerStatusDetail'] as String?;
+      _workerStatusAt = cached['workerStatusAt'] as DateTime?;
+      _loading = false;
+    }
     _load();
+  }
+
+  void _rememberViewState() {
+    _viewStateCache = {
+      'enabled': _enabled,
+      'includeProgress': _includeProgress,
+      'folderName': _folderName,
+      'lastBackup': _lastBackup,
+      'snapshots': _snapshots.map((item) => Map<String, dynamic>.from(item)).toList(growable: false),
+      'progressSupported': _progressBackupSupported,
+      'hasPassphrase': _hasRecoveryPassphrase,
+      'sqliteVersion': _sqliteVersion,
+      'destinationStatus': _destinationStatus,
+      'workerStatus': _workerStatus,
+      'workerStatusDetail': _workerStatusDetail,
+      'workerStatusAt': _workerStatusAt,
+    };
   }
 
   Future<void> _load() async {
@@ -120,6 +159,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       _loading = false;
       _scanningSnapshots = hasDestination;
     });
+    _rememberViewState();
     if (hasDestination) {
       // Refresh in the background without replacing the visible screen with a
       // loading page every time the user opens Backup & Restore.
@@ -156,10 +196,14 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
             : preferenceBackup;
         _destinationStatus = 'accessible';
       });
+      _rememberViewState();
     } catch (_) {
       if (mounted) setState(() => _destinationStatus = 'unavailable');
     } finally {
-      if (mounted) setState(() => _scanningSnapshots = false);
+      if (mounted) {
+        setState(() => _scanningSnapshots = false);
+        _rememberViewState();
+      }
     }
   }
 
@@ -373,7 +417,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         includeProgress: includeProgress,
       );
       if (mounted) {
-        _message(enabled ? 'Automatic backup consent saved.' : 'Automatic backups paused.');
+        _rememberViewState();
+        _message(enabled ? 'Automatic backup consent saved.' : 'Automatic backups paused.
       }
       if (enabled) {
         // Generate the first recovery point separately. A slow SAF provider or
@@ -386,6 +431,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           _enabled = previousEnabled;
           _includeProgress = previousProgress;
         });
+        _rememberViewState();
         _message('Could not update backup settings: $error');
       }
     } finally {
@@ -445,7 +491,10 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           passphrase,
           createInitialBackup: false,
         );
-        if (mounted) setState(() => _hasRecoveryPassphrase = true);
+        if (mounted) {
+          setState(() => _hasRecoveryPassphrase = true);
+          _rememberViewState();
+        }
       } catch (error) {
         if (mounted) _message('Could not unlock recovery passphrase: $error');
         return;
