@@ -586,7 +586,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           const SizedBox(height: 10),
                           Text('Keep your Resonate progress safe', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                           const SizedBox(height: 8),
-                          const Text('Choose a dedicated, preferably empty folder for Resonate backups. Resonate creates a Backups subfolder and keeps recovery snapshots there. After reinstalling, select the same folder again to reconnect your existing backups.'),
+                          const Text('Choose a dedicated, preferably empty folder for Resonate backups. Android grants Resonate access to the selected folder and its contents, so avoid selecting your storage root or Downloads. Resonate creates a Backups subfolder there. After reinstalling, select the same folder again to reconnect existing backups.'),
                           const SizedBox(height: 10),
                           Text(
                             !_enabled
