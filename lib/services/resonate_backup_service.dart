@@ -658,6 +658,13 @@ class ResonateBackupService {
       throw StateError('Choose a Documents folder before creating backups.');
     }
 
+    final recoveryPassphrase = await getRecoveryPassphrase();
+    if (recoveryPassphrase == null || recoveryPassphrase.isEmpty) {
+      throw StateError('Set a recovery passphrase before creating encrypted backups.');
+    }
+    // Capture once so every file in this snapshot, including the streamed
+    // SQLite database, is encrypted with the same key if the user changes the
+    // locally stored passphrase while a backup is in progress.
     final now = DateTime.now().toUtc();
     final stamp = '${now.toIso8601String().replaceAll(':', '-').replaceAll('.', '-')}_${now.microsecondsSinceEpoch}';
     final snapshotName = 'resonate_backup_$stamp';
@@ -755,20 +762,21 @@ class ResonateBackupService {
       'version': 1,
       'exportedAt': now.toIso8601String(),
       'settings': general,
-    });
-    await _writeJson(treeUri, '$base/Equalizer/equalizer.json', eq);
-    await _writeJson(treeUri, '$base/Intelligence/intelligence_settings.json', intelligence);
+    }, passphrase: recoveryPassphrase);
+    await _writeJson(treeUri, '$base/Equalizer/equalizer.json', eq, passphrase: recoveryPassphrase);
+    await _writeJson(treeUri, '$base/Intelligence/intelligence_settings.json', intelligence, passphrase: recoveryPassphrase);
 
     if (includeProgress) {
-      await _writeProgressData(treeUri, base, prefs, now);
+      await _writeProgressData(treeUri, base, prefs, now, recoveryPassphrase);
     }
     await _writePlainJson(treeUri, '$base/manifest.json', manifest);
-    await _writeJson(treeUri, '$base/manifest.auth.json', manifest);
+    await _writeJson(treeUri, '$base/manifest.auth.json', manifest, passphrase: recoveryPassphrase);
     // Publish only after all payloads and the manifest have been written.
     await _channel.invokeMethod<String>('publishBackupSnapshot', {
       'treeUri': treeUri,
       'pendingName': pendingName,
       'snapshotName': snapshotName,
+      'passphrase': recoveryPassphrase,
     });
     await _channel.invokeMethod<int>('pruneBackupSnapshots', {
       'treeUri': treeUri,
@@ -782,6 +790,7 @@ class ResonateBackupService {
     String base,
     SharedPreferences prefs,
     DateTime exportedAt,
+    String passphrase,
   ) async {
     final db = await DatabaseHelper().database;
     final dbPath = p.join(await getDatabasesPath(), 'resonate.db');
@@ -820,6 +829,7 @@ class ResonateBackupService {
           'relativePath': '$base/Progress/resonate_library.db',
           'mimeType': 'application/vnd.sqlite3',
           'sourcePath': snapshotFile.path,
+          'passphrase': passphrase,
         });
         if (written != true) {
           throw StateError('Android did not confirm writing the library progress snapshot.');
@@ -841,8 +851,8 @@ class ResonateBackupService {
       'exportedAt': exportedAt.toIso8601String(),
       'memory': memory,
     };
-    await _writeJson(treeUri, '$base/Progress/intelligence_memory.json', memoryDocument);
-    await _writeJson(treeUri, 'Intelligence/intelligence_memory.json', memoryDocument);
+    await _writeJson(treeUri, '$base/Progress/intelligence_memory.json', memoryDocument, passphrase: passphrase);
+    await _writeJson(treeUri, 'Intelligence/intelligence_memory.json', memoryDocument, passphrase: passphrase);
   }
 
   /// Reapplies the exact SharedPreferences state captured before restore.
@@ -911,12 +921,9 @@ class ResonateBackupService {
   static Future<void> _writeJson(
     String treeUri,
     String relativePath,
-    Map<String, dynamic> document,
-  ) async {
-    final passphrase = await getRecoveryPassphrase();
-    if (passphrase == null || passphrase.isEmpty) {
-      throw StateError('Set a recovery passphrase before creating encrypted backups.');
-    }
+    Map<String, dynamic> document, {
+    required String passphrase,
+  }) async {
     final plaintext = utf8.encode(const JsonEncoder.withIndent('  ').convert(document));
     final envelope = await ResonateBackupCrypto.encrypt(
       plaintext,
