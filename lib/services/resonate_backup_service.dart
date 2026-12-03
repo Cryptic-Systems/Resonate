@@ -11,6 +11,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/dsp_settings.dart';
 import 'database_helper.dart';
+import 'resonate_backup_crypto.dart';
 import 'backup_change_tracker.dart';
 import 'intelligence_mix_settings_store.dart';
 import 'intelligence_settings_store.dart';
@@ -313,7 +314,23 @@ class ResonateBackupService {
     }
     final decoded = jsonDecode(utf8.decode(bytes));
     if (decoded is! Map) throw FormatException('Backup file $relativePath is invalid.');
-    return decoded.map((key, value) => MapEntry(key.toString(), value));
+    final document = decoded.map((key, value) => MapEntry(key.toString(), value));
+    if (document['format'] == 'resonate_encrypted_payload') {
+      final passphrase = await getRecoveryPassphrase();
+      if (passphrase == null || passphrase.isEmpty) {
+        throw StateError('Configure the recovery passphrase before restoring this backup.');
+      }
+      final plaintext = await ResonateBackupCrypto.decrypt(
+        document,
+        passphrase: passphrase,
+        context: relativePath,
+      );
+      final payload = jsonDecode(utf8.decode(plaintext));
+      if (payload is! Map) throw FormatException('Decrypted backup file $relativePath is invalid.');
+      return payload.map((key, value) => MapEntry(key.toString(), value));
+    }
+    // Schema-1 snapshots created before encryption remain importable.
+    return document;
   }
 
   /// Validates all configuration documents before applying them. If progress
