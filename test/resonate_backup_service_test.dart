@@ -18,6 +18,7 @@ void main() {
   final backupDocuments = <String, Map<String, dynamic>>{};
   final nativeCalls = <String>[];
   var nativeRestoreResult = true;
+  var revokeConsentOnNextWrite = false;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -101,6 +102,7 @@ void main() {
     backupDocuments.clear();
     nativeCalls.clear();
     nativeRestoreResult = true;
+    revokeConsentOnNextWrite = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       final args = call.arguments is Map
@@ -130,6 +132,14 @@ void main() {
         case 'writeBackupFile':
           writtenFiles[args['relativePath'] as String] =
               Uint8List.fromList(args['bytes'] as Uint8List);
+          if (revokeConsentOnNextWrite) {
+            revokeConsentOnNextWrite = false;
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setBool(ResonateBackupService.consentKey, false);
+            await prefs.setString('resonate_backup_consent_revision_v1', '999999999');
+          }
+          return true;
+        case 'discardBackupSnapshot':
           return true;
         case 'publishBackupSnapshot':
           return args['snapshotName'] as String;
@@ -147,6 +157,19 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  test('automatic backup aborts if consent is revoked while files are being written', () async {
+    revokeConsentOnNextWrite = true;
+
+    await expectLater(
+      ResonateBackupService.maybeRunScheduledBackup(force: true),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(nativeCalls, contains('discardBackupSnapshot'));
+    expect(nativeCalls, isNot(contains('publishBackupSnapshot')),
+        reason: 'A snapshot must not be published after automatic consent is revoked mid-run.');
   });
 
   test('consent toggles persist and schedule without waiting for a snapshot write', () async {
