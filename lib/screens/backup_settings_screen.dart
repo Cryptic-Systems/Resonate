@@ -419,6 +419,13 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       ),
     );
     if (choice == null) return;
+    if (choice == 'full') {
+      final confirmed = await _confirm(
+        'Replace current library progress?',
+        'This is a second confirmation. Resonate will replace the current library database with the selected snapshot, including analysis, playlists, favorites, cues and listening history. A local safety snapshot is created first, but changes made since the selected backup will be replaced. Continue only if this is the recovery point you intend to use.',
+      );
+      if (!confirmed) return;
+    }
     if (snapshot['encrypted'] == true) {
       final passphrase = await _requestRestorePassphrase();
       if (passphrase == null) return;
@@ -550,7 +557,9 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           ? 'Resonate can read the selected backup folder.'
                           : _destinationStatus == 'unavailable'
                               ? 'The folder could not be accessed. Re-select it to restore backup access.'
-                              : 'No backup folder has been selected.',
+                              : _destinationStatus == 'checking'
+                                  ? 'Checking the selected folder for existing backups…'
+                                  : 'No backup folder has been selected.',
                     ),
                     trailing: _destinationStatus == 'unavailable'
                         ? TextButton(onPressed: _busy ? null : _chooseFolder, child: const Text('Reconnect'))
@@ -580,7 +589,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     title: const Text('Recovery passphrase'),
                     subtitle: Text(
                       _hasRecoveryPassphrase
-                          ? 'A passphrase is protected on this device. Keep your recovery copy safe.'
+                          ? 'Required for encrypted backups. It is stored only on this device; a new phone needs the same passphrase entered again. If it is lost, encrypted backups cannot be recovered.'
                           : 'Set a passphrase before creating encrypted backups.',
                     ),
                     trailing: TextButton(
@@ -648,7 +657,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                       Expanded(child: Text('Recovery history', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                       IconButton(
                         tooltip: 'Find existing backups',
-                        onPressed: _busy || _scanningSnapshots || _folderName == null
+                        onPressed: _busy || _scanningSnapshots || _destinationStatus == 'not_selected'
                             ? null
                             : _refreshSnapshots,
                         icon: const Icon(Icons.refresh_rounded),
@@ -689,6 +698,10 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   if (_busy || _backupRunning) ...[
                     const SizedBox(height: 16),
                     const LinearProgressIndicator(),
+                    if (_backupRunning) const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text('Creating an encrypted recovery point in the background. You can continue using Resonate.'),
+                    ),
                   ],
                   const SizedBox(height: 12),
                   Text(
