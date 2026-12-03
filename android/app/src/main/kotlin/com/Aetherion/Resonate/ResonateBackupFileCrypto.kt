@@ -125,7 +125,7 @@ internal object ResonateBackupFileCrypto {
         if (finalBytes.isNotEmpty()) output.write(finalBytes)
     }
 
-    private fun deriveKey(passphrase: String, salt: ByteArray): ByteArray {
+    internal fun deriveKey(passphrase: String, salt: ByteArray): ByteArray {
         require(passphrase.trim().length >= 12) { "A recovery passphrase of at least 12 characters is required." }
         val mac = Mac.getInstance("HmacSHA256")
         val passwordBytes = passphrase.toByteArray(StandardCharsets.UTF_8)
