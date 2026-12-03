@@ -778,37 +778,25 @@ class MainActivity : FlutterActivity() {
         includeProgress: Boolean,
         result: MethodChannel.Result,
     ) {
+        // Fail closed at the native boundary as well as in Dart. The worker is
+        // intentionally inert until it can build a fresh snapshot from current
+        // persisted settings and progress using the authenticated writer.
+        // This also cancels schedules left behind by older app versions.
         try {
-            val workManager = WorkManager.getInstance(applicationContext)
-            val uniqueName = ResonateWeeklyBackupWorker.UNIQUE_WORK_NAME
-            if (!enabled) {
-                workManager.cancelUniqueWork(uniqueName)
-                result.success(true)
-                return
-            }
-            if (treeUri.isBlank()) {
-                result.error("BACKUP_DESTINATION_MISSING", "Choose a backup folder before scheduling backups.", null)
-                return
-            }
-            val request = PeriodicWorkRequestBuilder<ResonateWeeklyBackupWorker>(
-                7, TimeUnit.DAYS,
-            ).setInputData(
-                androidx.work.workDataOf(
-                    ResonateWeeklyBackupWorker.KEY_TREE_URI to treeUri,
-                    ResonateWeeklyBackupWorker.KEY_INCLUDE_PROGRESS to includeProgress,
-                ),
-            ).setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
-                    .setRequiresBatteryNotLow(true)
-                    .build(),
-            ).build()
-            workManager.enqueueUniquePeriodicWork(
-                uniqueName,
-                ExistingPeriodicWorkPolicy.UPDATE,
-                request,
-            )
-            result.success(true)
+            WorkManager.getInstance(applicationContext)
+                .cancelUniqueWork(ResonateWeeklyBackupWorker.UNIQUE_WORK_NAME)
+            val status = org.json.JSONObject()
+                .put("status", "paused")
+                .put("at", System.currentTimeMillis())
+                .put(
+                    "detail",
+                    "Weekly background snapshots are paused until the encrypted headless snapshot pipeline is available.",
+                )
+            getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                .edit()
+                .putString("flutter.resonate_backup_worker_status_v1", status.toString())
+                .commit()
+            result.success(!enabled)
         } catch (error: Throwable) {
             result.error("BACKUP_SCHEDULING_FAILED", error.message, null)
         }
