@@ -378,6 +378,17 @@ void main() {
         'settings': {
           'dj_mode_enabled': false,
           'crossfade_enabled': false,
+          'isDarkMode': true,
+          'useSystemTheme': false,
+          'pureBlack': true,
+          'dj_mode_tempo_match': true,
+          'dj_mode_max_stretch_percent': 5,
+          'crossfade_duration': 5000.0,
+          'audio_focus_automation_level': 3,
+          'audio_leveling_enabled_v1': true,
+          'playback_speed': 1.25,
+          'audio_viz_type': 'waveform',
+          'ask_resonate_selected_shape_v1': 'orbital',
           'media_library_folder_uri': 'content://other-device/music',
           'resonate_backup_tree_uri_v1': 'content://other-device/backups',
           'resonate_backup_consent_v1': false,
@@ -402,6 +413,17 @@ void main() {
 
     expect(prefs.getBool('dj_mode_enabled'), isFalse);
     expect(prefs.getBool('crossfade_enabled'), isFalse);
+    expect(prefs.getBool('isDarkMode'), isTrue);
+    expect(prefs.getBool('useSystemTheme'), isFalse);
+    expect(prefs.getBool('pureBlack'), isTrue);
+    expect(prefs.getBool('dj_mode_tempo_match'), isTrue);
+    expect(prefs.getInt('dj_mode_max_stretch_percent'), 5);
+    expect(prefs.getDouble('crossfade_duration'), 5000.0);
+    expect(prefs.getInt('audio_focus_automation_level'), 3);
+    expect(prefs.getBool('audio_leveling_enabled_v1'), isTrue);
+    expect(prefs.getDouble('playback_speed'), 1.25);
+    expect(prefs.getString('audio_viz_type'), 'waveform');
+    expect(prefs.getString('ask_resonate_selected_shape_v1'), 'orbital');
     expect(prefs.getString('media_library_folder_uri'), 'content://this-device/music');
     expect(prefs.getString('resonate_backup_tree_uri_v1'), 'content://this-device/backups');
     expect(prefs.getBool('resonate_backup_consent_v1'), isTrue);
