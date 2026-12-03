@@ -153,7 +153,7 @@ class ResonateWeeklyBackupWorker(
                 .put("customSoundProfiles", decodeArray(prefs.getString("flutter.resonate_custom_sound_profiles_v1", null)))
 
             val intelligenceSettings = JSONObject()
-                .put("exploration", prefs.getInt("flutter.intelligence_exploration", 35))
+                .put("exploration", prefInt("intelligence_exploration", 35))
                 .put("confidenceThreshold", prefDouble("intelligence_confidence_threshold", 0.65))
                 .put("automaticQueue", prefs.getBoolean("flutter.intelligence_automatic_queue", true))
                 .put("artistRepeat", prefs.getBoolean("flutter.intelligence_artist_repeat", false))
@@ -161,10 +161,10 @@ class ResonateWeeklyBackupWorker(
                 .put("explanations", prefs.getBoolean("flutter.intelligence_explanations", true))
                 .put("learnedEq", prefs.getBoolean("flutter.intelligence_learned_eq", false))
                 .put("autopilotCrossfade", prefs.getBoolean("flutter.intelligence_autopilot_crossfade", true))
-                .put("autopilotCrossfadeMs", prefs.getInt("flutter.intelligence_autopilot_crossfade_ms", 5000))
+                .put("autopilotCrossfadeMs", prefInt("intelligence_autopilot_crossfade_ms", 5000))
                 .put("autopilotConsent", prefs.getBoolean("flutter.intelligence_autopilot_consent", false))
                 .put("intelligenceEnabled", prefs.getBoolean("flutter.intelligence_enabled", true))
-                .put("autonomy", prefs.getInt("flutter.intelligence_autonomy", 1))
+                .put("autonomy", prefInt("intelligence_autonomy", 1))
                 .put("autopilotGraduated", prefs.getBoolean("flutter.intelligence_autopilot_graduated", false))
             val intelligence = JSONObject()
                 .put("format", "resonate_intelligence_settings")
@@ -172,10 +172,10 @@ class ResonateWeeklyBackupWorker(
                 .put("exportedAt", iso)
                 .put("settings", intelligenceSettings)
                 .put("mix", JSONObject()
-                    .put("targetMinutes", prefs.getInt("flutter.intelligence_mix_target_minutes", 60))
+                    .put("targetMinutes", prefInt("intelligence_mix_target_minutes", 60))
                     .put("longFormEnabled", prefs.getBoolean("flutter.intelligence_mix_long_form_enabled", true))
-                    .put("minimumLongFormMinutes", prefs.getInt("flutter.intelligence_mix_long_form_minimum_minutes", 20))
-                    .put("replaySensitivity", prefs.getInt("flutter.intelligence_mix_replay_sensitivity", 2))
+                    .put("minimumLongFormMinutes", prefInt("intelligence_mix_long_form_minimum_minutes", 20))
+                    .put("replaySensitivity", prefInt("intelligence_mix_replay_sensitivity", 2))
                     .put("autoEvolutionEnabled", prefs.getBoolean("flutter.intelligence_mix_auto_evolution_enabled", true)))
 
             writeEncryptedJson(pending, "Settings/general_settings.json", generalDocument, passphrase)
@@ -299,8 +299,13 @@ class ResonateWeeklyBackupWorker(
         val intelligence = decrypt("Intelligence", "intelligence_settings.json")
         require(intelligence.optString("format") == "resonate_intelligence_settings" && intelligence.optJSONObject("settings") != null)
         val authFile = snapshot.findFile("manifest.auth.json") ?: throw IllegalStateException("Authenticated manifest is missing.")
+        val plainManifestFile = snapshot.findFile("manifest.json")
+            ?: throw IllegalStateException("Backup manifest is missing.")
+        val storedManifest = readJson(plainManifestFile)
         val authenticated = ResonateBackupFileCrypto.decryptJsonPayload(readJson(authFile), passphrase, "manifest.auth.json")
-        require(jsonValuesEqual(JSONObject(String(authenticated, Charsets.UTF_8)), manifest)) {
+        val authenticatedManifest = JSONObject(String(authenticated, Charsets.UTF_8))
+        require(jsonValuesEqual(authenticatedManifest, storedManifest) &&
+            jsonValuesEqual(storedManifest, manifest)) {
             "The backup manifest authentication check failed."
         }
         if (manifest.optBoolean("includesProgress")) {
@@ -397,6 +402,15 @@ class ResonateWeeklyBackupWorker(
         val text = resolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() }
             ?: throw IOException("Could not read backup JSON.")
         return JSONObject(text)
+    }
+
+    private fun prefInt(key: String, fallback: Int): Int {
+        val raw = prefs.all["flutter.$key"]
+        return when (raw) {
+            is Number -> raw.toInt()
+            is String -> raw.toIntOrNull() ?: fallback
+            else -> fallback
+        }
     }
 
     private fun prefDouble(key: String, fallback: Double): Double {
