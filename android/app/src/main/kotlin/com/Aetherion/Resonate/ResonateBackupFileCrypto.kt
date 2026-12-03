@@ -137,6 +137,40 @@ internal object ResonateBackupFileCrypto {
         return result
     }
 
+    /**
+     * Decrypts a small JSON envelope produced by Dart's ResonateBackupCrypto.
+     * The exact AAD and PBKDF2 parameters are shared with the portable format.
+     */
+    fun decryptJsonPayload(envelope: org.json.JSONObject, passphrase: String, context: String): ByteArray {
+        require(envelope.optString("format") == "resonate_encrypted_payload" &&
+            envelope.optInt("version") == 1 &&
+            envelope.optString("algorithm") == "AES-256-GCM" &&
+            envelope.optString("kdf") == "PBKDF2-HMAC-SHA256" &&
+            envelope.optInt("iterations") == ITERATIONS) {
+            "Encrypted backup payload format is unsupported."
+        }
+        val decoder = java.util.Base64.getDecoder()
+        val salt = decoder.decode(envelope.getString("salt"))
+        val nonce = decoder.decode(envelope.getString("nonce"))
+        val tag = decoder.decode(envelope.getString("mac"))
+        val ciphertext = decoder.decode(envelope.getString("ciphertext"))
+        require(salt.size == SALT_BYTES && nonce.size == NONCE_BYTES && tag.size == TAG_BYTES) {
+            "Encrypted backup payload metadata is malformed."
+        }
+        val key = deriveKey(passphrase, salt)
+        try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+            cipher.updateAAD("resonate-recovery-v1:$context".toByteArray(StandardCharsets.UTF_8))
+            return cipher.doFinal(ciphertext + tag)
+        } finally {
+            key.fill(0)
+            salt.fill(0)
+            nonce.fill(0)
+            tag.fill(0)
+        }
+    }
+
     private fun verifyTag(source: File, key: ByteArray, salt: ByteArray, nonce: ByteArray, context: String) {
         val aes = Cipher.getInstance("AES/ECB/NoPadding")
         aes.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
