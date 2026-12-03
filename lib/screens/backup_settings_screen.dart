@@ -80,7 +80,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     if (!mounted) return;
     setState(() {
       _enabled = (_safeBool(prefs, ResonateBackupService.consentKey) ?? false) && hasPassphrase;
-      _includeProgress = false;
+      _includeProgress = (_safeBool(prefs, ResonateBackupService.progressConsentKey) ?? false) &&
+          _progressBackupSupported;
       _folderName = _safeString(prefs, 'resonate_backup_folder_label_v1');
       final preferenceBackup = DateTime.tryParse(
         _safeString(prefs, ResonateBackupService.lastBackupKey) ?? '',
@@ -399,7 +400,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            'Encrypted settings snapshots are created after saved settings changes. Weekly backups and library-progress snapshots are temporarily paused during the encryption migration.',
+                            'Encrypted settings snapshots are created after saved settings changes. Weekly background scheduling remains paused while its native worker is migrated.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -477,11 +478,15 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   SwitchListTile.adaptive(
                     secondary: const Icon(Icons.analytics_outlined),
                     title: const Text('Include analysis & listening progress'),
-                    subtitle: const Text(
-                      'Temporarily paused while encrypted database streaming is completed. No library database or listening history will be written in plaintext.',
+                    subtitle: Text(
+                      _progressBackupSupported
+                          ? 'Separately encrypts your library database, analysis, playlists and listening history with your recovery passphrase.'
+                          : 'Unavailable on this Android SQLite version. Settings-only encrypted backups remain available.',
                     ),
                     value: _includeProgress && _progressBackupSupported,
-                    onChanged: null,
+                    onChanged: _busy || !_progressBackupSupported || !_hasRecoveryPassphrase
+                        ? null
+                        : _toggleProgress,
                   ),
                   const Divider(),
                   ListTile(
@@ -551,7 +556,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   ],
                   const SizedBox(height: 12),
                   Text(
-                    'Weekly backups and library-progress snapshots are temporarily paused while their native writers are migrated to encrypted storage. After reinstalling, reselect this same backup destination and enter your recovery passphrase. Music files are never copied.',
+                    'Weekly background scheduling remains paused while its native worker is migrated. Settings and consented progress snapshots are encrypted before they leave app-private storage. After reinstalling, reselect this same backup destination and enter your recovery passphrase. Music files are never copied.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
