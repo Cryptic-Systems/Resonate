@@ -198,7 +198,7 @@ class ResonateBackupService {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(consentKey, enabled);
-    await prefs.setBool(progressConsentKey, false);
+    await prefs.setBool(progressConsentKey, enabled && includeProgress);
     final treeUri = _safeString(prefs, folderKey) ?? '';
     await _scheduleWeeklyBackup(enabled, treeUri, enabled && includeProgress);
     if (!enabled) {
@@ -650,13 +650,10 @@ class ResonateBackupService {
     final base = 'Backups/$pendingName';
     final progressRequested =
         forceIncludeProgress || _safeBool(prefs, progressConsentKey) == true;
-    if (progressRequested) {
-      throw StateError(
-        'Encrypted library-database backup is still being integrated. Progress backup is temporarily paused; no plaintext database will be written.',
-      );
-    }
-    // Settings-only snapshots must not depend on the native SQLite probe.
-    // Query capability only when progress is actually requested.
+    // Settings-only snapshots do not depend on the native SQLite probe.
+    // Progress snapshots use the native streaming AES-GCM writer and are
+    // rejected before publication if the device cannot create a consistent
+    // SQLite snapshot.
     final capabilities = progressRequested
         ? await backupCapabilities()
         : const <String, dynamic>{'supportsProgressBackup': false};
@@ -803,7 +800,7 @@ class ResonateBackupService {
         } finally {
           await validationDb.close();
         }
-        final written = await _channel.invokeMethod<bool>('writeBackupFileFromPath', {
+        final written = await _channel.invokeMethod<bool>('writeBackupEncryptedDatabaseFromPath', {
           'treeUri': treeUri,
           'relativePath': '$base/Progress/resonate_library.db',
           'mimeType': 'application/vnd.sqlite3',
