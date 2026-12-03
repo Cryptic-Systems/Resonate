@@ -149,11 +149,10 @@ internal object ResonateBackupFileCrypto {
             envelope.optInt("iterations") == ITERATIONS) {
             "Encrypted backup payload format is unsupported."
         }
-        val decoder = java.util.Base64.getDecoder()
-        val salt = decoder.decode(envelope.getString("salt"))
-        val nonce = decoder.decode(envelope.getString("nonce"))
-        val tag = decoder.decode(envelope.getString("mac"))
-        val ciphertext = decoder.decode(envelope.getString("ciphertext"))
+        val salt = android.util.Base64.decode(envelope.getString("salt"), android.util.Base64.DEFAULT)
+        val nonce = android.util.Base64.decode(envelope.getString("nonce"), android.util.Base64.DEFAULT)
+        val tag = android.util.Base64.decode(envelope.getString("mac"), android.util.Base64.DEFAULT)
+        val ciphertext = android.util.Base64.decode(envelope.getString("ciphertext"), android.util.Base64.DEFAULT)
         require(salt.size == SALT_BYTES && nonce.size == NONCE_BYTES && tag.size == TAG_BYTES) {
             "Encrypted backup payload metadata is malformed."
         }
