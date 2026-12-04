@@ -1883,9 +1883,11 @@ extension MusicProviderDjHandoff on MusicProvider {
           if (automaticLoop != null &&
               media3Session is PlaybackAutomaticDjLoopBackend &&
               _media3ProviderSessionActive) {
+            final loopBackend =
+                media3Session as PlaybackAutomaticDjLoopBackend;
             final activeDeckId = _media3ShadowState?.activeDeckId ?? 'A';
             try {
-              await media3Session.setAutomaticDjLoopRange(
+              await loopBackend.setAutomaticDjLoopRange(
                 deckId: activeDeckId,
                 start: Duration(milliseconds: automaticLoop.startMs),
                 end: Duration(milliseconds: automaticLoop.endMs),
