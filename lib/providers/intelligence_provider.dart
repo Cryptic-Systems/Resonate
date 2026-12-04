@@ -146,26 +146,52 @@ class IntelligenceProvider extends ChangeNotifier with WidgetsBindingObserver {
     return (0.5 + (total / (_feedback.length * 6.0))).clamp(0.0, 1.0).toDouble();
   }
 
+  /// Rehydrates long-lived provider state after a Data Recovery restore.
+  /// SharedPreferences alone is not enough: the running recommendation engine
+  /// must also adopt the restored autonomy and feedback state.
+  Future<void> reloadFromSavedSettings() async {
+    _invalidateRecommendationSnapshot();
+    await _loadSettings();
+    await _loadQuietMode();
+    if (!_disposed) notifyListeners();
+  }
+
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _enabled = prefs.getBool('intelligence_enabled') ?? true;
       _autonomy = (prefs.getInt('intelligence_autonomy') ?? 1).clamp(0, 2);
       _autopilotGraduated = prefs.getBool('intelligence_autopilot_graduated') ?? false;
+
+      // Always replace in-memory collections, including when the restored
+      // backup intentionally contains empty feedback or avoided-artist lists.
       final raw = prefs.getString('intelligence_feedback');
-      if (raw != null && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map) _feedback = decoded.map((key, value) => MapEntry(key.toString(), (value as num).toDouble()));
-        final avoided = prefs.getStringList('intelligence_avoided_artists');
-        if (avoided != null) {
-          _avoidedArtists
-            ..clear()
-            ..addAll(avoided.map((a) => a.toLowerCase()));
-        }
+      final decoded = raw == null || raw.isEmpty ? null : jsonDecode(raw);
+      _feedback = decoded is Map
+          ? decoded.map((key, value) => MapEntry(key.toString(), (value as num).toDouble()))
+          : <String, double>{};
+      final avoided = prefs.getStringList('intelligence_avoided_artists');
+      _avoidedArtists
+        ..clear()
+        ..addAll((avoided ?? const <String>[]).map((artist) => artist.toLowerCase()));
+
+      if (!_enabled) {
+        _recommendations = const [];
+        _candidatePool = const [];
+        _sessionMode = 'Manual playback';
+        _sessionSummary = 'Intelligence is off, so this session stays fully manual.';
+        _sessionCompletion = 0.0;
+        _sessionSkipStreak = 0;
+        _sessionCompletionStreak = 0;
+        _sessionArtists.clear();
+        _sessionArtistCounts.clear();
+      } else {
+        await refreshRecommendations(notify: false);
       }
-      await refreshRecommendations(notify: false);
-      notifyListeners();
-    } catch (e) { debugPrint('Intelligence settings load failed: $e'); }
+      if (!_disposed) notifyListeners();
+    } catch (e) {
+      debugPrint('Intelligence settings load failed: $e');
+    }
   }
 
   Future<void> setEnabled(bool enabled) async {
