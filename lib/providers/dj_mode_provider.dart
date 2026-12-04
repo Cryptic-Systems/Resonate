@@ -88,7 +88,10 @@ class DjModeProvider extends ChangeNotifier {
   DjAnalysisService get analysis => _analysis;
 
   /// Rehydrates DJ preferences after an imported backup changes SharedPreferences.
-  Future<void> reloadFromSavedSettings() => _load();
+  Future<void> reloadFromSavedSettings() async {
+    await ready;
+    await _load();
+  }
 
   Future<void> _load() async {
     try {
