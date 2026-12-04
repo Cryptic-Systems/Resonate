@@ -85,6 +85,28 @@ void main() {
     ), isNull);
   });
 
+  test('phase measurement accounts for different deck playback speeds', () {
+    final drift = corrector.phaseDriftMs(
+      outgoingBeatMs: [0, 500, 1000, 1500],
+      incomingBeatMs: [0, 500, 1000, 1500],
+      outgoingPositionMs: 400,
+      incomingPositionMs: 400,
+      outgoingSpeed: 1.0,
+      incomingSpeed: 1.01,
+    );
+    expect(drift, greaterThan(0));
+  });
+
+  test('rejects invalid playback speeds for phase measurement', () {
+    expect(corrector.phaseDriftMs(
+      outgoingBeatMs: [0, 500, 1000],
+      incomingBeatMs: [0, 500, 1000],
+      outgoingPositionMs: 100,
+      incomingPositionMs: 100,
+      incomingSpeed: double.nan,
+    ), isNull);
+  });
+
   test('preserves a tempo-matched base speed', () {
     final decision = corrector.decide(
       driftMs: -45,
