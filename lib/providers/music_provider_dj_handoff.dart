@@ -1953,6 +1953,7 @@ extension MusicProviderDjHandoff on MusicProvider {
             activeSpeed: activeSpeed,
             standbySpeed: standbySpeed,
             outgoingProfile: profileA,
+            incomingProfile: profileB,
             transitionKind: candidate.kind,
             outgoingStartPosition: hasPlannedOutgoingCue
                 ? Duration(milliseconds: candidate.outgoingStartMs)
@@ -2231,6 +2232,7 @@ class Media3DjTransitionPreparation {
     this.activeSpeed = 1.0,
     this.standbySpeed = 1.0,
     this.outgoingProfile,
+    this.incomingProfile,
     this.transitionKind,
     this.outgoingStartPosition,
     this.transitionDurationMs,
@@ -2243,6 +2245,7 @@ class Media3DjTransitionPreparation {
   final double activeSpeed;
   final double standbySpeed;
   final DjTrackProfile? outgoingProfile;
+  final DjTrackProfile? incomingProfile;
   final DjTransitionKind? transitionKind;
   /// Selected outgoing mix point from a reviewed cue or live DJ analysis.
   final Duration? outgoingStartPosition;
