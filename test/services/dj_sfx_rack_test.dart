@@ -454,6 +454,7 @@ class _RecordingPcmScratchSession extends _RecordingDeckOverlaySession
   final List<(bool, double, Duration)> scratchCommands = [];
   final List<String> releaseEvents = [];
   int cursorReads = 0;
+  int releasePolls = 0;
   bool ready = true;
 
   @override
@@ -472,6 +473,12 @@ class _RecordingPcmScratchSession extends _RecordingDeckOverlaySession
   }) async {
     scratchCommands.add((active, velocity, anchor));
   }
+
+  @override
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) async => releasePolls++ == 0;
 
   @override
   Future<Duration?> getDjScratchCursor({
