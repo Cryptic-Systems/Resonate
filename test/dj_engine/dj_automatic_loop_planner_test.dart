@@ -21,6 +21,7 @@ void main() {
         bpm: 120,
         confidence: confidence,
         barConfidence: barConfidence,
+        downbeatConfidence: confidence,
         phraseConfidence: confidence,
         beatsPerBar: 4,
         beatsPerPhrase: 16,
@@ -98,6 +99,62 @@ void main() {
     expect(
       planner.plan(
         profile: profile(barConfidence: 0.4),
+        currentPositionMs: 3800,
+        transitionKind: DjTransitionKind.breakdownDrop,
+      ),
+      isNull,
+    );
+  });
+
+
+  test('requires trustworthy downbeat confidence and ordered beat timing', () {
+    final source = profile();
+    final weakGrid = DjBeatGrid(
+      bpm: 120,
+      confidence: 0.95,
+      barConfidence: 0.95,
+      downbeatConfidence: 0.4,
+      phraseConfidence: 0.95,
+      beatsPerBar: 4,
+      beatsPerPhrase: 16,
+      beatMs: List<int>.generate(64, (i) => i * 500),
+      downbeatMs: const [4000, 6000, 8000, 10000],
+    );
+    expect(
+      planner.plan(
+        profile: DjTrackProfile(
+          songId: source.songId,
+          durationMs: source.durationMs,
+          analysisConfidence: 0.95,
+          beatGrid: weakGrid,
+          sections: source.sections,
+        ),
+        currentPositionMs: 3800,
+        transitionKind: DjTransitionKind.breakdownDrop,
+      ),
+      isNull,
+    );
+
+    final invalidGrid = DjBeatGrid(
+      bpm: 120,
+      confidence: 0.95,
+      barConfidence: 0.95,
+      downbeatConfidence: 0.95,
+      phraseConfidence: 0.95,
+      beatsPerBar: 4,
+      beatsPerPhrase: 16,
+      beatMs: const [0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 7000],
+      downbeatMs: const [4000, 6000, 8000, 10000],
+    );
+    expect(
+      planner.plan(
+        profile: DjTrackProfile(
+          songId: 'invalid-grid',
+          durationMs: 30000,
+          analysisConfidence: 0.95,
+          beatGrid: invalidGrid,
+          sections: source.sections,
+        ),
         currentPositionMs: 3800,
         transitionKind: DjTransitionKind.breakdownDrop,
       ),
