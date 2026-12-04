@@ -4056,7 +4056,7 @@ class MusicProvider extends ChangeNotifier {
           beatMs: beatMs,
           sections: sections,
           transitionKind: transitionKind,
-          aggressiveness: _djPolicy.aggressiveness,
+          aggressiveness: _djHandoff.effectsAggressiveness,
           playbackSession: media3Session,
         );
         _djSfxEngaged = true;
