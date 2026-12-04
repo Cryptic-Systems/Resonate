@@ -593,6 +593,41 @@ class Media3PlaybackBridge(
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_DSP_UNAVAILABLE", "DJ deck filter could not be applied.", null)
                 }
+                "setAutomaticDjFx" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    val mode = call.argument<Number>("mode")?.toInt()
+                    val wet = call.argument<Number>("wet")?.toFloat()
+                    val feedback = call.argument<Number>("feedback")?.toFloat()
+                    val delayMs = call.argument<Number>("delayMs")?.toFloat()
+                    val rateHz = call.argument<Number>("rateHz")?.toFloat()
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank() ||
+                        mode == null || mode !in 0..3 ||
+                        wet == null || !wet.isFinite() || wet !in 0f..0.7f ||
+                        feedback == null || !feedback.isFinite() || feedback !in 0f..0.65f ||
+                        delayMs == null || !delayMs.isFinite() || delayMs !in 40f..650f ||
+                        rateHz == null || !rateHz.isFinite() || rateHz !in 0.05f..3f
+                    ) {
+                        result.error("INVALID_AUTOMATIC_DJ_FX", "A physical deck, media identity and bounded PCM effect parameters are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setAutomaticDjFx(
+                        deckId!!, expectedMediaId, mode, wet, feedback, delayMs, rateHz,
+                    ) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_FX_REJECTED", "The deck is not playing the expected track or its PCM effects processor is unavailable.", null)
+                }
+                "clearAutomaticDjFx" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_AUTOMATIC_DJ_FX", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.clearAutomaticDjFx(deckId!!, expectedMediaId) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_FX_REJECTED", "The deck identity changed or its PCM effects processor is unavailable.", null)
+                }
                 "previewTransition" -> {
                     val outRaw = call.argument<String>("outgoingUri")
                     val inRaw = call.argument<String>("incomingUri")
