@@ -91,18 +91,6 @@ extension MusicProviderMedia3 on MusicProvider {
         standbySpeed: preparation.standbySpeed,
       );
       if (!stillOwnsPreload()) return;
-      final bassDuckAmount = preparation.incomingBassDuckAmount;
-      if (bassDuckAmount != null && bassDuckAmount > 0 && bassDuckAmount < 1) {
-        // Convert the planner's linear attenuation into a bounded dB overlay
-        // on the incoming deck only. It is removed halfway through the blend.
-        final duckDb = 20 * math.log(1 - bassDuckAmount) / math.ln10;
-        final boundedDuckDb = duckDb.clamp(-6.0, -1.0).toDouble();
-        await session.setDeckEqOverlay(
-          deck: 'standby',
-          centersHz: const [60.0, 90.0, 120.0],
-          gainsDb: List<double>.filled(3, boundedDuckDb),
-        );
-      }
       if (!stillOwnsPreload()) return;
       _media3DjTransitionPreparation = preparation;
       _preloadedNextSongId = next.id;
@@ -765,12 +753,67 @@ extension MusicProviderMedia3 on MusicProvider {
 
       var fadeElapsedMs = 0;
       var activeElapsedMs = 0;
-      var bassDuckCleared = preparation?.incomingBassDuckAmount == null;
-      final bassDuckReleaseMs = (preparation?.incomingBassDuckDurationMs ??
-              (durationMs ~/ 2))
-          .clamp(1, durationMs)
-          .toInt();
       var lastTick = DateTime.now();
+      var lastAutomaticEqTick = DateTime.fromMillisecondsSinceEpoch(0);
+      var lastAutomaticEqProgress = -1.0;
+      var automaticEqAvailable = djActive && !repeatSelfHandoff;
+      var automaticEqFailureRecorded = false;
+
+      Future<void> applyAutomaticEqBlend(double progress) async {
+        if (!automaticEqAvailable ||
+            progress - lastAutomaticEqProgress.abs() < -1.0) return;
+        final amount = preparation?.incomingBassDuckAmount;
+        final duckDb = amount != null && amount > 0.0 && amount < 1.0
+            ? (20 * math.log(1 - amount) / math.ln10).clamp(-6.0, -1.0).toDouble()
+            : -1.2;
+        final blend = DjAutomaticEqBlend.plan(
+          progress: progress.clamp(0.0, 1.0).toDouble(),
+          incomingBassDuckDb: duckDb,
+        );
+        if (blend == null) return;
+        try {
+          await session.setDeckEqOverlay(
+            deck: 'active',
+            centersHz: DjAutomaticEqBlend.centersHz,
+            gainsDb: blend.outgoingGainsDb,
+          );
+          await session.setDeckEqOverlay(
+            deck: 'standby',
+            centersHz: DjAutomaticEqBlend.centersHz,
+            gainsDb: blend.incomingGainsDb,
+          );
+          lastAutomaticEqProgress = progress;
+          lastAutomaticEqTick = DateTime.now();
+        } catch (error) {
+          automaticEqAvailable = false;
+          if (!automaticEqFailureRecorded) {
+            automaticEqFailureRecorded = true;
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_eq',
+              outcome: 'skipped',
+              reason: error.toString(),
+              songId: nextSong.id,
+            ));
+          }
+        }
+      }
+
+      Future<void> clearAutomaticEqBlend() async {
+        if (!automaticEqAvailable && !automaticEqFailureRecorded) return;
+        for (final deck in const ['active', 'standby']) {
+          try {
+            await session.clearDeckEqOverlay(deck: deck);
+          } catch (error) {
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_eq',
+              outcome: 'cleanup_failed',
+              reason: '$deck: $error',
+              songId: nextSong.id,
+            ));
+          }
+        }
+        automaticEqAvailable = false;
+      }
       while (!_crossfadeRuntime.acknowledgesNativePromotion(
         crossfadeStatus: session.crossfadeStatus,
         activeDeckId: _media3ShadowState?.activeDeckId ?? outgoingDeckId,
@@ -812,13 +855,14 @@ extension MusicProviderMedia3 on MusicProvider {
         if (!stillOwnsTransition()) return;
         await tickAutomaticBeatSync();
         if (!stillOwnsTransition()) return;
-        if (!bassDuckCleared && fadeElapsedMs >= bassDuckReleaseMs) {
-          await session.clearDeckEqOverlay(deck: 'standby');
-          // Pause/Stop or a new queue selection can take ownership while the
-          // native overlay clear is in flight. Do not let this stale transition
-          // continue its FX work after that command has superseded it.
+        final automaticEqProgress =
+            (fadeElapsedMs / durationMs).clamp(0.0, 1.0).toDouble();
+        if (automaticEqAvailable &&
+            (lastAutomaticEqProgress < 0.0 ||
+                (automaticEqProgress - lastAutomaticEqProgress).abs() >= 0.015) &&
+            now.difference(lastAutomaticEqTick) >= const Duration(milliseconds: 110)) {
+          await applyAutomaticEqBlend(automaticEqProgress);
           if (!stillOwnsTransition()) return;
-          bassDuckCleared = true;
         }
         if (_djSfxEngaged) {
           await _tickDjClubFxSweep(
@@ -835,6 +879,11 @@ extension MusicProviderMedia3 on MusicProvider {
       if (!stillOwnsTransition()) return;
       incomingPositionAtPromotion = session.position;
 
+      // Both logical roles are cleared: after promotion the role-to-physical-
+      // deck mapping has swapped, but clearing both removes only this temporary
+      // transition layer and preserves persistent Player/DJ EQ.
+      await clearAutomaticEqBlend();
+      if (!stillOwnsTransition()) return;
       await session.setDeckPlaybackSpeeds(
         activeSpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
         standbySpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
@@ -1003,12 +1052,11 @@ extension MusicProviderMedia3 on MusicProvider {
           }
 
           await bestEffortCleanup(
-            incomingAlreadyPromoted
-                ? 'clear_active_overlay'
-                : 'clear_standby_overlay',
-            () => session.clearDeckEqOverlay(
-              deck: incomingAlreadyPromoted ? 'active' : 'standby',
-            ),
+            'clear_transition_eq_overlays',
+            () async {
+              await session.clearDeckEqOverlay(deck: 'active');
+              await session.clearDeckEqOverlay(deck: 'standby');
+            },
           );
           if (!stillOwnsTransition()) {
             await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
