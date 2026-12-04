@@ -1106,6 +1106,46 @@ class Media3PlaybackClient {
     await _invokeAccepted('setDjDeckFilter', <String, Object>{'deckId': deckId, 'type': type, 'cutoffHz': cutoffHz});
   }
 
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty || mode < 0 || mode > 3 ||
+        !wet.isFinite || wet < 0 || wet > 0.7 ||
+        !feedback.isFinite || feedback < 0 || feedback > 0.65 ||
+        !delayMs.isFinite || delayMs < 40 || delayMs > 650 ||
+        !rateHz.isFinite || rateHz < 0.05 || rateHz > 3) {
+      throw ArgumentError('Automatic DJ FX requires an identity and bounded PCM effect parameters.');
+    }
+    await _invokeAccepted('setAutomaticDjFx', <String, Object>{
+      'deckId': deckId,
+      'expectedMediaId': expectedMediaId,
+      'mode': mode,
+      'wet': wet,
+      'feedback': feedback,
+      'delayMs': delayMs,
+      'rateHz': rateHz,
+    });
+  }
+
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) throw ArgumentError.value(expectedMediaId, 'expectedMediaId');
+    await _invokeAccepted('clearAutomaticDjFx', <String, Object>{
+      'deckId': deckId,
+      'expectedMediaId': expectedMediaId,
+    });
+  }
+
   void _validatePhysicalDeck(String deckId) {
     if (deckId != 'A' && deckId != 'B') {
       throw ArgumentError.value(deckId, 'deckId', 'Must be A or B.');
