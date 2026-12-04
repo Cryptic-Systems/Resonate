@@ -1240,26 +1240,36 @@ class MusicProvider extends ChangeNotifier {
     }
 
     final wasPlaying = session.isPlaying;
-    await session.loadQueue(_queue, startIndex: _queueIndex);
-    final restoredPosition = currentPosition;
-    if (restoredPosition > Duration.zero &&
-        await _waitForMedia3ResumeSeekReadiness(session)) {
-      try {
-        await session.seek(restoredPosition);
-      } catch (error) {
-        await ResonateDiagnostics.record('backup_restore_queue_seek_skipped', {
-          'positionMs': restoredPosition.inMilliseconds,
-          'error': error.toString(),
-        });
+    try {
+      await session.loadQueue(_queue, startIndex: _queueIndex);
+      final restoredPosition = currentPosition;
+      if (restoredPosition > Duration.zero &&
+          await _waitForMedia3ResumeSeekReadiness(session)) {
+        try {
+          await session.seek(restoredPosition);
+        } catch (error) {
+          await ResonateDiagnostics.record('backup_restore_queue_seek_skipped', {
+            'positionMs': restoredPosition.inMilliseconds,
+            'error': error.toString(),
+          });
+        }
       }
-    }
-    if (wasPlaying) {
-      await session.play();
-    } else {
-      await session.pause();
-    }
-    if (session is PlaybackStateRefreshSession) {
-      await (session as PlaybackStateRefreshSession).refreshState();
+      if (wasPlaying) {
+        await session.play();
+      } else {
+        await session.pause();
+      }
+      if (session is PlaybackStateRefreshSession) {
+        await (session as PlaybackStateRefreshSession).refreshState();
+      }
+    } catch (error) {
+      // A missing or moved media file must not undo an otherwise successful
+      // settings/database restore or prevent the remaining providers refreshing.
+      await ResonateDiagnostics.record('backup_restore_queue_apply_failed', {
+        'queueLength': _queue.length,
+        'selectedIndex': _queueIndex,
+        'error': error.toString(),
+      });
     }
     notifyListeners();
   }
