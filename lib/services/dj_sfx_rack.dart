@@ -103,8 +103,9 @@ class DjSfxRack {
     DjSfxPreset.echo,
     DjSfxPreset.whoosh,
     DjSfxPreset.impact,
-    DjSfxPreset.vinylScratch,
-    DjSfxPreset.scratch,
+    // Audible scratching is reserved for the timestamped PCM platter path.
+    // Never substitute a recorded vinylScratch sample or seek-based scratch
+    // approximation in automatic transitions.
     DjSfxPreset.stutter,
     DjSfxPreset.brake,
     // Repeat SFX seeks the outgoing player during a live fade; keep it out
@@ -712,7 +713,7 @@ class DjSfxRack {
           : DjSfxPreset.repeat,
       DjTransitionKind.beatBlend => energyScore >= 0.86
           ? DjSfxPreset.stutter
-          : (energyScore >= 0.78 ? DjSfxPreset.scratch : DjSfxPreset.repeat),
+          : (energyScore >= 0.78 ? DjSfxPreset.echo : DjSfxPreset.repeat),
       DjTransitionKind.energyBridge =>
         energyScore >= 0.75 ? DjSfxPreset.whoosh : DjSfxPreset.echo,
       DjTransitionKind.outroIntro => energyScore >= 0.82
