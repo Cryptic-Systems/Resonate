@@ -99,6 +99,9 @@ void main() {
       'playback_resume_position_ms': 42000,
       'playback_resume_song_id': 'song-2',
       'playback_resume_map_v1': '{"song-2":42000}',
+      'playback_shuffle_enabled': true,
+      'playback_queue_order_locked': false,
+      'playback_repeat_mode': 'all',
       'last_queue_song_ids': <String>['legacy-song'],
       'last_queue_index': 1,
       'last_queue_saved_at': '2026-12-01T12:00:00Z',
@@ -552,6 +555,9 @@ void main() {
 
     expect(settings['dj_mode_enabled'], isTrue);
     expect(settings['crossfade_enabled'], isTrue);
+    expect(settings['playback_shuffle_enabled'], isTrue);
+    expect(settings['playback_queue_order_locked'], isFalse);
+    expect(settings['playback_repeat_mode'], 'all');
     expect(settings['library_restricted_song_ids'], ['song-1', 'song-3'],
         reason: 'User-selected library visibility is portable configuration.');
     expect(settings['library_sort_by'], 'title');
