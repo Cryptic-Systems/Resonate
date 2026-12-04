@@ -760,8 +760,7 @@ extension MusicProviderMedia3 on MusicProvider {
       var automaticEqFailureRecorded = false;
 
       Future<void> applyAutomaticEqBlend(double progress) async {
-        if (!automaticEqAvailable ||
-            progress - lastAutomaticEqProgress.abs() < -1.0) return;
+        if (!automaticEqAvailable) return;
         final amount = preparation?.incomingBassDuckAmount;
         final duckDb = amount != null && amount > 0.0 && amount < 1.0
             ? (20 * math.log(1 - amount) / math.ln10).clamp(-6.0, -1.0).toDouble()
@@ -852,17 +851,27 @@ extension MusicProviderMedia3 on MusicProvider {
           // fade time yet. Resume and buffering are reflected by native progress.
           fadeElapsedMs = 0;
         }
-        if (!stillOwnsTransition()) return;
+        if (!stillOwnsTransition()) {
+          await clearAutomaticEqBlend();
+          return;
+        }
         await tickAutomaticBeatSync();
-        if (!stillOwnsTransition()) return;
+        if (!stillOwnsTransition()) {
+          await clearAutomaticEqBlend();
+          return;
+        }
         final automaticEqProgress =
             (fadeElapsedMs / durationMs).clamp(0.0, 1.0).toDouble();
         if (automaticEqAvailable &&
+            session.crossfadeStatus == 'fading' &&
             (lastAutomaticEqProgress < 0.0 ||
                 (automaticEqProgress - lastAutomaticEqProgress).abs() >= 0.015) &&
             now.difference(lastAutomaticEqTick) >= const Duration(milliseconds: 110)) {
           await applyAutomaticEqBlend(automaticEqProgress);
-          if (!stillOwnsTransition()) return;
+          if (!stillOwnsTransition()) {
+            await clearAutomaticEqBlend();
+            return;
+          }
         }
         if (_djSfxEngaged) {
           await _tickDjClubFxSweep(
@@ -876,7 +885,10 @@ extension MusicProviderMedia3 on MusicProvider {
       // The terminal native status plus physical deck change and exact queue
       // occurrence above form the promotion acknowledgement. Capture the live
       // incoming position; all recovery below is deliberately transport-neutral.
-      if (!stillOwnsTransition()) return;
+      if (!stillOwnsTransition()) {
+        await clearAutomaticEqBlend();
+        return;
+      }
       incomingPositionAtPromotion = session.position;
 
       // Both logical roles are cleared: after promotion the role-to-physical-
