@@ -1019,6 +1019,32 @@ class Media3PlaybackClient {
     });
   }
 
+  Future<void> setAutomaticDjLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required Duration triggerAt,
+    required int repeatCount,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (start.isNegative || end <= start ||
+        end - start < const Duration(milliseconds: 120) ||
+        triggerAt < start || triggerAt > end ||
+        repeatCount < 1 || repeatCount > 2 ||
+        expectedMediaId.trim().isEmpty) {
+      throw ArgumentError('Automatic DJ loops require ordered points, an in-range trigger, one or two repeats and a track identity.');
+    }
+    await _invokeAccepted('setAutomaticDjLoopRange', <String, Object>{
+      'deckId': deckId,
+      'startMs': start.inMilliseconds,
+      'endMs': end.inMilliseconds,
+      'triggerAtMs': triggerAt.inMilliseconds,
+      'repeatCount': repeatCount,
+      'expectedMediaId': expectedMediaId,
+    });
+  }
+
   Future<void> clearDjDeckLoop({required String deckId}) async {
     _validatePhysicalDeck(deckId);
     await _invokeAccepted('clearDjDeckLoop', <String, Object>{'deckId': deckId});
