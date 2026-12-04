@@ -275,6 +275,19 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
       );
 
   @override
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  }) => _runtime.setAutomaticDjPairGains(
+        activeGain: activeGain,
+        standbyGain: standbyGain,
+      );
+
+  @override
+  Future<void> clearAutomaticDjPairGains() =>
+      _runtime.clearAutomaticDjPairGains();
+
+  @override
   Future<void> setDeckEqOverlay({
     required String deck,
     required List<double> centersHz,
