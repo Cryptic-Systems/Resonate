@@ -599,7 +599,8 @@ extension MusicProviderMedia3 on MusicProvider {
       // The native Media3 gain composer applies this only to the standby deck;
       // master volume, track leveling, manual channel gain and crossfade curves
       // remain independent. Missing/weak measurements simply skip the trim.
-      if (djActive && !repeatSelfHandoff) {
+      if (djActive && !repeatSelfHandoff &&
+          session is PlaybackAutomaticDjGainBackend) {
         final pairMatch = DjAutomaticGainMatch.plan(
           outgoing: preparation?.outgoingProfile,
           incoming: preparation?.incomingProfile,
