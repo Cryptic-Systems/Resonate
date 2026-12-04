@@ -627,7 +627,6 @@ extension MusicProviderMedia3 on MusicProvider {
       var nextBeatSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
       DateTime? correctionExpiresAt;
       var correctionApplied = false;
-      var beatSyncWrites = 0;
 
       Future<void> restoreBeatSyncSpeed() async {
         if (!correctionApplied || !stillOwnsTransition()) return;
@@ -654,7 +653,6 @@ extension MusicProviderMedia3 on MusicProvider {
         if (!stillOwnsTransition()) return;
         correctionApplied = false;
         correctionExpiresAt = null;
-        beatSyncWrites++;
       }
 
       Future<void> tickAutomaticBeatSync() async {
@@ -746,13 +744,12 @@ extension MusicProviderMedia3 on MusicProvider {
         correctionApplied = true;
         correctionExpiresAt =
             DateTime.now().add(Duration(milliseconds: decision.holdMs));
-        beatSyncWrites++;
         unawaited(ResonateDiagnostics.recordDj(
           stage: 'media3_beat_sync',
           outcome: 'correction_applied',
           reason: decision.driftMs > 0 ? 'incoming_ahead' : 'incoming_behind',
           songId: nextSong.id,
-          bpm: bpm,
+          bpmB: bpm,
           extra: {
             'driftMs': decision.driftMs,
             'incomingSpeed': decision.speed,
