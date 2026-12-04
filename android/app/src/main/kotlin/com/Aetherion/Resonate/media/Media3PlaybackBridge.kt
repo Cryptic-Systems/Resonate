@@ -696,6 +696,25 @@ class Media3PlaybackBridge(
                         null,
                     )
                 }
+                "setAutomaticDjPairGains" -> {
+                    val activeGain = call.argument<Number>("activeGain")?.toFloat()
+                    val standbyGain = call.argument<Number>("standbyGain")?.toFloat()
+                    if (activeGain == null || standbyGain == null ||
+                        !activeGain.isFinite() || !standbyGain.isFinite() ||
+                        activeGain !in 0.5f..1.4126f || standbyGain !in 0.5f..1.4126f
+                    ) {
+                        result.error("INVALID_AUTOMATIC_DJ_GAIN", "Pair gains must be finite and between 0.5 and 1.4126.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setAutomaticDjPairGains(activeGain, standbyGain) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_GAIN_REJECTED", "Automatic pair gain is only available for a prepared DJ transition.", null)
+                }
+                "clearAutomaticDjPairGains" -> {
+                    val accepted = Media3PlaybackService.instance?.clearAutomaticDjPairGains() == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_GAIN_CLEAR_REJECTED", "Media3 gain policy is unavailable.", null)
+                }
                 "setDjDeckChannelGain" -> {
                     val deckId = call.argument<String>("deckId")
                     val gain = call.argument<Number>("gain")?.toFloat()
