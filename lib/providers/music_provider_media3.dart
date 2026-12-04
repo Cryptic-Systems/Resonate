@@ -1431,7 +1431,9 @@ extension MusicProviderMedia3 on MusicProvider {
         _historySession.activeEvent?.songId == currentSong!.id) {
       _historySession.positionMs = state.position.inMilliseconds;
     }
-    if (state.isPlaying && !_crossfadeInProgress) {
+    if (state.isPlaying &&
+        !_crossfadeInProgress &&
+        !CrossfadeRuntime.nativeTransitionOwnsDecks(state.crossfadeStatus)) {
       _maybeStartAutomaticCrossfade(state.position);
     }
     if (!state.isCompleted &&
