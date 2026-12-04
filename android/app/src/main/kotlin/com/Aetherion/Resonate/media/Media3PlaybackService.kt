@@ -2658,6 +2658,7 @@ class Media3PlaybackService : MediaSessionService() {
         return mapOf(
             "deckId" to deckId,
             "mediaId" to player.currentMediaItem?.mediaId,
+            "uri" to player.currentMediaItem?.localConfiguration?.uri?.toString(),
             "title" to player.mediaMetadata.title?.toString(),
             "artist" to player.mediaMetadata.artist?.toString(),
             "album" to player.mediaMetadata.albumTitle?.toString(),
