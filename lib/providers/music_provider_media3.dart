@@ -609,6 +609,143 @@ extension MusicProviderMedia3 on MusicProvider {
       }
       await session.crossfade(duration: Duration(milliseconds: durationMs));
 
+      // Continuous phase correction is deliberately scoped to this owned
+      // automatic Media3 fade. It samples the two physical deck snapshots and
+      // makes only short, sub-1% standby-speed nudges. No seeks or active-deck
+      // speed changes are issued by this controller.
+      final beatSync = const DjBeatDriftCorrector();
+      final outgoingProfile = preparation?.outgoingProfile;
+      final incomingProfile = preparation?.incomingProfile;
+      final outgoingBeatGrid = outgoingProfile?.beatGrid;
+      final incomingBeatGrid = incomingProfile?.beatGrid;
+      final outgoingBaseSpeed =
+          (preparation?.activeSpeed ?? session.playbackSpeed)
+              .clamp(0.5, 2.0).toDouble();
+      final incomingBaseSpeed =
+          (preparation?.standbySpeed ?? session.playbackSpeed)
+              .clamp(0.5, 2.0).toDouble();
+      var nextBeatSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
+      DateTime? correctionExpiresAt;
+      var correctionApplied = false;
+      var beatSyncWrites = 0;
+
+      Future<void> restoreBeatSyncSpeed() async {
+        if (!correctionApplied || !stillOwnsTransition()) return;
+        final live = _media3ShadowState;
+        if (live == null || live.activeDeckId != outgoingDeckId ||
+            live.incomingMediaId != nextSong.id ||
+            CrossfadeRuntime.nativeTransitionOwnsDecks(live.crossfadeStatus)) {
+          return;
+        }
+        await session.setDeckPlaybackSpeeds(
+          activeSpeed: outgoingBaseSpeed,
+          standbySpeed: incomingBaseSpeed,
+        );
+        if (!stillOwnsTransition()) return;
+        correctionApplied = false;
+        correctionExpiresAt = null;
+        beatSyncWrites++;
+      }
+
+      Future<void> tickAutomaticBeatSync() async {
+        if (repeatSelfHandoff ||
+            outgoingBeatGrid == null ||
+            incomingBeatGrid == null ||
+            !outgoingBeatGrid.usable ||
+            !incomingBeatGrid.usable ||
+            outgoingBeatGrid.confidence < 0.55 ||
+            incomingBeatGrid.confidence < 0.55 ||
+            outgoingBeatGrid.beatMs.length < 3 ||
+            incomingBeatGrid.beatMs.length < 3) {
+          await restoreBeatSyncSpeed();
+          return;
+        }
+        final now = DateTime.now();
+        if (now.isBefore(nextBeatSyncAt)) {
+          if (correctionExpiresAt != null &&
+              !now.isBefore(correctionExpiresAt!)) {
+            await restoreBeatSyncSpeed();
+          }
+          return;
+        }
+        nextBeatSyncAt = now.add(const Duration(milliseconds: 240));
+        if (correctionExpiresAt != null &&
+            !now.isBefore(correctionExpiresAt!)) {
+          await restoreBeatSyncSpeed();
+        }
+        if (correctionApplied) return;
+
+        final live = _media3ShadowState;
+        if (live == null ||
+            live.activeDeckId != outgoingDeckId ||
+            live.incomingMediaId != nextSong.id ||
+            live.crossfadeStatus != 'fading' ||
+            live.crossfadeProgress <= 0.02 ||
+            live.crossfadeProgress >= 0.94) {
+          return;
+        }
+        final incomingDeckId = outgoingDeckId == 'A' ? 'B' : 'A';
+        final outgoingDeck =
+            outgoingDeckId == 'A' ? live.deckA : live.deckB;
+        final incomingDeck =
+            incomingDeckId == 'A' ? live.deckA : live.deckB;
+        if (outgoingDeck == null ||
+            incomingDeck == null ||
+            !outgoingDeck.isPlaying ||
+            !incomingDeck.isPlaying ||
+            outgoingDeck.mediaId != outgoingSong.id ||
+            incomingDeck.mediaId != nextSong.id) {
+          return;
+        }
+        final outgoingSpeed = outgoingDeck.speed;
+        final incomingSpeed = incomingDeck.speed;
+        final driftMs = beatSync.phaseDriftMs(
+          outgoingBeatMs: outgoingBeatGrid.beatMs,
+          incomingBeatMs: incomingBeatGrid.beatMs,
+          outgoingPositionMs: outgoingDeck.position.inMilliseconds,
+          incomingPositionMs: incomingDeck.position.inMilliseconds,
+          outgoingSpeed: outgoingSpeed,
+          incomingSpeed: incomingSpeed,
+        );
+        if (driftMs == null) return;
+        final bpm = incomingBeatGrid.bpm;
+        if (bpm == null) return;
+        final decision = beatSync.decide(
+          driftMs: driftMs,
+          bpm: bpm * incomingSpeed,
+          baseSpeed: incomingBaseSpeed,
+          maxCorrectionPercent: 0.6,
+        );
+        if (decision == null) return;
+        if (!stillOwnsTransition()) return;
+        await session.setDeckPlaybackSpeeds(
+          activeSpeed: outgoingBaseSpeed,
+          standbySpeed: decision.speed,
+        );
+        if (!stillOwnsTransition()) return;
+        correctionApplied = true;
+        correctionExpiresAt =
+            DateTime.now().add(Duration(milliseconds: decision.holdMs));
+        beatSyncWrites++;
+        unawaited(ResonateDiagnostics.recordDj(
+          stage: 'media3_beat_sync',
+          outcome: 'correction_applied',
+          reason: decision.driftMs > 0 ? 'incoming_ahead' : 'incoming_behind',
+          songId: nextSong.id,
+          bpm: bpm,
+          extra: {
+            'driftMs': decision.driftMs,
+            'incomingSpeed': decision.speed,
+            'baseIncomingSpeed': incomingBaseSpeed,
+            'outgoingSpeed': outgoingBaseSpeed,
+            'correctionHoldMs': decision.holdMs,
+            'crossfadeProgress': live.crossfadeProgress,
+            'outgoingDeckId': outgoingDeckId,
+            'incomingDeckId': incomingDeckId,
+          },
+        ));
+      }
+
       var fadeElapsedMs = 0;
       var activeElapsedMs = 0;
       var bassDuckCleared = preparation?.incomingBassDuckAmount == null;
@@ -655,6 +792,8 @@ extension MusicProviderMedia3 on MusicProvider {
           // fade time yet. Resume and buffering are reflected by native progress.
           fadeElapsedMs = 0;
         }
+        if (!stillOwnsTransition()) return;
+        await tickAutomaticBeatSync();
         if (!stillOwnsTransition()) return;
         if (!bassDuckCleared && fadeElapsedMs >= bassDuckReleaseMs) {
           await session.clearDeckEqOverlay(deck: 'standby');
