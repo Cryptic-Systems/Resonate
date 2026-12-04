@@ -1105,7 +1105,7 @@ class Media3PlaybackBridge(
             return
         }
         controller?.let {
-            onReady(it)
+            awaitCanonicalDeckBinding(it, 0, onReady)
             return
         }
 
@@ -1125,14 +1125,68 @@ class Media3PlaybackBridge(
                     controller = connected
                     connected.addListener(listener)
                 }
-                onReady(controller)
-                publishState()
+                awaitCanonicalDeckBinding(controller!!, 0) { canonical ->
+                    if (canonical != null) publishState()
+                    onReady(canonical)
+                }
             } catch (error: Exception) {
                 android.util.Log.e("ResonateMedia3", "Could not connect to Media3 service", error)
                 controllerFuture = null
                 onReady(null)
             }
         }, mainExecutor)
+    }
+
+    /**
+     * MediaSession.setPlayer() can complete before an existing MediaController
+     * has rebound its Player snapshot. Do not dispatch transport commands until
+     * the controller reports the exact physical deck and queue occurrence that
+     * the native service currently owns.
+     */
+    private fun awaitCanonicalDeckBinding(
+        connected: MediaController,
+        attempt: Int,
+        onReady: (MediaController?) -> Unit,
+    ) {
+        if (released) {
+            onReady(null)
+            return
+        }
+        val service = Media3PlaybackService.instance
+        if (service == null) {
+            onReady(connected)
+            return
+        }
+        val snapshot = service.crossfadeState()
+        val activeDeckId = snapshot["activeDeckId"] as? String ?: "A"
+        val deckKey = if (activeDeckId == "B") "deckB" else "deckA"
+        val activeDeck = snapshot[deckKey] as? Map<*, *>
+        val expectedMediaId = activeDeck?.get("mediaId") as? String
+        val expectedIndex = (activeDeck?.get("mediaItemIndex") as? Number)?.toInt() ?: -1
+        val current = connected.currentMediaItem
+        val matches = Media3CanonicalDeckBindingPolicy.matches(
+            controllerMediaId = current?.mediaId,
+            controllerIndex = connected.currentMediaItemIndex,
+            activeDeckMediaId = expectedMediaId,
+            activeDeckIndex = expectedIndex,
+        )
+        if (matches) {
+            onReady(connected)
+            return
+        }
+        if (attempt >= 48) {
+            android.util.Log.w(
+                "ResonateMedia3",
+                "MediaController did not bind to canonical deck $activeDeckId " +
+                    "(expected=${expectedMediaId}/${expectedIndex}, " +
+                    "observed=${current?.mediaId}/${connected.currentMediaItemIndex})",
+            )
+            onReady(null)
+            return
+        }
+        mainHandler.postDelayed({
+            awaitCanonicalDeckBinding(connected, attempt + 1, onReady)
+        }, 50L)
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
