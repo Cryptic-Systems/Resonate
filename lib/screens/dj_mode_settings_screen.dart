@@ -98,7 +98,9 @@ class DjModeSettingsScreen extends StatelessWidget {
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              _aggressivenessCard(context, dj, on),
+              _aggressivenessCard(context, dj, on, mixing: true),
+              const SizedBox(height: 10),
+              _aggressivenessCard(context, dj, on, mixing: false),
               const SizedBox(height: 12),
               _minConfidenceCard(context, dj, on),
               const SizedBox(height: 16),
@@ -214,8 +216,9 @@ class DjModeSettingsScreen extends StatelessWidget {
   Widget _aggressivenessCard(
     BuildContext context,
     DjModeProvider dj,
-    bool on,
-  ) {
+    bool on, {
+    required bool mixing,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return ResonateGlassCard(
       margin: EdgeInsets.zero,
@@ -224,14 +227,24 @@ class DjModeSettingsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Aggressiveness',
+            mixing ? 'Mixing personality' : 'Scratching & DJ effects',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
           ),
           const SizedBox(height: 4),
           Text(
-            dj.aggressiveness.subtitle,
+            mixing
+                ? switch (dj.mixingAggressiveness) {
+                    DjAggressiveness.safe => 'Conservative transitions with stricter confidence and risk gates.',
+                    DjAggressiveness.balanced => 'Adaptive transition choices, balancing musical flow and safety.',
+                    DjAggressiveness.musical => 'More expressive phrase and energy-led transitions when analysis supports them.',
+                  }
+                : switch (dj.effectsAggressiveness) {
+                    DjAggressiveness.safe => 'Effects are rare and restrained; prioritise clean blends.',
+                    DjAggressiveness.balanced => 'Use effects situationally when they support the transition.',
+                    DjAggressiveness.musical => 'Allow more creative scratches and performance effects when they fit.',
+                  },
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 10),
@@ -247,9 +260,15 @@ class DjModeSettingsScreen extends StatelessWidget {
                       label: Text(a.label),
                     ),
                 ],
-                selected: {dj.aggressiveness},
+                selected: {mixing ? dj.mixingAggressiveness : dj.effectsAggressiveness},
                 onSelectionChanged: (s) {
-                  if (s.isNotEmpty) dj.setAggressiveness(s.first);
+                  if (s.isNotEmpty) {
+                    if (mixing) {
+                      dj.setMixingAggressiveness(s.first);
+                    } else {
+                      dj.setEffectsAggressiveness(s.first);
+                    }
+                  }
                 },
                 style: ButtonStyle(
                   visualDensity: VisualDensity.compact,
