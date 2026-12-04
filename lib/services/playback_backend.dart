@@ -61,8 +61,18 @@ abstract interface class PlaybackDeckParametersBackend {
   });
 }
 
+/// Optional gain trim for an automatic DJ pair. Values are linear multipliers
+/// applied independently to active and standby decks, never to master volume.
+abstract interface class PlaybackAutomaticDjGainBackend {
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  });
+  Future<void> clearAutomaticDjPairGains();
+}
+
 /// Optional capability for DJ transition filters that target one deck only.
-/// Optional gain trim for an automatic DJ pair. Values are linear multipliers\n/// applied independently to active and standby decks, never to master volume.\nabstract interface class PlaybackAutomaticDjGainBackend {\n  Future<void> setAutomaticDjPairGains({\n    required double activeGain,\n    required double standbyGain,\n  });\n  Future<void> clearAutomaticDjPairGains();\n}\n\nabstract interface class PlaybackDeckEqOverlayBackend {
+abstract interface class PlaybackDeckEqOverlayBackend {
   Future<void> setDeckEqOverlay({
     required String deck,
     required List<double> centersHz,
