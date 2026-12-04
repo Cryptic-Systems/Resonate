@@ -1870,6 +1870,52 @@ extension MusicProviderDjHandoff on MusicProvider {
         }
         if (!execution.fallback) {
           _activeDjExecutionPlan = execution;
+
+          // Automatic loops are optional embellishments: proposal confidence,
+          // active-deck identity and native acceptance must all pass. A rejected
+          // loop never blocks the normal Media3 handoff.
+          final automaticLoop = const DjAutomaticLoopPlanner().plan(
+            profile: profileA,
+            currentPositionMs: outgoingPositionMs,
+            transitionKind: candidate.kind,
+          );
+          final media3Session = _media3ProviderSession;
+          if (automaticLoop != null && media3Session != null &&
+              _media3ProviderSessionActive) {
+            final activeDeckId = _media3ShadowState?.activeDeckId ?? 'A';
+            try {
+              await media3Session.setAutomaticDjLoopRange(
+                deckId: activeDeckId,
+                start: Duration(milliseconds: automaticLoop.startMs),
+                end: Duration(milliseconds: automaticLoop.endMs),
+                triggerAt: Duration(milliseconds: automaticLoop.triggerAtMs),
+                repeatCount: 1,
+                expectedMediaId: outgoingSong.id,
+              );
+              await ResonateDiagnostics.recordDj(
+                stage: 'media3_automatic_loop',
+                outcome: 'armed',
+                reason: automaticLoop.reason,
+                songId: outgoingSong.id,
+                extra: {
+                  'deckId': activeDeckId,
+                  'startMs': automaticLoop.startMs,
+                  'endMs': automaticLoop.endMs,
+                  'triggerAtMs': automaticLoop.triggerAtMs,
+                  'bars': automaticLoop.bars,
+                  'confidence': automaticLoop.confidence,
+                  'repeatCount': 1,
+                },
+              );
+            } catch (error) {
+              await ResonateDiagnostics.recordDj(
+                stage: 'media3_automatic_loop',
+                outcome: 'skipped',
+                reason: 'native_loop_rejected: $error',
+                songId: outgoingSong.id,
+              );
+            }
+          }
           _lastDjCrossfadeBiasMs = execution.steps
               .where((step) => step.action == 'extend_crossfade')
               .map((step) => (step.parameters['durationMs'] as num?)?.toInt())
