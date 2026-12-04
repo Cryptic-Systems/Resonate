@@ -5,6 +5,11 @@
 /// transport cancel can invalidate stale automatic work without touching
 /// engines.
 class CrossfadeRuntime {
+  /// Native Media3 may continue a fade while the Flutter Activity is recreated.
+  /// A reconnecting provider must observe that transition, not replace its
+  /// standby deck or issue a second crossfade command.
+  static bool nativeTransitionOwnsDecks(String status) =>
+      status == 'starting' || status == 'fading';
   bool inProgress = false;
   bool automaticInFlight = false;
   bool completionAdvanceInProgress = false;
