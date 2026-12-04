@@ -15,6 +15,9 @@ class PlaylistProvider extends ChangeNotifier {
 
   PlaylistProvider() { loadPlaylists(); }
 
+  /// Reloads restored playlists without recreating the provider.
+  Future<void> reloadAfterBackupRestore() => loadPlaylists();
+
   Future<void> loadPlaylists() async { _loading = true; notifyListeners(); try { _playlists = await _service.getAllPlaylists(); } finally { _loading = false; notifyListeners(); } }
   Future<Playlist?> createPlaylist(String name, {String? description}) async { try { final playlist = await _service.createPlaylist(name, description: description); await loadPlaylists(); return playlist; } catch (e) { debugPrint('Create playlist failed: $e'); return null; } }
   Future<void> renamePlaylist(String id, String name) async { try { await _service.renamePlaylist(id, name); await loadPlaylists(); } catch (e) { debugPrint('Rename playlist failed: $e'); } }
