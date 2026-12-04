@@ -3,6 +3,14 @@ import 'package:resonate/playback/crossfade_runtime.dart';
 
 void main() {
   group('CrossfadeRuntime ownership contract', () {
+    test('recognizes native transitions that survive Activity recreation', () {
+      expect(CrossfadeRuntime.nativeTransitionOwnsDecks('starting'), isTrue);
+      expect(CrossfadeRuntime.nativeTransitionOwnsDecks('fading'), isTrue);
+      expect(CrossfadeRuntime.nativeTransitionOwnsDecks('ready'), isFalse);
+      expect(CrossfadeRuntime.nativeTransitionOwnsDecks('completed'), isFalse);
+      expect(CrossfadeRuntime.nativeTransitionOwnsDecks('idle'), isFalse);
+    });
+
     test('automatic generations only advance when explicitly invalidated', () {
       final runtime = CrossfadeRuntime();
 
