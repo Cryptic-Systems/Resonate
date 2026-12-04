@@ -1253,7 +1253,10 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     private fun clearDjDeckLoopInternal(deckId: String) {
-        djLoops.remove(deckId)?.boundaryMessage?.cancel()
+        djLoops.remove(deckId)?.let { loop ->
+            loop.triggerMessage?.cancel()
+            loop.boundaryMessage?.cancel()
+        }
     }
 
     private fun armDjLoopBoundary(
