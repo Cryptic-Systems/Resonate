@@ -121,6 +121,19 @@ abstract interface class PlaybackDjDeckSession {
     required String expectedMediaId,
   });
   Future<void> clearDjDeckLoop({required String deckId});
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  });
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  });
 }
 
 /// Optional readiness handshake for native continuous-PCM scratch.
