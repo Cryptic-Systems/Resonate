@@ -61,6 +61,8 @@ class DjSfxRack {
   int _delayedSfxGen = 0;
   int _trackFxGen = 0;
   int _engageGen = 0;
+  int _scratchGeneration = 0;
+  bool _scratchActionRunning = false;
   bool _trackActionRunning = false;
   PlaybackEngineSession? _trackAutomationSession;
   double _trackAutomationOriginalSpeed = 1.0;
@@ -108,6 +110,7 @@ class DjSfxRack {
     DjSfxPreset.echo,
     DjSfxPreset.flanger,
     DjSfxPreset.phaser,
+    DjSfxPreset.scratch,
     DjSfxPreset.whoosh,
     DjSfxPreset.impact,
     // Audible scratching is reserved for the timestamped PCM platter path.
@@ -307,7 +310,11 @@ class DjSfxRack {
           isCurrent: () => generation == _engageGen && engaged,
         );
       }
-      if (playbackSession != null && _usesTrackManipulation(activePreset!)) {
+      if (playbackSession != null && activePreset == DjSfxPreset.scratch) {
+        // Automatic scratch is real PCM cursor motion plus the native release
+        // handoff. Never fall back to recorded scratch or seek automation.
+        await _runPcmScratchOnSession(playbackSession);
+      } else if (playbackSession != null && _usesTrackManipulation(activePreset!)) {
         unawaited(_runTrackManipulationOnSession(activePreset!, playbackSession));
       }
     } catch (e) {
@@ -390,6 +397,7 @@ class DjSfxRack {
     ++_delayedSfxGen;
     ++_oneshotGen;
     ++_engageGen;
+    ++_scratchGeneration;
     // Cancel before any effect teardown awaits; stale track automation cannot
     // enqueue another seek/rate command behind a user's transport operation.
     await cancelTrackAutomation();
@@ -399,6 +407,10 @@ class DjSfxRack {
       return;
     }
     final session = playbackSession ?? _playbackSession;
+    if (_scratchActionRunning && session is PlaybackDjScratchReleaseSession) {
+      _scratchActionRunning = false;
+      await (session as PlaybackDjScratchReleaseSession).abortDjScratchReleaseCapture();
+    }
     Future<void> attemptRestore(String stage, Future<void> Function() action) async {
       try {
         await action();
@@ -752,8 +764,9 @@ class DjSfxRack {
       DjTransitionKind.beatBlend => energyScore >= 0.90
           ? DjSfxPreset.phaser
           : (energyScore >= 0.78 ? DjSfxPreset.flanger : DjSfxPreset.echo),
-      DjTransitionKind.energyBridge =>
-        energyScore >= 0.75 ? DjSfxPreset.whoosh : DjSfxPreset.echo,
+      DjTransitionKind.energyBridge => energyScore >= 0.92
+          ? DjSfxPreset.scratch
+          : (energyScore >= 0.75 ? DjSfxPreset.whoosh : DjSfxPreset.echo),
       DjTransitionKind.outroIntro => energyScore >= 0.82
           ? DjSfxPreset.brake
           : (energyScore >= 0.75 ? DjSfxPreset.filterClose : DjSfxPreset.echo),
@@ -829,6 +842,127 @@ class DjSfxRack {
     if (t < 0.15) return (t / 0.15).clamp(0.0, 1.0);
     if (t <= 1.0) return 1.0;
     return ((1.55 - t) / 0.55).clamp(0.0, 1.0);
+  }
+
+  Future<void> _runPcmScratchOnSession(PlaybackEngineSession session) async {
+    final deckId = _automaticFxDeckId;
+    final mediaId = _automaticFxMediaId;
+    if (deckId == null || mediaId == null ||
+        session is! PlaybackDjScratchSession ||
+        session is! PlaybackDjScratchReadinessSession ||
+        session is! PlaybackDjScratchReleaseSession) return;
+    final scratch = session as PlaybackDjScratchSession;
+    final readiness = session as PlaybackDjScratchReadinessSession;
+    final release = session as PlaybackDjScratchReleaseSession;
+    final generation = ++_scratchGeneration;
+    bool current() => generation == _scratchGeneration && engaged;
+    var captureStarted = false;
+    var scratchStarted = false;
+    var handedOff = false;
+    _scratchActionRunning = true;
+    try {
+      if (!await readiness.isDjScratchControlReady(
+        deckId: deckId,
+        expectedMediaId: mediaId,
+      )) return;
+      if (!current() || session.position < const Duration(milliseconds: 100)) return;
+
+      // Capture begins before the first scratch frame so the release splice
+      // contains the actual post-DSP platter audio, not a prerecorded sample.
+      final initialAnchor = session.position - const Duration(milliseconds: 55);
+      await release.beginDjScratchReleaseCapture(
+        deckId: deckId,
+        expectedMediaId: mediaId,
+      );
+      captureStarted = true;
+      if (!current()) return;
+
+      await scratch.setDjScratchControl(
+        deckId: deckId,
+        expectedMediaId: mediaId,
+        active: true,
+        velocity: -1.65,
+        anchor: initialAnchor,
+      );
+      scratchStarted = true;
+      await Future<void>.delayed(const Duration(milliseconds: 115));
+      if (!current()) return;
+
+      Future<Duration?> readCursor() async {
+        for (var attempt = 0; attempt < 4; attempt++) {
+          final cursor = await release.getDjScratchCursor(
+            deckId: deckId,
+            expectedMediaId: mediaId,
+          );
+          if (cursor != null) return cursor;
+          await Future<void>.delayed(const Duration(milliseconds: 24));
+        }
+        return null;
+      }
+
+      final reverseCursor = await readCursor();
+      if (reverseCursor == null || !current()) {
+        throw StateError('The native PCM scratch cursor was not established.');
+      }
+      await scratch.setDjScratchControl(
+        deckId: deckId,
+        expectedMediaId: mediaId,
+        active: true,
+        velocity: 1.45,
+        anchor: reverseCursor,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 72));
+      if (!current()) return;
+
+      final releaseCursor = await readCursor();
+      if (releaseCursor == null || !current()) {
+        throw StateError('The native PCM scratch release cursor was unavailable.');
+      }
+      await scratch.setDjScratchControl(
+        deckId: deckId,
+        expectedMediaId: mediaId,
+        active: false,
+        velocity: 1.0,
+        anchor: releaseCursor,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 36));
+      if (!current()) return;
+
+      // Media3 is silenced only after the bounded post-DSP tail is transferred
+      // and drained by the native route-verified AudioTrack handoff.
+      await release.transferDjScratchReleaseTail(
+        deckId: deckId,
+        expectedMediaId: mediaId,
+      );
+      if (!current()) return;
+      await release.requestDjScratchRelease(
+        deckId: deckId,
+        expectedMediaId: mediaId,
+        cursor: releaseCursor,
+      );
+      handedOff = true;
+      captureStarted = false;
+    } catch (error) {
+      debugPrint('DjSfxRack native PCM scratch: $error');
+    } finally {
+      if (!handedOff && captureStarted) {
+        try {
+          if (scratchStarted) {
+            await scratch.setDjScratchControl(
+              deckId: deckId,
+              expectedMediaId: mediaId,
+              active: false,
+              velocity: 1.0,
+              anchor: session.position,
+            );
+          }
+        } catch (_) {}
+        try {
+          await release.abortDjScratchReleaseCapture();
+        } catch (_) {}
+      }
+      if (generation == _scratchGeneration) _scratchActionRunning = false;
+    }
   }
 
   Future<void> _applyRealtimeFxAt(
