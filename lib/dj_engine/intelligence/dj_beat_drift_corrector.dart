@@ -62,6 +62,8 @@ class DjBeatDriftCorrector {
       for (final beat in beats) {
         if (beat < 0 || beat <= previous) return null;
         previous = beat;
+      }
+      for (final beat in beats) {
         if (beat >= position) return beat;
       }
       return null;
