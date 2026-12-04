@@ -720,9 +720,11 @@ class Media3PlaybackService : MediaSessionService() {
             val standbyChannelGain = if (standbyId == "A") djDeckGainA else djDeckGainB
             activePlayer.volume = gainPolicy.djDeckVolume(
                 activeGain, activeChannelGain, djScratchGainByDeck[activeId] ?: 1f,
+                gainPolicy.activeDjPairGain,
             )
             standby.volume = gainPolicy.djDeckVolume(
                 standbyGain, standbyChannelGain, djScratchGainByDeck[standbyId] ?: 1f,
+                gainPolicy.standbyDjPairGain,
             )
             return
         }
@@ -1554,6 +1556,21 @@ class Media3PlaybackService : MediaSessionService() {
     fun setDjDeckFilter(deckId: String, type: Int, cutoffHz: Double): Boolean =
         djDualDeckMode && DspEngineRegistry.setDjDeckFilter(deckId, type, cutoffHz)
 
+    /** Pairwise RMS trim for one automatic DJ handoff; never changes manual channel gain. */
+    fun setAutomaticDjPairGains(activeGain: Float, standbyGain: Float): Boolean {
+        if (!djDualDeckMode || crossfadeStatus != "ready" ||
+            !gainPolicy.setAutomaticDjPairGains(activeGain, standbyGain)
+        ) return false
+        applyDeckVolumes()
+        return true
+    }
+
+    fun clearAutomaticDjPairGains(): Boolean {
+        gainPolicy.clearAutomaticDjPairGains()
+        if (::activePlayer.isInitialized) applyDeckVolumes()
+        return true
+    }
+
     fun setGainFactors(
         trackLevel: Float,
         preamp: Float,
@@ -2210,6 +2227,7 @@ class Media3PlaybackService : MediaSessionService() {
                         DspEngineSinkHook.forgetDeck(outgoingDeckId)
                     }
                     gainPolicy.resetDecks()
+                    gainPolicy.clearAutomaticDjPairGains()
                     crossfadeStatus = "completed"
                     applyDeckVolumes()
                     fadeRunnable = null
@@ -2557,6 +2575,9 @@ class Media3PlaybackService : MediaSessionService() {
         val restorePlayer = if (wasAudibleFade) activePlayer else null
         val restoreDeckId = if (restorePlayer != null) activeDeckId else null
         if (wasAudibleFade) recordCrossfadeInterruption(reason, interruptedProgress)
+        // beginCrossfade calls cancelCrossfade("new_crossfade") internally;
+        // preserve the freshly-installed pair trim through that handoff.
+        if (reason != "new_crossfade") gainPolicy.clearAutomaticDjPairGains()
         stopTransitionPreview()
         pendingCrossfadeDurationMs = null
         startingCrossfadeDurationMs = null
