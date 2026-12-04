@@ -265,7 +265,6 @@ void main() {
       const presets = <DjSfxPreset>[
         DjSfxPreset.brake,
         DjSfxPreset.vinylStop,
-        DjSfxPreset.scratch,
         DjSfxPreset.stutter,
         DjSfxPreset.beatRepeat,
         DjSfxPreset.retrigger,
