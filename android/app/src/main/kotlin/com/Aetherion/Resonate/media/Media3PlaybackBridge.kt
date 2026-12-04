@@ -56,11 +56,65 @@ class Media3PlaybackBridge(
         }
     }
 
+    // Monotonic controller event revision lets queue replacement wait until
+    // MediaSession.setPlayer() has rebound the controller to the new canonical
+    // physical deck. A command must not race ahead and target the retired deck.
+    private var playerEventRevision = 0L
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            playerEventRevision++
             publishState()
             schedulePositionUpdates()
         }
+    }
+
+    private fun acknowledgeQueueLoad(
+        connected: MediaController,
+        expectedItem: MediaItem,
+        expectedIndex: Int,
+        initialRevision: Long,
+        attempt: Int,
+        result: MethodChannel.Result,
+    ) {
+        if (released) {
+            result.error("MEDIA3_BRIDGE_RELEASED", "Playback bridge was released during queue selection.", null)
+            return
+        }
+        val current = connected.currentMediaItem
+        val acknowledged = playerEventRevision > initialRevision &&
+            current?.mediaId == expectedItem.mediaId &&
+            current.localConfiguration?.uri?.toString() ==
+                expectedItem.localConfiguration?.uri?.toString() &&
+            connected.currentMediaItemIndex == expectedIndex
+        if (acknowledged) {
+            result.success(true)
+            return
+        }
+        if (attempt >= 48) {
+            result.error(
+                "MEDIA3_QUEUE_BIND_TIMEOUT",
+                "The native playback session did not acknowledge the selected track on its canonical deck.",
+                mapOf(
+                    "expectedMediaId" to expectedItem.mediaId,
+                    "expectedIndex" to expectedIndex,
+                    "observedMediaId" to current?.mediaId,
+                    "observedIndex" to connected.currentMediaItemIndex,
+                    "eventRevision" to playerEventRevision,
+                    "initialRevision" to initialRevision,
+                ),
+            )
+            return
+        }
+        mainHandler.postDelayed({
+            acknowledgeQueueLoad(
+                connected,
+                expectedItem,
+                expectedIndex,
+                initialRevision,
+                attempt + 1,
+                result,
+            )
+        }, 50L)
     }
 
     private fun schedulePositionUpdates() {
@@ -137,6 +191,11 @@ class Media3PlaybackBridge(
                     // physical activePlayer. This avoids issuing setMediaItems via a
                     // MediaController that may still be resolving the just-swapped B
                     // player while the MediaSession is being rebound to primary A.
+                    // Do not acknowledge loadQueue until the controller emits a new
+                    // player event and reports this exact occurrence. MusicProvider
+                    // sends seek/play immediately after this future completes.
+                    val initialRevision = playerEventRevision
+                    val selectedItem = items[startIndex]
                     val service = Media3PlaybackService.instance
                     val loaded = if (service != null) {
                         service.loadNewQueue(items, startIndex)
@@ -153,7 +212,14 @@ class Media3PlaybackBridge(
                         )
                         return
                     }
-                    result.success(true)
+                    acknowledgeQueueLoad(
+                        connected,
+                        selectedItem,
+                        startIndex,
+                        initialRevision,
+                        0,
+                        result,
+                    )
                 }
                 "synchronizeQueue" -> {
                     val rawItems = call.argument<List<Map<String, Any?>>>("items")
