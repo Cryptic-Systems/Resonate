@@ -675,7 +675,10 @@ class Media3PlaybackService : MediaSessionService() {
         )
         val nextGeneration = maxOf(djScratchReleaseGeneration + 1L, 1L)
         djScratchReleaseGeneration = nextGeneration
-        if (deck != null) DspEngineSinkHook.abortReleaseTailCapture(deck)
+        if (deck != null) {
+            DspEngineSinkHook.abortReleaseTailCapture(deck)
+            djScratchMailboxes[deck]?.clear()
+        }
         djScratchReleaseDeckId = null
         djScratchReleaseMediaId = null
         djScratchReleaseSeekTimestampSequence = null
@@ -1051,7 +1054,9 @@ class Media3PlaybackService : MediaSessionService() {
      * of ExoPlayer.volume, so master/channel/crossfader changes remain intact.
      */
     fun setDjScratchGain(deckId: String, gain: Float): Boolean {
-        if (!djDualDeckMode || deckId !in setOf("A", "B") ||
+        if (deckId !in setOf("A", "B") ||
+            (!djDualDeckMode && deckId != activeDeckId) ||
+            playerForPhysicalDeck(deckId) == null ||
             !gain.isFinite() || gain !in 0f..1f ||
             crossfadeStatus in setOf("starting", "fading")
         ) return false
@@ -1081,8 +1086,10 @@ class Media3PlaybackService : MediaSessionService() {
      * a live, identity-matched PCM route. It never changes playback state.
      */
     fun isDjScratchControlReady(deckId: String, expectedMediaId: String): Boolean {
-        if (!ENABLE_DJ_SCRATCH_AUDIO || !djDualDeckMode ||
-            deckId !in setOf("A", "B") || expectedMediaId.isBlank() ||
+        if (!ENABLE_DJ_SCRATCH_AUDIO ||
+            deckId !in setOf("A", "B") ||
+            (!djDualDeckMode && deckId != activeDeckId) ||
+            expectedMediaId.isBlank() ||
             crossfadeStatus in setOf("starting", "fading")
         ) return false
         val player = playerForPhysicalDeck(deckId) ?: return false
@@ -1099,6 +1106,18 @@ class Media3PlaybackService : MediaSessionService() {
             contract.channelCount == route.channelCount
     }
 
+    /** Read the exact timestamped PCM cursor while the current media occurrence owns it. */
+    fun getDjScratchCursorMediaTimeUs(deckId: String, expectedMediaId: String): Long? {
+        if (!ENABLE_DJ_SCRATCH_AUDIO || deckId !in setOf("A", "B") ||
+            expectedMediaId.isBlank()
+        ) return null
+        val player = playerForPhysicalDeck(deckId) ?: return null
+        if (player.currentMediaItem?.mediaId != expectedMediaId) return null
+        val snapshot = djScratchMailboxes[deckId]?.snapshot() ?: return null
+        if (snapshot.mediaId != expectedMediaId) return null
+        return DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)
+    }
+
     /** Publish validated platter control to the scratch renderer for one physical deck. */
     fun setDjScratchControl(
         deckId: String,
@@ -1108,7 +1127,8 @@ class Media3PlaybackService : MediaSessionService() {
         anchorMediaTimeUs: Long,
     ): Boolean {
         if (!ENABLE_DJ_SCRATCH_AUDIO) return false
-        if (!djDualDeckMode || deckId !in setOf("A", "B") ||
+        if (deckId !in setOf("A", "B") ||
+            (!djDualDeckMode && deckId != activeDeckId) ||
             expectedMediaId.isBlank() || crossfadeStatus in setOf("starting", "fading")
         ) return false
         val player = playerForPhysicalDeck(deckId) ?: return false
