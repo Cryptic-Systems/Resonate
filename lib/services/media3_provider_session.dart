@@ -14,7 +14,7 @@ import 'playback_engine_session.dart';
 /// constructing multiple clients or listening to native snapshots independently.
 /// The app composition root injects it and commits the provider handoff after
 /// settings and queue restoration.
-class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackAuxiliaryEffectsBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession, PlaybackAutomaticDjGainBackend {
+class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackAuxiliaryEffectsBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession, PlaybackAutomaticDjGainBackend, PlaybackAutomaticDjLoopBackend {
   Media3ProviderSession({PlaybackBackend? backend})
       : _runtime = Media3PlaybackRuntime(
           backend ?? Media3MusicProviderAdapter(),
@@ -465,6 +465,23 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
         deckId: deckId,
         start: start,
         end: end,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<void> setAutomaticDjLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required Duration triggerAt,
+    required int repeatCount,
+    required String expectedMediaId,
+  }) => _runtime.setAutomaticDjLoopRange(
+        deckId: deckId,
+        start: start,
+        end: end,
+        triggerAt: triggerAt,
+        repeatCount: repeatCount,
         expectedMediaId: expectedMediaId,
       );
 
