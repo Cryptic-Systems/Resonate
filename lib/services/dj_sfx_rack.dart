@@ -221,9 +221,15 @@ class DjSfxRack {
     // Legacy repeat/repeat-restart are still kept out of automatic selection
     // until the user has explicitly opted into track automation. Media3's
     // serialized session path now owns and cancels those operations.
+    final hasNativePcmScratch = playbackSession is PlaybackDjScratchSession &&
+        playbackSession is PlaybackDjScratchReadinessSession &&
+        playbackSession is PlaybackDjScratchReleaseSession;
+    final pcmSafeRequested = requested == DjSfxPreset.scratch && !hasNativePcmScratch
+        ? DjSfxPreset.whoosh
+        : requested;
     final preferred = playbackSession != null
-        ? requested
-        : switch (requested) {
+        ? pcmSafeRequested
+        : switch (pcmSafeRequested) {
             DjSfxPreset.repeat || DjSfxPreset.repeatRestart =>
               aggressiveness == DjAggressiveness.safe
                   ? DjSfxPreset.tightGlue
@@ -805,6 +811,12 @@ class DjSfxRack {
     }
 
     final bag = _bagFor(aggressiveness);
+    // Explicit energy-bridge scratch is not in the roulette pool. It is
+    // admitted only by engage() when all native PCM scratch capabilities exist.
+    if (chosen == DjSfxPreset.scratch &&
+        aggressiveness == DjAggressiveness.musical) {
+      return chosen;
+    }
     if (!bag.contains(chosen)) {
       return pickRandom(
         energyScore: energyScore,
