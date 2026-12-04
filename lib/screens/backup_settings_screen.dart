@@ -12,6 +12,8 @@ import '../providers/playback_features_provider.dart';
 import '../providers/music_provider.dart';
 import '../providers/intelligence_provider.dart';
 import '../providers/listening_history_provider.dart';
+import '../providers/library_provider.dart';
+import '../providers/playlist_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/audio_visualization_provider.dart';
 import '../widgets/ask_resonate/ask_resonate_controller.dart';
@@ -530,13 +532,15 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           if (mounted) setState(() => _restoreStatus = stage);
         },
       );
-      if (mounted) setState(() => _restoreStatus = 'Refreshing live playback, Intelligence and listening history…');
+      if (mounted) setState(() => _restoreStatus = 'Refreshing live library, playback, settings and progress…');
       // SharedPreferences is the durable source, but providers and the native
       // DSP engine may already be alive. Rehydrate them now so restored sound
       // settings take effect immediately instead of appearing to do nothing.
       await context.read<EqualizerProvider>().reloadFromSavedSettings();
       await context.read<AudioEffectsProvider>().reloadFromSavedSettings();
-      await context.read<MusicProvider>().reloadPlaybackSettingsAfterRestore();
+      await context.read<MusicProvider>().reloadPlaybackSettingsAfterRestore(
+        restoreProgress: choice == 'full',
+      );
       await context.read<CrossfadeProvider>().reloadFromSavedSettings();
       await context.read<PlaybackFeaturesProvider>().reloadFromSavedSettings();
       await context.read<ThemeProvider>().loadFromPrefs();
@@ -547,12 +551,14 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       // Refresh the history provider only after activation and all settings
       // have completed, so the UI does not retain its pre-restore in-memory rows.
       if (choice == 'full') {
+        await context.read<LibraryProvider>().reloadAfterBackupRestore();
+        await context.read<PlaylistProvider>().reloadAfterBackupRestore();
         await context.read<ListeningHistoryProvider>().load();
       }
       await _refreshSnapshots();
       if (mounted) {
         _message(choice == 'full'
-            ? 'Settings and library progress restored. Audio settings are active; restart Resonate and rescan music folders to reconnect tracks.'
+            ? 'Settings, playback queue and library progress restored and refreshed. No app restart is needed. Music files remain on this device; if files were moved or removed, scan the library to find their new locations.'
             : 'Settings restored and audio settings applied immediately.');
       }
     } catch (error) {
