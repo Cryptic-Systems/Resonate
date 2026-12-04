@@ -927,6 +927,27 @@ class Media3PlaybackBridge(
                         null,
                     )
                 }
+                "setAutomaticDjLoopRange" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val startMs = call.argument<Number>("startMs")?.toLong()
+                    val endMs = call.argument<Number>("endMs")?.toLong()
+                    val triggerAtMs = call.argument<Number>("triggerAtMs")?.toLong()
+                    val repeatCount = call.argument<Number>("repeatCount")?.toInt()
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || startMs == null || endMs == null ||
+                        triggerAtMs == null || repeatCount == null || startMs < 0L ||
+                        endMs <= startMs || triggerAtMs < startMs || triggerAtMs > endMs ||
+                        repeatCount !in 1..2 || expectedMediaId.isNullOrBlank()
+                    ) {
+                        result.error("INVALID_AUTOMATIC_DJ_LOOP", "A physical active deck, ordered loop points, an in-range trigger, one or two repeats and media identity are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setAutomaticDjLoopRange(
+                        deckId!!, startMs, endMs, triggerAtMs, repeatCount, expectedMediaId,
+                    ) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_LOOP_REJECTED", "The active Media3 deck rejected the bounded automatic loop.", null)
+                }
                 "setDjDeckLoopRange" -> {
                     val deckId = call.argument<String>("deckId")
                     val startMs = call.argument<Number>("startMs")?.toLong()
