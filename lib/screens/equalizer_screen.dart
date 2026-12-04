@@ -390,17 +390,20 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     unawaited(showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const AlertDialog(
-        content: Row(
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 18),
-            Expanded(
-              child: Text(
-                'Validating the export, saving your profiles and applying the DSP settings…',
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: 18),
+              Expanded(
+                child: Text(
+                  'Validating the export, saving your profiles and applying the DSP settings…',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ));
