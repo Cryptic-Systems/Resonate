@@ -975,6 +975,21 @@ class Media3PlaybackClient {
         true;
   }
 
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    final value = await _methodChannel.invokeMethod<int>(
+      'getDjScratchCursorMediaTimeUs',
+      <String, Object>{'deckId': deckId, 'expectedMediaId': expectedMediaId},
+    );
+    return value == null ? null : Duration(microseconds: value);
+  }
+
   /// Publishes signed platter velocity to the deck's native timestamped PCM renderer.
   /// Native production rendering remains fail-closed until the complete audible
   /// release path and physical-device validation authorize the feature gate.
