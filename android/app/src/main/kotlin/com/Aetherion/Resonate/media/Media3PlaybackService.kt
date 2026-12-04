@@ -1118,6 +1118,15 @@ class Media3PlaybackService : MediaSessionService() {
         return DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)
     }
 
+    /** The native tail drain must finish before a cursor release is requested. */
+    fun isDjScratchReleaseDrained(deckId: String, expectedMediaId: String): Boolean {
+        if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
+        return djScratchReleaseDeckId == deckId &&
+            djScratchReleaseMediaId == expectedMediaId &&
+            djScratchReleaseOwnership.snapshot().phase ==
+                DjScratchReleaseTailOwnership.Phase.DRAINED
+    }
+
     /** True while the selected scratch release still owns the PCM/AudioTrack handoff. */
     fun isDjScratchReleaseInFlight(deckId: String, expectedMediaId: String): Boolean {
         if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
