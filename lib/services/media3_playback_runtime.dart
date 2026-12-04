@@ -881,6 +881,22 @@ class Media3PlaybackRuntime {
         );
       });
 
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _ensureAlive();
+    if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+      throw ArgumentError('Scratch cursor requires a physical deck and media identity.');
+    }
+    final backend = _backend;
+    if (backend is! PlaybackDjScratchReleaseBackend) return null;
+    return (backend as PlaybackDjScratchReleaseBackend).getDjScratchCursor(
+      deckId: deckId,
+      expectedMediaId: expectedMediaId,
+    );
+  }
+
   Future<void> beginDjScratchReleaseCapture({
     required String deckId,
     required String expectedMediaId,
