@@ -143,7 +143,7 @@ class Media3GainPolicyTest {
         val policy = Media3GainPolicy(initialMasterVolume = 0.8f)
         assertTrue(policy.setAutomaticDjPairGains(active = 1f, standby = 0.75f))
         assertFalse(policy.setAutomaticDjPairGains(active = Float.NaN, standby = 1f))
-        assertEquals(0.6f, policy.standbyVolume(), 0.0001f)
+        assertEquals(0.75f, policy.standbyDjPairGain, 0.0001f)
 
         policy.clearAutomaticDjPairGains()
         assertEquals(0.8f, policy.activeVolume(), 0.0001f)
