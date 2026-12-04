@@ -171,7 +171,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                 child: ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.content_paste_rounded),
+                  leading: Icon(Icons.file_open_rounded),
                   title: Text('Import EQ settings JSON'),
                 ),
               ),
@@ -352,104 +352,94 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   }
 
   Future<void> _importSoundProfiles(BuildContext context) async {
-    final controller = TextEditingController();
-    final source = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Import EQ/DSP settings'),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: TextField(
-              controller: controller,
-              autofocus: true,
-              minLines: 8,
-              maxLines: 14,
-              keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration(
-                hintText: 'Paste a Resonate EQ/DSP settings JSON export. Its current sound settings will be applied, and included custom presets and profiles will be added to your catalog.',
-                border: OutlineInputBorder(),
-              ),
+    try {
+      final selection = await FilePicker.platform.pickFiles(
+        dialogTitle: 'Select Resonate EQ/DSP settings',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        allowMultiple: false,
+        withData: true,
+      );
+      if (!context.mounted || selection == null || selection.files.isEmpty) return;
+
+      final file = selection.files.single;
+      if (file.size <= 0 || file.size > 2 * 1024 * 1024) {
+        throw const FormatException(
+          'Choose a non-empty EQ/DSP JSON file smaller than 2 MB.',
+        );
+      }
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        throw const FormatException(
+          'Android could not read that file. Choose a JSON file from the document picker.',
+        );
+      }
+      final source = utf8.decode(bytes, allowMalformed: false);
+
+      unawaited(showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: Row(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 18),
+                Expanded(
+                  child: Text(
+                    'Validating the selected file, saving your profiles and applying DSP settings…',
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Import'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (source == null || source.trim().isEmpty || !context.mounted) return;
-    unawaited(showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const PopScope(
-        canPop: false,
-        child: AlertDialog(
-          content: Row(
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(width: 18),
-              Expanded(
-                child: Text(
-                  'Validating the export, saving your profiles and applying the DSP settings…',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ));
-    try {
-      final bundle = await ResonateBackupService.importEqualizerJson(source);
-      final equalizer = context.read<EqualizerProvider>();
-      final presets = bundle['customPresets'] as List;
-      final profiles = bundle['customSoundProfiles'] as List<ResonateSoundProfile>;
-      var importedPresets = 0;
-      var importedProfiles = 0;
+      ));
+      try {
+        final bundle = await ResonateBackupService.importEqualizerJson(source);
+        final equalizer = context.read<EqualizerProvider>();
+        final presets = bundle['customPresets'] as List;
+        final profiles = bundle['customSoundProfiles'] as List<ResonateSoundProfile>;
+        var importedPresets = 0;
+        var importedProfiles = 0;
 
-      if (presets.isNotEmpty) {
-        importedPresets = await equalizer.importPresetsJson(jsonEncode({
-          'format': 'resonate-eq-presets',
-          'version': 1,
-          'presets': presets,
-        }));
-      }
-      if (profiles.isNotEmpty) {
-        importedProfiles = await equalizer.importSoundProfilesJson(jsonEncode({
-          'format': 'resonate-sound-profiles',
-          'version': 1,
-          'profiles': profiles.map((profile) => profile.toJson()).toList(),
-        }));
-      }
+        if (presets.isNotEmpty) {
+          importedPresets = await equalizer.importPresetsJson(jsonEncode({
+            'format': 'resonate-eq-presets',
+            'version': 1,
+            'presets': presets,
+          }));
+        }
+        if (profiles.isNotEmpty) {
+          importedProfiles = await equalizer.importSoundProfilesJson(jsonEncode({
+            'format': 'resonate-sound-profiles',
+            'version': 1,
+            'profiles': profiles.map((profile) => profile.toJson()).toList(),
+          }));
+        }
 
-      await DspSettings.save(bundle['dsp'] as DspSettings);
-      await equalizer.reloadFromSavedSettings();
-      await context.read<AudioEffectsProvider>().reloadFromSavedSettings();
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'EQ/DSP settings applied. Added $importedPresets preset(s) and $importedProfiles sound profile(s).',
+        await DspSettings.save(bundle['dsp'] as DspSettings);
+        await equalizer.reloadFromSavedSettings();
+        await context.read<AudioEffectsProvider>().reloadFromSavedSettings();
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'EQ/DSP settings imported from ${file.name}. Added $importedPresets preset(s) and $importedProfiles sound profile(s).',
+            ),
           ),
-        ),
-      );
+        );
+      } finally {
+        if (context.mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+      }
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not import EQ/DSP settings: $error')),
       );
-    } finally {
-      if (context.mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-      }
     }
   }
 
