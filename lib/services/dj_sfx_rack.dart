@@ -383,6 +383,17 @@ class DjSfxRack {
     _trackActionRunning = false;
     final session = _trackAutomationSession;
     _trackAutomationSession = null;
+    ++_scratchGeneration;
+    if (_scratchActionRunning) {
+      _scratchActionRunning = false;
+      final scratchSession = _playbackSession;
+      if (scratchSession is PlaybackDjScratchReleaseSession) {
+        try {
+          await (scratchSession as PlaybackDjScratchReleaseSession)
+              .abortDjScratchReleaseCapture();
+        } catch (_) {}
+      }
+    }
     if (session == null) return;
     try {
       await session.setPlaybackSpeed(_trackAutomationOriginalSpeed);
