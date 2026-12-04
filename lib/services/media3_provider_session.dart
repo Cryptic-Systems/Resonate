@@ -542,6 +542,15 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
       );
 
   @override
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runtime.getDjScratchCursor(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
   Future<void> beginDjScratchReleaseCapture({
     required String deckId,
     required String expectedMediaId,
