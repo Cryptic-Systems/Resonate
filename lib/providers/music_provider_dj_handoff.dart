@@ -1880,7 +1880,8 @@ extension MusicProviderDjHandoff on MusicProvider {
             transitionKind: candidate.kind,
           );
           final media3Session = _media3ProviderSession;
-          if (automaticLoop != null && media3Session != null &&
+          if (automaticLoop != null &&
+              media3Session is PlaybackAutomaticDjLoopBackend &&
               _media3ProviderSessionActive) {
             final activeDeckId = _media3ShadowState?.activeDeckId ?? 'A';
             try {
