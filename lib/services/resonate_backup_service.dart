@@ -109,9 +109,6 @@ class ResonateBackupService {
     'playback_resume_position_ms',
     'playback_resume_song_id',
     'playback_resume_map_v1',
-    // Current playback queue identity/index are restored progress, not portable settings.
-    'playback_queue_song_ids',
-    'playback_queue_index',
     // Retain the previous queue snapshot keys for older schema-1 backups.
     'last_queue_song_ids',
     'last_queue_index',
