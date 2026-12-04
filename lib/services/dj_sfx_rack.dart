@@ -951,6 +951,24 @@ class DjSfxRack {
         expectedMediaId: mediaId,
         cursor: releaseCursor,
       );
+      // Do not let the automatic crossfade take gain ownership while the
+      // scratch AudioTrack is still being aligned and crossfaded back to Media3.
+      var releaseCompleted = false;
+      for (var attempt = 0; attempt < 100; attempt++) {
+        if (!current()) return;
+        final inFlight = await release.isDjScratchReleaseInFlight(
+          deckId: deckId,
+          expectedMediaId: mediaId,
+        );
+        if (!inFlight) {
+          releaseCompleted = true;
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      if (!releaseCompleted) {
+        throw TimeoutException('Native scratch release did not complete before the transition.');
+      }
       handedOff = true;
       captureStarted = false;
     } catch (error) {
