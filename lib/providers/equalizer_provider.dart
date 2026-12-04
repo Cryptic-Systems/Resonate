@@ -830,14 +830,16 @@ class EqualizerProvider extends ChangeNotifier {
       await _loadCustomPresets(prefs);
       await _loadCustomSoundProfiles(prefs);
 
-      // Restore studio curve from prefs if present.
-      var restoredStudio = false;
+      // Canonical parametric data is already the complete studio curve.
+      // Only consult the legacy per-band preferences when neither canonical
+      // parametric nor canonical graphic-EQ values are available.
+      var restoredStudio = restoredParametric.isNotEmpty;
       if (canonical.eqBandGainsDb.length == studioBands.length) {
         for (var i = 0; i < studioBands.length; i++) {
           studioBands[i].gainDb = canonical.eqBandGainsDb[i];
         }
         restoredStudio = true;
-      } else {
+      } else if (!restoredStudio) {
         for (var i = 0; i < studioBands.length; i++) {
           final v = prefs.getDouble('eq_studio_band_$i');
           if (v != null) {
