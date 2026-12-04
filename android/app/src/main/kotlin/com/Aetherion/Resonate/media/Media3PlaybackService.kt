@@ -1118,6 +1118,13 @@ class Media3PlaybackService : MediaSessionService() {
         return DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)
     }
 
+    /** True while the selected scratch release still owns the PCM/AudioTrack handoff. */
+    fun isDjScratchReleaseInFlight(deckId: String, expectedMediaId: String): Boolean {
+        if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
+        return (djScratchReleaseDeckId == deckId && djScratchReleaseMediaId == expectedMediaId) ||
+            scratchReleaseAbortPending
+    }
+
     /** Publish validated platter control to the scratch renderer for one physical deck. */
     fun setDjScratchControl(
         deckId: String,
