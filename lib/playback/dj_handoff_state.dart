@@ -11,6 +11,7 @@ class DjHandoffState {
   int maxStretchPercent = 14;
   bool sfxActive = false;
   DjPolicy policy = DjPolicy.balanced;
+  DjAggressiveness effectsAggressiveness = DjAggressiveness.balanced;
   bool sfxEngaged = false;
 
   double? stretchSpeedOut;
