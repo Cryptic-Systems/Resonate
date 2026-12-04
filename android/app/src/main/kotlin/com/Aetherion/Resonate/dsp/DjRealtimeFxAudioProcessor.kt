@@ -132,11 +132,11 @@ internal class DjRealtimeFxAudioProcessor(
                 when (snapshot.mode) {
                     MODE_ECHO -> {
                         wetSignal = delayed
-                        stored = (dry + delayed * currentFeedback).coerceIn(-1.5f, 1.5f)
+                        stored = (dry + delayed * currentFeedback).coerceIn(-OUTPUT_CEILING, OUTPUT_CEILING)
                     }
                     MODE_FLANGER -> {
                         wetSignal = delayed
-                        stored = (dry + delayed * currentFeedback * 0.5f).coerceIn(-1.5f, 1.5f)
+                        stored = (dry + delayed * currentFeedback * 0.5f).coerceIn(-OUTPUT_CEILING, OUTPUT_CEILING)
                     }
                     MODE_PHASER -> {
                         var allPass = dry
@@ -148,7 +148,7 @@ internal class DjRealtimeFxAudioProcessor(
                             allPassState[stateIndex] = allPass + coefficient * next
                             allPass = next
                         }
-                        wetSignal = allPass
+                        wetSignal = allPass.coerceIn(-OUTPUT_CEILING, OUTPUT_CEILING)
                         stored = dry
                     }
                     else -> {
@@ -160,7 +160,7 @@ internal class DjRealtimeFxAudioProcessor(
                 val mixed = when (snapshot.mode) {
                     MODE_PHASER -> dry * (1f - currentWet) + wetSignal * currentWet
                     else -> dry * (1f - currentWet) + wetSignal * currentWet
-                }.coerceIn(-1f, 1f)
+                }.coerceIn(-OUTPUT_CEILING, OUTPUT_CEILING)
                 output.putShort((mixed * 32767f).toInt().coerceIn(-32768, 32767).toShort())
             }
             writeFrame++
@@ -196,5 +196,6 @@ internal class DjRealtimeFxAudioProcessor(
         private const val MAX_DELAY_SECONDS = 0.70
         private const val ALL_PASS_STAGES = 4
         private const val PARAMETER_SMOOTHING = 0.08f
+        private const val OUTPUT_CEILING = 0.9886f
     }
 }
