@@ -76,6 +76,17 @@ void main() {
       }
     });
 
+    test('saved studio curves take precedence over catalogue preset names', () {
+      expect(
+        EqualizerProvider.shouldUsePresetFallback(hasSavedStudioCurve: true),
+        isFalse,
+      );
+      expect(
+        EqualizerProvider.shouldUsePresetFallback(hasSavedStudioCurve: false),
+        isTrue,
+      );
+    });
+
     test('each profile has a distinct curve', () {
       final curves = EqualizerProvider.resonatePresets
           .map((preset) => preset.gains.join(','))
