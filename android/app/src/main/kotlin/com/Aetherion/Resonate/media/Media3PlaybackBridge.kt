@@ -934,6 +934,19 @@ class Media3PlaybackBridge(
                         ) == true,
                     )
                 }
+                "isDjScratchReleaseInFlight" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    result.success(
+                        Media3PlaybackService.instance?.isDjScratchReleaseInFlight(
+                            deckId!!, expectedMediaId,
+                        ) == true,
+                    )
+                }
                 "getDjScratchCursorMediaTimeUs" -> {
                     val deckId = call.argument<String>("deckId")
                     val expectedMediaId = call.argument<String>("expectedMediaId")
