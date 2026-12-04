@@ -705,7 +705,7 @@ class Media3PlaybackRuntime {
     if (backend is! PlaybackAutomaticDjGainBackend) {
       throw UnsupportedError('The active backend does not support automatic DJ pair gain.');
     }
-    await _run(() => backend.setAutomaticDjPairGains(
+    await _run(() => (backend as PlaybackAutomaticDjGainBackend).setAutomaticDjPairGains(
           activeGain: activeGain,
           standbyGain: standbyGain,
         ));
@@ -715,7 +715,7 @@ class Media3PlaybackRuntime {
     _ensureAlive();
     final backend = _backend;
     if (backend is! PlaybackAutomaticDjGainBackend) return;
-    await _run(backend.clearAutomaticDjPairGains);
+    await _run(() => (backend as PlaybackAutomaticDjGainBackend).clearAutomaticDjPairGains());
   }
 
   Future<void> crossfade({required Duration duration}) async {
