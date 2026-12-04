@@ -159,6 +159,10 @@ abstract interface class PlaybackDjScratchSession {
 /// The UI must not invoke this until an active scratch gesture has actually
 /// driven the PCM cursor; capture/transfer alone is not a scratch operation.
 abstract interface class PlaybackDjScratchReleaseSession {
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  });
   Future<Duration?> getDjScratchCursor({
     required String deckId,
     required String expectedMediaId,
