@@ -45,6 +45,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   DateTime? _lastBackup;
   List<Map<String, dynamic>> _snapshots = const [];
   bool _busy = false;
+  String? _restoreStatus;
   bool _backupRunning = false;
   bool _backupRequestedAgain = false;
   bool _scanningSnapshots = false;
@@ -516,9 +517,13 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     }
     setState(() => _busy = true);
     try {
+      _restoreStatus = 'Preparing restore…';
       await ResonateBackupService.restoreSnapshot(
         name,
         includeProgress: choice == 'full',
+        onProgress: (stage) {
+          if (mounted) setState(() => _restoreStatus = stage);
+        },
       );
       // SharedPreferences is the durable source, but providers and the native
       // DSP engine may already be alive. Rehydrate them now so restored sound
@@ -541,7 +546,12 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     } catch (error) {
       if (mounted) _message('Restore could not be completed: $error');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _restoreStatus = null;
+        });
+      }
     }
   }
 
@@ -783,6 +793,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   if (_busy || _backupRunning) ...[
                     const SizedBox(height: 16),
                     const LinearProgressIndicator(),
+                    if (_restoreStatus != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(_restoreStatus!),
+                      ),
                     if (_backupRunning) const Padding(
                       padding: EdgeInsets.only(top: 6),
                       child: Text('Creating an encrypted recovery point in the background. You can continue using Resonate.'),
