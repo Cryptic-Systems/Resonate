@@ -11,6 +11,7 @@ import '../providers/crossfade_provider.dart';
 import '../providers/playback_features_provider.dart';
 import '../providers/music_provider.dart';
 import '../providers/intelligence_provider.dart';
+import '../providers/listening_history_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/audio_visualization_provider.dart';
 import '../widgets/ask_resonate/ask_resonate_controller.dart';
@@ -537,6 +538,12 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       await context.read<AudioVisualizationProvider>().reloadFromSavedSettings();
       await context.read<AskResonateController>().reloadFromSavedSettings();
       await context.read<IntelligenceProvider>().reloadFromSavedSettings();
+      // The progress restore replaces the SQLite file underneath the app.
+      // Refresh the history provider only after activation and all settings
+      // have completed, so the UI does not retain its pre-restore in-memory rows.
+      if (includeProgress) {
+        await context.read<ListeningHistoryProvider>().load();
+      }
       await _refreshSnapshots();
       if (mounted) {
         _message(choice == 'full'
