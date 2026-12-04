@@ -595,6 +595,44 @@ extension MusicProviderMedia3 on MusicProvider {
         _repeatSelfFadeExecuting = true;
         _repeatSelfTargetSongId = nextSong.id;
       }
+      // Pairwise level matching is based on the two cached PCM profiles.
+      // The native Media3 gain composer applies this only to the standby deck;
+      // master volume, track leveling, manual channel gain and crossfade curves
+      // remain independent. Missing/weak measurements simply skip the trim.
+      if (djActive && !repeatSelfHandoff) {
+        final pairMatch = DjAutomaticGainMatch.plan(
+          outgoing: preparation?.outgoingProfile,
+          incoming: preparation?.incomingProfile,
+        );
+        if (pairMatch != null && pairMatch.incomingGainDb.abs() >= 0.1) {
+          try {
+            await session.setAutomaticDjPairGains(
+              activeGain: 1.0,
+              standbyGain: pairMatch.incomingLinearGain,
+            );
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_gain_match',
+              outcome: 'applied',
+              reason: 'profile_rms_pair_trim',
+              songId: nextSong.id,
+              extra: {
+                'incomingGainDb': pairMatch.incomingGainDb,
+                'incomingGain': pairMatch.incomingLinearGain,
+                'outgoingRmsDbfs': preparation?.outgoingProfile?.dspAnalysis.rmsDb,
+                'incomingRmsDbfs': preparation?.incomingProfile?.dspAnalysis.rmsDb,
+                'incomingTruePeakDbfs': preparation?.incomingProfile?.dspAnalysis.truePeakDb,
+              },
+            ));
+          } catch (error) {
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_gain_match',
+              outcome: 'skipped',
+              reason: error.toString(),
+              songId: nextSong.id,
+            ));
+          }
+        }
+      }
       await session.crossfade(duration: Duration(milliseconds: durationMs));
 
       // Continuous phase correction is deliberately scoped to this owned
