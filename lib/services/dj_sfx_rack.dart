@@ -111,7 +111,7 @@ class DjSfxRack {
     DjSfxPreset.echo,
     DjSfxPreset.flanger,
     DjSfxPreset.phaser,
-    DjSfxPreset.scratch,
+    // Scratch is only an explicit native PCM action; never roulette-selected.
     DjSfxPreset.whoosh,
     DjSfxPreset.impact,
     // Audible scratching is reserved for the timestamped PCM platter path.
