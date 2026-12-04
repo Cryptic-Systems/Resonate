@@ -1226,6 +1226,9 @@ class MusicProvider extends ChangeNotifier {
     // effect; release those owners before replacing the canonical Media3 queue.
     _cancelAutomaticPlaybackWork();
     await _restoreDjTransitionSfx();
+    // Startup may still be resolving the pre-restore queue. Let that pass
+    // finish before forcing the imported queue into the provider state.
+    await _queueRestore;
     await _restoreQueue(force: true);
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive) return;
