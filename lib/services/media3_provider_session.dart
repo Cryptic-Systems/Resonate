@@ -542,6 +542,15 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
       );
 
   @override
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runtime.isDjScratchReleaseInFlight(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
   Future<Duration?> getDjScratchCursor({
     required String deckId,
     required String expectedMediaId,
