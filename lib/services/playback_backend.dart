@@ -178,6 +178,18 @@ abstract interface class PlaybackDjScratchReadinessBackend {
   });
 }
 
+/// Optional automatic-only loop command. Kept separate from manual DJ A/B controls.
+abstract interface class PlaybackAutomaticDjLoopBackend {
+  Future<void> setAutomaticDjLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required Duration triggerAt,
+    required int repeatCount,
+    required String expectedMediaId,
+  });
+}
+
 /// Optional low-latency control channel for native DJ scratch.
 abstract interface class PlaybackDjScratchBackend {
   Future<void> setDjScratchControl({
