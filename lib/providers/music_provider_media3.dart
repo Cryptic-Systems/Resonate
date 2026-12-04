@@ -607,7 +607,7 @@ extension MusicProviderMedia3 on MusicProvider {
         );
         if (pairMatch != null && pairMatch.incomingGainDb.abs() >= 0.1) {
           try {
-            await session.setAutomaticDjPairGains(
+            await (session as PlaybackAutomaticDjGainBackend).setAutomaticDjPairGains(
               activeGain: 1.0,
               standbyGain: pairMatch.incomingLinearGain,
             );
