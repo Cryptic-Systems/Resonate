@@ -71,9 +71,6 @@ void main() {
       'ask_resonate_selected_shape_v1': 'orbital',
       'future_unknown_preference': 'must-not-leak',
       'new_diagnostics_flag': true,
-      'resonate_backup_tree_uri_v1': 'content://private/device/tree',
-      'resonate_backup_consent_v1': true,
-      'resonate_backup_progress_consent_v1': false,
       'media_library_folder_uri': 'content://private/music',
       'last_permission_check': '2026-12-02T10:00:00Z',
       'diagnostics_upload_token': 'device-secret',
@@ -96,6 +93,12 @@ void main() {
       'intelligence_seek_memory_v1': <String>['song-1|10000|2000'],
       'playback_queue_song_ids': <String>['song-1', 'song-2'],
       'playback_queue_index': 1,
+      'playback_resume_position_ms': 42000,
+      'playback_resume_song_id': 'song-2',
+      'playback_resume_map_v1': '{"song-2":42000}',
+      'playback_shuffle_enabled': true,
+      'playback_queue_order_locked': false,
+      'playback_repeat_mode': 'all',
       'last_queue_song_ids': <String>['legacy-song'],
       'last_queue_index': 1,
       'last_queue_saved_at': '2026-12-01T12:00:00Z',
@@ -549,6 +552,9 @@ void main() {
 
     expect(settings['dj_mode_enabled'], isTrue);
     expect(settings['crossfade_enabled'], isTrue);
+    expect(settings['playback_shuffle_enabled'], isTrue);
+    expect(settings['playback_queue_order_locked'], isFalse);
+    expect(settings['playback_repeat_mode'], 'all');
     expect(settings['library_restricted_song_ids'], ['song-1', 'song-3'],
         reason: 'User-selected library visibility is portable configuration.');
     expect(settings['library_sort_by'], 'title');
@@ -616,6 +622,9 @@ void main() {
       'intelligence_seek_memory_v1',
       'playback_queue_song_ids',
       'playback_queue_index',
+      'playback_resume_position_ms',
+      'playback_resume_song_id',
+      'playback_resume_map_v1',
       'last_queue_song_ids',
       'last_queue_index',
       'last_queue_saved_at',

@@ -82,6 +82,18 @@ class LibraryProvider extends ChangeNotifier {
     } catch (e) { debugPrint('LibraryProvider device scan failed: $e'); }
     finally { _isScanning = false; notifyListeners(); }
   }
+  /// Rebuilds all database-backed library projections after a recovery restore.
+  /// This deliberately does not rescan media or request permissions: the restore
+  /// replaces the library database, and the existing folder grants remain local.
+  Future<void> reloadAfterBackupRestore() async {
+    await _loadPreferences();
+    await loadAllSongs();
+    await loadFavoriteSongs();
+    await loadStatistics();
+    _isInitialized = true;
+    notifyListeners();
+  }
+
   Future<void> loadAllSongs() async { try { await _visibility.load(); final songs = await _db.getAllSongs(); _allSongs = _visibility.filter(songs, (song) => song.id); _applyFiltersAndSort(); notifyListeners(); } catch (e) { debugPrint('Error loading all songs: $e'); } }
   Future<void> loadFavoriteSongs() async { try { await _visibility.load(); final favorites = await _db.getFavoriteSongs(); _favoriteSongs = _visibility.filter(favorites, (song) => song.id); _applyFiltersAndSort(); notifyListeners(); } catch (e) { debugPrint('Error loading favorite songs: $e'); } }
   Future<void> loadStatistics() async { try { final raw = await _db.getStatistics(); _statistics = Map<String, dynamic>.from(raw); _statistics['totalSongs'] = _allSongs.length; _statistics['favoriteCount'] = _favoriteSongs.length; notifyListeners(); } catch (e) { debugPrint('Error loading statistics: $e'); } }

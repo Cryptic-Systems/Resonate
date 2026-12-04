@@ -105,6 +105,11 @@ class ResonateBackupService {
     // schema-1 backups created before queue persistence was consolidated.
     'playback_queue_song_ids',
     'playback_queue_index',
+    // Current-track and per-song resume positions are part of restored progress.
+    'playback_resume_position_ms',
+    'playback_resume_song_id',
+    'playback_resume_map_v1',
+    // Retain the previous queue snapshot keys for older schema-1 backups.
     'last_queue_song_ids',
     'last_queue_index',
     'last_queue_saved_at',
@@ -1234,6 +1239,9 @@ class ResonateBackupService {
     'dj_mode_analyze_idle',
     'dj_mode_transition_sfx',
     'dj_mode_aggressiveness',
+    // Keep split controls portable when restoring backups created by newer builds.
+    'dj_mode_mixing_aggressiveness',
+    'dj_mode_effects_aggressiveness',
     'dj_mode_min_confidence',
     'crossfade_duration',
     'crossfade_fade_type',
@@ -1245,6 +1253,9 @@ class ResonateBackupService {
     'resonate_voice_feedback_enabled',
     'playback_speed',
     'playback_pitch',
+    'playback_shuffle_enabled',
+    'playback_queue_order_locked',
+    'playback_repeat_mode',
     'normalization_enabled',
     'target_loudness',
     'audio_viz_enabled',

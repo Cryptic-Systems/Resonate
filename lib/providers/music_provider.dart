@@ -1214,8 +1214,65 @@ class MusicProvider extends ChangeNotifier {
     }));
   }
 
-  /// Re-read restored playback automation and leveling preferences.
-  Future<void> reloadPlaybackSettingsAfterRestore() => _loadPlaybackSettings();
+  /// Re-read restored playback preferences and, for a full recovery, replace
+  /// the in-memory/native queue with the queue captured in the backup.
+  Future<void> reloadPlaybackSettingsAfterRestore({
+    bool restoreProgress = false,
+  }) async {
+    await _loadPlaybackSettings();
+    if (!restoreProgress) return;
+
+    // A restored queue supersedes any prepared automatic handoff or transition
+    // effect; release those owners before replacing the canonical Media3 queue.
+    _cancelAutomaticPlaybackWork();
+    await _restoreDjTransitionSfx();
+    // Startup may still be resolving the pre-restore queue. Let that pass
+    // finish before forcing the imported queue into the provider state.
+    await _queueRestore;
+    await _restoreQueue(force: true);
+    final session = _media3ProviderSession;
+    if (session == null || !_media3ProviderSessionActive) return;
+
+    if (_queue.isEmpty) {
+      await session.clearQueue();
+      notifyListeners();
+      return;
+    }
+
+    final wasPlaying = session.isPlaying;
+    try {
+      await session.loadQueue(_queue, startIndex: _queueIndex);
+      final restoredPosition = currentPosition;
+      if (restoredPosition > Duration.zero &&
+          await _waitForMedia3ResumeSeekReadiness(session)) {
+        try {
+          await session.seek(restoredPosition);
+        } catch (error) {
+          await ResonateDiagnostics.record('backup_restore_queue_seek_skipped', {
+            'positionMs': restoredPosition.inMilliseconds,
+            'error': error.toString(),
+          });
+        }
+      }
+      if (wasPlaying) {
+        await session.play();
+      } else {
+        await session.pause();
+      }
+      if (session is PlaybackStateRefreshSession) {
+        await (session as PlaybackStateRefreshSession).refreshState();
+      }
+    } catch (error) {
+      // A missing or moved media file must not undo an otherwise successful
+      // settings/database restore or prevent the remaining providers refreshing.
+      await ResonateDiagnostics.record('backup_restore_queue_apply_failed', {
+        'queueLength': _queue.length,
+        'selectedIndex': _queueIndex,
+        'error': error.toString(),
+      });
+    }
+    notifyListeners();
+  }
 
   Future<void> _loadPlaybackSettings() async {
     try {
@@ -2304,21 +2361,46 @@ class MusicProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _restoreQueue() async {
+  Future<void> _restoreQueue({bool force = false}) async {
     if (_queueRestoreInProgress) return;
     _queueRestoreInProgress = true;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final ids = prefs.getStringList(QueueStore.savedQueueIdsKey) ?? const <String>[];
+      final ids = prefs.getStringList(QueueStore.savedQueueIdsKey) ??
+          prefs.getStringList('last_queue_song_ids') ?? const <String>[];
       await _resumeStore.load(prefs);
-      if (ids.isEmpty || currentSong != null || _queue.isNotEmpty) return;
-      final savedIndex = prefs.getInt(QueueStore.savedQueueIndexKey) ?? 0;
+      if (ids.isEmpty) {
+        if (force) {
+          _queueStore.clear();
+          currentSong = null;
+          currentPosition = Duration.zero;
+          currentDuration = Duration.zero;
+          _resumePositionMs = 0;
+          _resumeSongId = null;
+          notifyListeners();
+        }
+        return;
+      }
+      if (!force && (currentSong != null || _queue.isNotEmpty)) return;
+      final savedIndex = prefs.getInt(QueueStore.savedQueueIndexKey) ??
+          prefs.getInt('last_queue_index') ?? 0;
       final songs = await _database.getAllSongs();
       await _visibility.load();
       final visibleSongs = _visibility.filter(songs, (song) => song.id);
       final byId = <String, Song>{for (final song in visibleSongs) song.id: song};
       final restored = ids.map((id) => byId[id]).whereType<Song>().toList();
-      if (restored.isEmpty) return;
+      if (restored.isEmpty) {
+        if (force) {
+          _queueStore.clear();
+          currentSong = null;
+          currentPosition = Duration.zero;
+          currentDuration = Duration.zero;
+          _resumePositionMs = 0;
+          _resumeSongId = null;
+          notifyListeners();
+        }
+        return;
+      }
       _queue = restored;
       _queueIndex = savedIndex.clamp(0, restored.length - 1).toInt();
       currentSong = _queue[_queueIndex];
