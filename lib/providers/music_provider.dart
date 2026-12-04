@@ -4029,6 +4029,8 @@ class MusicProvider extends ChangeNotifier {
               transitionKind: transitionKind,
               aggressiveness: _djHandoff.effectsAggressiveness,
               playbackSession: media3Session,
+              physicalDeckId: _media3ShadowState?.activeDeckId ?? 'A',
+              expectedMediaId: currentSong?.id,
             );
             if (_djSfxRack.engaged && _djSfxActive) {
               _djSfxEngaged = true;
@@ -4059,6 +4061,8 @@ class MusicProvider extends ChangeNotifier {
           transitionKind: transitionKind,
           aggressiveness: _djHandoff.effectsAggressiveness,
           playbackSession: media3Session,
+          physicalDeckId: _media3ShadowState?.activeDeckId ?? 'A',
+          expectedMediaId: currentSong?.id,
         );
         _djSfxEngaged = true;
         await ResonateDiagnostics.record('dj_transition_sfx', {
