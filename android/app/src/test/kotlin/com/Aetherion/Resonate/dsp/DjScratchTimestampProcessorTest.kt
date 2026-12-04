@@ -242,10 +242,11 @@ class DjScratchTimestampProcessorTest {
             DjScratchControlMailbox(),
         )
         try {
-            assertEquals(3, chain.size)
+            assertEquals(4, chain.size)
             assertTrue(chain[0] is DjScratchTimestampProcessor)
             assertTrue(chain[1] is DspEngineAudioProcessor)
-            assertTrue(chain[2] is DjScratchReleaseTailCaptureProcessor)
+            assertTrue(chain[2] is DjRealtimeFxAudioProcessor)
+            assertTrue(chain[3] is DjScratchReleaseTailCaptureProcessor)
             val diagnostics = DspEngineSinkHook.scratchDiagnostics("A")
             assertEquals(true, diagnostics["processorPresent"])
             assertEquals(false, diagnostics["configured"])
