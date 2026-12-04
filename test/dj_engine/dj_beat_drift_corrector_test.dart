@@ -54,6 +54,37 @@ void main() {
     );
   });
 
+  test('rejects non-finite tempo and speed inputs', () {
+    expect(corrector.decide(driftMs: 45, bpm: double.nan, baseSpeed: 1), isNull);
+    expect(corrector.decide(driftMs: 45, bpm: 120, baseSpeed: double.infinity), isNull);
+    expect(corrector.decide(driftMs: 45, bpm: 120, baseSpeed: 1, maxCorrectionPercent: double.nan), isNull);
+  });
+
+  test('measures signed next-beat phase difference across the two decks', () {
+    final drift = corrector.phaseDriftMs(
+      outgoingBeatMs: [0, 500, 1000, 1500],
+      incomingBeatMs: [0, 455, 955, 1455],
+      outgoingPositionMs: 400,
+      incomingPositionMs: 400,
+    );
+    expect(drift, 45); // incoming next beat arrives 45 ms earlier
+  });
+
+  test('returns null when a deck has no trustworthy next beat', () {
+    expect(corrector.phaseDriftMs(
+      outgoingBeatMs: [0, 500, 1000],
+      incomingBeatMs: [0, 500],
+      outgoingPositionMs: 1100,
+      incomingPositionMs: 400,
+    ), isNull);
+    expect(corrector.phaseDriftMs(
+      outgoingBeatMs: [0, 500, 450],
+      incomingBeatMs: [0, 500, 1000],
+      outgoingPositionMs: 100,
+      incomingPositionMs: 100,
+    ), isNull);
+  });
+
   test('preserves a tempo-matched base speed', () {
     final decision = corrector.decide(
       driftMs: -45,
