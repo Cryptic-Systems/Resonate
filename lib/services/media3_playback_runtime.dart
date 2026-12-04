@@ -696,6 +696,28 @@ class Media3PlaybackRuntime {
         ));
   }
 
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  }) async {
+    _ensureAlive();
+    final backend = _backend;
+    if (backend is! PlaybackAutomaticDjGainBackend) {
+      throw UnsupportedError('The active backend does not support automatic DJ pair gain.');
+    }
+    await _run(() => backend.setAutomaticDjPairGains(
+          activeGain: activeGain,
+          standbyGain: standbyGain,
+        ));
+  }
+
+  Future<void> clearAutomaticDjPairGains() async {
+    _ensureAlive();
+    final backend = _backend;
+    if (backend is! PlaybackAutomaticDjGainBackend) return;
+    await _run(backend.clearAutomaticDjPairGains);
+  }
+
   Future<void> crossfade({required Duration duration}) async {
     _ensureAlive();
     if (duration < const Duration(milliseconds: 250) ||
