@@ -956,7 +956,7 @@ class Media3PlaybackClient {
   }
 
   /// Queries the native continuous-PCM route before a jog gesture can use it.
-  /// The native service returns false while the production scratch gate is closed.
+  /// Release artifacts remain fail-closed until physical-device validation.
   Future<bool> isDjScratchControlReady({
     required String deckId,
     required String expectedMediaId,
@@ -1004,9 +1004,8 @@ class Media3PlaybackClient {
     return value == null ? null : Duration(microseconds: value);
   }
 
-  /// Publishes signed platter velocity to the deck's native timestamped PCM renderer.
-  /// Native production rendering remains fail-closed until the complete audible
-  /// release path and physical-device validation authorize the feature gate.
+  /// Publishes signed platter velocity to the native timestamped PCM renderer.
+  /// This is available in debug test builds; release artifacts remain gated.
   Future<void> setDjScratchControl({
     required String deckId,
     required String expectedMediaId,
