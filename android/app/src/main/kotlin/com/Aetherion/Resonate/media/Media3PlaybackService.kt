@@ -1180,7 +1180,7 @@ class Media3PlaybackService : MediaSessionService() {
         expectedMediaId: String,
     ): Boolean {
         if (deckId !in setOf("A", "B") || deckId != activeDeckId ||
-            expectedMediaId.isBlank() || repeatCount !in 1..2 ||
+            expectedMediaId.isBlank() || !Media3AutomaticDjLoopPolicy.isValidRepeatCount(repeatCount) ||
             crossfadeStatus in setOf("starting", "fading") ||
             !::activePlayer.isInitialized
         ) return false
@@ -1296,10 +1296,11 @@ class Media3PlaybackService : MediaSessionService() {
                     )
                 ) {
                     val repeatsLeft = loop.remainingAutomaticRepeats
-                    if (repeatsLeft != null && repeatsLeft <= 0) {
+                    if (!Media3AutomaticDjLoopPolicy.shouldRepeat(repeatsLeft)) {
                         clearDjDeckLoopInternal(deckId)
                     } else {
-                        if (repeatsLeft != null) loop.remainingAutomaticRepeats = repeatsLeft - 1
+                        loop.remainingAutomaticRepeats =
+                            Media3AutomaticDjLoopPolicy.remainingAfterWrap(repeatsLeft)
                         // The player's seek-discontinuity callback re-arms the
                         // next native boundary after the playback thread accepts it.
                         player.seekTo(loop.range.startMs)
