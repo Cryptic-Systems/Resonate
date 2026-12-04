@@ -662,6 +662,34 @@ class Media3PlaybackClient {
     });
   }
 
+  /// Applies a bounded, temporary pairwise level trim to the logical decks.
+  /// This is independent of master volume, track leveling and manual channel gain.
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  }) async {
+    for (final entry in <String, double>{
+      'activeGain': activeGain,
+      'standbyGain': standbyGain,
+    }.entries) {
+      if (!entry.value.isFinite || entry.value < 0.5 || entry.value > 1.4126) {
+        throw ArgumentError.value(
+          entry.value,
+          entry.key,
+          'Must be finite and between 0.5 (-6 dB) and 1.4126 (+3 dB).',
+        );
+      }
+    }
+    await _invokeAccepted('setAutomaticDjPairGains', <String, Object>{
+      'activeGain': activeGain,
+      'standbyGain': standbyGain,
+    });
+  }
+
+  Future<void> clearAutomaticDjPairGains() async {
+    await _invokeAccepted('clearAutomaticDjPairGains', const <String, Object>{});
+  }
+
   /// Applies a temporary EQ curve to one logical deck. The native DSP
   /// registry composes this overlay with the persistent Resonate EQ curve.
   Future<void> setDeckEqOverlay({
