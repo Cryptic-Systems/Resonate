@@ -361,6 +361,34 @@ void main() {
       }
     });
 
+    test('automatic musical effects never substitute recorded or seek-based scratch audio', () async {
+      final rack = DjSfxRack(random: _SequenceRandom());
+      const kinds = <DjTransitionKind>[
+        DjTransitionKind.outroIntro,
+        DjTransitionKind.phraseBlend,
+        DjTransitionKind.breakdownDrop,
+        DjTransitionKind.beatBlend,
+        DjTransitionKind.energyBridge,
+        DjTransitionKind.safeCrossfade,
+      ];
+
+      for (final kind in kinds) {
+        for (var i = 0; i < 8; i++) {
+          await rack.engage(
+            energyScore: 0.9,
+            transitionKind: kind,
+            aggressiveness: DjAggressiveness.musical,
+          );
+          expect(
+            rack.activePreset,
+            isNot(anyOf(DjSfxPreset.scratch, DjSfxPreset.vinylScratch)),
+            reason: '$kind must not use a scratch recording or seek approximation',
+          );
+          await rack.restore();
+        }
+      }
+    });
+
     test('phrase blends never choose repeat/restart SFX in musical mode', () async {
       final rack = DjSfxRack(random: _SequenceRandom());
       for (var i = 0; i < 20; i++) {
