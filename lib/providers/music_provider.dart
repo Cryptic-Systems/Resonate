@@ -1222,6 +1222,10 @@ class MusicProvider extends ChangeNotifier {
     await _loadPlaybackSettings();
     if (!restoreProgress) return;
 
+    // A restored queue supersedes any prepared automatic handoff or transition
+    // effect; release those owners before replacing the canonical Media3 queue.
+    _cancelAutomaticPlaybackWork();
+    await _restoreDjTransitionSfx();
     await _restoreQueue(force: true);
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive) return;
