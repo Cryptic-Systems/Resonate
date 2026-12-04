@@ -1,5 +1,20 @@
 import '../core/dj_types.dart';
 
+bool beatGridHasInvalidTiming(List<int> beats, List<int> downbeats) {
+  if (beats.any((time) => time < 0) ||
+      downbeats.any((time) => time < 0)) {
+    return true;
+  }
+  for (var i = 1; i < beats.length; i++) {
+    if (beats[i] <= beats[i - 1]) return true;
+  }
+  for (var i = 1; i < downbeats.length; i++) {
+    if (downbeats[i] <= downbeats[i - 1]) return true;
+  }
+  final beatSet = beats.toSet();
+  return downbeats.any((time) => !beatSet.contains(time));
+}
+
 /// A confidence-gated, player-agnostic automatic loop proposal.
 ///
 /// This class only chooses a musical window. It never starts a loop; the
@@ -54,12 +69,17 @@ class DjAutomaticLoopPlanner {
     if (!grid.usable ||
         bpm == null ||
         !bpm.isFinite ||
+        !grid.confidence.isFinite ||
         grid.confidence < minimumConfidence ||
+        !grid.barConfidence.isFinite ||
         grid.barConfidence < minimumConfidence ||
+        !grid.downbeatConfidence.isFinite ||
+        grid.downbeatConfidence < minimumConfidence ||
         grid.beatsPerBar < 2 ||
         grid.beatsPerBar > 12 ||
         grid.beatMs.length < grid.beatsPerBar * 2 ||
-        grid.downbeatMs.isEmpty) {
+        grid.downbeatMs.isEmpty ||
+        beatGridHasInvalidTiming(grid.beatMs, grid.downbeatMs)) {
       return null;
     }
 
@@ -91,7 +111,9 @@ class DjAutomaticLoopPlanner {
             section.confidence >= minimumConfidence &&
             section.startMs >= 0 &&
             section.endMs > section.startMs &&
-            section.endMs > currentPositionMs)
+            section.endMs > currentPositionMs &&
+            (profile.durationMs == null ||
+                (profile.durationMs! > 0 && section.endMs <= profile.durationMs!)))
         .toList()
       ..sort((a, b) => a.startMs.compareTo(b.startMs));
 
@@ -120,6 +142,7 @@ class DjAutomaticLoopPlanner {
           final confidence = (profile.analysisConfidence *
                   grid.confidence *
                   grid.barConfidence *
+                  grid.downbeatConfidence *
                   section.confidence)
               .clamp(0.0, 1.0)
               .toDouble();
