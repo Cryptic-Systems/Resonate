@@ -387,6 +387,23 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     );
     controller.dispose();
     if (source == null || source.trim().isEmpty || !context.mounted) return;
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 18),
+            Expanded(
+              child: Text(
+                'Validating the export, saving your profiles and applying the DSP settings…',
+              ),
+            ),
+          ],
+        ),
+      ),
+    ));
     try {
       final bundle = await ResonateBackupService.importEqualizerJson(source);
       final equalizer = context.read<EqualizerProvider>();
@@ -426,6 +443,10 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not import EQ/DSP settings: $error')),
       );
+    } finally {
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
     }
   }
 
