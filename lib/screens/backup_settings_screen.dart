@@ -10,6 +10,7 @@ import '../providers/audio_effects_provider.dart';
 import '../providers/crossfade_provider.dart';
 import '../providers/playback_features_provider.dart';
 import '../providers/music_provider.dart';
+import '../providers/dj_mode_provider.dart';
 import '../providers/intelligence_provider.dart';
 import '../providers/listening_history_provider.dart';
 import '../providers/library_provider.dart';
@@ -541,6 +542,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       await context.read<MusicProvider>().reloadPlaybackSettingsAfterRestore(
         restoreProgress: choice == 'full',
       );
+      await context.read<DjModeProvider>().reloadFromSavedSettings();
       await context.read<CrossfadeProvider>().reloadFromSavedSettings();
       await context.read<PlaybackFeaturesProvider>().reloadFromSavedSettings();
       await context.read<ThemeProvider>().loadFromPrefs();
