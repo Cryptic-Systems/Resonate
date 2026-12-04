@@ -780,6 +780,10 @@ class EqualizerProvider extends ChangeNotifier {
     return candidate;
   }
 
+  @visibleForTesting
+  static bool shouldUsePresetFallback({required bool hasSavedStudioCurve}) =>
+      !hasSavedStudioCurve;
+
   /// Re-read and apply the canonical persisted DSP profile after recovery.
   /// This synchronizes the live provider and native engine without a restart.
   Future<void> reloadFromSavedSettings() => _initialize();
@@ -842,27 +846,19 @@ class EqualizerProvider extends ChangeNotifier {
           }
         }
       }
-      if (!restoredStudio) {
-        // Migrate old hardware-only saves via preset name.
+      // The canonical snapshot is authoritative when it contains a saved
+      // curve. Resolve a catalogue preset only for legacy installs that have
+      // neither canonical nor mirrored studio-band values. Re-applying a
+      // built-in preset here used to overwrite an imported custom variation
+      // whenever its display name matched a built-in profile.
+      if (shouldUsePresetFallback(hasSavedStudioCurve: restoredStudio) &&
+          preset != 'Custom') {
         final match = allPresets.where((p) => p.name == preset);
-        if (match.isNotEmpty) {
-          _applyStudioGains(match.first.gains);
-        }
+        if (match.isNotEmpty) _applyStudioGains(match.first.gains);
       }
 
       for (final b in studioBands) {
         bands[b.label] = b.gainDb;
-      }
-
-      // Re-assert saved preset onto studio bands (Custom keeps restored prefs).
-      if (preset != 'Custom') {
-        final match = allPresets.where((p) => p.name == preset);
-        if (match.isNotEmpty) {
-          _applyStudioGains(match.first.gains);
-          for (final b in studioBands) {
-            bands[b.label] = b.gainDb;
-          }
-        }
       }
       // Restore the full active native profile immediately. These registry
       // calls update sticky state even if playback has not created a sink yet.
@@ -888,13 +884,9 @@ class EqualizerProvider extends ChangeNotifier {
       await _loadHardwareBands();
       // Hardware EQ is no longer part of the active audio path. Keep its
       // parameters available for capability/UI inspection only.
-      // Re-apply the studio curve through the mature DSP engine.
-      if (preset != 'Custom') {
-        final match = allPresets.where((p) => p.name == preset);
-        if (match.isNotEmpty) {
-          _applyStudioGains(match.first.gains);
-        }
-      }
+      // Hardware binding is observational only. The active studio curve
+      // already lives in the canonical DSP snapshot; re-applying a named
+      // catalogue preset here would overwrite imported/custom variations.
       await _pushToHardware(priority: PlaybackControlPriority.background);
       await _applyPreamp(priority: PlaybackControlPriority.background);
       await _pushLiveDspCurve(priority: PlaybackControlPriority.background);
