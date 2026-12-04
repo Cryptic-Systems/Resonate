@@ -105,6 +105,10 @@ class ResonateBackupService {
     // schema-1 backups created before queue persistence was consolidated.
     'playback_queue_song_ids',
     'playback_queue_index',
+    // Current-track and per-song resume positions are part of restored progress.
+    'playback_resume_position_ms',
+    'playback_resume_song_id',
+    'playback_resume_map_v1',
     // Current playback queue identity/index are restored progress, not portable settings.
     'playback_queue_song_ids',
     'playback_queue_index',
