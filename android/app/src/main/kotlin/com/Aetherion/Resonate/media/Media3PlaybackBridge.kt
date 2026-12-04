@@ -1152,25 +1152,19 @@ class Media3PlaybackBridge(
             onReady(null)
             return
         }
-        val service = Media3PlaybackService.instance
-        if (service == null) {
+        if (controllerMatchesCanonicalDeck(connected)) {
             onReady(connected)
             return
         }
-        val snapshot = service.crossfadeState()
+        val service = Media3PlaybackService.instance
+        val snapshot = service?.crossfadeState().orEmpty()
         val activeDeckId = snapshot["activeDeckId"] as? String ?: "A"
         val deckKey = if (activeDeckId == "B") "deckB" else "deckA"
         val activeDeck = snapshot[deckKey] as? Map<*, *>
         val expectedMediaId = activeDeck?.get("mediaId") as? String
         val expectedIndex = (activeDeck?.get("mediaItemIndex") as? Number)?.toInt() ?: -1
         val current = connected.currentMediaItem
-        val matches = Media3CanonicalDeckBindingPolicy.matches(
-            controllerMediaId = current?.mediaId,
-            controllerIndex = connected.currentMediaItemIndex,
-            activeDeckMediaId = expectedMediaId,
-            activeDeckIndex = expectedIndex,
-        )
-        if (matches) {
+        if (service == null) {
             onReady(connected)
             return
         }
@@ -1208,8 +1202,28 @@ class Media3PlaybackBridge(
         stopPositionUpdates()
     }
 
+    private fun controllerMatchesCanonicalDeck(connected: MediaController): Boolean {
+        val service = Media3PlaybackService.instance ?: return true
+        val snapshot = service.crossfadeState()
+        val activeDeckId = snapshot["activeDeckId"] as? String ?: "A"
+        val deckKey = if (activeDeckId == "B") "deckB" else "deckA"
+        val activeDeck = snapshot[deckKey] as? Map<*, *>
+        val current = connected.currentMediaItem
+        return Media3CanonicalDeckBindingPolicy.matches(
+            controllerMediaId = current?.mediaId,
+            controllerUri = current?.localConfiguration?.uri?.toString(),
+            controllerIndex = connected.currentMediaItemIndex,
+            activeDeckMediaId = activeDeck?.get("mediaId") as? String,
+            activeDeckUri = activeDeck?.get("uri") as? String,
+            activeDeckIndex = (activeDeck?.get("mediaItemIndex") as? Number)?.toInt() ?: -1,
+        )
+    }
+
     private fun publishState() {
         val player = controller ?: return
+        // Do not publish a mixed snapshot (old MediaController player plus new
+        // native activeDeckId) during the asynchronous MediaSession rebind.
+        if (!controllerMatchesCanonicalDeck(player)) return
         eventSink?.success(stateSnapshot(player))
     }
 
