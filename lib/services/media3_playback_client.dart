@@ -975,6 +975,20 @@ class Media3PlaybackClient {
         true;
   }
 
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    return await _methodChannel.invokeMethod<bool>(
+      'isDjScratchReleaseInFlight',
+      <String, Object>{'deckId': deckId, 'expectedMediaId': expectedMediaId},
+    ) == true;
+  }
+
   Future<Duration?> getDjScratchCursor({
     required String deckId,
     required String expectedMediaId,
