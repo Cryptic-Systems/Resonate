@@ -208,6 +208,12 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     return scratchReady;
   }
   @override
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) async => null;
+
+  @override
   Future<void> beginDjScratchReleaseCapture({required String deckId, required String expectedMediaId}) async {
     scratchReleaseCalls.add('begin:$deckId:$expectedMediaId');
   }
