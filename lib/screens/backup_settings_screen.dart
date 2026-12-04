@@ -574,8 +574,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         if (_restoreIncludesProgress)
           'Restoring the saved library and analysis database…',
         'Applying playback, appearance, EQ and Intelligence settings…',
-        'Refreshing live playback, Intelligence and listening history…',
         'Finalizing restored settings…',
+        'Refreshing live playback, Intelligence and listening history…',
       ];
 
   Widget _restoreProgressPanel(BuildContext context) {
