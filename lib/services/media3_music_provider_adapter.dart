@@ -487,6 +487,15 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
       _client.clearDjDeckLoop(deckId: deckId);
 
   @override
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.getDjScratchCursor(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
   Future<void> beginDjScratchReleaseCapture({
     required String deckId,
     required String expectedMediaId,
