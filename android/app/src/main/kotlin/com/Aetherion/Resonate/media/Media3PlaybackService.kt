@@ -1195,6 +1195,9 @@ class Media3PlaybackService : MediaSessionService() {
             player.currentPosition > range.endMs
         ) return false
 
+        val existingLoop = djLoops[deckId]
+        // Never replace or mutate a manually-created infinite A/B loop.
+        if (existingLoop != null && existingLoop.remainingAutomaticRepeats == null) return false
         clearAutomaticDjLoopInternal(deckId)
         val loop = DjLoopState(
             expectedMediaId = expectedMediaId,
