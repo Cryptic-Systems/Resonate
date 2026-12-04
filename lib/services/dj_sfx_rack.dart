@@ -22,6 +22,8 @@ double djSfxOneShotVolumeForEnergy(double score) {
 
 enum DjSfxPreset {
   echo,
+  flanger,
+  phaser,
   vinylStop,
   rewind,
   filterOpen,
@@ -64,6 +66,8 @@ class DjSfxRack {
   double _trackAutomationOriginalSpeed = 1.0;
   List<int> _beatMs = const <int>[];
   List<int> _phraseAnchors = const <int>[];
+  String? _automaticFxDeckId;
+  String? _automaticFxMediaId;
 
   static const presets = DjSfxPreset.values;
 
@@ -91,6 +95,7 @@ class DjSfxRack {
     DjSfxPreset.tightGlue,
     DjSfxPreset.dryEcho,
     DjSfxPreset.echo,
+    DjSfxPreset.flanger,
     DjSfxPreset.filterOpen,
     DjSfxPreset.filterClose,
     DjSfxPreset.whoosh,
@@ -101,6 +106,8 @@ class DjSfxRack {
   static const _musicalPresets = <DjSfxPreset>[
     DjSfxPreset.tightGlue,
     DjSfxPreset.echo,
+    DjSfxPreset.flanger,
+    DjSfxPreset.phaser,
     DjSfxPreset.whoosh,
     DjSfxPreset.impact,
     // Audible scratching is reserved for the timestamped PCM platter path.
@@ -179,6 +186,8 @@ class DjSfxRack {
     DjTransitionKind? transitionKind,
     DjAggressiveness aggressiveness = DjAggressiveness.balanced,
     PlaybackEngineSession? playbackSession,
+    String? physicalDeckId,
+    String? expectedMediaId,
   }) async {
     // Do not let two transition effects mutate the same player/EQ at once.
     if (engaged || _eqTouched) {
@@ -189,6 +198,8 @@ class DjSfxRack {
       );
     }
     _playbackSession = playbackSession;
+    _automaticFxDeckId = physicalDeckId;
+    _automaticFxMediaId = expectedMediaId;
     final generation = ++_engageGen;
     final score =
         energyScore.isFinite ? energyScore.clamp(0.0, 1.0).toDouble() : 0.5;
@@ -219,7 +230,8 @@ class DjSfxRack {
         ? preferred
         : (_usesEq(preferred) || _isSample(preferred) ||
                 _usesTrackManipulation(preferred) ||
-                preferred == DjSfxPreset.echo || preferred == DjSfxPreset.dryEcho
+                preferred == DjSfxPreset.echo || preferred == DjSfxPreset.dryEcho ||
+                preferred == DjSfxPreset.flanger || preferred == DjSfxPreset.phaser
             ? preferred
             : (transitionKind == DjTransitionKind.outroIntro
                 ? DjSfxPreset.filterClose
@@ -287,9 +299,13 @@ class DjSfxRack {
       if (playbackSession != null && _isSample(activePreset!)) {
         unawaited(_playOneshot(activePreset!, score));
       }
-      if (playbackSession != null &&
-          (activePreset == DjSfxPreset.echo || activePreset == DjSfxPreset.dryEcho)) {
-        unawaited(_playTrackEchoOnSession(outgoingUri, score));
+      if (playbackSession != null) {
+        await _applyRealtimeFxAt(
+          0.0,
+          score,
+          playbackSession,
+          isCurrent: () => generation == _engageGen && engaged,
+        );
       }
       if (playbackSession != null && _usesTrackManipulation(activePreset!)) {
         unawaited(_runTrackManipulationOnSession(activePreset!, playbackSession));
@@ -315,6 +331,8 @@ class DjSfxRack {
       final session = playbackSession ?? _playbackSession;
       if (session == null) {
         await _applyFxAt(t, score, isCurrent: isCurrent);
+      } else {
+        await _applyRealtimeFxAt(t, score, session, isCurrent: isCurrent);
       }
       if (!isCurrent() || activePreset == null) return;
       if (_usesEq(activePreset!)) {
@@ -388,6 +406,19 @@ class DjSfxRack {
         debugPrint('DjSfxRack.restore ($stage): $error');
       }
     }
+    // Clear the per-deck PCM effect independently from the EQ and auxiliary
+    // sample paths. A failed clear must not prevent the remaining cleanup.
+    final fxDeckId = _automaticFxDeckId;
+    final fxMediaId = _automaticFxMediaId;
+    if (session is PlaybackDjDeckSession && fxDeckId != null && fxMediaId != null) {
+      await attemptRestore(
+        'clear_automatic_pcm_fx',
+        () => (session as PlaybackDjDeckSession).clearAutomaticDjFx(
+          deckId: fxDeckId,
+          expectedMediaId: fxMediaId,
+        ),
+      );
+    }
     // Teardown is deliberately independent. A failed auxiliary stop or one
     // deck's overlay clear must never prevent cleanup of the other deck.
     await attemptRestore('stop_oneshot', _stopOneshot);
@@ -432,6 +463,8 @@ class DjSfxRack {
     _savedEqGainsA = null;
     _savedEqGainsB = null;
     _playbackSession = null;
+    _automaticFxDeckId = null;
+    _automaticFxMediaId = null;
     _beatMs = const <int>[];
     _phraseAnchors = const <int>[];
   }
@@ -449,6 +482,8 @@ class DjSfxRack {
     DjTransitionKind? transitionKind,
     DjAggressiveness aggressiveness = DjAggressiveness.balanced,
     PlaybackEngineSession? playbackSession,
+    String? physicalDeckId,
+    String? expectedMediaId,
   }) async {
     final gen = ++_delayedSfxGen;
     try {
@@ -466,6 +501,8 @@ class DjSfxRack {
         transitionKind: transitionKind,
         aggressiveness: aggressiveness,
         playbackSession: playbackSession,
+        physicalDeckId: physicalDeckId,
+        expectedMediaId: expectedMediaId,
       );
     } catch (e) {
       debugPrint('DjSfxRack.engageDelayed: $e');
@@ -711,9 +748,9 @@ class DjSfxRack {
       DjTransitionKind.phraseBlend => section?.type == DjSectionType.breakdown
           ? DjSfxPreset.repeatRestart
           : DjSfxPreset.repeat,
-      DjTransitionKind.beatBlend => energyScore >= 0.86
-          ? DjSfxPreset.stutter
-          : (energyScore >= 0.78 ? DjSfxPreset.echo : DjSfxPreset.repeat),
+      DjTransitionKind.beatBlend => energyScore >= 0.90
+          ? DjSfxPreset.phaser
+          : (energyScore >= 0.78 ? DjSfxPreset.flanger : DjSfxPreset.echo),
       DjTransitionKind.energyBridge =>
         energyScore >= 0.75 ? DjSfxPreset.whoosh : DjSfxPreset.echo,
       DjTransitionKind.outroIntro => energyScore >= 0.82
@@ -791,6 +828,62 @@ class DjSfxRack {
     if (t < 0.15) return (t / 0.15).clamp(0.0, 1.0);
     if (t <= 1.0) return 1.0;
     return ((1.55 - t) / 0.55).clamp(0.0, 1.0);
+  }
+
+  Future<void> _applyRealtimeFxAt(
+    double t,
+    double score,
+    PlaybackEngineSession session, {
+    bool Function()? isCurrent,
+  }) async {
+    bool current() => isCurrent?.call() ?? true;
+    final deckId = _automaticFxDeckId;
+    final mediaId = _automaticFxMediaId;
+    if (!current() || deckId == null || mediaId == null ||
+        session is! PlaybackDjDeckSession) return;
+    final x = t.clamp(0.0, 1.0);
+    final env = _envelope(t);
+    final energyScale = score >= 0.85 ? 0.7 : (score >= 0.7 ? 0.85 : 1.0);
+    final preset = activePreset;
+    final mode = switch (preset) {
+      DjSfxPreset.echo || DjSfxPreset.dryEcho => 1,
+      DjSfxPreset.flanger => 2,
+      DjSfxPreset.phaser => 3,
+      _ => 0,
+    };
+    if (mode == 0) {
+      await session.clearAutomaticDjFx(deckId: deckId, expectedMediaId: mediaId);
+      return;
+    }
+    final wetBase = switch (preset) {
+      DjSfxPreset.dryEcho => 0.24,
+      DjSfxPreset.flanger => 0.34,
+      DjSfxPreset.phaser => 0.30,
+      _ => 0.46,
+    };
+    final wet = (wetBase * env * energyScale).clamp(0.0, 0.62);
+    final feedback = switch (preset) {
+      DjSfxPreset.echo => 0.34,
+      DjSfxPreset.dryEcho => 0.20,
+      DjSfxPreset.flanger => 0.22,
+      _ => 0.08,
+    };
+    final delayMs = switch (preset) {
+      DjSfxPreset.flanger => 8.0,
+      DjSfxPreset.phaser => 40.0,
+      _ => _musicalSliceMs(_musicalAnchor(session.position.inMilliseconds))
+          .toDouble().clamp(90.0, 600.0),
+    };
+    final rateHz = preset == DjSfxPreset.flanger ? 0.32 + x * 0.55 : 0.18 + x * 0.28;
+    await session.setAutomaticDjFx(
+      deckId: deckId,
+      expectedMediaId: mediaId,
+      mode: mode,
+      wet: wet,
+      feedback: feedback,
+      delayMs: delayMs,
+      rateHz: rateHz,
+    );
   }
 
   Future<void> _applyFxAt(
