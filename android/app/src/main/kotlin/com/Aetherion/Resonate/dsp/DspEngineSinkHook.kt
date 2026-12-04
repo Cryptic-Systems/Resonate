@@ -57,7 +57,7 @@ object DspEngineSinkHook {
     fun createProcessors(deckId: String): Array<AudioProcessor> =
         if (deckId == "legacy") emptyArray() else createDspProcessors(deckId)
 
-    /** Media3 chain: timestamp probe, native DSP, then post-DSP release-tail capture. */
+    /** Media3 chain: timestamp probe, native DSP, automatic PCM FX, release-tail capture. */
     @JvmStatic
     internal fun createProcessors(
         deckId: String,
