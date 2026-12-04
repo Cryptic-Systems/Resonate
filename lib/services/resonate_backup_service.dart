@@ -1238,6 +1238,9 @@ class ResonateBackupService {
     'dj_mode_analyze_idle',
     'dj_mode_transition_sfx',
     'dj_mode_aggressiveness',
+    // Keep split controls portable when restoring backups created by newer builds.
+    'dj_mode_mixing_aggressiveness',
+    'dj_mode_effects_aggressiveness',
     'dj_mode_min_confidence',
     'crossfade_duration',
     'crossfade_fade_type',
