@@ -183,6 +183,18 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
       );
 
   @override
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  }) => _client.setAutomaticDjPairGains(
+        activeGain: activeGain,
+        standbyGain: standbyGain,
+      );
+
+  @override
+  Future<void> clearAutomaticDjPairGains() => _client.clearAutomaticDjPairGains();
+
+  @override
   Future<void> setDeckEqOverlay({
     required String deck,
     required List<double> centersHz,
