@@ -47,6 +47,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
   List<Map<String, dynamic>> _snapshots = const [];
   bool _busy = false;
   String? _restoreStatus;
+  bool _restoreIncludesProgress = false;
   bool _backupRunning = false;
   bool _backupRequestedAgain = false;
   bool _scanningSnapshots = false;
@@ -516,9 +517,12 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         return;
       }
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _restoreIncludesProgress = choice == 'full';
+      _restoreStatus = 'Checking backup integrity…';
+    });
     try {
-      _restoreStatus = 'Preparing restore…';
       await ResonateBackupService.restoreSnapshot(
         name,
         includeProgress: choice == 'full',
@@ -526,6 +530,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           if (mounted) setState(() => _restoreStatus = stage);
         },
       );
+      if (mounted) setState(() => _restoreStatus = 'Refreshing live playback, Intelligence and listening history…');
       // SharedPreferences is the durable source, but providers and the native
       // DSP engine may already be alive. Rehydrate them now so restored sound
       // settings take effect immediately instead of appearing to do nothing.
@@ -562,6 +567,121 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     }
   }
 
+  List<String> get _restoreStages => [
+        'Checking backup integrity…',
+        'Decrypting saved settings…',
+        'Creating a safety snapshot of the current app…',
+        if (_restoreIncludesProgress)
+          'Restoring the saved library and analysis database…',
+        'Applying playback, appearance, EQ and Intelligence settings…',
+        'Refreshing live playback, Intelligence and listening history…',
+        'Finalizing restored settings…',
+      ];
+
+  Widget _restoreProgressPanel(BuildContext context) {
+    final stages = _restoreStages;
+    final status = _restoreStatus ?? stages.first;
+    var active = stages.indexWhere((stage) => status.startsWith(stage));
+    if (active < 0) {
+      active = status.startsWith('Refreshing') ? stages.length - 2 : 0;
+    }
+    final scheme = Theme.of(context).colorScheme;
+    return ResonateGlassCard(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    value: (active + 1) / stages.length,
+                    backgroundColor: scheme.surfaceContainerHighest,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Restoring your Resonate data',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              )),
+                      const SizedBox(height: 3),
+                      Text('Stage ${active + 1} of ${stages.length} · Please keep Resonate open',
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: (active + 1) / stages.length,
+                minHeight: 7,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < stages.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      i < active
+                          ? Icons.check_circle_rounded
+                          : i == active
+                              ? Icons.sync_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                      size: 19,
+                      color: i < active
+                          ? const Color(0xFF35B879)
+                          : i == active
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        stages[i].replaceAll('…', ''),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontWeight: i == active ? FontWeight.w800 : FontWeight.w500,
+                              color: i == active
+                                  ? scheme.onSurface
+                                  : scheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                    if (i == active)
+                      Text('IN PROGRESS',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.4,
+                              )),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              'This can take a little while for large libraries. Your backup is being verified and applied safely; do not close the app.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _backupNow() async {
     if (!_hasRecoveryPassphrase) {
       await _configureRecoveryPassphrase(createInitialBackup: false);
@@ -595,6 +715,10 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
             : ListView(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 32),
                 children: [
+                  if (_restoreStatus != null) ...[
+                    _restoreProgressPanel(context),
+                    const SizedBox(height: 12),
+                  ],
                   ResonateGlassCard(
                     child: Padding(
                       padding: const EdgeInsets.all(18),
