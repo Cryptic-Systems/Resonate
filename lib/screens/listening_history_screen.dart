@@ -8,8 +8,52 @@ import '../ui/resonate_glass.dart';
 import 'player_screen.dart';
 import '../navigation/shell_nav.dart';
 
-class ListeningHistoryScreen extends StatelessWidget {
+class ListeningHistoryScreen extends StatefulWidget {
   const ListeningHistoryScreen({super.key});
+
+  @override
+  State<ListeningHistoryScreen> createState() => _ListeningHistoryScreenState();
+}
+
+class _ListeningHistoryScreenState extends State<ListeningHistoryScreen>
+    with WidgetsBindingObserver {
+  bool _wasCurrentRoute = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<ListeningHistoryProvider>().load();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // ModalRoute is an inherited notifier: this also fires when a route above
+    // the retained screen is pushed or popped, without polling or app restart.
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    if (isCurrent && !_wasCurrentRoute) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<ListeningHistoryProvider>().load();
+      });
+    }
+    _wasCurrentRoute = isCurrent;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      context.read<ListeningHistoryProvider>().load();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   String _formatDuration(int ms) {
     final minutes = Duration(milliseconds: ms).inMinutes;
