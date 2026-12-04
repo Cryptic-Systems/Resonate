@@ -11,6 +11,11 @@ extension MusicProviderMedia3 on MusicProvider {
     if (session == null || !_media3ProviderSessionActive ||
         !effectiveCrossfadeEnabled || _crossfadePreloadInFlight ||
         (!canCrossfadeNext && !_crossfadeInProgress)) return;
+    // Media3 can keep its native ramp alive while Flutter's Activity is
+    // recreated. Never replace the standby decoder owned by that live fade.
+    if (CrossfadeRuntime.nativeTransitionOwnsDecks(session.crossfadeStatus)) {
+      return;
+    }
     final next = _crossfadeTargetSong;
     final nextIndex = _crossfadeTargetIndex;
     final outgoing = currentSong;
@@ -181,6 +186,19 @@ extension MusicProviderMedia3 on MusicProvider {
   Future<void> _runMedia3AutomaticCrossfade() async {
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive) return;
+    // The native service owns a transition that outlived the Flutter Activity.
+    // Let its state stream reconcile the promotion; issuing another crossfade
+    // would cancel/reload the already-playing standby deck.
+    if (CrossfadeRuntime.nativeTransitionOwnsDecks(session.crossfadeStatus)) {
+      unawaited(ResonateDiagnostics.record('media3_crossfade_reconnect_observed', {
+        'crossfadeStatus': session.crossfadeStatus,
+        'activeDeckId': _media3ShadowState?.activeDeckId,
+        'incomingMediaId': _media3ShadowState?.incomingMediaId,
+        'currentSongId': currentSong?.id,
+        'queueIndex': _queueIndex,
+      }));
+      return;
+    }
     if (_transportInFlight || _loadingSource || _userTransportPending) {
       _automaticCrossfadeInFlight = false;
       _crossfadeInProgress = false;
