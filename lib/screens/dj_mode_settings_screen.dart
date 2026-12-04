@@ -182,10 +182,10 @@ class DjModeSettingsScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Safe keeps crossfades gentle. Musical leans into phrase and energy '
-                    'blends when analysis is strong. Min confidence skips fancy plans '
-                    'below the threshold — playback never stops. Early skips teach the '
-                    'planner which transitions to avoid next time.',
+                    'Mixing personality and effects behaviour are independent. Safe is conservative, '
+                    'Balanced adapts to the music, and Musical allows more expressive '
+                    'choices. Min confidence still protects uncertain transitions; '
+                    'normal playback continues whenever analysis is unavailable.',
                     style: text.bodySmall,
                   ),
                 ),
