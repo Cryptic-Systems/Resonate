@@ -95,12 +95,18 @@ internal class DjRealtimeFxAudioProcessor(
         if (snapshot.mode != activeMode) {
             resetState()
             activeMode = snapshot.mode
+            // Start the selected effect at its requested value; subsequent
+            // automation changes are smoothed to avoid zipper noise.
+            currentWet = snapshot.wet
+            currentFeedback = snapshot.feedback
+            currentDelayMs = snapshot.delayMs
+            currentRateHz = snapshot.rateHz
+        } else {
+            currentWet += (snapshot.wet - currentWet) * PARAMETER_SMOOTHING
+            currentFeedback += (snapshot.feedback - currentFeedback) * PARAMETER_SMOOTHING
+            currentDelayMs += (snapshot.delayMs - currentDelayMs) * PARAMETER_SMOOTHING
+            currentRateHz += (snapshot.rateHz - currentRateHz) * PARAMETER_SMOOTHING
         }
-        // Smooth parameter changes at block rate to avoid zipper noise.
-        currentWet += (snapshot.wet - currentWet) * PARAMETER_SMOOTHING
-        currentFeedback += (snapshot.feedback - currentFeedback) * PARAMETER_SMOOTHING
-        currentDelayMs += (snapshot.delayMs - currentDelayMs) * PARAMETER_SMOOTHING
-        currentRateHz += (snapshot.rateHz - currentRateHz) * PARAMETER_SMOOTHING
 
         val source = inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         output.order(ByteOrder.LITTLE_ENDIAN)
