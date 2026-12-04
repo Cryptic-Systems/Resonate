@@ -534,6 +534,7 @@ class ResonateBackupService {
   static Future<void> restoreSnapshot(
     String snapshotName, {
     required bool includeProgress,
+    void Function(String stage)? onProgress,
   }) async {
     _changeDebounce?.cancel();
     _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
@@ -542,6 +543,7 @@ class ResonateBackupService {
         await _restoreSnapshotInternal(
           snapshotName,
           includeProgress: includeProgress,
+          onProgress: onProgress,
         );
       } finally {
         _restoreInProgress = false;
@@ -553,6 +555,7 @@ class ResonateBackupService {
   static Future<void> _restoreSnapshotInternal(
     String snapshotName, {
     required bool includeProgress,
+    void Function(String stage)? onProgress,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final treeUri = _safeString(prefs, folderKey);
@@ -560,6 +563,7 @@ class ResonateBackupService {
       throw StateError('Choose the folder containing your Resonate backups first.');
     }
 
+    onProgress?.call('Checking backup integrity…');
     final manifest = await _readSnapshotJson(treeUri, snapshotName, 'manifest.json');
     final format = manifest['format'];
     final encryptedSnapshot = manifest['encryption'] == 'AES-256-GCM';
@@ -581,6 +585,7 @@ class ResonateBackupService {
         );
       }
     }
+    onProgress?.call('Decrypting saved settings…');
     final general = await _readSnapshotJson(
       treeUri, snapshotName, 'Settings/general_settings.json',
       requireEncryption: encryptedSnapshot,
@@ -646,6 +651,7 @@ class ResonateBackupService {
     // backups were previously disabled, before changing any app state.
     // Restore already owns the serialized write queue. Enqueueing and
     // awaiting another task behind this same queue would deadlock on itself.
+    onProgress?.call('Creating a safety snapshot of the current app…');
     await _createBackup(
       reason: 'pre_restore',
       allowWhenDisabled: true,
@@ -669,6 +675,7 @@ class ResonateBackupService {
     }));
     try {
       if (includeProgress) {
+        onProgress?.call('Restoring the saved library and analysis database…');
         await DatabaseHelper.closeForRestore();
         final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
           'treeUri': treeUri,
@@ -680,6 +687,7 @@ class ResonateBackupService {
         databaseRestored = true;
       }
 
+    onProgress?.call('Applying playback, appearance, EQ and Intelligence settings…');
     for (final entry in rawSettings.entries) {
       final key = entry.key.toString();
       if (!_isPortablePreference(key)) continue;
@@ -769,6 +777,7 @@ class ResonateBackupService {
         }
         databaseFinalized = true;
       }
+      onProgress?.call('Finalizing restored settings…');
       await prefs.remove(_restoreJournalKey);
       BackupChangeTracker.changed();
     } catch (error, stackTrace) {
