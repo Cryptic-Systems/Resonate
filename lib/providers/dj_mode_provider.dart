@@ -43,7 +43,8 @@ class DjModeProvider extends ChangeNotifier {
   int _maxStretchPercent = 6;
   bool _analyzeIdle = true;
   bool _transitionSfx = true;
-  DjAggressiveness _aggressiveness = DjAggressiveness.balanced;
+  DjAggressiveness _mixingAggressiveness = DjAggressiveness.balanced;
+  DjAggressiveness _effectsAggressiveness = DjAggressiveness.balanced;
   double _minConfidence = 0.40;
   bool _loaded = false;
   late final Future<void> ready;
@@ -63,10 +64,13 @@ class DjModeProvider extends ChangeNotifier {
   bool get tempoMatchActive => _enabled && _tempoMatch;
   bool get harmonicMixActive => _enabled && _harmonicMix;
   bool get transitionSfx => _transitionSfx;
-  DjAggressiveness get aggressiveness => _aggressiveness;
+  DjAggressiveness get mixingAggressiveness => _mixingAggressiveness;
+  DjAggressiveness get effectsAggressiveness => _effectsAggressiveness;
+  /// Compatibility alias for existing consumers; transition policy only.
+  DjAggressiveness get aggressiveness => _mixingAggressiveness;
   double get minConfidence => _minConfidence;
   DjPolicy get policy => DjPolicy(
-        aggressiveness: _aggressiveness,
+        aggressiveness: _mixingAggressiveness,
         minConfidence: _minConfidence,
         harmonicMix: harmonicMixActive,
       );
@@ -96,7 +100,9 @@ class DjModeProvider extends ChangeNotifier {
       _maxStretchPercent = await DjModeSettingsStore.maxStretchPercent();
       _analyzeIdle = true; // mandatory library analysis is independent of DJ playback opt-in.
       _transitionSfx = await DjModeSettingsStore.transitionSfx();
-      _aggressiveness = await DjModeSettingsStore.aggressiveness();
+      await DjModeSettingsStore.migrateAggressivenessPreferences();
+      _mixingAggressiveness = await DjModeSettingsStore.mixingAggressiveness();
+      _effectsAggressiveness = await DjModeSettingsStore.effectsAggressiveness();
       _minConfidence = await DjModeSettingsStore.minConfidence();
     } catch (e) {
       debugPrint('DjModeProvider load failed: $e');
@@ -116,6 +122,7 @@ class DjModeProvider extends ChangeNotifier {
         sfxActive: _enabled && _transitionSfx,
         analysis: _analysis,
         policy: policy,
+        effectsAggressiveness: _effectsAggressiveness,
       );
     } catch (e) {
       debugPrint('DjMode sync to music failed: $e');
@@ -171,11 +178,24 @@ class DjModeProvider extends ChangeNotifier {
   }
 
 
-  Future<void> setAggressiveness(DjAggressiveness value) async {
-    _aggressiveness = value;
+  Future<void> setMixingAggressiveness(DjAggressiveness value) async {
+    _mixingAggressiveness = value;
     _syncToMusic();
     notifyListeners();
-    await DjModeSettingsStore.setAggressiveness(value);
+    await DjModeSettingsStore.setMixingAggressiveness(value);
+  }
+
+  Future<void> setEffectsAggressiveness(DjAggressiveness value) async {
+    _effectsAggressiveness = value;
+    _syncToMusic();
+    notifyListeners();
+    await DjModeSettingsStore.setEffectsAggressiveness(value);
+  }
+
+  /// Legacy API: retain the former coupled behaviour for older callers.
+  Future<void> setAggressiveness(DjAggressiveness value) async {
+    await setMixingAggressiveness(value);
+    await setEffectsAggressiveness(value);
   }
 
   Future<void> setMinConfidence(double value) async {
