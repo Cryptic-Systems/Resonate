@@ -48,9 +48,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-// Scratch remains disabled in this branch's standard APK until the complete
-// release handoff is integrated and validated on physical devices.
-// Keep this build-time gate false; production has its own independent gate.
+// Debug builds enable PCM scratch for controlled device validation.
+// Release builds remain fail-closed until the route-bound release handoff is
+// validated on physical devices and explicitly promoted to production.
 private val ENABLE_DJ_SCRATCH_AUDIO = BuildConfig.ENABLE_DJ_SCRATCH_TESTING
 
 /**
