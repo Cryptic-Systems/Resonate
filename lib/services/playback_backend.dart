@@ -215,11 +215,11 @@ abstract interface class PlaybackDjScratchBackend {
 }
 
 /// Optional native lifecycle for a future continuous-PCM scratch release.
+abstract interface class PlaybackDjScratchReleaseBackend {
   Future<Duration?> getDjScratchCursor({
     required String deckId,
     required String expectedMediaId,
   });
-abstract interface class PlaybackDjScratchReleaseBackend {
   Future<void> beginDjScratchReleaseCapture({
     required String deckId,
     required String expectedMediaId,
