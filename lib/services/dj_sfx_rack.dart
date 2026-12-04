@@ -411,9 +411,10 @@ class DjSfxRack {
     final fxDeckId = _automaticFxDeckId;
     final fxMediaId = _automaticFxMediaId;
     if (session is PlaybackDjDeckSession && fxDeckId != null && fxMediaId != null) {
+      final djDeckSession = session as PlaybackDjDeckSession;
       await attemptRestore(
         'clear_automatic_pcm_fx',
-        () => (session as PlaybackDjDeckSession).clearAutomaticDjFx(
+        () => djDeckSession.clearAutomaticDjFx(
           deckId: fxDeckId,
           expectedMediaId: fxMediaId,
         ),
@@ -841,6 +842,7 @@ class DjSfxRack {
     final mediaId = _automaticFxMediaId;
     if (!current() || deckId == null || mediaId == null ||
         session is! PlaybackDjDeckSession) return;
+    final djDeckSession = session as PlaybackDjDeckSession;
     final x = t.clamp(0.0, 1.0);
     final env = _envelope(t);
     final energyScale = score >= 0.85 ? 0.7 : (score >= 0.7 ? 0.85 : 1.0);
@@ -852,7 +854,7 @@ class DjSfxRack {
       _ => 0,
     };
     if (mode == 0) {
-      await session.clearAutomaticDjFx(deckId: deckId, expectedMediaId: mediaId);
+      await djDeckSession.clearAutomaticDjFx(deckId: deckId, expectedMediaId: mediaId);
       return;
     }
     final wetBase = switch (preset) {
@@ -875,7 +877,7 @@ class DjSfxRack {
           .toDouble().clamp(90.0, 600.0),
     };
     final rateHz = preset == DjSfxPreset.flanger ? 0.32 + x * 0.55 : 0.18 + x * 0.28;
-    await session.setAutomaticDjFx(
+    await djDeckSession.setAutomaticDjFx(
       deckId: deckId,
       expectedMediaId: mediaId,
       mode: mode,
