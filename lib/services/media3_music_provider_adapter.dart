@@ -438,6 +438,34 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
       );
 
   @override
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  }) => _client.setAutomaticDjFx(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+        mode: mode,
+        wet: wet,
+        feedback: feedback,
+        delayMs: delayMs,
+        rateHz: rateHz,
+      );
+
+  @override
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.clearAutomaticDjFx(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
   Future<void> setAutomaticDjLoopRange({
     required String deckId,
     required Duration start,
