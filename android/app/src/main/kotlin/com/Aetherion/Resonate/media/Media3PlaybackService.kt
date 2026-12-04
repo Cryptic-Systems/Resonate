@@ -2813,7 +2813,10 @@ class Media3PlaybackService : MediaSessionService() {
         cancelCrossfade(reason = "service_destroyed")
         cancelCrossfadeGainRestore()
         abortDjScratchReleaseCapture()
-        djLoops.values.forEach { it.boundaryMessage?.cancel() }
+        djLoops.values.forEach { loop ->
+            loop.triggerMessage?.cancel()
+            loop.boundaryMessage?.cancel()
+        }
         djLoops.clear()
         djScratchMailboxes.values.forEach { it.clear() }
         mainHandler.removeCallbacksAndMessages(null)
