@@ -1652,6 +1652,30 @@ class Media3PlaybackService : MediaSessionService() {
     fun setDjDeckFilter(deckId: String, type: Int, cutoffHz: Double): Boolean =
         djDualDeckMode && DspEngineRegistry.setDjDeckFilter(deckId, type, cutoffHz)
 
+    /** Apply a real-time PCM effect to one identity-matched physical deck. */
+    fun setAutomaticDjFx(
+        deckId: String,
+        expectedMediaId: String,
+        mode: Int,
+        wet: Float,
+        feedback: Float,
+        delayMs: Float,
+        rateHz: Float,
+    ): Boolean {
+        if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
+        val player = playerForPhysicalDeck(deckId) ?: return false
+        if (player.currentMediaItem?.mediaId != expectedMediaId || !player.isPlaying) return false
+        return DspEngineSinkHook.setAutomaticFx(deckId, mode, wet, feedback, delayMs, rateHz)
+    }
+
+    /** Clear only the transient PCM effect; persistent deck EQ/filter state is untouched. */
+    fun clearAutomaticDjFx(deckId: String, expectedMediaId: String): Boolean {
+        if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
+        val player = playerForPhysicalDeck(deckId) ?: return false
+        if (player.currentMediaItem?.mediaId != expectedMediaId) return false
+        return DspEngineSinkHook.clearAutomaticFx(deckId)
+    }
+
     /** Pairwise RMS trim for one automatic DJ handoff; never changes manual channel gain. */
     fun setAutomaticDjPairGains(activeGain: Float, standbyGain: Float): Boolean {
         if (!djDualDeckMode || crossfadeStatus != "ready" ||
