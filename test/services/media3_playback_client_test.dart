@@ -1032,7 +1032,7 @@ void main() {
       final transferArgs = Map<Object?, Object?>.from(calls[1].arguments as Map);
       expect(transferArgs['deckId'], 'A');
       expect(transferArgs['expectedMediaId'], 'scratch-track-a');
-      final releaseArgs = Map<Object?, Object?>.from(calls[2].arguments as Map);
+      final releaseArgs = Map<Object?, Object?>.from(calls[3].arguments as Map);
       expect(releaseArgs['cursorMediaTimeUs'], 18425000);
       expect(releaseArgs['expectedMediaId'], 'scratch-track-a');
     });
