@@ -104,6 +104,9 @@ class Media3PlaybackService : MediaSessionService() {
     private data class DjLoopState(
         val expectedMediaId: String,
         val range: Media3DjLoopRange,
+        // null preserves the manual DJ loop's existing infinite-repeat behavior.
+        var remainingAutomaticRepeats: Int? = null,
+        var triggerMessage: PlayerMessage? = null,
         var boundaryMessage: PlayerMessage? = null,
     )
 
@@ -1160,6 +1163,86 @@ class Media3PlaybackService : MediaSessionService() {
         return true
     }
 
+    /**
+     * Schedule a bounded automatic loop on the canonical playback deck.
+     *
+     * Unlike manual DJ A/B loops, this works in ordinary automatic playback,
+     * is tied to the active physical deck + media occurrence, and never repeats
+     * indefinitely. The trigger is delivered by ExoPlayer's playback-position
+     * clock (not a Handler timer).
+     */
+    fun setAutomaticDjLoopRange(
+        deckId: String,
+        startMs: Long,
+        endMs: Long,
+        triggerAtMs: Long,
+        repeatCount: Int,
+        expectedMediaId: String,
+    ): Boolean {
+        if (deckId !in setOf("A", "B") || deckId != activeDeckId ||
+            expectedMediaId.isBlank() || repeatCount !in 1..2 ||
+            crossfadeStatus in setOf("starting", "fading") ||
+            !::activePlayer.isInitialized
+        ) return false
+        val player = playerForPhysicalDeck(deckId) ?: return false
+        if (!player.isPlaying || player.mediaItemCount == 0 ||
+            player.currentMediaItem?.mediaId != expectedMediaId ||
+            !player.isCurrentMediaItemSeekable
+        ) return false
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+        val range = Media3DjLoopPolicy.create(startMs, endMs, duration) ?: return false
+        if (triggerAtMs !in range.startMs..range.endMs ||
+            player.currentPosition > range.endMs
+        ) return false
+
+        clearAutomaticDjLoopInternal(deckId)
+        val loop = DjLoopState(
+            expectedMediaId = expectedMediaId,
+            range = range,
+            remainingAutomaticRepeats = repeatCount,
+        )
+        djLoops[deckId] = loop
+        if (player.currentPosition >= triggerAtMs) {
+            if (player.currentPosition < range.startMs || player.currentPosition >= range.endMs) {
+                clearDjDeckLoopInternal(deckId)
+                return false
+            }
+            armDjLoopBoundary(deckId, player, loop, allowPastEnd = false)
+        } else {
+            val trigger = object : PlayerMessage.Target {
+                override fun handleMessage(messageType: Int, payload: Any?) {
+                    loop.triggerMessage = null
+                    if (djLoops[deckId] !== loop ||
+                        playerForPhysicalDeck(deckId) !== player ||
+                        activeDeckId != deckId ||
+                        crossfadeStatus in setOf("starting", "fading") ||
+                        player.currentMediaItem?.mediaId != expectedMediaId ||
+                        !player.isPlaying
+                    ) {
+                        clearAutomaticDjLoopInternal(deckId)
+                        return
+                    }
+                    armDjLoopBoundary(deckId, player, loop, allowPastEnd = false)
+                }
+            }
+            loop.triggerMessage = player.createMessage(trigger)
+                .setLooper(player.applicationLooper)
+                .setPosition(player.currentMediaItemIndex, triggerAtMs)
+                .setDeleteAfterDelivery(true)
+                .send()
+        }
+        return true
+    }
+
+    /** Remove only an automatic loop; manual DJ loop state is never affected. */
+    private fun clearAutomaticDjLoopInternal(deckId: String) {
+        val loop = djLoops[deckId] ?: return
+        if (loop.remainingAutomaticRepeats == null) return
+        loop.triggerMessage?.cancel()
+        loop.boundaryMessage?.cancel()
+        djLoops.remove(deckId)
+    }
+
     /** Disable and forget the selected physical deck's loop points. */
     fun clearDjDeckLoop(deckId: String): Boolean {
         if (!djDualDeckMode || deckId !in setOf("A", "B") ||
@@ -1206,9 +1289,15 @@ class Media3PlaybackService : MediaSessionService() {
                         endMs = loop.range.endMs,
                     )
                 ) {
-                    // The player's seek-discontinuity callback re-arms the
-                    // next native boundary after the playback thread accepts it.
-                    player.seekTo(loop.range.startMs)
+                    val repeatsLeft = loop.remainingAutomaticRepeats
+                    if (repeatsLeft != null && repeatsLeft <= 0) {
+                        clearDjDeckLoopInternal(deckId)
+                    } else {
+                        if (repeatsLeft != null) loop.remainingAutomaticRepeats = repeatsLeft - 1
+                        // The player's seek-discontinuity callback re-arms the
+                        // next native boundary after the playback thread accepts it.
+                        player.seekTo(loop.range.startMs)
+                    }
                 } else {
                     armDjLoopBoundary(deckId, player, loop, allowPastEnd = true)
                 }
@@ -2123,6 +2212,9 @@ class Media3PlaybackService : MediaSessionService() {
         cancelCrossfadeGainRestore()
         gainPolicy.resetDecks()
         applyDeckVolumes()
+        // Automatic loops yield immediately when a crossfade takes ownership.
+        // Manual A/B loop state remains untouched.
+        clearAutomaticDjLoopInternal(activeDeckId)
         // A crossfade owns both outputs; release active platters through
         // their short native fade before either deck enters the transition.
         for (deckId in listOf("A", "B")) {
@@ -2429,13 +2521,12 @@ class Media3PlaybackService : MediaSessionService() {
             player.seekTo(targetPositionMs)
             // Retire an A/B loop only after the native player accepted the seek.
             // A rejected seek must not silently change the operator's loop state.
-            if (djDualDeckMode) {
-                val loop = djLoops[activeDeckId]
-                if (loop != null &&
-                    (targetPositionMs < loop.range.startMs || targetPositionMs >= loop.range.endMs)
-                ) {
-                    clearDjDeckLoopInternal(activeDeckId)
-                }
+            val activeLoop = djLoops[activeDeckId]
+            if (activeLoop?.remainingAutomaticRepeats != null ||
+                (djDualDeckMode && activeLoop != null &&
+                    (targetPositionMs < activeLoop.range.startMs || targetPositionMs >= activeLoop.range.endMs))
+            ) {
+                clearDjDeckLoopInternal(activeDeckId)
             }
             true
         } catch (_: Exception) {
