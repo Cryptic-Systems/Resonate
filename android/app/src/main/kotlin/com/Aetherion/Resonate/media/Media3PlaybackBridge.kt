@@ -81,11 +81,16 @@ class Media3PlaybackBridge(
             return
         }
         val current = connected.currentMediaItem
-        val acknowledged = playerEventRevision > initialRevision &&
-            current?.mediaId == expectedItem.mediaId &&
-            current.localConfiguration?.uri?.toString() ==
-                expectedItem.localConfiguration?.uri?.toString() &&
-            connected.currentMediaItemIndex == expectedIndex
+        val acknowledged = Media3QueueLoadAcknowledgementPolicy.isAcknowledged(
+            initialEventRevision = initialRevision,
+            currentEventRevision = playerEventRevision,
+            currentMediaId = current?.mediaId,
+            expectedMediaId = expectedItem.mediaId,
+            currentUri = current?.localConfiguration?.uri?.toString(),
+            expectedUri = expectedItem.localConfiguration?.uri?.toString(),
+            currentIndex = connected.currentMediaItemIndex,
+            expectedIndex = expectedIndex,
+        )
         if (acknowledged) {
             result.success(true)
             return
