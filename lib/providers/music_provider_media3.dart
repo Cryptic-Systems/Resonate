@@ -632,15 +632,25 @@ extension MusicProviderMedia3 on MusicProvider {
       Future<void> restoreBeatSyncSpeed() async {
         if (!correctionApplied || !stillOwnsTransition()) return;
         final live = _media3ShadowState;
-        if (live == null || live.activeDeckId != outgoingDeckId ||
-            live.incomingMediaId != nextSong.id ||
-            CrossfadeRuntime.nativeTransitionOwnsDecks(live.crossfadeStatus)) {
+        if (live == null ||
+            live.activeDeckId != outgoingDeckId ||
+            live.incomingMediaId != nextSong.id) {
           return;
         }
-        await session.setDeckPlaybackSpeeds(
-          activeSpeed: outgoingBaseSpeed,
-          standbySpeed: incomingBaseSpeed,
-        );
+        try {
+          await session.setDeckPlaybackSpeeds(
+            activeSpeed: outgoingBaseSpeed,
+            standbySpeed: incomingBaseSpeed,
+          );
+        } catch (error) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_beat_sync',
+            outcome: 'restore_failed',
+            reason: error.toString(),
+            songId: nextSong.id,
+          ));
+          return;
+        }
         if (!stillOwnsTransition()) return;
         correctionApplied = false;
         correctionExpiresAt = null;
@@ -718,10 +728,20 @@ extension MusicProviderMedia3 on MusicProvider {
         );
         if (decision == null) return;
         if (!stillOwnsTransition()) return;
-        await session.setDeckPlaybackSpeeds(
-          activeSpeed: outgoingBaseSpeed,
-          standbySpeed: decision.speed,
-        );
+        try {
+          await session.setDeckPlaybackSpeeds(
+            activeSpeed: outgoingBaseSpeed,
+            standbySpeed: decision.speed,
+          );
+        } catch (error) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_beat_sync',
+            outcome: 'correction_rejected',
+            reason: error.toString(),
+            songId: nextSong.id,
+          ));
+          return;
+        }
         if (!stillOwnsTransition()) return;
         correctionApplied = true;
         correctionExpiresAt =
