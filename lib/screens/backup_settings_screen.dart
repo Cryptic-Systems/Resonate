@@ -552,8 +552,10 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       // The progress restore replaces the SQLite file underneath the app.
       // Refresh the history provider only after activation and all settings
       // have completed, so the UI does not retain its pre-restore in-memory rows.
+      // Library sort/filter/visibility preferences are portable settings too,
+      // so refresh the library for both settings-only and full restores.
+      await context.read<LibraryProvider>().reloadAfterBackupRestore();
       if (choice == 'full') {
-        await context.read<LibraryProvider>().reloadAfterBackupRestore();
         await context.read<PlaylistProvider>().reloadAfterBackupRestore();
         await context.read<ListeningHistoryProvider>().load();
       }
