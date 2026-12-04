@@ -933,6 +933,24 @@ class Media3PlaybackClient {
     if (expectedMediaId.trim().isEmpty || cursor.isNegative) {
       throw ArgumentError('Scratch release requires a track identity and nonnegative cursor.');
     }
+    // The native transfer call drains the bounded tail on its worker.
+    // Wait for the explicit DRAINED phase before asking the lifecycle to seek
+    // and rejoin Media3; a fixed delay is not sufficient.
+    var drained = false;
+    for (var attempt = 0; attempt < 120; attempt++) {
+      drained = await _methodChannel.invokeMethod<bool>(
+        'isDjScratchReleaseDrained',
+        <String, Object>{
+          'deckId': deckId,
+          'expectedMediaId': expectedMediaId,
+        },
+      ) == true;
+      if (drained) break;
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    if (!drained) {
+      throw TimeoutException('Native scratch release tail did not drain in time.');
+    }
     final outcome = await _methodChannel.invokeMethod<String>(
       'requestDjScratchRelease',
       <String, Object>{
