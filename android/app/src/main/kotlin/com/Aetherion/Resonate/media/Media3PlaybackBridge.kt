@@ -1213,9 +1213,11 @@ class Media3PlaybackBridge(
             controllerMediaId = current?.mediaId,
             controllerUri = current?.localConfiguration?.uri?.toString(),
             controllerIndex = connected.currentMediaItemIndex,
+            controllerPositionMs = connected.currentPosition.coerceAtLeast(0L),
             activeDeckMediaId = activeDeck?.get("mediaId") as? String,
             activeDeckUri = activeDeck?.get("uri") as? String,
             activeDeckIndex = (activeDeck?.get("mediaItemIndex") as? Number)?.toInt() ?: -1,
+            activeDeckPositionMs = (activeDeck?.get("positionMs") as? Number)?.toLong() ?: 0L,
         )
     }
 
