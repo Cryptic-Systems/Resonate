@@ -10,6 +10,7 @@ import '../providers/audio_effects_provider.dart';
 import '../providers/crossfade_provider.dart';
 import '../providers/playback_features_provider.dart';
 import '../providers/music_provider.dart';
+import '../providers/intelligence_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/audio_visualization_provider.dart';
 import '../widgets/ask_resonate/ask_resonate_controller.dart';
@@ -530,6 +531,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       await context.read<ThemeProvider>().loadFromPrefs();
       await context.read<AudioVisualizationProvider>().reloadFromSavedSettings();
       await context.read<AskResonateController>().reloadFromSavedSettings();
+      await context.read<IntelligenceProvider>().reloadFromSavedSettings();
       await _refreshSnapshots();
       if (mounted) {
         _message(choice == 'full'
