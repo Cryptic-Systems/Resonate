@@ -983,6 +983,34 @@ class Media3PlaybackRuntime {
         );
       });
 
+  Future<void> setAutomaticDjLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required Duration triggerAt,
+    required int repeatCount,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || start.isNegative ||
+            end <= start || end - start < const Duration(milliseconds: 120) ||
+            triggerAt < start || triggerAt > end ||
+            repeatCount < 1 || repeatCount > 2 || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Automatic DJ loop requires valid points, trigger, bounded repeats and track identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackAutomaticDjLoopBackend) {
+          throw UnsupportedError('The active backend does not support automatic Media3 looping.');
+        }
+        await (backend as PlaybackAutomaticDjLoopBackend).setAutomaticDjLoopRange(
+          deckId: deckId,
+          start: start,
+          end: end,
+          triggerAt: triggerAt,
+          repeatCount: repeatCount,
+          expectedMediaId: expectedMediaId,
+        );
+      });
+
   Future<void> clearDjDeckLoop({required String deckId}) => _run(() async {
         if (deckId != 'A' && deckId != 'B') {
           throw ArgumentError.value(deckId, 'deckId', 'Must be A or B.');
