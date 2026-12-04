@@ -696,6 +696,28 @@ class Media3PlaybackRuntime {
         ));
   }
 
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  }) async {
+    _ensureAlive();
+    final backend = _backend;
+    if (backend is! PlaybackAutomaticDjGainBackend) {
+      throw UnsupportedError('The active backend does not support automatic DJ pair gain.');
+    }
+    await _run(() => (backend as PlaybackAutomaticDjGainBackend).setAutomaticDjPairGains(
+          activeGain: activeGain,
+          standbyGain: standbyGain,
+        ));
+  }
+
+  Future<void> clearAutomaticDjPairGains() async {
+    _ensureAlive();
+    final backend = _backend;
+    if (backend is! PlaybackAutomaticDjGainBackend) return;
+    await _run(() => (backend as PlaybackAutomaticDjGainBackend).clearAutomaticDjPairGains());
+  }
+
   Future<void> crossfade({required Duration duration}) async {
     _ensureAlive();
     if (duration < const Duration(milliseconds: 250) ||
@@ -859,6 +881,38 @@ class Media3PlaybackRuntime {
         );
       });
 
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _ensureAlive();
+    if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+      throw ArgumentError('Scratch release state requires a physical deck and media identity.');
+    }
+    final backend = _backend;
+    if (backend is! PlaybackDjScratchReleaseBackend) return false;
+    return (backend as PlaybackDjScratchReleaseBackend).isDjScratchReleaseInFlight(
+      deckId: deckId,
+      expectedMediaId: expectedMediaId,
+    );
+  }
+
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _ensureAlive();
+    if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+      throw ArgumentError('Scratch cursor requires a physical deck and media identity.');
+    }
+    final backend = _backend;
+    if (backend is! PlaybackDjScratchReleaseBackend) return null;
+    return (backend as PlaybackDjScratchReleaseBackend).getDjScratchCursor(
+      deckId: deckId,
+      expectedMediaId: expectedMediaId,
+    );
+  }
+
   Future<void> beginDjScratchReleaseCapture({
     required String deckId,
     required String expectedMediaId,
@@ -958,6 +1012,81 @@ class Media3PlaybackRuntime {
           active: active,
           velocity: velocity,
           anchor: anchor,
+        );
+      });
+
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty ||
+            mode < 0 || mode > 3 ||
+            !wet.isFinite || wet < 0 || wet > 0.7 ||
+            !feedback.isFinite || feedback < 0 || feedback > 0.65 ||
+            !delayMs.isFinite || delayMs < 40 || delayMs > 650 ||
+            !rateHz.isFinite || rateHz < 0.05 || rateHz > 3) {
+          throw ArgumentError('Automatic DJ FX requires a physical deck, identity and bounded parameters.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjDeckBackend) {
+          throw UnsupportedError('The active backend does not support automatic PCM DJ effects.');
+        }
+        await (backend as PlaybackDjDeckBackend).setAutomaticDjFx(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+          mode: mode,
+          wet: wet,
+          feedback: feedback,
+          delayMs: delayMs,
+          rateHz: rateHz,
+        );
+      });
+
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Automatic DJ FX clear requires a physical deck and media identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjDeckBackend) return;
+        await (backend as PlaybackDjDeckBackend).clearAutomaticDjFx(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+        );
+      });
+
+  Future<void> setAutomaticDjLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required Duration triggerAt,
+    required int repeatCount,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || start.isNegative ||
+            end <= start || end - start < const Duration(milliseconds: 120) ||
+            triggerAt < start || triggerAt > end ||
+            repeatCount < 1 || repeatCount > 2 || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Automatic DJ loop requires valid points, trigger, bounded repeats and track identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackAutomaticDjLoopBackend) {
+          throw UnsupportedError('The active backend does not support automatic Media3 looping.');
+        }
+        await (backend as PlaybackAutomaticDjLoopBackend).setAutomaticDjLoopRange(
+          deckId: deckId,
+          start: start,
+          end: end,
+          triggerAt: triggerAt,
+          repeatCount: repeatCount,
+          expectedMediaId: expectedMediaId,
         );
       });
 

@@ -48,9 +48,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-// Scratch remains disabled in this branch's standard APK until the complete
-// release handoff is integrated and validated on physical devices.
-// Keep this build-time gate false; production has its own independent gate.
+// Debug builds enable PCM scratch for controlled device validation.
+// Release builds remain fail-closed until the route-bound release handoff is
+// validated on physical devices and explicitly promoted to production.
 private val ENABLE_DJ_SCRATCH_AUDIO = BuildConfig.ENABLE_DJ_SCRATCH_TESTING
 
 /**
@@ -104,6 +104,9 @@ class Media3PlaybackService : MediaSessionService() {
     private data class DjLoopState(
         val expectedMediaId: String,
         val range: Media3DjLoopRange,
+        // null preserves the manual DJ loop's existing infinite-repeat behavior.
+        var remainingAutomaticRepeats: Int? = null,
+        var triggerMessage: PlayerMessage? = null,
         var boundaryMessage: PlayerMessage? = null,
     )
 
@@ -672,7 +675,10 @@ class Media3PlaybackService : MediaSessionService() {
         )
         val nextGeneration = maxOf(djScratchReleaseGeneration + 1L, 1L)
         djScratchReleaseGeneration = nextGeneration
-        if (deck != null) DspEngineSinkHook.abortReleaseTailCapture(deck)
+        if (deck != null) {
+            DspEngineSinkHook.abortReleaseTailCapture(deck)
+            djScratchMailboxes[deck]?.clear()
+        }
         djScratchReleaseDeckId = null
         djScratchReleaseMediaId = null
         djScratchReleaseSeekTimestampSequence = null
@@ -720,9 +726,11 @@ class Media3PlaybackService : MediaSessionService() {
             val standbyChannelGain = if (standbyId == "A") djDeckGainA else djDeckGainB
             activePlayer.volume = gainPolicy.djDeckVolume(
                 activeGain, activeChannelGain, djScratchGainByDeck[activeId] ?: 1f,
+                gainPolicy.activeDjPairGain,
             )
             standby.volume = gainPolicy.djDeckVolume(
                 standbyGain, standbyChannelGain, djScratchGainByDeck[standbyId] ?: 1f,
+                gainPolicy.standbyDjPairGain,
             )
             return
         }
@@ -1046,7 +1054,9 @@ class Media3PlaybackService : MediaSessionService() {
      * of ExoPlayer.volume, so master/channel/crossfader changes remain intact.
      */
     fun setDjScratchGain(deckId: String, gain: Float): Boolean {
-        if (!djDualDeckMode || deckId !in setOf("A", "B") ||
+        if (deckId !in setOf("A", "B") ||
+            (!djDualDeckMode && deckId != activeDeckId) ||
+            playerForPhysicalDeck(deckId) == null ||
             !gain.isFinite() || gain !in 0f..1f ||
             crossfadeStatus in setOf("starting", "fading")
         ) return false
@@ -1076,8 +1086,10 @@ class Media3PlaybackService : MediaSessionService() {
      * a live, identity-matched PCM route. It never changes playback state.
      */
     fun isDjScratchControlReady(deckId: String, expectedMediaId: String): Boolean {
-        if (!ENABLE_DJ_SCRATCH_AUDIO || !djDualDeckMode ||
-            deckId !in setOf("A", "B") || expectedMediaId.isBlank() ||
+        if (!ENABLE_DJ_SCRATCH_AUDIO ||
+            deckId !in setOf("A", "B") ||
+            (!djDualDeckMode && deckId != activeDeckId) ||
+            expectedMediaId.isBlank() ||
             crossfadeStatus in setOf("starting", "fading")
         ) return false
         val player = playerForPhysicalDeck(deckId) ?: return false
@@ -1094,6 +1106,34 @@ class Media3PlaybackService : MediaSessionService() {
             contract.channelCount == route.channelCount
     }
 
+    /** Read the exact timestamped PCM cursor while the current media occurrence owns it. */
+    fun getDjScratchCursorMediaTimeUs(deckId: String, expectedMediaId: String): Long? {
+        if (!ENABLE_DJ_SCRATCH_AUDIO || deckId !in setOf("A", "B") ||
+            expectedMediaId.isBlank()
+        ) return null
+        val player = playerForPhysicalDeck(deckId) ?: return null
+        if (player.currentMediaItem?.mediaId != expectedMediaId) return null
+        val snapshot = djScratchMailboxes[deckId]?.snapshot() ?: return null
+        if (snapshot.mediaId != expectedMediaId) return null
+        return DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)
+    }
+
+    /** The native tail drain must finish before a cursor release is requested. */
+    fun isDjScratchReleaseDrained(deckId: String, expectedMediaId: String): Boolean {
+        if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
+        return djScratchReleaseDeckId == deckId &&
+            djScratchReleaseMediaId == expectedMediaId &&
+            djScratchReleaseOwnership.snapshot().phase ==
+                DjScratchReleaseTailOwnership.Phase.DRAINED
+    }
+
+    /** True while the selected scratch release still owns the PCM/AudioTrack handoff. */
+    fun isDjScratchReleaseInFlight(deckId: String, expectedMediaId: String): Boolean {
+        if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
+        return (djScratchReleaseDeckId == deckId && djScratchReleaseMediaId == expectedMediaId) ||
+            scratchReleaseAbortPending
+    }
+
     /** Publish validated platter control to the scratch renderer for one physical deck. */
     fun setDjScratchControl(
         deckId: String,
@@ -1103,7 +1143,8 @@ class Media3PlaybackService : MediaSessionService() {
         anchorMediaTimeUs: Long,
     ): Boolean {
         if (!ENABLE_DJ_SCRATCH_AUDIO) return false
-        if (!djDualDeckMode || deckId !in setOf("A", "B") ||
+        if (deckId !in setOf("A", "B") ||
+            (!djDualDeckMode && deckId != activeDeckId) ||
             expectedMediaId.isBlank() || crossfadeStatus in setOf("starting", "fading")
         ) return false
         val player = playerForPhysicalDeck(deckId) ?: return false
@@ -1158,6 +1199,89 @@ class Media3PlaybackService : MediaSessionService() {
         return true
     }
 
+    /**
+     * Schedule a bounded automatic loop on the canonical playback deck.
+     *
+     * Unlike manual DJ A/B loops, this works in ordinary automatic playback,
+     * is tied to the active physical deck + media occurrence, and never repeats
+     * indefinitely. The trigger is delivered by ExoPlayer's playback-position
+     * clock (not a Handler timer).
+     */
+    fun setAutomaticDjLoopRange(
+        deckId: String,
+        startMs: Long,
+        endMs: Long,
+        triggerAtMs: Long,
+        repeatCount: Int,
+        expectedMediaId: String,
+    ): Boolean {
+        if (deckId !in setOf("A", "B") || deckId != activeDeckId ||
+            expectedMediaId.isBlank() || !Media3AutomaticDjLoopPolicy.isValidRepeatCount(repeatCount) ||
+            crossfadeStatus in setOf("starting", "fading") ||
+            !::activePlayer.isInitialized
+        ) return false
+        val player = playerForPhysicalDeck(deckId) ?: return false
+        if (!player.isPlaying || player.mediaItemCount == 0 ||
+            player.currentMediaItem?.mediaId != expectedMediaId ||
+            !player.isCurrentMediaItemSeekable
+        ) return false
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+        val range = Media3DjLoopPolicy.create(startMs, endMs, duration) ?: return false
+        if (triggerAtMs !in range.startMs..range.endMs ||
+            player.currentPosition > range.endMs
+        ) return false
+
+        val existingLoop = djLoops[deckId]
+        // Never replace or mutate a manually-created infinite A/B loop.
+        if (existingLoop != null && existingLoop.remainingAutomaticRepeats == null) return false
+        clearAutomaticDjLoopInternal(deckId)
+        val loop = DjLoopState(
+            expectedMediaId = expectedMediaId,
+            range = range,
+            remainingAutomaticRepeats = repeatCount,
+        )
+        djLoops[deckId] = loop
+        if (player.currentPosition >= triggerAtMs) {
+            if (player.currentPosition < range.startMs || player.currentPosition >= range.endMs) {
+                clearDjDeckLoopInternal(deckId)
+                return false
+            }
+            armDjLoopBoundary(deckId, player, loop, allowPastEnd = false)
+        } else {
+            val trigger = object : PlayerMessage.Target {
+                override fun handleMessage(messageType: Int, payload: Any?) {
+                    loop.triggerMessage = null
+                    if (djLoops[deckId] !== loop ||
+                        playerForPhysicalDeck(deckId) !== player ||
+                        activeDeckId != deckId ||
+                        crossfadeStatus in setOf("starting", "fading") ||
+                        player.currentMediaItem?.mediaId != expectedMediaId ||
+                        !player.isPlaying
+                    ) {
+                        clearAutomaticDjLoopInternal(deckId)
+                        return
+                    }
+                    armDjLoopBoundary(deckId, player, loop, allowPastEnd = false)
+                }
+            }
+            loop.triggerMessage = player.createMessage(trigger)
+                .setLooper(player.applicationLooper)
+                .setPosition(player.currentMediaItemIndex, triggerAtMs)
+                .setDeleteAfterDelivery(true)
+                .send()
+        }
+        return true
+    }
+
+    /** Remove only an automatic loop; manual DJ loop state is never affected. */
+    private fun clearAutomaticDjLoopInternal(deckId: String) {
+        val loop = djLoops[deckId] ?: return
+        if (loop.remainingAutomaticRepeats == null) return
+        loop.triggerMessage?.cancel()
+        loop.boundaryMessage?.cancel()
+        djLoops.remove(deckId)
+    }
+
     /** Disable and forget the selected physical deck's loop points. */
     fun clearDjDeckLoop(deckId: String): Boolean {
         if (!djDualDeckMode || deckId !in setOf("A", "B") ||
@@ -1168,7 +1292,10 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     private fun clearDjDeckLoopInternal(deckId: String) {
-        djLoops.remove(deckId)?.boundaryMessage?.cancel()
+        djLoops.remove(deckId)?.let { loop ->
+            loop.triggerMessage?.cancel()
+            loop.boundaryMessage?.cancel()
+        }
     }
 
     private fun armDjLoopBoundary(
@@ -1204,9 +1331,16 @@ class Media3PlaybackService : MediaSessionService() {
                         endMs = loop.range.endMs,
                     )
                 ) {
-                    // The player's seek-discontinuity callback re-arms the
-                    // next native boundary after the playback thread accepts it.
-                    player.seekTo(loop.range.startMs)
+                    val repeatsLeft = loop.remainingAutomaticRepeats
+                    if (!Media3AutomaticDjLoopPolicy.shouldRepeat(repeatsLeft)) {
+                        clearDjDeckLoopInternal(deckId)
+                    } else {
+                        loop.remainingAutomaticRepeats =
+                            Media3AutomaticDjLoopPolicy.remainingAfterWrap(repeatsLeft)
+                        // The player's seek-discontinuity callback re-arms the
+                        // next native boundary after the playback thread accepts it.
+                        player.seekTo(loop.range.startMs)
+                    }
                 } else {
                     armDjLoopBoundary(deckId, player, loop, allowPastEnd = true)
                 }
@@ -1554,6 +1688,45 @@ class Media3PlaybackService : MediaSessionService() {
     fun setDjDeckFilter(deckId: String, type: Int, cutoffHz: Double): Boolean =
         djDualDeckMode && DspEngineRegistry.setDjDeckFilter(deckId, type, cutoffHz)
 
+    /** Apply a real-time PCM effect to one identity-matched physical deck. */
+    fun setAutomaticDjFx(
+        deckId: String,
+        expectedMediaId: String,
+        mode: Int,
+        wet: Float,
+        feedback: Float,
+        delayMs: Float,
+        rateHz: Float,
+    ): Boolean {
+        if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
+        val player = playerForPhysicalDeck(deckId) ?: return false
+        if (player.currentMediaItem?.mediaId != expectedMediaId || !player.isPlaying) return false
+        return DspEngineSinkHook.setAutomaticFx(deckId, mode, wet, feedback, delayMs, rateHz)
+    }
+
+    /** Clear only the transient PCM effect; persistent deck EQ/filter state is untouched. */
+    fun clearAutomaticDjFx(deckId: String, expectedMediaId: String): Boolean {
+        if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
+        val player = playerForPhysicalDeck(deckId) ?: return false
+        if (player.currentMediaItem?.mediaId != expectedMediaId) return false
+        return DspEngineSinkHook.clearAutomaticFx(deckId)
+    }
+
+    /** Pairwise RMS trim for one automatic DJ handoff; never changes manual channel gain. */
+    fun setAutomaticDjPairGains(activeGain: Float, standbyGain: Float): Boolean {
+        if (!djDualDeckMode || crossfadeStatus != "ready" ||
+            !gainPolicy.setAutomaticDjPairGains(activeGain, standbyGain)
+        ) return false
+        applyDeckVolumes()
+        return true
+    }
+
+    fun clearAutomaticDjPairGains(): Boolean {
+        gainPolicy.clearAutomaticDjPairGains()
+        if (::activePlayer.isInitialized) applyDeckVolumes()
+        return true
+    }
+
     fun setGainFactors(
         trackLevel: Float,
         preamp: Float,
@@ -1786,7 +1959,12 @@ class Media3PlaybackService : MediaSessionService() {
                     // or its PCM cursor across this boundary.
                     djScratchMailboxes[physicalDeckId]?.clear()
                     val loop = djLoops[physicalDeckId]
-                    if (loop != null && loop.expectedMediaId != mediaItem?.mediaId) {
+                    if (loop != null &&
+                        (loop.remainingAutomaticRepeats != null ||
+                            loop.expectedMediaId != mediaItem?.mediaId)
+                    ) {
+                        // Automatic loops are scoped to one queue occurrence,
+                        // even when Repeat One reuses the same media ID.
                         clearDjDeckLoopInternal(physicalDeckId)
                     }
                     DspEngineRegistry.setDeckTrack(physicalDeckId, mediaItem?.mediaId)
@@ -2106,6 +2284,9 @@ class Media3PlaybackService : MediaSessionService() {
         cancelCrossfadeGainRestore()
         gainPolicy.resetDecks()
         applyDeckVolumes()
+        // Automatic loops yield immediately when a crossfade takes ownership.
+        // Manual A/B loop state remains untouched.
+        clearAutomaticDjLoopInternal(activeDeckId)
         // A crossfade owns both outputs; release active platters through
         // their short native fade before either deck enters the transition.
         for (deckId in listOf("A", "B")) {
@@ -2210,6 +2391,7 @@ class Media3PlaybackService : MediaSessionService() {
                         DspEngineSinkHook.forgetDeck(outgoingDeckId)
                     }
                     gainPolicy.resetDecks()
+                    gainPolicy.clearAutomaticDjPairGains()
                     crossfadeStatus = "completed"
                     applyDeckVolumes()
                     fadeRunnable = null
@@ -2263,6 +2445,7 @@ class Media3PlaybackService : MediaSessionService() {
      */
     fun pauseAllDecks(): Boolean {
         if (!::activePlayer.isInitialized) return false
+        clearAutomaticDjLoopInternal(activeDeckId)
         pauseCrossfade()
         activePlayer.pause()
         standbyPlayer?.pause()
@@ -2411,13 +2594,12 @@ class Media3PlaybackService : MediaSessionService() {
             player.seekTo(targetPositionMs)
             // Retire an A/B loop only after the native player accepted the seek.
             // A rejected seek must not silently change the operator's loop state.
-            if (djDualDeckMode) {
-                val loop = djLoops[activeDeckId]
-                if (loop != null &&
-                    (targetPositionMs < loop.range.startMs || targetPositionMs >= loop.range.endMs)
-                ) {
-                    clearDjDeckLoopInternal(activeDeckId)
-                }
+            val activeLoop = djLoops[activeDeckId]
+            if (activeLoop?.remainingAutomaticRepeats != null ||
+                (djDualDeckMode && activeLoop != null &&
+                    (targetPositionMs < activeLoop.range.startMs || targetPositionMs >= activeLoop.range.endMs))
+            ) {
+                clearDjDeckLoopInternal(activeDeckId)
             }
             true
         } catch (_: Exception) {
@@ -2557,6 +2739,9 @@ class Media3PlaybackService : MediaSessionService() {
         val restorePlayer = if (wasAudibleFade) activePlayer else null
         val restoreDeckId = if (restorePlayer != null) activeDeckId else null
         if (wasAudibleFade) recordCrossfadeInterruption(reason, interruptedProgress)
+        // beginCrossfade calls cancelCrossfade("new_crossfade") internally;
+        // preserve the freshly-installed pair trim through that handoff.
+        if (reason != "new_crossfade") gainPolicy.clearAutomaticDjPairGains()
         stopTransitionPreview()
         pendingCrossfadeDurationMs = null
         startingCrossfadeDurationMs = null
@@ -2688,7 +2873,10 @@ class Media3PlaybackService : MediaSessionService() {
         cancelCrossfade(reason = "service_destroyed")
         cancelCrossfadeGainRestore()
         abortDjScratchReleaseCapture()
-        djLoops.values.forEach { it.boundaryMessage?.cancel() }
+        djLoops.values.forEach { loop ->
+            loop.triggerMessage?.cancel()
+            loop.boundaryMessage?.cancel()
+        }
         djLoops.clear()
         djScratchMailboxes.values.forEach { it.clear() }
         mainHandler.removeCallbacksAndMessages(null)

@@ -22,6 +22,7 @@ import '../dj_engine/dj_engine.dart';
 import '../dj_engine/core/dj_policy.dart';
 import '../dj_engine/core/dj_incoming_entry_policy.dart';
 import '../dj_engine/intelligence/dj_autopilot_planner.dart';
+import '../dj_engine/intelligence/dj_beat_drift_corrector.dart';
 import '../services/playback_authority.dart';
 import '../services/playback_intent_gate.dart';
 import '../services/resonate_diagnostics.dart';
@@ -1484,8 +1485,12 @@ class MusicProvider extends ChangeNotifier {
     bool sfxActive = false,
     DjAnalysisService? analysis,
     DjPolicy policy = DjPolicy.balanced,
+    DjAggressiveness? effectsAggressiveness,
   }) {
     _djPolicy = policy;
+    if (effectsAggressiveness != null) {
+      _djHandoff.effectsAggressiveness = effectsAggressiveness;
+    }
     final wasActive =
         _djBeatAlignActive || _djTempoMatchActive || _djSfxActive;
     _djBeatAlignActive = beatAlignActive;
@@ -4084,11 +4089,19 @@ class MusicProvider extends ChangeNotifier {
     if (!_djSfxActive) return;
     // The injected session remains authoritative during the prepared handoff.
     final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
+    final requestPcmScratch = media3Session != null &&
+        _djHandoff.effectsAggressiveness == DjAggressiveness.musical &&
+        transitionKind == DjTransitionKind.energyBridge &&
+        energyScore.isFinite && energyScore >= 0.92;
+    // Scratch needs a pre-fade window: the native platter path deliberately
+    // refuses to seize PCM once crossfade gain ownership has begun.
+    final effectiveDelay = requestPcmScratch ? Duration.zero : delay;
+    final requestedPreset = requestPcmScratch ? DjSfxPreset.scratch : null;
     try {
       final profile = outgoingProfile;
       final beatMs = profile?.beatGrid.beatMs ?? const <int>[];
       final sections = profile?.sections ?? const <DjSection>[];
-      if (delay > Duration.zero) {
+      if (effectiveDelay > Duration.zero) {
         // Schedule without blocking crossfade start. Set _djSfxEngaged only
         // after the rack actually applies FX so _tickDjClubFxSweep runs for
         // the remainder of the fade. restore() bumps delayed generation so a
@@ -4096,22 +4109,25 @@ class MusicProvider extends ChangeNotifier {
         unawaited(() async {
           try {
             await _djSfxRack.engageDelayed(
-              delay: delay,
+              delay: effectiveDelay,
               energyScore: energyScore,
+              preset: requestedPreset,
               equalizerA: media3Session != null ? null : _equalizerA,
               equalizerB: media3Session != null ? null : _equalizerB,
               outgoingUri: currentSong?.filePath,
               beatMs: beatMs,
               sections: sections,
               transitionKind: transitionKind,
-              aggressiveness: _djPolicy.aggressiveness,
+              aggressiveness: _djHandoff.effectsAggressiveness,
               playbackSession: media3Session,
+              physicalDeckId: _media3ShadowState?.activeDeckId ?? 'A',
+              expectedMediaId: currentSong?.id,
             );
             if (_djSfxRack.engaged && _djSfxActive) {
               _djSfxEngaged = true;
               await ResonateDiagnostics.record('dj_transition_sfx', {
                 'action': 'engage_after_delay',
-                'delayMs': delay.inMilliseconds,
+                'delayMs': effectiveDelay.inMilliseconds,
                 'energyScore': energyScore,
                 'preset': _djSfxRack.presetName,
               });
@@ -4128,14 +4144,17 @@ class MusicProvider extends ChangeNotifier {
       } else {
         await _djSfxRack.engage(
           energyScore: energyScore,
+          preset: requestedPreset,
           equalizerA: media3Session != null ? null : _equalizerA,
           equalizerB: media3Session != null ? null : _equalizerB,
           outgoingUri: currentSong?.filePath,
           beatMs: beatMs,
           sections: sections,
           transitionKind: transitionKind,
-          aggressiveness: _djPolicy.aggressiveness,
+          aggressiveness: _djHandoff.effectsAggressiveness,
           playbackSession: media3Session,
+          physicalDeckId: _media3ShadowState?.activeDeckId ?? 'A',
+          expectedMediaId: currentSong?.id,
         );
         _djSfxEngaged = true;
         await ResonateDiagnostics.record('dj_transition_sfx', {

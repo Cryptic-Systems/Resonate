@@ -28,6 +28,8 @@ object DspEngineSinkHook {
         ConcurrentHashMap<String, CopyOnWriteArraySet<DjScratchTimestampProcessor>>()
     private val releaseTailProcessorsByDeck =
         ConcurrentHashMap<String, CopyOnWriteArraySet<DjScratchReleaseTailCaptureProcessor>>()
+    private val automaticFxProcessorsByDeck =
+        ConcurrentHashMap<String, CopyOnWriteArraySet<DjRealtimeFxAudioProcessor>>()
     // Tracks physical active/fading roles, not only the canonical MediaSession deck.
     private val activeDecks = CopyOnWriteArraySet<String>().apply {
         add("A")
@@ -41,6 +43,7 @@ object DspEngineSinkHook {
         processorsByDeck.clear()
         scratchProcessorsByDeck.clear()
         releaseTailProcessorsByDeck.clear()
+        automaticFxProcessorsByDeck.clear()
         activeDecks.clear()
         activeDecks.add("A")
         activeDecks.add("legacy")
@@ -54,7 +57,7 @@ object DspEngineSinkHook {
     fun createProcessors(deckId: String): Array<AudioProcessor> =
         if (deckId == "legacy") emptyArray() else createDspProcessors(deckId)
 
-    /** Media3 chain: timestamp probe, native DSP, then post-DSP release-tail capture. */
+    /** Media3 chain: timestamp probe, native DSP, automatic PCM FX, release-tail capture. */
     @JvmStatic
     internal fun createProcessors(
         deckId: String,
@@ -63,13 +66,17 @@ object DspEngineSinkHook {
     ): Array<AudioProcessor> {
         val timestampProcessor = DjScratchTimestampProcessor(timestampLedger, controlMailbox, deckId)
         trackScratchProcessor(timestampProcessor, deckId)
-        val chain = ArrayList<AudioProcessor>(3)
+        val chain = ArrayList<AudioProcessor>(4)
         chain.add(timestampProcessor)
         try {
             chain.add(createDspProcessor(deckId))
         } catch (t: Throwable) {
             Log.e(TAG, "Native DSP processor unavailable; retaining scratch stage for deck=$deckId", t)
         }
+        // Automatic DJ effects operate on actual Media3 PCM after the main DSP.
+        val automaticFx = DjRealtimeFxAudioProcessor(deckId)
+        automaticFxProcessorsByDeck.computeIfAbsent(deckId) { CopyOnWriteArraySet() }.add(automaticFx)
+        chain.add(automaticFx)
         // Capture processed PCM only; never bypass or double-run the engine.
         val releaseTail = DjScratchReleaseTailCaptureProcessor {
             timestampProcessor.releaseTailTimestampUs()
@@ -167,12 +174,35 @@ object DspEngineSinkHook {
         )
     }
 
+    /** Publish a bounded automatic effect snapshot to one physical deck. */
+    @JvmStatic
+    fun setAutomaticFx(
+        deckId: String,
+        mode: Int,
+        wet: Float,
+        feedback: Float,
+        delayMs: Float,
+        rateHz: Float,
+    ): Boolean {
+        if (deckId !in setOf("A", "B")) return false
+        val processors = automaticFxProcessorsByDeck[deckId] ?: return false
+        var accepted = false
+        processors.forEach { accepted = it.publish(mode, wet, feedback, delayMs, rateHz) || accepted }
+        return accepted
+    }
+
+    /** Clear automatic effects without touching the persistent Player/DJ EQ. */
+    @JvmStatic
+    fun clearAutomaticFx(deckId: String): Boolean =
+        setAutomaticFx(deckId, DjRealtimeFxAudioProcessor.MODE_OFF, 0f, 0f, 280f, 0.25f)
+
     /** Drops all processor references when the owning ExoPlayer is released. */
     @JvmStatic
     fun forgetDeck(deckId: String) {
         processorsByDeck.remove(deckId)
         scratchProcessorsByDeck.remove(deckId)
         releaseTailProcessorsByDeck.remove(deckId)
+        automaticFxProcessorsByDeck.remove(deckId)
     }
 
     /** Removes released processor instances so a stale deck cannot be reactivated. */

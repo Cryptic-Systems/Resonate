@@ -14,7 +14,7 @@ import 'playback_engine_session.dart';
 /// constructing multiple clients or listening to native snapshots independently.
 /// The app composition root injects it and commits the provider handoff after
 /// settings and queue restoration.
-class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackAuxiliaryEffectsBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession {
+class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackAuxiliaryEffectsBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession, PlaybackAutomaticDjGainBackend, PlaybackAutomaticDjLoopBackend {
   Media3ProviderSession({PlaybackBackend? backend})
       : _runtime = Media3PlaybackRuntime(
           backend ?? Media3MusicProviderAdapter(),
@@ -275,6 +275,19 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
       );
 
   @override
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  }) => _runtime.setAutomaticDjPairGains(
+        activeGain: activeGain,
+        standbyGain: standbyGain,
+      );
+
+  @override
+  Future<void> clearAutomaticDjPairGains() =>
+      _runtime.clearAutomaticDjPairGains();
+
+  @override
   Future<void> setDeckEqOverlay({
     required String deck,
     required List<double> centersHz,
@@ -456,6 +469,51 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
       );
 
   @override
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  }) => _runtime.setAutomaticDjFx(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+        mode: mode,
+        wet: wet,
+        feedback: feedback,
+        delayMs: delayMs,
+        rateHz: rateHz,
+      );
+
+  @override
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runtime.clearAutomaticDjFx(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<void> setAutomaticDjLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required Duration triggerAt,
+    required int repeatCount,
+    required String expectedMediaId,
+  }) => _runtime.setAutomaticDjLoopRange(
+        deckId: deckId,
+        start: start,
+        end: end,
+        triggerAt: triggerAt,
+        repeatCount: repeatCount,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
   Future<void> clearDjDeckLoop({required String deckId}) =>
       _runtime.clearDjDeckLoop(deckId: deckId);
 
@@ -481,6 +539,24 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
         active: active,
         velocity: velocity,
         anchor: anchor,
+      );
+
+  @override
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runtime.isDjScratchReleaseInFlight(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runtime.getDjScratchCursor(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
       );
 
   @override

@@ -13,6 +13,8 @@ class DjModeSettingsStore {
   static const _analyzeIdleKey = 'dj_mode_analyze_idle';
   static const _transitionSfxKey = 'dj_mode_transition_sfx';
   static const _aggressivenessKey = 'dj_mode_aggressiveness';
+  static const _mixingAggressivenessKey = 'dj_mode_mixing_aggressiveness';
+  static const _effectsAggressivenessKey = 'dj_mode_effects_aggressiveness';
   static const _minConfidenceKey = 'dj_mode_min_confidence';
 
   static Future<bool> enabled() async {
@@ -100,6 +102,43 @@ class DjModeSettingsStore {
   static Future<void> setAggressiveness(DjAggressiveness value) async {
     final p = await SharedPreferences.getInstance();
     await p.setString(_aggressivenessKey, value.id);
+    BackupChangeTracker.changed();
+  }
+
+
+  /// One-time compatibility migration: seed each independent control from the
+  /// legacy value only when that control has never been saved. After this,
+  /// the two preferences evolve independently.
+  static Future<void> migrateAggressivenessPreferences() async {
+    final p = await SharedPreferences.getInstance();
+    final legacy = p.getString(_aggressivenessKey);
+    if (!p.containsKey(_mixingAggressivenessKey)) {
+      await p.setString(_mixingAggressivenessKey, DjAggressivenessX.fromId(legacy).id);
+    }
+    if (!p.containsKey(_effectsAggressivenessKey)) {
+      await p.setString(_effectsAggressivenessKey, DjAggressivenessX.fromId(legacy).id);
+    }
+  }
+
+  static Future<DjAggressiveness> mixingAggressiveness() async {
+    final p = await SharedPreferences.getInstance();
+    return DjAggressivenessX.fromId(p.getString(_mixingAggressivenessKey));
+  }
+
+  static Future<void> setMixingAggressiveness(DjAggressiveness value) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_mixingAggressivenessKey, value.id);
+    BackupChangeTracker.changed();
+  }
+
+  static Future<DjAggressiveness> effectsAggressiveness() async {
+    final p = await SharedPreferences.getInstance();
+    return DjAggressivenessX.fromId(p.getString(_effectsAggressivenessKey));
+  }
+
+  static Future<void> setEffectsAggressiveness(DjAggressiveness value) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_effectsAggressivenessKey, value.id);
     BackupChangeTracker.changed();
   }
 

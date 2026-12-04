@@ -1870,6 +1870,55 @@ extension MusicProviderDjHandoff on MusicProvider {
         }
         if (!execution.fallback) {
           _activeDjExecutionPlan = execution;
+
+          // Automatic loops are optional embellishments: proposal confidence,
+          // active-deck identity and native acceptance must all pass. A rejected
+          // loop never blocks the normal Media3 handoff.
+          final automaticLoop = const DjAutomaticLoopPlanner().plan(
+            profile: profileA,
+            currentPositionMs: outgoingPositionMs,
+            transitionKind: candidate.kind,
+          );
+          final media3Session = _media3ProviderSession;
+          if (automaticLoop != null &&
+              media3Session is PlaybackAutomaticDjLoopBackend &&
+              _media3ProviderSessionActive) {
+            final loopBackend =
+                media3Session as PlaybackAutomaticDjLoopBackend;
+            final activeDeckId = _media3ShadowState?.activeDeckId ?? 'A';
+            try {
+              await loopBackend.setAutomaticDjLoopRange(
+                deckId: activeDeckId,
+                start: Duration(milliseconds: automaticLoop.startMs),
+                end: Duration(milliseconds: automaticLoop.endMs),
+                triggerAt: Duration(milliseconds: automaticLoop.triggerAtMs),
+                repeatCount: 1,
+                expectedMediaId: outgoingSong.id,
+              );
+              await ResonateDiagnostics.recordDj(
+                stage: 'media3_automatic_loop',
+                outcome: 'armed',
+                reason: automaticLoop.reason,
+                songId: outgoingSong.id,
+                extra: {
+                  'deckId': activeDeckId,
+                  'startMs': automaticLoop.startMs,
+                  'endMs': automaticLoop.endMs,
+                  'triggerAtMs': automaticLoop.triggerAtMs,
+                  'bars': automaticLoop.bars,
+                  'confidence': automaticLoop.confidence,
+                  'repeatCount': 1,
+                },
+              );
+            } catch (error) {
+              await ResonateDiagnostics.recordDj(
+                stage: 'media3_automatic_loop',
+                outcome: 'skipped',
+                reason: 'native_loop_rejected: $error',
+                songId: outgoingSong.id,
+              );
+            }
+          }
           _lastDjCrossfadeBiasMs = execution.steps
               .where((step) => step.action == 'extend_crossfade')
               .map((step) => (step.parameters['durationMs'] as num?)?.toInt())
@@ -1953,6 +2002,7 @@ extension MusicProviderDjHandoff on MusicProvider {
             activeSpeed: activeSpeed,
             standbySpeed: standbySpeed,
             outgoingProfile: profileA,
+            incomingProfile: profileB,
             transitionKind: candidate.kind,
             outgoingStartPosition: hasPlannedOutgoingCue
                 ? Duration(milliseconds: candidate.outgoingStartMs)
@@ -2231,6 +2281,7 @@ class Media3DjTransitionPreparation {
     this.activeSpeed = 1.0,
     this.standbySpeed = 1.0,
     this.outgoingProfile,
+    this.incomingProfile,
     this.transitionKind,
     this.outgoingStartPosition,
     this.transitionDurationMs,
@@ -2243,6 +2294,7 @@ class Media3DjTransitionPreparation {
   final double activeSpeed;
   final double standbySpeed;
   final DjTrackProfile? outgoingProfile;
+  final DjTrackProfile? incomingProfile;
   final DjTransitionKind? transitionKind;
   /// Selected outgoing mix point from a reviewed cue or live DJ analysis.
   final Duration? outgoingStartPosition;

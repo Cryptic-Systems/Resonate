@@ -121,6 +121,19 @@ abstract interface class PlaybackDjDeckSession {
     required String expectedMediaId,
   });
   Future<void> clearDjDeckLoop({required String deckId});
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  });
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  });
 }
 
 /// Optional readiness handshake for native continuous-PCM scratch.
@@ -146,6 +159,14 @@ abstract interface class PlaybackDjScratchSession {
 /// The UI must not invoke this until an active scratch gesture has actually
 /// driven the PCM cursor; capture/transfer alone is not a scratch operation.
 abstract interface class PlaybackDjScratchReleaseSession {
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  });
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  });
   Future<void> beginDjScratchReleaseCapture({
     required String deckId,
     required String expectedMediaId,

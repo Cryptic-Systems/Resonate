@@ -593,6 +593,41 @@ class Media3PlaybackBridge(
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_DSP_UNAVAILABLE", "DJ deck filter could not be applied.", null)
                 }
+                "setAutomaticDjFx" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    val mode = call.argument<Number>("mode")?.toInt()
+                    val wet = call.argument<Number>("wet")?.toFloat()
+                    val feedback = call.argument<Number>("feedback")?.toFloat()
+                    val delayMs = call.argument<Number>("delayMs")?.toFloat()
+                    val rateHz = call.argument<Number>("rateHz")?.toFloat()
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank() ||
+                        mode == null || mode !in 0..3 ||
+                        wet == null || !wet.isFinite() || wet !in 0f..0.7f ||
+                        feedback == null || !feedback.isFinite() || feedback !in 0f..0.65f ||
+                        delayMs == null || !delayMs.isFinite() || delayMs !in 40f..650f ||
+                        rateHz == null || !rateHz.isFinite() || rateHz !in 0.05f..3f
+                    ) {
+                        result.error("INVALID_AUTOMATIC_DJ_FX", "A physical deck, media identity and bounded PCM effect parameters are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setAutomaticDjFx(
+                        deckId!!, expectedMediaId, mode, wet, feedback, delayMs, rateHz,
+                    ) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_FX_REJECTED", "The deck is not playing the expected track or its PCM effects processor is unavailable.", null)
+                }
+                "clearAutomaticDjFx" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_AUTOMATIC_DJ_FX", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.clearAutomaticDjFx(deckId!!, expectedMediaId) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_FX_REJECTED", "The deck identity changed or its PCM effects processor is unavailable.", null)
+                }
                 "previewTransition" -> {
                     val outRaw = call.argument<String>("outgoingUri")
                     val inRaw = call.argument<String>("incomingUri")
@@ -695,6 +730,25 @@ class Media3PlaybackBridge(
                         "The DJ crossfader is unavailable outside DJ mode or during an active handoff.",
                         null,
                     )
+                }
+                "setAutomaticDjPairGains" -> {
+                    val activeGain = call.argument<Number>("activeGain")?.toFloat()
+                    val standbyGain = call.argument<Number>("standbyGain")?.toFloat()
+                    if (activeGain == null || standbyGain == null ||
+                        !activeGain.isFinite() || !standbyGain.isFinite() ||
+                        activeGain !in 0.5f..1.4126f || standbyGain !in 0.5f..1.4126f
+                    ) {
+                        result.error("INVALID_AUTOMATIC_DJ_GAIN", "Pair gains must be finite and between 0.5 and 1.4126.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setAutomaticDjPairGains(activeGain, standbyGain) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_GAIN_REJECTED", "Automatic pair gain is only available for a prepared DJ transition.", null)
+                }
+                "clearAutomaticDjPairGains" -> {
+                    val accepted = Media3PlaybackService.instance?.clearAutomaticDjPairGains() == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_GAIN_CLEAR_REJECTED", "Media3 gain policy is unavailable.", null)
                 }
                 "setDjDeckChannelGain" -> {
                     val deckId = call.argument<String>("deckId")
@@ -880,6 +934,45 @@ class Media3PlaybackBridge(
                         ) == true,
                     )
                 }
+                "isDjScratchReleaseDrained" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    result.success(
+                        Media3PlaybackService.instance?.isDjScratchReleaseDrained(
+                            deckId!!, expectedMediaId,
+                        ) == true,
+                    )
+                }
+                "isDjScratchReleaseInFlight" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    result.success(
+                        Media3PlaybackService.instance?.isDjScratchReleaseInFlight(
+                            deckId!!, expectedMediaId,
+                        ) == true,
+                    )
+                }
+                "getDjScratchCursorMediaTimeUs" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_CURSOR", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    result.success(
+                        Media3PlaybackService.instance?.getDjScratchCursorMediaTimeUs(
+                            deckId!!, expectedMediaId,
+                        ),
+                    )
+                }
                 "setDjScratchControl" -> {
                     val deckId = call.argument<String>("deckId")
                     val expectedMediaId = call.argument<String>("expectedMediaId")
@@ -907,6 +1000,27 @@ class Media3PlaybackBridge(
                         "The physical deck is not playing the expected track or DJ scratch control is unavailable.",
                         null,
                     )
+                }
+                "setAutomaticDjLoopRange" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val startMs = call.argument<Number>("startMs")?.toLong()
+                    val endMs = call.argument<Number>("endMs")?.toLong()
+                    val triggerAtMs = call.argument<Number>("triggerAtMs")?.toLong()
+                    val repeatCount = call.argument<Number>("repeatCount")?.toInt()
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || startMs == null || endMs == null ||
+                        triggerAtMs == null || repeatCount == null || startMs < 0L ||
+                        endMs <= startMs || triggerAtMs < startMs || triggerAtMs > endMs ||
+                        repeatCount !in 1..2 || expectedMediaId.isNullOrBlank()
+                    ) {
+                        result.error("INVALID_AUTOMATIC_DJ_LOOP", "A physical active deck, ordered loop points, an in-range trigger, one or two repeats and media identity are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setAutomaticDjLoopRange(
+                        deckId!!, startMs, endMs, triggerAtMs, repeatCount, expectedMediaId,
+                    ) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_LOOP_REJECTED", "The active Media3 deck rejected the bounded automatic loop.", null)
                 }
                 "setDjDeckLoopRange" -> {
                     val deckId = call.argument<String>("deckId")
