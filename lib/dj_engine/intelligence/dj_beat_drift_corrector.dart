@@ -21,8 +21,8 @@ class DjBeatDriftCorrector {
     required double baseSpeed,
     double maxCorrectionPercent = 0.6,
   }) {
-    if (bpm < 40 || bpm > 240) return null;
-    if (baseSpeed <= 0) return null;
+    if (!bpm.isFinite || bpm < 40 || bpm > 240) return null;
+    if (!baseSpeed.isFinite || baseSpeed <= 0 || !maxCorrectionPercent.isFinite) return null;
 
     final absDrift = driftMs.abs();
     final periodMs = 60000.0 / bpm;
@@ -40,5 +40,38 @@ class DjBeatDriftCorrector {
       holdMs: 650,
       driftMs: driftMs,
     );
+  }
+
+  /// Signed distance between the next beat on each deck.
+  ///
+  /// Positive means the incoming deck's next beat arrives sooner (it is ahead),
+  /// so a gentle slowdown is appropriate. Negative means it is behind.
+  /// Returns null unless both beat grids provide a trustworthy next beat.
+  int? phaseDriftMs({
+    required List<int> outgoingBeatMs,
+    required List<int> incomingBeatMs,
+    required int outgoingPositionMs,
+    required int incomingPositionMs,
+  }) {
+    if (outgoingPositionMs < 0 || incomingPositionMs < 0 ||
+        outgoingBeatMs.length < 2 || incomingBeatMs.length < 2) {
+      return null;
+    }
+    int? nextBeat(List<int> beats, int position) {
+      var previous = -1;
+      for (final beat in beats) {
+        if (beat < 0 || beat <= previous) return null;
+        previous = beat;
+        if (beat >= position) return beat;
+      }
+      return null;
+    }
+
+    final outgoingNext = nextBeat(outgoingBeatMs, outgoingPositionMs);
+    final incomingNext = nextBeat(incomingBeatMs, incomingPositionMs);
+    if (outgoingNext == null || incomingNext == null) return null;
+    final outgoingWait = outgoingNext - outgoingPositionMs;
+    final incomingWait = incomingNext - incomingPositionMs;
+    return outgoingWait - incomingWait;
   }
 }
