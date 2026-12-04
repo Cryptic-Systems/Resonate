@@ -997,6 +997,8 @@ void main() {
             return true;
           case 'transferDjScratchReleaseTail':
             return 'READY_FOR_RELEASE';
+          case 'isDjScratchReleaseDrained':
+            return true;
           case 'requestDjScratchRelease':
             return 'WAITING_FOR_PCM_ALIGNMENT';
           default:
@@ -1021,6 +1023,7 @@ void main() {
       expect(calls.map((call) => call.method), [
         'beginDjScratchReleaseCapture',
         'transferDjScratchReleaseTail',
+        'isDjScratchReleaseDrained',
         'requestDjScratchRelease',
       ]);
       final beginArgs = Map<Object?, Object?>.from(calls[0].arguments as Map);
