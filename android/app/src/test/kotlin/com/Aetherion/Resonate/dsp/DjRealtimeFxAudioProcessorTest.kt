@@ -49,7 +49,7 @@ class DjRealtimeFxAudioProcessorTest {
         }
         val flanger = processor()
         assertTrue(flanger.publish(
-            DjRealtimeFxAudioProcessor.MODE_FLANGER, 0.4f, 0.2f, 8f, 0.8f,
+            DjRealtimeFxAudioProcessor.MODE_FLANGER, 0.4f, 0.2f, 40f, 0.8f,
         ))
         val flanged = render(flanger, source)
         assertTrue(flanged.indices.any { flanged[it] != source[it] })
