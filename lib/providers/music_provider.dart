@@ -4007,11 +4007,19 @@ class MusicProvider extends ChangeNotifier {
     if (!_djSfxActive) return;
     // The injected session remains authoritative during the prepared handoff.
     final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
+    final requestPcmScratch = media3Session != null &&
+        _djHandoff.effectsAggressiveness == DjAggressiveness.musical &&
+        transitionKind == DjTransitionKind.energyBridge &&
+        energyScore.isFinite && energyScore >= 0.92;
+    // Scratch needs a pre-fade window: the native platter path deliberately
+    // refuses to seize PCM once crossfade gain ownership has begun.
+    final effectiveDelay = requestPcmScratch ? Duration.zero : delay;
+    final requestedPreset = requestPcmScratch ? DjSfxPreset.scratch : null;
     try {
       final profile = outgoingProfile;
       final beatMs = profile?.beatGrid.beatMs ?? const <int>[];
       final sections = profile?.sections ?? const <DjSection>[];
-      if (delay > Duration.zero) {
+      if (effectiveDelay > Duration.zero) {
         // Schedule without blocking crossfade start. Set _djSfxEngaged only
         // after the rack actually applies FX so _tickDjClubFxSweep runs for
         // the remainder of the fade. restore() bumps delayed generation so a
@@ -4019,8 +4027,9 @@ class MusicProvider extends ChangeNotifier {
         unawaited(() async {
           try {
             await _djSfxRack.engageDelayed(
-              delay: delay,
+              delay: effectiveDelay,
               energyScore: energyScore,
+              preset: requestedPreset,
               equalizerA: media3Session != null ? null : _equalizerA,
               equalizerB: media3Session != null ? null : _equalizerB,
               outgoingUri: currentSong?.filePath,
@@ -4036,7 +4045,7 @@ class MusicProvider extends ChangeNotifier {
               _djSfxEngaged = true;
               await ResonateDiagnostics.record('dj_transition_sfx', {
                 'action': 'engage_after_delay',
-                'delayMs': delay.inMilliseconds,
+                'delayMs': effectiveDelay.inMilliseconds,
                 'energyScore': energyScore,
                 'preset': _djSfxRack.presetName,
               });
@@ -4053,6 +4062,7 @@ class MusicProvider extends ChangeNotifier {
       } else {
         await _djSfxRack.engage(
           energyScore: energyScore,
+          preset: requestedPreset,
           equalizerA: media3Session != null ? null : _equalizerA,
           equalizerB: media3Session != null ? null : _equalizerB,
           outgoingUri: currentSong?.filePath,
