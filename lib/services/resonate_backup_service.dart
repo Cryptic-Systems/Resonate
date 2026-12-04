@@ -105,6 +105,10 @@ class ResonateBackupService {
     // schema-1 backups created before queue persistence was consolidated.
     'playback_queue_song_ids',
     'playback_queue_index',
+    // Current playback queue identity/index are restored progress, not portable settings.
+    'playback_queue_song_ids',
+    'playback_queue_index',
+    // Retain the previous queue snapshot keys for older schema-1 backups.
     'last_queue_song_ids',
     'last_queue_index',
     'last_queue_saved_at',
