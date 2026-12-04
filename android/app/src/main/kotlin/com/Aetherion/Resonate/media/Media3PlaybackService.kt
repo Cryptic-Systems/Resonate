@@ -1895,7 +1895,12 @@ class Media3PlaybackService : MediaSessionService() {
                     // or its PCM cursor across this boundary.
                     djScratchMailboxes[physicalDeckId]?.clear()
                     val loop = djLoops[physicalDeckId]
-                    if (loop != null && loop.expectedMediaId != mediaItem?.mediaId) {
+                    if (loop != null &&
+                        (loop.remainingAutomaticRepeats != null ||
+                            loop.expectedMediaId != mediaItem?.mediaId)
+                    ) {
+                        // Automatic loops are scoped to one queue occurrence,
+                        // even when Repeat One reuses the same media ID.
                         clearDjDeckLoopInternal(physicalDeckId)
                     }
                     DspEngineRegistry.setDeckTrack(physicalDeckId, mediaItem?.mediaId)
@@ -2376,6 +2381,7 @@ class Media3PlaybackService : MediaSessionService() {
      */
     fun pauseAllDecks(): Boolean {
         if (!::activePlayer.isInitialized) return false
+        clearAutomaticDjLoopInternal(activeDeckId)
         pauseCrossfade()
         activePlayer.pause()
         standbyPlayer?.pause()
