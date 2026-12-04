@@ -34,8 +34,17 @@ android {
         buildConfig true
     }
 
-    // Keep scratch disabled in standard APKs until continuous PCM rendering and
-    // the complete release/catch-up output handoff pass integration and device validation.
+    // Enable real PCM platter rendering only in debug builds so the feature can
+    // be exercised on test devices. Release/Play artifacts remain fail-closed
+    // until device validation explicitly authorizes production exposure.
+    buildTypes {
+        debug {
+            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
+        }
+        release {
+            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "false"
+        }
+    }
 
     externalNativeBuild {
         cmake {
