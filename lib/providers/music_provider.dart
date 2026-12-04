@@ -1427,8 +1427,12 @@ class MusicProvider extends ChangeNotifier {
     bool sfxActive = false,
     DjAnalysisService? analysis,
     DjPolicy policy = DjPolicy.balanced,
+    DjAggressiveness? effectsAggressiveness,
   }) {
     _djPolicy = policy;
+    if (effectsAggressiveness != null) {
+      _djHandoff.effectsAggressiveness = effectsAggressiveness;
+    }
     final wasActive =
         _djBeatAlignActive || _djTempoMatchActive || _djSfxActive;
     _djBeatAlignActive = beatAlignActive;
@@ -4022,7 +4026,7 @@ class MusicProvider extends ChangeNotifier {
               beatMs: beatMs,
               sections: sections,
               transitionKind: transitionKind,
-              aggressiveness: _djPolicy.aggressiveness,
+              aggressiveness: _djHandoff.effectsAggressiveness,
               playbackSession: media3Session,
             );
             if (_djSfxRack.engaged && _djSfxActive) {
