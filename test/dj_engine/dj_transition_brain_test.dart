@@ -12,6 +12,7 @@ void main() {
     double energy = 0.7,
     DjSectionType section = DjSectionType.outro,
     List<DjSilenceRegion> silenceRegions = const [],
+    List<DjTimePoint> riskyPoints = const [],
     List<DjEnergyPoint>? energyCurve,
     Map<String, dynamic>? psychicAnalysis,
   }) {
@@ -34,7 +35,11 @@ void main() {
         DjEnergyPoint(timeMs: 220000, value: energy),
       ],
       spectrum: const DjSpectralProfile(bassDensity: 0.65, centroid: 0.5, spectralFlux: 0.5, confidence: 0.9),
-      transitions: const DjTransitionMarkers(bestIntroMs: 0, bestOutroMs: 220000),
+      transitions: DjTransitionMarkers(
+        bestIntroMs: 0,
+        bestOutroMs: 220000,
+        riskyPoints: riskyPoints,
+      ),
       silenceRegions: silenceRegions,
       analysisConfidence: 0.9,
       psychicAnalysis: psychicAnalysis,
@@ -254,6 +259,29 @@ void main() {
 
     expect(matched.scores['psychic'], greaterThan(mismatched.scores['psychic']!));
     expect(matched.score, greaterThan(mismatched.score));
+  });
+
+  test('penalizes incoming entry points near confident drops and choruses', () {
+    final outgoing = track(id: 'outgoing-risk-test');
+    final clearIncoming = track(id: 'clear-incoming', section: DjSectionType.intro);
+    final riskyIncoming = track(
+      id: 'risky-incoming',
+      section: DjSectionType.intro,
+      riskyPoints: const [DjTimePoint(4000, confidence: 0.90)],
+    );
+
+    DjTransitionCandidate safeCandidate(DjTrackProfile incoming) =>
+        engine.brain.generate(
+          outgoing: outgoing,
+          incoming: incoming,
+          outgoingPositionMs: 220000,
+        ).firstWhere((candidate) =>
+          candidate.kind == DjTransitionKind.safeCrossfade);
+
+    final clear = safeCandidate(clearIncoming);
+    final risky = safeCandidate(riskyIncoming);
+    expect(risky.risks, contains(DjRiskType.riskyEntry));
+    expect(risky.score, lessThan(clear.score));
   });
 
   test('requires phrase and bar confidence before proposing phrase blends', () {
