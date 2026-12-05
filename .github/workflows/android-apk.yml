@@ -109,10 +109,43 @@ jobs:
       - name: Verify release APK has real-time DJ scratching enabled
         run: |
           set -euo pipefail
-          generated="$(find build/app -path "*/generated/source/buildConfig/release/*/BuildConfig.java" -o -path "*/generated/source/buildConfig/release/*/BuildConfig.kt" | head -n 1)"
-          test -n "$generated"
-          grep -Eq 'ENABLE_DJ_SCRATCH_TESTING = true' "$generated"
-          echo "Release BuildConfig confirms real-time DJ scratching is enabled."
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("build/app")
+          candidates = [
+              path for path in root.rglob("BuildConfig.java")
+              if "release" in path.parts
+          ]
+          if not candidates:
+              all_configs = list(root.rglob("BuildConfig.java"))
+              raise SystemExit(
+                  "No release BuildConfig.java found. BuildConfig candidates: "
+                  + ", ".join(str(path) for path in all_configs)
+              )
+          matches = []
+          for path in candidates:
+              source = path.read_text(errors="replace")
+              match = re.search(
+                  r"ENABLE_DJ_SCRATCH_TESTING\\s*=\\s*(true|false)",
+                  source,
+              )
+              if match:
+                  matches.append((path, match.group(1)))
+          if not matches:
+              raise SystemExit(
+                  "Release BuildConfig found but ENABLE_DJ_SCRATCH_TESTING "
+                  "was absent. Files: " + ", ".join(str(path) for path in candidates)
+              )
+          disabled = [str(path) for path, value in matches if value != "true"]
+          if disabled:
+              raise SystemExit(
+                  "Release APK has DJ scratching disabled in: " + ", ".join(disabled)
+              )
+          for path, value in matches:
+              print(f"Verified {path}: ENABLE_DJ_SCRATCH_TESTING = {value}")
+          print("Release BuildConfig confirms real-time DJ scratching is enabled.")
+          PY
 
       - name: Verify release APK signature and package structure
         run: |
