@@ -11,6 +11,7 @@ class DjScratchGestureCommand {
     required this.active,
     required this.velocity,
     required this.anchor,
+    this.releaseCaptureStarted = false,
   });
 
   final String deckId;
@@ -19,6 +20,7 @@ class DjScratchGestureCommand {
   final bool active;
   final double velocity;
   final Duration anchor;
+  final bool releaseCaptureStarted;
 }
 
 /// Binds high-rate platter updates to one deck/track gesture.
@@ -75,6 +77,7 @@ class DjScratchGestureCommandLane {
     required String expectedMediaId,
     required double velocity,
     required Duration anchor,
+    bool releaseCaptureStarted = false,
   }) {
     if (!_matches(generation, deckId, expectedMediaId) ||
         !velocity.isFinite || velocity.abs() > 4.0 || anchor.isNegative) {
@@ -87,6 +90,7 @@ class DjScratchGestureCommandLane {
       active: true,
       velocity: velocity,
       anchor: anchor,
+      releaseCaptureStarted: false,
     ));
   }
 
@@ -109,6 +113,7 @@ class DjScratchGestureCommandLane {
       active: false,
       velocity: 1.0,
       anchor: anchor,
+      releaseCaptureStarted: releaseCaptureStarted,
     ));
   }
 
