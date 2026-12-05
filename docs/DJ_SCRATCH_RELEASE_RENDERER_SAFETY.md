@@ -2,12 +2,12 @@
 
 ## Build gate
 
-The current build gate is intentionally split by build type:
+This working branch enables the real decoded-PCM platter path in both build types so it can be validated in a normal, non-debug APK:
 
-- **Debug APK:** `ENABLE_DJ_SCRATCH_TESTING=true`. The real decoded-PCM platter path is available for controlled physical-device testing.
-- **Release APK / Play artifact:** `ENABLE_DJ_SCRATCH_TESTING=false`. Release scratching remains fail-closed until device validation is explicitly approved.
+- **Debug APK:** `ENABLE_DJ_SCRATCH_TESTING=true`.
+- **Release candidate APK:** `ENABLE_DJ_SCRATCH_TESTING=true`.
 
-The service-local `ENABLE_DJ_SCRATCH_AUDIO` flag is an alias for this BuildConfig field. A successful debug build does not mean the release gate is open or that physical validation has passed.
+This is a release-candidate validation build, not authorization to merge or publish the feature. The PR remains separate from the production base while physical-device checks are pending. The service-local `ENABLE_DJ_SCRATCH_AUDIO` flag aliases this BuildConfig field. CI must verify that the release variant contains `true`; only a physical device can establish audible continuity and route/lifecycle behavior.
 
 ## Live decoded-PCM scratch path
 
@@ -58,7 +58,7 @@ Pointer cancellation, pause, deck promotion, track replacement, stale preparatio
 
 The continuous PCM render policy, timestamp ring, command coalescer, release-tail lifecycle, route/session contract, transfer coordinator, and identity-bound release commands have automated tests. These tests establish deterministic policy and protocol behavior, not audible performance on a physical Android device.
 
-Before enabling scratch in a release APK, validate on physical hardware:
+Before merging or publishing scratch as a production feature, validate on physical hardware:
 - forward, reverse and zero-velocity platter hold;
 - latency and response under sustained gesture input;
 - no crackle, underruns, clicks, or decoder-ahead leakage;
@@ -67,7 +67,7 @@ Before enabling scratch in a release APK, validate on physical hardware:
 - pause, interruption, transport preemption, track replacement and A/B promotion;
 - repeated gestures and cleanup after failed/aborted transfers.
 
-Do not promote the release build gate based on CI or an isolated renderer test. Release exposure requires successful physical-device validation and explicit approval.
+Do not treat CI or an isolated renderer test as proof of audible safety. This branch deliberately creates a release candidate for physical testing; production merge/publication still requires successful device validation and explicit approval.
 
 ## Historical build-gate experiment
 
