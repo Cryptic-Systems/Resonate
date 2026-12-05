@@ -57,6 +57,34 @@ class DjScratchTimestampProcessorTest {
     }
 
     @Test
+    fun liveScratchReadinessRequiresEnabledConfiguredPcm16History() {
+        val enabled = DjScratchTimestampProcessor(
+            DjScratchTimestampLedger(),
+            enableScratchRendering = true,
+        )
+        assertEquals(false, enabled.isLiveScratchReady())
+        enabled.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        enabled.flush()
+        assertEquals(true, enabled.isLiveScratchReady())
+
+        val disabled = DjScratchTimestampProcessor(
+            DjScratchTimestampLedger(),
+            enableScratchRendering = false,
+        )
+        disabled.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        disabled.flush()
+        assertEquals(false, disabled.isLiveScratchReady())
+
+        val unsupported = DjScratchTimestampProcessor(
+            DjScratchTimestampLedger(),
+            enableScratchRendering = true,
+        )
+        unsupported.configure(AudioProcessor.AudioFormat(48_000, 6, C.ENCODING_PCM_16BIT))
+        unsupported.flush()
+        assertEquals(false, unsupported.isLiveScratchReady())
+    }
+
+    @Test
     fun untimestampedBlocksRemainPassThroughAndAreNotAddedToHistory() {
         val ledger = DjScratchTimestampLedger()
         val processor = DjScratchTimestampProcessor(ledger)
