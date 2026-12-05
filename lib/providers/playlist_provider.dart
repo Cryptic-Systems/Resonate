@@ -14,7 +14,14 @@ class PlaylistProvider extends ChangeNotifier {
   bool get isLoading => _loading;
   bool get isSmartRefreshing => _smartRefreshing;
 
-  PlaylistProvider() { loadPlaylists(); }
+  PlaylistProvider() {
+    DatabaseHelper.restoreGeneration.addListener(_onDatabaseRestored);
+    loadPlaylists();
+  }
+
+  void _onDatabaseRestored() {
+    loadPlaylists();
+  }
 
   /// Reloads restored playlists without recreating the provider.
   Future<void> reloadAfterBackupRestore() => loadPlaylists();
