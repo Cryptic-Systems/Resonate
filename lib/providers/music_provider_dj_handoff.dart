@@ -205,7 +205,7 @@ extension MusicProviderDjHandoff on MusicProvider {
   }) async {
     final session = _media3ProviderSession;
     if (session is! PlaybackDjScratchReleaseSession) return null;
-    return session.getDjScratchCursor(
+    return (session as PlaybackDjScratchReleaseSession).getDjScratchCursor(
       deckId: deckId,
       expectedMediaId: expectedMediaId,
     );
