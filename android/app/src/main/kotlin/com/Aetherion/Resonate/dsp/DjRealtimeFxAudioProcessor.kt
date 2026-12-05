@@ -43,6 +43,9 @@ internal class DjRealtimeFxAudioProcessor(
     private var phase = 0.0
     private var activeMode = MODE_OFF
     private var currentWet = 0f
+    private var wetRampTarget = 0f
+    private var wetRampStep = 0f
+    private var wetRampRemainingFrames = 0
     private var currentFeedback = 0f
     private var currentDelayMs = 280f
     private var currentRateHz = 0.25f
@@ -89,41 +92,53 @@ internal class DjRealtimeFxAudioProcessor(
         val bytesPerFrame = channels * Short.SIZE_BYTES
         val output = replaceOutputBuffer(bytes)
         if (delayCapacityFrames <= 0 || bytesPerFrame <= 0 ||
-            bytes % bytesPerFrame != 0 || snapshot.mode == MODE_OFF
+            bytes % bytesPerFrame != 0
         ) {
-            // Clear a previous effect's delay/all-pass history exactly once when
-            // automation disables it; do not repeatedly clear on every dry block.
-            if (snapshot.mode == MODE_OFF && activeMode != MODE_OFF) resetState()
             output.put(inputBuffer)
             output.flip()
             return
         }
 
-        if (snapshot.mode != activeMode) {
+        if (snapshot.mode != MODE_OFF && snapshot.mode != activeMode) {
+            // A new cue always enters from dry over a short sample-counted ramp.
             resetState()
             activeMode = snapshot.mode
-            // Start the selected effect at its requested value; subsequent
-            // automation changes are smoothed to avoid zipper noise.
-            currentWet = snapshot.wet
+            currentWet = 0f
+            wetRampTarget = 0f
+            configureWetRamp(snapshot.wet)
             currentFeedback = snapshot.feedback
             currentDelayMs = snapshot.delayMs
             currentRateHz = snapshot.rateHz
+        } else if (snapshot.mode == MODE_OFF && activeMode != MODE_OFF) {
+            // Keep rendering the current algorithm while its wet contribution
+            // ramps to zero; only then retire its delay and all-pass history.
+            configureWetRamp(0f)
+        } else if (activeMode == MODE_OFF) {
+            output.put(inputBuffer)
+            output.flip()
+            return
         } else {
-            currentWet += (snapshot.wet - currentWet) * PARAMETER_SMOOTHING
+            if (snapshot.mode != MODE_OFF) configureWetRamp(snapshot.wet)
             currentFeedback += (snapshot.feedback - currentFeedback) * PARAMETER_SMOOTHING
             currentDelayMs += (snapshot.delayMs - currentDelayMs) * PARAMETER_SMOOTHING
             currentRateHz += (snapshot.rateHz - currentRateHz) * PARAMETER_SMOOTHING
         }
 
+        val effectMode = activeMode
         val source = inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         output.order(ByteOrder.LITTLE_ENDIAN)
         val frames = bytes / bytesPerFrame
         for (frame in 0 until frames) {
+            if (wetRampRemainingFrames > 0) {
+                currentWet += wetRampStep
+                wetRampRemainingFrames--
+                if (wetRampRemainingFrames == 0) currentWet = wetRampTarget
+            }
             val lfo = sin(phase)
             phase += 2.0 * PI * currentRateHz.toDouble() / sampleRate.toDouble()
             if (phase >= 2.0 * PI) phase -= 2.0 * PI
 
-            val delayMs = when (snapshot.mode) {
+            val delayMs = when (effectMode) {
                 MODE_FLANGER -> 2.0 + (lfo + 1.0) * 4.0
                 else -> currentDelayMs.toDouble()
             }
@@ -140,7 +155,7 @@ internal class DjRealtimeFxAudioProcessor(
                 }
                 val wetSignal: Float
                 val stored: Float
-                when (snapshot.mode) {
+                when (effectMode) {
                     MODE_ECHO -> {
                         wetSignal = delayed
                         stored = (dry + delayed * currentFeedback).coerceIn(-1f, 1f)
@@ -177,9 +192,30 @@ internal class DjRealtimeFxAudioProcessor(
             writeFrame++
             if (writeFrame == delayCapacityFrames) writeFrame = 0
             if (validFrames < delayCapacityFrames) validFrames++
+            if (wetRampRemainingFrames == 0 && wetRampTarget == 0f &&
+                currentWet == 0f && snapshot.mode == MODE_OFF
+            ) {
+                // O(1) retirement after the fade; the large delay array remains
+                // untouched on Media3's real-time audio thread.
+                validFrames = 0
+                writeFrame = 0
+                phase = 0.0
+                allPassState.fill(0f)
+                activeMode = MODE_OFF
+                break
+            }
         }
         inputBuffer.position(inputBuffer.limit())
         output.flip()
+    }
+
+    private fun configureWetRamp(target: Float) {
+        if (target == wetRampTarget && wetRampRemainingFrames > 0) return
+        if (target == wetRampTarget && currentWet == target) return
+        wetRampTarget = target
+        wetRampRemainingFrames = (sampleRate * WET_RAMP_MILLISECONDS / 1000)
+            .coerceAtLeast(1)
+        wetRampStep = (target - currentWet) / wetRampRemainingFrames.toFloat()
     }
 
     private fun resetState() {
@@ -190,6 +226,10 @@ internal class DjRealtimeFxAudioProcessor(
         writeFrame = 0
         phase = 0.0
         activeMode = MODE_OFF
+        currentWet = 0f
+        wetRampTarget = 0f
+        wetRampStep = 0f
+        wetRampRemainingFrames = 0
     }
 
     override fun onFlush() = resetState()
@@ -210,5 +250,6 @@ internal class DjRealtimeFxAudioProcessor(
         private const val MAX_DELAY_SECONDS = 0.70
         private const val ALL_PASS_STAGES = 4
         private const val PARAMETER_SMOOTHING = 0.08f
+        private const val WET_RAMP_MILLISECONDS = 20
     }
 }
