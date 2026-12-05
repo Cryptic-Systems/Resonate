@@ -119,6 +119,36 @@ void main() {
     expect(profile.beatGrid.phraseConfidence, 0);
   });
 
+  test('profile preserves independently measured recurring downbeat evidence', () {
+    const features = _FixedFeatureAnalyzer(DjPcmFeatures(
+      beatMs: [0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000],
+      beatConfidence: 0.92,
+      beatPhaseStability: 0.9,
+      downbeatMs: [0, 2000, 4000],
+      downbeatConfidence: 0.72,
+      barConfidence: 0.70,
+      phraseConfidence: 0.62,
+    ));
+    final profile = DjPcmProfileAnalyzer(features: features).analyze(
+      songId: 'measured-meter',
+      durationMs: 10000,
+      windows: [
+        DjDecodedPcmWindow(
+          pcm: Uint8List(8000 * 2),
+          sampleRate: 8000,
+          channels: 1,
+          startMs: 1000,
+          role: 'start',
+        ),
+      ],
+    );
+
+    expect(profile.beatGrid.downbeatMs, [1000, 3000, 5000]);
+    expect(profile.beatGrid.downbeatConfidence, closeTo(0.72, 0.001));
+    expect(profile.beatGrid.barConfidence, closeTo(0.70, 0.001));
+    expect(profile.beatGrid.phraseConfidence, closeTo(0.62, 0.001));
+  });
+
   test('PCM profile analyzer is codec-agnostic at the decoded PCM boundary', () {
     final analyzer = const DjPcmProfileAnalyzer();
     final profile = analyzer.analyze(
