@@ -51,6 +51,7 @@ class ListeningHistoryProvider extends ChangeNotifier {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    DatabaseHelper.restoreGeneration.removeListener(_onDatabaseRestored);
     super.dispose();
   }
 
