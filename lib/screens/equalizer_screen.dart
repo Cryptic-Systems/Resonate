@@ -374,7 +374,10 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
           'Android could not read that file. Choose a JSON file from the document picker.',
         );
       }
-      final source = utf8.decode(bytes, allowMalformed: false);
+      final decodedSource = utf8.decode(bytes, allowMalformed: false);
+      final source = decodedSource.startsWith('\uFEFF')
+          ? decodedSource.substring(1)
+          : decodedSource;
 
       unawaited(showDialog<void>(
         context: context,
