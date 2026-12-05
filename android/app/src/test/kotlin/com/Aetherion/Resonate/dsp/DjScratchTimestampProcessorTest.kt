@@ -226,6 +226,71 @@ class DjScratchTimestampProcessorTest {
     }
 
     @Test
+    fun scratchRenderFaultRemainsSilentUntilMailboxGenerationReset() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 1_000, channelCount = 1, encoderDelayFrames = 0)
+        val mailbox = DjScratchControlMailbox()
+        val processor = DjScratchTimestampProcessor(
+            ledger = ledger,
+            controlMailbox = mailbox,
+            enableScratchRendering = true,
+        )
+        processor.configure(AudioProcessor.AudioFormat(1_000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val history = ByteBuffer.allocateDirect(10).order(ByteOrder.LITTLE_ENDIAN).apply {
+            listOf(0, 1_000, 2_000, 3_000, 4_000).forEach { putShort(it.toShort()) }
+            flip()
+        }
+        ledger.record(history, 10_000L)
+        processor.queueInput(history)
+
+        val active = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(5_000)
+            putShort(6_000)
+            flip()
+        }
+        ledger.record(active, 15_000L)
+        assertTrue(mailbox.publish("track-1", true, 1.0, 12_000L))
+        processor.queueInput(active)
+        assertEquals(listOf(2_000, 3_000), samples(processor.output))
+
+        // Lose the retained history after scratch has already become audible.
+        processor.pcmRingForTest()!!.clear()
+        val failed = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(20_000)
+            putShort(21_000)
+            flip()
+        }
+        ledger.record(failed, 17_000L)
+        processor.queueInput(failed)
+        assertEquals(listOf(0, 0), samples(processor.output))
+        assertEquals(true, processor.diagnosticsSnapshot()["scratchRenderFaulted"])
+
+        // Pointer-up must not allow decoder-ahead PCM to leak on the next block.
+        assertTrue(mailbox.publish("track-1", false, 1.0, 17_000L))
+        val releasing = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(22_000)
+            putShort(23_000)
+            flip()
+        }
+        ledger.record(releasing, 19_000L)
+        processor.queueInput(releasing)
+        assertEquals(listOf(0, 0), samples(processor.output))
+
+        // An explicit abort retires the generation and restores safe passthrough.
+        assertTrue(mailbox.clear("track-1"))
+        val recovered = ByteBuffer.allocateDirect(2).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(24_000)
+            flip()
+        }
+        ledger.record(recovered, 21_000L)
+        processor.queueInput(recovered)
+        assertEquals(listOf(24_000), samples(processor.output))
+        assertEquals(false, processor.diagnosticsSnapshot()["scratchRenderFaulted"])
+    }
+
+    @Test
     fun allocatesFourSecondsOfScratchHistoryPerDeck() {
         val processor = DjScratchTimestampProcessor(DjScratchTimestampLedger())
         processor.configure(AudioProcessor.AudioFormat(1_000, 1, C.ENCODING_PCM_16BIT))
