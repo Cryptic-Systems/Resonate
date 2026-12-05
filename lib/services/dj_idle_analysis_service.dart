@@ -5,11 +5,10 @@ import 'package:flutter/foundation.dart';
 import '../models/song.dart';
 import 'database_helper.dart';
 import 'dj_analysis_service.dart';
-import 'dj_analysis_foreground_service.dart';
 import 'dj_waveform_chunk_analysis_service.dart';
 import 'resonate_diagnostics.dart';
 
-/// Background BPM/key tag scan when DJ Mode "Analyze library when idle" is on.
+/// Foreground-only BPM/key tag scan when DJ Mode library analysis is active.
 ///
 /// Idle analysis deliberately awaits each song to completion. A Future.timeout
 /// does not cancel the native decode/analyzer underneath it; timing out and
@@ -34,8 +33,6 @@ class DjIdleAnalysisService {
 
   bool _running = false;
   bool _stopRequested = false;
-  bool _backgroundServiceStarting = false;
-  bool _backgroundServiceStarted = false;
   int _scanned = 0;
   int _updated = 0;
   int _failed = 0;
@@ -45,22 +42,19 @@ class DjIdleAnalysisService {
   final Map<String, DateTime> _lastPriorityAttemptAt = <String, DateTime>{};
   bool _priorityWaveformDrainRunning = false;
   bool _priorityAnalysisDrainRunning = false;
-  bool _priorityAnalysisServiceActive = false;
+  bool _priorityAnalysisStopRequested = false;
   bool Function()? _priorityAnalysisAllowed;
   static const Duration _retryCooldown = Duration(hours: 6);
 
   bool get isRunning => _running;
-  bool get canContinueInBackground =>
-      _backgroundServiceStarting ||
-      _backgroundServiceStarted ||
-      _priorityAnalysisServiceActive;
+  bool get isAnalysisRunning =>
+      _running || _priorityAnalysisDrainRunning || _priorityWaveformDrainRunning;
   int get scanned => _scanned;
   int get updated => _updated;
   int get failed => _failed;
 
   /// Queue a complete waveform build for a track loaded on a DJ deck.
-  /// Work waits until playback is idle, then drains in the same foreground
-  /// analysis service used by the library scanner.
+  /// Work waits until playback is idle and runs only while Resonate is foregrounded.
   Future<int> ensureTrackWaveform(
     Song song, {
     required bool Function() isStillIdle,
@@ -83,7 +77,6 @@ class DjIdleAnalysisService {
 
   Future<int> _drainPriorityWaveforms({
     required bool Function() isStillIdle,
-    bool serviceAlreadyStarted = false,
   }) async {
     if (_priorityWaveformDrainRunning ||
         _priorityWaveformTracks.isEmpty ||
@@ -91,15 +84,10 @@ class DjIdleAnalysisService {
       return 0;
     }
     _priorityWaveformDrainRunning = true;
-    var startedHere = false;
     var processed = 0;
     try {
-      if (!serviceAlreadyStarted) {
-        startedHere = await DjAnalysisForegroundService.start();
-      }
       for (final entry in _priorityWaveformTracks.entries.toList()) {
         if (!isStillIdle()) break;
-        await DjAnalysisForegroundService.heartbeat();
         processed += await _waveformChunks.processMissingChunks(
           entry.value,
           maxChunks: 128,
@@ -112,7 +100,6 @@ class DjIdleAnalysisService {
       if (processed > 0) _onWaveformUpdated?.call();
       return processed;
     } finally {
-      if (startedHere) await DjAnalysisForegroundService.stop();
       _priorityWaveformDrainRunning = false;
     }
   }
@@ -136,6 +123,7 @@ class DjIdleAnalysisService {
       _priorityAnalysisTracks.remove(_priorityAnalysisTracks.keys.first);
     }
     if (_running || _priorityAnalysisDrainRunning || !isSafeToAnalyze()) return;
+    _priorityAnalysisStopRequested = false;
     await _drainPriorityAnalyses(
       isSafeToAnalyze: isSafeToAnalyze,
       isStillIdle: isStillIdle,
@@ -150,14 +138,12 @@ class DjIdleAnalysisService {
         _priorityAnalysisTracks.isEmpty || !isSafeToAnalyze()) {
       return;
     }
+    _priorityAnalysisStopRequested = false;
     _priorityAnalysisDrainRunning = true;
-    var startedHere = false;
+    bool canContinue() => !_priorityAnalysisStopRequested && isSafeToAnalyze();
     try {
-      startedHere = await DjAnalysisForegroundService.start();
-      _priorityAnalysisServiceActive = startedHere;
       for (final entry in _priorityAnalysisTracks.entries.toList()) {
-        if (!isSafeToAnalyze()) break;
-        await DjAnalysisForegroundService.heartbeat();
+        if (!canContinue()) break;
         final lastAttempt = _lastPriorityAttemptAt[entry.key];
         if (lastAttempt != null &&
             DateTime.now().difference(lastAttempt) < _retryCooldown) {
@@ -165,14 +151,14 @@ class DjIdleAnalysisService {
         }
         final existing = await _analysis.getAnalysis(entry.key);
         final profile = await _analysis.getProfile(entry.key);
-        if (!isSafeToAnalyze()) break;
+        if (!canContinue()) break;
         if (existing == null || existing.isStale || profile == null) {
           await _analysis.analyzeSong(
             entry.value,
             force: true,
-            shouldContinue: isSafeToAnalyze,
+            shouldContinue: canContinue,
           );
-          if (!isSafeToAnalyze()) break;
+          if (!canContinue()) break;
           _lastPriorityAttemptAt[entry.key] = DateTime.now();
         }
         final updated = await _analysis.getAnalysis(entry.key);
@@ -197,19 +183,16 @@ class DjIdleAnalysisService {
         }
         // Never run a second deck decode back-to-back without yielding.
         await Future<void>.delayed(const Duration(milliseconds: 300));
-        if (!isSafeToAnalyze()) break;
+        if (!canContinue()) break;
       }
       // Full-track waveform chunks remain lower priority and are only decoded
       // while transport is idle. Playback analysis never competes with them.
       if (isStillIdle() && _priorityWaveformTracks.isNotEmpty) {
         await _drainPriorityWaveforms(
           isStillIdle: isStillIdle,
-          serviceAlreadyStarted: true,
         );
       }
     } finally {
-      if (startedHere) await DjAnalysisForegroundService.stop();
-      _priorityAnalysisServiceActive = false;
       _priorityAnalysisDrainRunning = false;
     }
   }
@@ -238,20 +221,12 @@ class DjIdleAnalysisService {
     _updated = 0;
     _failed = 0;
     try {
-      // Start while the Activity is foregrounded. Android then keeps the
-      // process eligible for background execution with a visible notification.
-      _backgroundServiceStarting = true;
-      try {
-        _backgroundServiceStarted = await DjAnalysisForegroundService.start();
-      } finally {
-        _backgroundServiceStarting = false;
-      }
       await ResonateDiagnostics.recordDj(
         stage: 'idle_scan_start',
         outcome: 'started',
         extra: {
           'maxSongs': maxSongs,
-          'backgroundExecution': _backgroundServiceStarted,
+          'foregroundOnly': true,
         },
       );
       final songs = await _db.getAllSongs();
@@ -313,7 +288,6 @@ class DjIdleAnalysisService {
           }
 
           _scanned++;
-          await DjAnalysisForegroundService.heartbeat();
           final before = existing;
           final needsFullProfile = before == null ||
               before.isStale ||
@@ -387,7 +361,6 @@ class DjIdleAnalysisService {
             (isStillIdle?.call() ?? true)) {
           await _drainPriorityWaveforms(
             isStillIdle: isStillIdle ?? () => true,
-            serviceAlreadyStarted: _backgroundServiceStarted,
           );
         }
         // Yield to the UI and re-check stop state before the next song.
@@ -410,7 +383,6 @@ class DjIdleAnalysisService {
               song.duration.inMilliseconds <= 0) {
             continue;
           }
-          await DjAnalysisForegroundService.heartbeat();
           final processed = await _waveformChunks.processMissingChunks(
             song,
             maxChunks: waveformChunksRemaining,
@@ -453,14 +425,11 @@ class DjIdleAnalysisService {
           isStillIdle()) {
         await _drainPriorityWaveforms(
           isStillIdle: isStillIdle,
-          serviceAlreadyStarted: _backgroundServiceStarted,
         );
       }
-      await DjAnalysisForegroundService.stop();
-      _backgroundServiceStarted = false;
-      _backgroundServiceStarting = false;
       final priorityAllowed = _priorityAnalysisAllowed;
-      if (_priorityAnalysisTracks.isNotEmpty &&
+      if (!_priorityAnalysisStopRequested &&
+          _priorityAnalysisTracks.isNotEmpty &&
           priorityAllowed != null && priorityAllowed()) {
         unawaited(_drainPriorityAnalyses(
           isSafeToAnalyze: priorityAllowed,
@@ -475,11 +444,13 @@ class DjIdleAnalysisService {
   /// Native decoding does not currently expose cancellation, so this method
   /// must not pretend it can interrupt an in-flight platform operation.
   void stop() {
-    // Playback should stop the broad library scan, not the deck-priority
-    // analysis queue. Priority work is independently bounded and serialized.
-    if (!_running) return;
+    // Stop both the library batch and any deck-priority analysis holding the
+    // same analysis pipeline.
     _stopRequested = true;
-    _analysis.cancelCurrentAnalysis();
-    _waveformChunks.cancel();
+    _priorityAnalysisStopRequested = true;
+    if (_running || _priorityAnalysisDrainRunning) {
+      _analysis.cancelCurrentAnalysis();
+      _waveformChunks.cancel();
+    }
   }
 }

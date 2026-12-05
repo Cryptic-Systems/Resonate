@@ -121,10 +121,12 @@ struct SpeakerPath {
     }
 };
 
-/** LR2-style split + independent peak limiters (high / low). */
+/** LR4 phase-aligned split + independent peak limiters (high / low). */
 struct TwoBandLimiter {
     Biquad lp[8];
+    Biquad lp2[8];
     Biquad hp[8];
+    Biquad hp2[8];
     float env_lo = 0.f;
     float env_hi = 0.f;
     float gain_lo = 1.f;
@@ -154,8 +156,16 @@ struct TwoBandLimiter {
         attack  = 1.f - std::exp(-1.f / (0.001f * atk * sample_rate));
         release = 1.f - std::exp(-1.f / (0.001f * rel * sample_rate));
         for (int c = 0; c < 8; ++c) {
-            lp[c] = Biquad::lowpass(crossover_hz, sample_rate, 0.7071f);
-            hp[c] = Biquad::highpass(crossover_hz, sample_rate, 0.7071f);
+            /*
+             * LR4 is two cascaded second-order Butterworth sections per
+             * branch. Each branch is -6 dB at crossover and their phases
+             * align when recombined, avoiding the LR2 polarity notch in a
+             * single full-range signal path.
+             */
+            lp[c] = Biquad::lowpass(crossover_hz, sample_rate, 0.70710678f);
+            lp2[c] = Biquad::lowpass(crossover_hz, sample_rate, 0.70710678f);
+            hp[c] = Biquad::highpass(crossover_hz, sample_rate, 0.70710678f);
+            hp2[c] = Biquad::highpass(crossover_hz, sample_rate, 0.70710678f);
         }
     }
 
@@ -164,7 +174,9 @@ struct TwoBandLimiter {
         gain_lo = gain_hi = 1.f;
         for (int c = 0; c < 8; ++c) {
             lp[c].reset();
+            lp2[c].reset();
             hp[c].reset();
+            hp2[c].reset();
         }
     }
 
@@ -177,8 +189,8 @@ struct TwoBandLimiter {
             float lo_s[8], hi_s[8];
             for (int c = 0; c < ch; ++c) {
                 float x = static_cast<float>(chans[c][i]);
-                lo_s[c] = lp[c].process(x);
-                hi_s[c] = hp[c].process(x);
+                lo_s[c] = lp2[c].process(lp[c].process(x));
+                hi_s[c] = hp2[c].process(hp[c].process(x));
                 float a = lo_s[c] >= 0.f ? lo_s[c] : -lo_s[c];
                 if (a > peak_lo) peak_lo = a;
                 a = hi_s[c] >= 0.f ? hi_s[c] : -hi_s[c];

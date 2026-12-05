@@ -16,6 +16,10 @@ internal class Media3GainPolicy(initialMasterVolume: Float = 1f) {
     private var previewDuckGain: Float = 1f
     private var activeDeckGain: Float = 1f
     private var standbyDeckGain: Float = 0f
+    var activeDjPairGain: Float = 1f
+        private set
+    var standbyDjPairGain: Float = 1f
+        private set
 
     fun setMasterVolume(value: Float): Boolean {
         if (!value.isFinite()) return false
@@ -60,17 +64,42 @@ internal class Media3GainPolicy(initialMasterVolume: Float = 1f) {
         standbyDeckGain = 0f
     }
 
+    /** Temporary pairwise trim; independent of master, leveling and channel gain. */
+    fun setAutomaticDjPairGains(active: Float, standby: Float): Boolean {
+        if (!active.isFinite() || !standby.isFinite() ||
+            active !in 0.5f..1.4126f || standby !in 0.5f..1.4126f
+        ) return false
+        activeDjPairGain = active
+        standbyDjPairGain = standby
+        return true
+    }
+
+    fun clearAutomaticDjPairGains() {
+        activeDjPairGain = 1f
+        standbyDjPairGain = 1f
+    }
+
     private fun composedBaseGain(): Float =
         (masterVolume * trackLevelGain * preampGain * sleepFadeGain * focusDuckGain)
             .coerceIn(0f, 1f)
 
-    fun activeVolume(): Float = (composedBaseGain() * previewDuckGain * activeDeckGain).coerceIn(0f, 1f)
-    fun standbyVolume(): Float = (composedBaseGain() * standbyDeckGain).coerceIn(0f, 1f)
+    fun activeVolume(scratchGain: Float = 1f): Float =
+        (composedBaseGain() * previewDuckGain * activeDeckGain * activeDjPairGain * scratchGain.coerceFiniteUnit())
+            .coerceIn(0f, 1f)
+
+    fun standbyVolume(scratchGain: Float = 1f): Float =
+        (composedBaseGain() * standbyDeckGain * standbyDjPairGain * scratchGain.coerceFiniteUnit())
+            .coerceIn(0f, 1f)
 
     /** Physical-deck output used only by the dedicated DJ mixer policy. */
-    fun djDeckVolume(crossfaderGain: Float, channelGain: Float = 1f): Float =
-        (composedBaseGain() * crossfaderGain.coerceFiniteUnit() *
-            channelGain.coerceFiniteUnit()).coerceIn(0f, 1f)
+    fun djDeckVolume(
+        crossfaderGain: Float,
+        channelGain: Float = 1f,
+        scratchGain: Float = 1f,
+        pairGain: Float = 1f,
+    ): Float = (composedBaseGain() * crossfaderGain.coerceFiniteUnit() *
+        channelGain.coerceFiniteUnit() * pairGain.coerceIn(0.5f, 1.4126f) *
+        scratchGain.coerceFiniteUnit()).coerceIn(0f, 1f)
 
     private fun Float.coerceFiniteUnit(): Float =
         if (isFinite()) coerceIn(0f, 1f) else 0f

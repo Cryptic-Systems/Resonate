@@ -6,6 +6,18 @@ import 'package:resonate/dj_engine/core/dj_types.dart';
 void main() {
   const builder = DjProfileBuilder();
 
+  test('profile builder carries measured key confidence without substituting a constant', () {
+    final profile = builder.fromAnalysis(const DjAnalysis(
+      songId: 'builder-key',
+      keyRoot: 2,
+      keyMode: 'major',
+      keyConfidence: 0.54,
+    ));
+
+    expect(profile.hasKey, isTrue);
+    expect(profile.keyConfidence, closeTo(0.54, 0.0001));
+  });
+
   test('keeps intro and outro hints as absolute track-relative positions', () {
     const analysis = DjAnalysis(
       songId: 'cue-track',

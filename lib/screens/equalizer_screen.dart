@@ -1,15 +1,19 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/audio_effects_provider.dart';
 import '../providers/equalizer_provider.dart';
 import '../models/resonate_sound_profile.dart';
+import '../models/dsp_settings.dart';
 import '../services/audio_effects_bridge.dart';
+import '../services/resonate_backup_service.dart';
 import 'dsp_live_meter_policy.dart';
 import 'dsp_settings_screen.dart';
 
@@ -158,8 +162,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                 child: ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.copy_rounded),
-                  title: Text('Copy profile backup JSON'),
+                  leading: Icon(Icons.save_alt_rounded),
+                  title: Text('Export EQ settings JSON'),
                 ),
               ),
               PopupMenuItem(
@@ -167,8 +171,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                 child: ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.content_paste_rounded),
-                  title: Text('Import profile backup JSON'),
+                  leading: Icon(Icons.file_open_rounded),
+                  title: Text('Import EQ settings JSON'),
                 ),
               ),
             ],
@@ -326,13 +330,18 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   }
 
   Future<void> _exportSoundProfiles(BuildContext context) async {
-    final eq = context.read<EqualizerProvider>();
     try {
-      final json = eq.exportSoundProfilesJson();
-      await Clipboard.setData(ClipboardData(text: json));
-      if (!context.mounted) return;
+      final json = await ResonateBackupService.exportEqualizerJson();
+      final saved = await FilePicker.platform.saveFile(
+        dialogTitle: 'Export Resonate EQ settings',
+        fileName: 'resonate-equalizer-settings.json',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        bytes: Uint8List.fromList(utf8.encode(json)),
+      );
+      if (!context.mounted || saved == null) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Copied ${eq.customSoundProfiles.length} complete profile(s) as JSON')),
+        const SnackBar(content: Text('Complete EQ and DSP settings exported as JSON.')),
       );
     } catch (error) {
       if (!context.mounted) return;
@@ -343,51 +352,96 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   }
 
   Future<void> _importSoundProfiles(BuildContext context) async {
-    final controller = TextEditingController();
-    final source = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Import sound profiles'),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: TextField(
-              controller: controller,
-              autofocus: true,
-              minLines: 8,
-              maxLines: 14,
-              keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration(
-                hintText: 'Paste a Resonate sound profile JSON backup',
-                border: OutlineInputBorder(),
-              ),
+    try {
+      final selection = await FilePicker.platform.pickFiles(
+        dialogTitle: 'Select Resonate EQ/DSP settings',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        allowMultiple: false,
+        withData: true,
+      );
+      if (!context.mounted || selection == null || selection.files.isEmpty) return;
+
+      final file = selection.files.single;
+      if (file.size <= 0 || file.size > 2 * 1024 * 1024) {
+        throw const FormatException(
+          'Choose a non-empty EQ/DSP JSON file smaller than 2 MB.',
+        );
+      }
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        throw const FormatException(
+          'Android could not read that file. Choose a JSON file from the document picker.',
+        );
+      }
+      final decodedSource = utf8.decode(bytes, allowMalformed: false);
+      final source = decodedSource.startsWith('\uFEFF')
+          ? decodedSource.substring(1)
+          : decodedSource;
+
+      unawaited(showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: Row(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 18),
+                Expanded(
+                  child: Text(
+                    'Validating the selected file, saving your profiles and applying DSP settings…',
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+      ));
+      try {
+        final bundle = await ResonateBackupService.importEqualizerJson(source);
+        final equalizer = context.read<EqualizerProvider>();
+        final presets = bundle['customPresets'] as List;
+        final profiles = bundle['customSoundProfiles'] as List<ResonateSoundProfile>;
+        var importedPresets = 0;
+        var importedProfiles = 0;
+
+        if (presets.isNotEmpty) {
+          importedPresets = await equalizer.importPresetsJson(jsonEncode({
+            'format': 'resonate-eq-presets',
+            'version': 1,
+            'presets': presets,
+          }));
+        }
+        if (profiles.isNotEmpty) {
+          importedProfiles = await equalizer.importSoundProfilesJson(jsonEncode({
+            'format': 'resonate-sound-profiles',
+            'version': 1,
+            'profiles': profiles.map((profile) => profile.toJson()).toList(),
+          }));
+        }
+
+        await DspSettings.save(bundle['dsp'] as DspSettings);
+        await equalizer.reloadFromSavedSettings();
+        await context.read<AudioEffectsProvider>().reloadFromSavedSettings();
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'EQ/DSP settings imported from ${file.name}. Added $importedPresets preset(s) and $importedProfiles sound profile(s).',
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Import'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (source == null || source.trim().isEmpty || !context.mounted) return;
-    try {
-      final count = await context.read<EqualizerProvider>().importSoundProfilesJson(source);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Imported $count complete sound profile(s)')),
-      );
+        );
+      } finally {
+        if (context.mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+      }
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not import profiles: $error')),
+        SnackBar(content: Text('Could not import EQ/DSP settings: $error')),
       );
     }
   }

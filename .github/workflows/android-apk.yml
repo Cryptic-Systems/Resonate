@@ -2,10 +2,16 @@ name: Resonate CI
 
 on:
   push:
-    branches: [Resonate-True-Apk]
+    branches: [Resonate-True-Apk, resonate-voice-audit, analyzer-scanner-hardening]
   pull_request:
-    branches: [Resonate-True-Apk]
+    branches: [Resonate-True-Apk, resonate-voice-audit]
   workflow_dispatch:
+    inputs:
+      build_play_aab:
+        description: "Also build a Google Play App Bundle (separate, optional artifact)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,8 +88,36 @@ jobs:
         working-directory: android
         run: ./gradlew app:testDebugUnitTest --no-daemon
 
-      - name: Build release APK
+      - name: Configure optional Play upload keystore
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/resonate-upload-key.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/resonate-upload-key.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build installable release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RESONATE_CI_DEBUG_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' && 'true' || 'false' }}
         run: flutter build apk --release --no-shrink
+
+      - name: Verify release APK signature and package structure
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$build_tools/apksigner"
+          test -x "$build_tools/aapt"
+          "$build_tools/apksigner" verify --verbose --print-certs "$apk"
+          "$build_tools/aapt" dump badging "$apk" | grep -E "^package: name='com.Aetherion.Resonate'"
+
+      - name: Build installable debug APK for device testing
+        run: flutter build apk --debug
 
       - name: Verify release APK and enforce size budget
         env:
@@ -103,6 +137,77 @@ jobs:
           fi
           ls -lh "$apk"
 
+      - name: Audit merged release manifest for Play-sensitive permissions
+        run: |
+          set -euo pipefail
+          manifest="$(find build/app/intermediates/merged_manifests -path '*/release/*' -name AndroidManifest.xml | head -n 1)"
+          test -n "$manifest"
+          python3 - "$manifest" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          path = sys.argv[1]
+          root = ET.parse(path).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          permissions = {
+              item.get(android + "name")
+              for item in root.findall("uses-permission")
+          }
+          forbidden = {
+              "android.permission.MANAGE_EXTERNAL_STORAGE",
+              "android.permission.SCHEDULE_EXACT_ALARM",
+              "android.permission.USE_EXACT_ALARM",
+              "android.permission.WRITE_SETTINGS",
+              "android.permission.READ_MEDIA_IMAGES",
+              "android.permission.READ_MEDIA_VIDEO",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+              "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+          }
+          unexpected = sorted(permissions & forbidden)
+          if unexpected:
+              raise SystemExit("Unexpected Play-sensitive permissions: " + ", ".join(unexpected))
+          uses_sdk = root.find("uses-sdk")
+          target = uses_sdk.get(android + "targetSdkVersion") if uses_sdk is not None else None
+          if target != "36":
+              raise SystemExit(f"Expected targetSdk 36 in merged manifest, got {target!r}")
+          services = root.findall("application/service")
+          if any(item.get(android + "name", "").endswith("DjAnalysisForegroundService") for item in services):
+              raise SystemExit("Optional DJ analysis must not declare a foreground service")
+          playback = next(
+              (item for item in services
+               if item.get(android + "name", "").endswith("Media3PlaybackService")),
+              None,
+          )
+          if playback is None or playback.get(android + "foregroundServiceType") != "mediaPlayback":
+              raise SystemExit("Media3 playback must declare the mediaPlayback foreground type")
+          if "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in permissions:
+              raise SystemExit("Missing FOREGROUND_SERVICE_MEDIA_PLAYBACK permission")
+          print("Merged release manifest passed target API, playback-service, and restricted-permission checks.")
+          print("Declared permissions:", ", ".join(sorted(permissions)))
+          PY
+
+      - name: Require persistent upload signing key for Google Play App Bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.build_play_aab
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ env.ANDROID_KEYSTORE_PATH }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_PATH" && test -s "$ANDROID_KEYSTORE_PATH"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+
+      - name: Build optional Google Play App Bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.build_play_aab
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: flutter build appbundle --release --no-shrink
+
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
@@ -110,3 +215,21 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
           if-no-files-found: error
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: resonate-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload optional Google Play App Bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.build_play_aab
+        uses: actions/upload-artifact@v4
+        with:
+          name: resonate-play-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 7
+          if-no-files-found: error
+

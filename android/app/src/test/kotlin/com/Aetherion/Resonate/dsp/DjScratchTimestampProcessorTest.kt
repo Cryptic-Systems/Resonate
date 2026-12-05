@@ -19,6 +19,13 @@ class DjScratchTimestampProcessorTest {
             flip()
         }
 
+    private fun samples(buffer: ByteBuffer): List<Int> {
+        val copy = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        val result = ArrayList<Int>()
+        while (copy.remaining() >= Short.SIZE_BYTES) result += copy.short.toInt()
+        return result
+    }
+
     private fun bytes(buffer: ByteBuffer): ByteArray {
         val copy = buffer.duplicate()
         return ByteArray(copy.remaining()).also(copy::get)
@@ -27,6 +34,7 @@ class DjScratchTimestampProcessorTest {
     @Test
     fun capturesTimestampedPcmBeforeDspAndPassesOriginalAudioThrough() {
         val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 48_000, channelCount = 2, encoderDelayFrames = 0)
         val processor = DjScratchTimestampProcessor(ledger)
         processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
         processor.flush() // Activate the configured format before queueInput.
@@ -67,6 +75,7 @@ class DjScratchTimestampProcessorTest {
     @Test
     fun flushInvalidatesCapturedHistoryAndResetReleasesIt() {
         val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 48_000, channelCount = 2, encoderDelayFrames = 0)
         val processor = DjScratchTimestampProcessor(ledger)
         processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
         processor.flush()
@@ -86,30 +95,235 @@ class DjScratchTimestampProcessorTest {
     }
 
     @Test
-    fun activeDeckControlRendersAnchoredPcmInsideMedia3Processor() {
+    fun activeMailboxRemainsPassThroughWhenRenderingIsExplicitlyDisabled() {
         val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 1_000, channelCount = 1, encoderDelayFrames = 0)
         val mailbox = DjScratchControlMailbox()
-        val processor = DjScratchTimestampProcessor(ledger, mailbox)
+        val processor = DjScratchTimestampProcessor(ledger, mailbox, enableScratchRendering = false)
         processor.configure(AudioProcessor.AudioFormat(1_000, 1, C.ENCODING_PCM_16BIT))
         processor.flush()
-        val input = ByteBuffer.allocateDirect(8).order(ByteOrder.LITTLE_ENDIAN).apply {
-            putShort(0)
-            putShort(1_000)
-            putShort(2_000)
-            putShort(3_000)
+
+        val history = ByteBuffer.allocateDirect(10).order(ByteOrder.LITTLE_ENDIAN).apply {
+            listOf(0, 1_000, 2_000, 3_000, 4_000).forEach { putShort(it.toShort()) }
             flip()
         }
-        ledger.record(input, 10_000L)
-        assertTrue(mailbox.publish("track-1", true, 1.0, 10_000L))
+        val historyOriginal = bytes(history)
+        ledger.record(history, 10_000L)
+        processor.queueInput(history)
+        assertTrue(bytes(processor.output).contentEquals(historyOriginal))
 
-        processor.queueInput(input)
+        val activeInput = ByteBuffer.allocateDirect(8).order(ByteOrder.LITTLE_ENDIAN).apply {
+            listOf(5_000, 6_000, 7_000, 8_000).forEach { putShort(it.toShort()) }
+            flip()
+        }
+        val original = bytes(activeInput)
+        ledger.record(activeInput, 15_000L)
+        assertTrue(mailbox.publish("track-1", true, -1.0, 17_000L))
+        processor.queueInput(activeInput)
 
-        val rendered = processor.output.duplicate().order(ByteOrder.LITTLE_ENDIAN)
-        assertEquals(0, rendered.short.toInt())
-        assertEquals(1_000, rendered.short.toInt())
-        assertEquals(2_000, rendered.short.toInt())
-        assertEquals(3_000, rendered.short.toInt())
-        assertEquals(4, processor.pcmRingForTest()!!.availableFrames)
+        assertTrue(bytes(processor.output).contentEquals(original))
+        assertEquals(activeInput.limit(), activeInput.position())
+        assertEquals(9, processor.pcmRingForTest()!!.availableFrames)
+        val diagnostics = processor.diagnosticsSnapshot()
+        assertEquals(2L, diagnostics["timestampMatches"])
+        assertEquals(0L, diagnostics["timestampMisses"])
+        assertEquals(1L, diagnostics["activeControlBlocks"])
+        assertEquals(0L, diagnostics["renderedBlocks"])
+        assertEquals(1L, diagnostics["activeRenderFallbacks"])
+    }
+
+
+    @Test
+    fun postDspCaptureTimestampFollowsScratchCursorInsteadOfDecoderAheadPts() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 1_000, channelCount = 1, encoderDelayFrames = 0)
+        val mailbox = DjScratchControlMailbox()
+        val processor = DjScratchTimestampProcessor(
+            ledger = ledger,
+            controlMailbox = mailbox,
+            enableScratchRendering = true,
+        )
+        processor.configure(AudioProcessor.AudioFormat(1_000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val history = ByteBuffer.allocateDirect(10).order(ByteOrder.LITTLE_ENDIAN).apply {
+            listOf(100, 200, 300, 400, 500).forEach { putShort(it.toShort()) }
+            flip()
+        }
+        ledger.record(history, 10_000L)
+        processor.queueInput(history)
+
+        val active = ByteBuffer.allocateDirect(8).order(ByteOrder.LITTLE_ENDIAN).apply {
+            listOf(600, 700, 800, 900).forEach { putShort(it.toShort()) }
+            flip()
+        }
+        ledger.record(active, 15_000L)
+        assertTrue(mailbox.publish("track-1", true, 1.0, 12_000L))
+        processor.queueInput(active)
+
+        assertEquals(15_000L, processor.lastConsumedTimestampForTest()?.presentationTimeUs)
+        assertEquals(12_000L, processor.releaseTailTimestampUs())
+        assertEquals(16_000L, processor.diagnosticsSnapshot()["cursorMediaTimeUs"])
+    }
+
+
+    @Test
+    fun releaseKeepsRenderingCursorPcmInsteadOfDecoderAheadInput() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 1_000, channelCount = 1, encoderDelayFrames = 0)
+        val mailbox = DjScratchControlMailbox()
+        val processor = DjScratchTimestampProcessor(
+            ledger = ledger,
+            controlMailbox = mailbox,
+            enableScratchRendering = true,
+        )
+        processor.configure(AudioProcessor.AudioFormat(1_000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val history = ByteBuffer.allocateDirect(20).order(ByteOrder.LITTLE_ENDIAN).apply {
+            for (sample in 0 until 10) putShort((sample * 1_000).toShort())
+            flip()
+        }
+        ledger.record(history, 0L)
+        processor.queueInput(history)
+
+        val active = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(10_000)
+            putShort(11_000)
+            flip()
+        }
+        ledger.record(active, 10_000L)
+        assertTrue(mailbox.publish("track-1", true, 1.0, 5_000L))
+        processor.queueInput(active)
+        assertEquals(listOf(5_000, 6_000), samples(processor.output))
+
+        val decoderAhead = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(20_000)
+            putShort(21_000)
+            flip()
+        }
+        ledger.record(decoderAhead, 12_000L)
+        assertTrue(mailbox.publish("track-1", false, 1.0, 12_000L))
+        processor.queueInput(decoderAhead)
+
+        assertEquals(listOf(7_000, 8_000), samples(processor.output))
+        assertEquals(7_000L, processor.releaseTailTimestampUs())
+        assertEquals(9_000L, processor.diagnosticsSnapshot()["cursorMediaTimeUs"])
+        assertEquals(2L, processor.diagnosticsSnapshot()["renderedBlocks"])
+
+        // Simulate the retained history becoming unavailable before the
+        // release coordinator has completed. Decoder-ahead PCM must not leak.
+        processor.pcmRingForTest()!!.clear()
+        val afterHistoryLoss = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putShort(30_000)
+            putShort(31_000)
+            flip()
+        }
+        ledger.record(afterHistoryLoss, 14_000L)
+        processor.queueInput(afterHistoryLoss)
+        assertEquals(listOf(0, 0), samples(processor.output))
+        assertEquals(1L, processor.diagnosticsSnapshot()["activeRenderFallbacks"])
+    }
+
+    @Test
+    fun allocatesFourSecondsOfScratchHistoryPerDeck() {
+        val processor = DjScratchTimestampProcessor(DjScratchTimestampLedger())
+        processor.configure(AudioProcessor.AudioFormat(1_000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        assertEquals(4_000, processor.pcmRingForTest()?.capacityFrames)
+    }
+
+    @Test
+    fun media3FactoryInstallsTimestampScratchBeforeNativeDspAndReleaseCaptureAfterDsp() {
+        val chain = DspEngineSinkHook.createProcessors(
+            "A",
+            DjScratchTimestampLedger(),
+            DjScratchControlMailbox(),
+        )
+        try {
+            assertEquals(4, chain.size)
+            assertTrue(chain[0] is DjScratchTimestampProcessor)
+            assertTrue(chain[1] is DspEngineAudioProcessor)
+            assertTrue(chain[2] is DjRealtimeFxAudioProcessor)
+            assertTrue(chain[3] is DjScratchReleaseTailCaptureProcessor)
+            val diagnostics = DspEngineSinkHook.scratchDiagnostics("A")
+            assertEquals(true, diagnostics["processorPresent"])
+            assertEquals(false, diagnostics["configured"])
+        } finally {
+            DspEngineSinkHook.forgetDeck("A")
+        }
+    }
+
+    @Test
+    fun sourceTimestampObservationPublishesMonotonicSequenceAndExactPts() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 48_000, channelCount = 2, encoderDelayFrames = 0)
+        val processor = DjScratchTimestampProcessor(ledger)
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val first = stereoPcm()
+        ledger.record(first, 1_000_000L)
+        processor.queueInput(first)
+        val firstObservation = processor.sourceTimestampObservation()!!
+
+        val second = stereoPcm()
+        ledger.record(second, 1_000_042L)
+        processor.queueInput(second)
+        val secondObservation = processor.sourceTimestampObservation()!!
+
+        assertEquals(1L, firstObservation.sequence)
+        assertEquals(1_000_000L, firstObservation.presentationTimeUs)
+        assertEquals(2L, secondObservation.sequence)
+        assertEquals(1_000_042L, secondObservation.presentationTimeUs)
+    }
+
+    @Test
+    fun flushClearsObservationButDoesNotReuseSequenceAcrossSeekBoundary() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 48_000, channelCount = 2, encoderDelayFrames = 0)
+        val processor = DjScratchTimestampProcessor(ledger)
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val beforeSeek = stereoPcm()
+        ledger.record(beforeSeek, 3_000_000L)
+        processor.queueInput(beforeSeek)
+        assertEquals(1L, processor.sourceTimestampObservation()?.sequence)
+
+        processor.flush()
+        assertNull(processor.sourceTimestampObservation())
+
+        val afterSeek = stereoPcm()
+        ledger.record(afterSeek, 2_000_000L)
+        processor.queueInput(afterSeek)
+        val observation = processor.sourceTimestampObservation()!!
+
+        assertEquals(2L, observation.sequence)
+        assertEquals(2_000_000L, observation.presentationTimeUs)
+    }
+
+    @Test
+    fun untimestampedBlockCannotMasqueradeAsFreshPostSeekObservation() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 48_000, channelCount = 2, encoderDelayFrames = 0)
+        val processor = DjScratchTimestampProcessor(ledger)
+        processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        processor.flush()
+
+        val timestamped = stereoPcm()
+        ledger.record(timestamped, 4_000_000L)
+        processor.queueInput(timestamped)
+        val baseline = processor.sourceTimestampObservation()!!
+
+        val untimestamped = stereoPcm()
+        processor.queueInput(untimestamped)
+
+        val latest = processor.sourceTimestampObservation()!!
+        assertEquals(baseline.sequence, latest.sequence)
+        assertEquals(baseline.presentationTimeUs, latest.presentationTimeUs)
+        assertEquals(1L, processor.diagnosticsSnapshot()["timestampMisses"])
     }
 
     @Test

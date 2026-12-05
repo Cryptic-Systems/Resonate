@@ -47,6 +47,22 @@ class FakeContext implements ModeContextPort {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+
+  test('mode selection waits for persisted mode initialization', () async {
+    SharedPreferences.setMockInitialValues({
+      'resonate_modes_active_mode_v1': 'podcast',
+    });
+    final provider = ModeProvider();
+
+    // Call immediately, without awaiting provider.ready. The selection must
+    // apply after the saved Podcast mode has loaded, not compare against the
+    // constructor's temporary Normal default.
+    await provider.setMode(ResonateMode.normal);
+
+    expect(provider.mode, ResonateMode.normal);
+    provider.dispose();
+  });
+
   test('mode changes push policy through the playback boundary', () async {
     final playback = FakePlayback();
     final provider = ModeProvider();

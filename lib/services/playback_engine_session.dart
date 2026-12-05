@@ -121,6 +121,27 @@ abstract interface class PlaybackDjDeckSession {
     required String expectedMediaId,
   });
   Future<void> clearDjDeckLoop({required String deckId});
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  });
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  });
+}
+
+/// Optional readiness handshake for native continuous-PCM scratch.
+abstract interface class PlaybackDjScratchReadinessSession {
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  });
 }
 
 /// Optional physical-deck scratch control capability.
@@ -132,6 +153,42 @@ abstract interface class PlaybackDjScratchSession {
     required double velocity,
     required Duration anchor,
   });
+}
+
+/// Optional native lifecycle for the continuous-PCM scratch release handoff.
+/// The UI must not invoke this until an active scratch gesture has actually
+/// driven the PCM cursor; capture/transfer alone is not a scratch operation.
+abstract interface class PlaybackDjScratchReleaseSession {
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  });
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  });
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  });
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  });
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  });
+  Future<void> abortDjScratchReleaseCapture();
+}
+
+/// Optional read-only identity for reconnecting to a native queue that
+/// outlived the Flutter Activity/engine. It allows the provider to reconcile
+/// its persisted queue without replacing an already-playing native item.
+abstract interface class PlaybackNativeQueueSnapshotSession {
+  String? get nativeMediaId;
+  bool get hasNativeQueue;
 }
 
 /// Optional explicit snapshot refresh for lifecycle/focus reconciliation.

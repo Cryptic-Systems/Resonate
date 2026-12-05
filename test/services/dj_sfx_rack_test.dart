@@ -117,7 +117,6 @@ void main() {
         DjSfxPreset.rewind,
         DjSfxPreset.whoosh,
         DjSfxPreset.impact,
-        DjSfxPreset.scratch,
         DjSfxPreset.stutter,
         DjSfxPreset.beatRepeat,
         DjSfxPreset.retrigger,
@@ -200,7 +199,35 @@ void main() {
       expect(rack.engaged, isFalse);
     });
 
-    test('routes Media3 scratch seeks through the canonical session', () async {
+    test('automatic scratch uses the real PCM cursor and guarded release handoff', () async {
+      final rack = DjSfxRack(random: _SequenceRandom());
+      final session = _RecordingPcmScratchSession();
+
+      await rack.engage(
+        energyScore: 0.95,
+        transitionKind: DjTransitionKind.energyBridge,
+        aggressiveness: DjAggressiveness.musical,
+        playbackSession: session,
+        physicalDeckId: 'A',
+        expectedMediaId: 'outgoing-track',
+      );
+
+      expect(rack.activePreset, DjSfxPreset.scratch);
+      expect(session.seekCalls, isEmpty);
+      expect(session.speedCalls, isEmpty);
+      expect(session.scratchCommands, hasLength(3));
+      expect(session.scratchCommands[0].$1, isTrue);
+      expect(session.scratchCommands[0].$2, -1.65);
+      expect(session.scratchCommands[1].$1, isTrue);
+      expect(session.scratchCommands[1].$2, 1.45);
+      expect(session.scratchCommands[2].$1, isFalse);
+      expect(session.releaseEvents.first, 'begin');
+      expect(session.releaseEvents[1], 'transfer');
+      expect(session.releaseEvents[2], startsWith('release:'));
+      await rack.restore();
+    });
+
+    test('does not approximate Media3 scratch with track seeks when PCM capability is unavailable', () async {
       final rack = DjSfxRack(random: _SequenceRandom());
       final session = _RecordingDeckOverlaySession();
 
@@ -212,11 +239,11 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await rack.restore();
 
-      expect(session.seekCalls, isNotEmpty);
-      expect(session.speedCalls.last, 1.25);
+      expect(session.seekCalls, isEmpty);
+      expect(session.speedCalls, isEmpty);
     });
 
-    test('cancels Media3 scratch steps immediately and restores playback rate', () async {
+    test('does not enqueue seek-based scratch steps on a backend without PCM scratch', () async {
       final rack = DjSfxRack(random: _SequenceRandom());
       final session = _RecordingDeckOverlaySession();
 
@@ -226,15 +253,11 @@ void main() {
         playbackSession: session,
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      final seekCountAtCancellation = session.seekCalls.length;
-      expect(seekCountAtCancellation, greaterThan(0));
+      await rack.cancelTrackAutomation();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
 
-      final cancellation = rack.cancelTrackAutomation();
-      await cancellation;
-      await Future<void>.delayed(const Duration(milliseconds: 260));
-
-      expect(session.seekCalls, hasLength(seekCountAtCancellation));
-      expect(session.speedCalls.last, 1.25);
+      expect(session.seekCalls, isEmpty);
+      expect(session.speedCalls, isEmpty);
       await rack.restore();
     });
 
@@ -242,7 +265,6 @@ void main() {
       const presets = <DjSfxPreset>[
         DjSfxPreset.brake,
         DjSfxPreset.vinylStop,
-        DjSfxPreset.scratch,
         DjSfxPreset.stutter,
         DjSfxPreset.beatRepeat,
         DjSfxPreset.retrigger,
@@ -361,6 +383,34 @@ void main() {
       }
     });
 
+    test('automatic musical effects never substitute recorded or seek-based scratch audio', () async {
+      final rack = DjSfxRack(random: _SequenceRandom());
+      const kinds = <DjTransitionKind>[
+        DjTransitionKind.outroIntro,
+        DjTransitionKind.phraseBlend,
+        DjTransitionKind.breakdownDrop,
+        DjTransitionKind.beatBlend,
+        DjTransitionKind.energyBridge,
+        DjTransitionKind.safeCrossfade,
+      ];
+
+      for (final kind in kinds) {
+        for (var i = 0; i < 8; i++) {
+          await rack.engage(
+            energyScore: 0.9,
+            transitionKind: kind,
+            aggressiveness: DjAggressiveness.musical,
+          );
+          expect(
+            rack.activePreset,
+            isNot(anyOf(DjSfxPreset.scratch, DjSfxPreset.vinylScratch)),
+            reason: '$kind must not use a scratch recording or seek approximation',
+          );
+          await rack.restore();
+        }
+      }
+    });
+
     test('phrase blends never choose repeat/restart SFX in musical mode', () async {
       final rack = DjSfxRack(random: _SequenceRandom());
       for (var i = 0; i < 20; i++) {
@@ -395,6 +445,87 @@ class _DeckOverlayCall {
   final String deck;
   final List<double> centersHz;
   final List<double> gainsDb;
+}
+
+class _RecordingPcmScratchSession extends _RecordingDeckOverlaySession
+    implements PlaybackDjDeckSession, PlaybackDjScratchReadinessSession,
+        PlaybackDjScratchSession, PlaybackDjScratchReleaseSession {
+  final List<(bool, double, Duration)> scratchCommands = [];
+  final List<String> releaseEvents = [];
+  int cursorReads = 0;
+  int releasePolls = 0;
+  bool ready = true;
+
+  @override
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) async => ready;
+
+  @override
+  Future<void> setDjScratchControl({
+    required String deckId,
+    required String expectedMediaId,
+    required bool active,
+    required double velocity,
+    required Duration anchor,
+  }) async {
+    scratchCommands.add((active, velocity, anchor));
+  }
+
+  @override
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) async => releasePolls++ == 0;
+
+  @override
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    cursorReads++;
+    return Duration(milliseconds: 19700 + cursorReads * 100);
+  }
+
+  @override
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  }) async { releaseEvents.add('begin'); }
+
+  @override
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  }) async { releaseEvents.add('transfer'); }
+
+  @override
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  }) async { releaseEvents.add('release:' + cursor.inMilliseconds.toString()); }
+
+  @override
+  Future<void> abortDjScratchReleaseCapture() async { releaseEvents.add('abort'); }
+
+  @override
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  }) async {}
+
+  @override
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {}
 }
 
 class _RecordingDeckOverlaySession implements PlaybackEngineSession, PlaybackAuxiliaryEffectsBackend {

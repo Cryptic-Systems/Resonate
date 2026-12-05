@@ -250,7 +250,12 @@ class DjTrackProfile {
         psychicAnalysis: psychicAnalysis ?? this.psychicAnalysis,
       );
 
-  bool get hasKey => keyRoot != null && keyRoot! >= 0 && keyRoot! < 12 && keyMode != null;
+  bool get hasKey =>
+      keyRoot != null && keyRoot! >= 0 && keyRoot! <= 11 &&
+      (keyMode == 'major' || keyMode == 'minor') &&
+      keyConfidence.isFinite &&
+      keyConfidence >= 0.35 &&
+      keyConfidence <= 1.0;
   bool get hasTempo => beatGrid.usable;
 
   DjSection? sectionAt(int positionMs) {

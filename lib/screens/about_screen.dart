@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../ui/resonate_glass.dart';
 
 import '../widgets/resonate_logo.dart';
@@ -10,8 +13,28 @@ const String kResonateBuild = '6';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
+  static bool _nativeLicensesRegistered = false;
+  static final Future<String> _resonateLicense = rootBundle.loadString('LICENSE');
+  static final Future<String> _privacyPolicy = rootBundle.loadString('PRIVACY_POLICY.md');
+
+  static void _registerNativeLicenses() {
+    if (_nativeLicensesRegistered) return;
+    _nativeLicensesRegistered = true;
+    LicenseRegistry.addLicense(() async* {
+      yield LicenseEntryWithLineBreaks(
+        ['AndroidX Media3 / ExoPlayer'],
+        await rootBundle.loadString('assets/licenses/Apache-2.0.txt'),
+      );
+      yield LicenseEntryWithLineBreaks(
+        ['DSP-ENGINE'],
+        await rootBundle.loadString('assets/licenses/DSP-ENGINE-MIT.txt'),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    _registerNativeLicenses();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final versionLabel = '$kResonateVersion+$kResonateBuild';
@@ -79,25 +102,27 @@ class AboutScreen extends StatelessWidget {
             title: 'How to use',
             child: const Text(
               'Library\n'
-              '• Open Settings → Scan & folders to grant media access, choose folders, and rescan.\n'
+              '• Open Side menu → Library to grant media access, choose folders, and rescan.\n'
               '• Tap the search icon in the Library toolbar to search titles, artists, and albums without losing list space.\n'
               '• Tap a track to play it; long-press to queue it. The library restores the current track row when possible.\n'
               '• Use the toolbar menu to sort, filter, and find possible duplicates.\n\n'
               'Player & crossfade\n'
               '• Use the queue, seek bar, sleep timer, EQ, and transport controls from the player.\n'
-              '• Settings → Crossfade controls the transition toggle, duration, and fade curve. Some listening modes intentionally block crossfade.\n'
-              '• Repeat one can crossfade back into the same track when crossfade is enabled. Skip and pause should cancel a transition.\n\n'
+              '• Side menu → Playback Settings → Crossfade controls the transition toggle, duration, and fade curve. Some listening modes intentionally block crossfade.\n'
+              '• Repeat One is controlled directly from the Player and remains separate from the two-deck crossfade setting.\n\n'
               'Sound & visualization\n'
-              '• Settings → Equalizer controls tone, preamp, bass, width, and reverb. Audio automation controls interruption behavior and EQ headroom.\n'
-              '• Settings → Visualization & Orb shares audio-response settings between the main visualizer and Ask Resonate, including the saved overlay shape. Spectrum capture is optional and may be unavailable on some devices.\n\n'
+              '• Player → Equalizer controls tone, preamp, bass, width, and reverb. Playback Settings contains audio automation, voice feedback and audio leveling.\n'
+              '• Side menu → Appearance → Visualization & Orb shares audio-response settings between the main visualizer and Ask Resonate, including the saved overlay shape. Spectrum capture is optional and may be unavailable on some devices.\n\n'
               'Ask Resonate & Intelligence\n'
               '• Use the orb quick actions to explore similar tracks, change energy, or refine recommendations; there is no free-text prompt box.\n'
               '• Intelligence recommendations and feedback are local. Autopilot requires explicit consent before it can change or enqueue tracks.\n\n'
               'DJ Mode & listening modes\n'
               '• DJ Mode is optional and can use offline analysis for beat-aware handoffs and light transition effects. Missing analysis must not block normal playback.\n'
               '• Driving, Podcast, Audiobook, and other modes can apply different folder, playback, and crossfade policies. Check the active mode if a control is unavailable.\n\n'
-              'Bluetooth & automation\n'
-              '• Settings → Audio automation controls interruption response; Device controls covers media buttons and connection behavior.\n'
+              'Bluetooth, notifications & voice feedback\n'
+              '• Advanced Settings → Bluetooth & media controls covers media buttons and device connection behavior. Android playback controls are published by the Media3 media session; use Android notification settings to manage visibility.\n'
+              '• Side menu → Playback Settings → Voice feedback controls event-aware spoken cues. Cues are selected only for confirmed events and respect priority, cooldowns and the active workspace.\n'
+              '• The in-app Notifications inbox records Driving-context events received during the current app session.\n'
               '• Output changes are handled automatically where Android exposes enough information. Device and route behavior varies by manufacturer.',
             ),
           ),
@@ -110,7 +135,8 @@ class AboutScreen extends StatelessWidget {
               'Playback\n'
               '• Dual-engine A/B crossfade with configurable duration and curve; gapless playback when crossfade is off.\n'
               '• Queue, shuffle/repeat, per-track resume, and sleep timer with fade-out.\n'
-              '• Route-change recovery and guarded playback transitions.\n\n'
+              '• Route-change recovery and guarded playback transitions.\n'
+              '• Android Media3 / ExoPlayer media session with system playback controls and track metadata.\n\n'
               'Sound & visuals\n'
               '• Multi-band equalizer, preamp, bass, width, and reverb controls.\n'
               '• Shared audio-reactive spectrum for the main visualizer and Ask Resonate orb, with sensitivity and performance controls.\n'
@@ -128,12 +154,51 @@ class AboutScreen extends StatelessWidget {
 
           _tile(
             context,
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy & data',
+            child: FutureBuilder<String>(
+              future: _privacyPolicy,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return const Text('The bundled privacy policy could not be loaded.');
+                if (!snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: CircularProgressIndicator(),
+                  );
+                }
+                return SelectableText(snapshot.data!);
+              },
+            ),
+          ),
+
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.open_in_new, color: scheme.primary),
+            title: const Text('Open privacy policy online'),
+            subtitle: const Text('Public copy for review and Play Store listing'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => launchUrl(
+              Uri.parse('https://github.com/Cryptic-Systems/Resonate/blob/resonate-voice-audit/PRIVACY_POLICY.md'),
+              mode: LaunchMode.externalApplication,
+            ),
+          ),
+
+          _tile(
+            context,
             icon: Icons.gavel_outlined,
             title: 'License',
-            child: const Text(
-              'Resonate original application code, branding, and bundled assets are covered by the Resonate Restricted Use License in the project root.\n\n'
-              'You may use and privately modify a copy for personal, non-commercial purposes. You may not redistribute the app or modified copies, sell or commercially exploit it, sublicense it, or use the Resonate name/logo to imply endorsement without written permission.\n\n'
-              'Third-party packages and assets remain under their own licenses. This short summary is informational; the full license text in the repository controls.',
+            child: FutureBuilder<String>(
+              future: _resonateLicense,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return const Text('The bundled Resonate license could not be loaded.');
+                if (!snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: CircularProgressIndicator(),
+                  );
+                }
+                return SelectableText(snapshot.data!);
+              },
             ),
           ),
 
@@ -141,7 +206,7 @@ class AboutScreen extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.policy_outlined, color: scheme.primary),
             title: const Text('Open-source licenses'),
-            subtitle: const Text('Flutter and third-party package licenses'),
+            subtitle: const Text('Flutter, Dart packages, AndroidX Media3 / ExoPlayer and DSP-ENGINE'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showLicensePage(
               context: context,

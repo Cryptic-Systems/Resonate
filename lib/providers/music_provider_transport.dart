@@ -71,7 +71,7 @@ Future<void> pause({String source = 'normal_player'}) {
       _automaticCrossfadeInFlight = false;
       _repeatSelfHandoffInFlight = false;
       notifyListeners();
-      _publishServiceState();
+
     }
     return _serializePlayback(() async {
       try {
@@ -87,6 +87,13 @@ Future<void> pause({String source = 'normal_player'}) {
           // closes the race where a resume enabled focus while session startup
           // was completing immediately before the pause took ownership.
           await session.setAudioFocusHandling(false);
+          // The native pause command can be acknowledged before the next
+          // asynchronous MediaSession snapshot reaches the Dart state bridge.
+          // Refresh once after the command so reconciliation cannot restore a
+          // stale "playing" value and leave the pause control visually behind.
+          if (session is PlaybackStateRefreshSession) {
+            await (session as PlaybackStateRefreshSession).refreshState();
+          }
           unawaited(ResonateDiagnostics.record('media3_pause_canonical_only', {
             'legacyEnginesRetired': _legacyEnginesRetired,
             'transportEpoch': _userTransportEpoch,
@@ -98,7 +105,7 @@ Future<void> pause({String source = 'normal_player'}) {
           _podcastSession.onPaused(currentPosition);
           _audiobookSession.onPaused(currentPosition);
           _modes?.onPlaybackPaused();
-          _publishServiceState();
+
           notifyListeners();
           return;
         }
@@ -139,7 +146,7 @@ Future<void> pause({String source = 'normal_player'}) {
         _podcastSession.onPaused(currentPosition);
     _audiobookSession.onPaused(currentPosition);
         _modes?.onPlaybackPaused();
-        _publishServiceState();
+
         notifyListeners();
         // Diagnostics must not hold the serialized transport lane: a slow
         // write here can block the next play/resume command after pause.
@@ -246,7 +253,7 @@ Future<void> nextSong({String source = 'normal_player'}) {
             isPlaying = session.isPlaying;
             currentPosition = session.position;
             currentDuration = session.duration ?? currentSong?.duration;
-            _publishServiceState();
+
             notifyListeners();
             return;
           }
@@ -318,7 +325,7 @@ Future<void> previousSong({String source = 'normal_player'}) {
             isPlaying = session.isPlaying;
             currentPosition = session.position;
             currentDuration = session.duration ?? currentSong?.duration;
-            _publishServiceState();
+
             notifyListeners();
             return;
           }
@@ -337,7 +344,7 @@ Future<void> previousSong({String source = 'normal_player'}) {
             if (_historySession.activeEvent != null) _historySession.positionMs = 0;
             _persistResumePosition(force: true);
             notifyListeners();
-            _publishServiceState();
+
           }
         } finally {
           _transportInFlight = false;
@@ -355,9 +362,12 @@ Future<void> previousSong({String source = 'normal_player'}) {
 Future<void> seek(Duration position, {String source = 'normal_player'}) {
     final intentToken = _playbackIntentGate.issue();
     final injectedSession = _media3ProviderSession;
-    _cancelAutomaticPlaybackWork();
+    // A seek does not need to tear down an idle standby deck. Preserve
+    // cancellation when a preload/fade is actually active, but avoid native
+    // player and DSP churn for ordinary repeated seeks.
+    _cancelAutomaticPlaybackWork(cancelIdleNativeCrossfade: false);
     return _serializePlayback(
-      () async {
+      () => _playbackCoordinator.runSeek(() async {
         if (!_playbackIntentGate.isCurrent(intentToken)) return;
         try {
           final session = injectedSession == null
@@ -402,12 +412,12 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
             ));
           }
           _persistResumePosition(force: true);
-          _publishServiceState();
+
           notifyListeners();
         } catch (e) {
           debugPrint('Seek failed: $e');
         }
-      },
+      }),
       command: 'seek',
       source: source,
       userInitiated: true,
@@ -482,7 +492,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
             'source': source,
             'songId': currentSong?.id,
           });
-          _publishServiceState();
+
           notifyListeners();
           return;
         }
@@ -502,7 +512,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
               'playback_blocked_communication_after_media3_activation',
               {'source': source, 'songId': currentSong?.id},
             );
-            _publishServiceState();
+
             notifyListeners();
             return;
           }
@@ -531,7 +541,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
               'playback_blocked_communication_after_media3_focus',
               {'source': source, 'songId': currentSong?.id},
             );
-            _publishServiceState();
+
             notifyListeners();
             return;
           }
@@ -560,7 +570,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           isPlaying = session.isPlaying;
           currentPosition = session.position;
           currentDuration = session.duration ?? currentSong?.duration;
-          _publishServiceState();
+
           notifyListeners();
           return;
         }
@@ -618,7 +628,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           }
           if (!stillOwnsResume()) return;
           isPlaying = audioPlayer.playing || _userWantsPlaying;
-          _publishServiceState();
+
           await ResonateDiagnostics.record('resume_playback', {
             'source': source,
             'playing': audioPlayer.playing,
@@ -656,7 +666,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
   }
 
 
-  
+
 
   Future<void> stop({String source = 'normal_player'}) {
     final intentToken = _playbackIntentGate.issue();
@@ -684,7 +694,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
       } catch (e) {
         debugPrint('AudioSession setActive(false) on stop failed: $e');
       }
-      _publishServiceState();
+
       notifyListeners();
       await ResonateDiagnostics.record('audio_focus_stop', {'source': source});
     }, command: 'stop', source: source, userInitiated: true, intentToken: intentToken);
@@ -709,7 +719,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
       try {
         audioPlayer.play();
       } catch (_) {}
-      _publishServiceState();
+
       notifyListeners();
       await ResonateDiagnostics.record('playback_gapless_seek', {
         'localIndex': local,

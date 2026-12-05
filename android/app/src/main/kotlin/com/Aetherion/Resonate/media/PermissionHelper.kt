@@ -29,6 +29,25 @@ class PermissionHelper(private val activity: Activity) {
     fun hasAudioPermission(): Boolean =
         activity.checkSelfPermission(audioPermission()) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Returns independent capability states. Optional microphone and notification
+     * permissions must never be treated as prerequisites for core media access.
+     */
+    fun permissionStatus(): Map<String, Any> = mapOf(
+        "sdkInt" to Build.VERSION.SDK_INT,
+        "audioLibrary" to hasAudioPermission(),
+        "microphone" to (
+            activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            ),
+        "notifications" to (
+            Build.VERSION.SDK_INT < 33 ||
+                activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            ),
+        "coreMediaAvailable" to hasAudioPermission(),
+    )
+
     fun requestAudioPermission(result: MethodChannel.Result) {
         if (hasAudioPermission()) {
             result.success(true)

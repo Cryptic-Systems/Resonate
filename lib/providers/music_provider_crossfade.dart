@@ -26,7 +26,11 @@ Future<void> _preloadNextForCrossfade() async {
     _crossfadePreloadInFlight = true;
 
     // DJ Mode: priority-warm analysis for current + next queue head.
-    if (_djAnalysis != null &&
+    final repeatSelf = _repeatMode == PlaybackRepeatMode.one &&
+        next.id == currentSong?.id &&
+        _crossfadeTargetIndex == _queueIndex;
+    if (!repeatSelf &&
+        _djAnalysis != null &&
         (_djBeatAlignActive || _djTempoMatchActive)) {
       final cur = currentSong;
       if (cur != null) _djAnalysis!.scheduleAnalyze(cur);
@@ -108,6 +112,10 @@ Future<void> _preloadNextForCrossfade() async {
       if (!stillOwnsPreload()) return;
 
       _preloadedNextSongId = next.id;
+      if (repeatSelf) {
+        _repeatSelfHandoffArmed = true;
+        _repeatSelfTargetSongId = next.id;
+      }
       await ResonateDiagnostics.record('crossfade_preloaded', {
         'songId': next.id,
         'queueIndex': _crossfadeTargetIndex,
@@ -159,6 +167,9 @@ Future<void> _runAutomaticCrossfade() async {
       outgoingSongId: fromSongId,
       queueIndex: fromIndex,
     );
+    final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
+        _crossfadeTargetSong?.id == currentSong?.id &&
+        _crossfadeTargetIndex == _queueIndex;
     if (_transportInFlight || _loadingSource || _userTransportPending) {
       _automaticCrossfadeInFlight = false;
       _crossfadeInProgress = false;
@@ -166,7 +177,8 @@ Future<void> _runAutomaticCrossfade() async {
       return;
     }
     try {
-      final djActive = _djBeatAlignActive || _djTempoMatchActive || _djSfxActive;
+      final djActive = !repeatSelfHandoff &&
+          (_djBeatAlignActive || _djTempoMatchActive || _djSfxActive);
       final plannedBias = _lastDjCrossfadeBiasMs;
       final xfMs = (djActive
               ? (_crossfadeDurationMs + plannedBias).clamp(500, 6500)
@@ -212,6 +224,12 @@ Future<void> _runAutomaticCrossfade() async {
       }
       final timeout =
           Duration(milliseconds: (xfMs + 12000).clamp(12000, 30000));
+      if (repeatSelfHandoff) {
+        _repeatSelfHandoffArmed = false;
+        _repeatSelfHandoffInFlight = true;
+        _repeatSelfFadeExecuting = true;
+        _repeatSelfTargetSongId = currentSong?.id;
+      }
       final ok = await this._performTrueCrossfade(
         milliseconds: xfMs,
         fadeType: _crossfadeFadeType,
@@ -229,6 +247,21 @@ Future<void> _runAutomaticCrossfade() async {
           _automaticCrossfadeInFlight = false;
           _crossfadeInProgress = false;
           _transitionArmedAt = null;
+          if (repeatSelfHandoff) {
+            _repeatSelfHandoffArmed = false;
+            _repeatSelfHandoffInFlight = false;
+            _repeatSelfFadeExecuting = false;
+            _repeatSelfTargetSongId = null;
+            unawaited(() async {
+              try {
+                await audioPlayer.setLoopMode(
+                  _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+                );
+              } catch (_) {}
+              try { await inactivePlayer.stop(); } catch (_) {}
+              unawaited(_synchronizeModePlaybackBoundary());
+            }());
+          }
           unawaited(ResonateDiagnostics.record('crossfade_timeout_invalidated', {
             'transitionGeneration': transitionMarker,
             'currentGeneration': _automaticTransitionGeneration,
@@ -241,6 +274,26 @@ Future<void> _runAutomaticCrossfade() async {
         return false;
       });
       if (ok) return;
+      if (repeatSelfHandoff) {
+        // A failed same-track blend must leave the active deck playing. Only
+        // repair its loop while this automatic transition still owns transport;
+        // a newer user command may already own either reusable engine.
+        if (transitionGuard.matches(
+              userTransportEpoch: _userTransportEpoch,
+              transitionGeneration: _automaticTransitionGeneration,
+              currentSongId: currentSong?.id,
+              queueIndex: _queueIndex,
+            ) &&
+            !_authority.isStale(generation)) {
+          try {
+            await audioPlayer.setLoopMode(
+              _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+            );
+          } catch (_) {}
+          try { await inactivePlayer.stop(); } catch (_) {}
+        }
+        return;
+      }
       if (!transitionGuard.matches(
             userTransportEpoch: _userTransportEpoch,
             transitionGeneration: _automaticTransitionGeneration,
@@ -293,6 +346,22 @@ Future<void> _runAutomaticCrossfade() async {
       }
     } catch (e) {
       debugPrint('automatic crossfade error: $e');
+      if (repeatSelfHandoff &&
+          transitionGuard.matches(
+            userTransportEpoch: _userTransportEpoch,
+            transitionGeneration: _automaticTransitionGeneration,
+            currentSongId: currentSong?.id,
+            queueIndex: _queueIndex,
+          ) &&
+          !_authority.isStale(generation)) {
+        try { await inactivePlayer.stop(); } catch (_) {}
+        try {
+          await audioPlayer.setLoopMode(
+            _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+          );
+        } catch (_) {}
+        return;
+      }
       if (transitionGuard.matches(
             userTransportEpoch: _userTransportEpoch,
             transitionGeneration: _automaticTransitionGeneration,
@@ -321,8 +390,15 @@ Future<void> _runAutomaticCrossfade() async {
       }
     } finally {
       if (_automaticTransitionGeneration == transitionMarker) {
+        _repeatSelfHandoffArmed = false;
+        _repeatSelfHandoffInFlight = false;
+        _repeatSelfFadeExecuting = false;
+        _repeatSelfTargetSongId = null;
         _automaticCrossfadeInFlight = false;
         _crossfadeInProgress = false;
+        if (repeatSelfHandoff) {
+          unawaited(_synchronizeModePlaybackBoundary());
+        }
       }
     }
   }
@@ -375,6 +451,11 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
     final incomingEq = inactiveEqualizer;
     final incomingLoud = inactiveLoudnessEnhancer;
     final master = _effectiveCrossfadeMaster.clamp(0.05, 1.0).toDouble();
+    final outgoingPlaybackSpeed =
+        outgoing.speed.clamp(0.5, 2.0).toDouble();
+    final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
+        outgoingSong?.id == nextSong.id &&
+        nextIndex == _queueIndex;
     double outgoingVolumeAtStart;
     try {
       outgoingVolumeAtStart = outgoing.volume.clamp(0.0, 1.0);
@@ -383,6 +464,12 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
     }
     try {
       await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
+      if (repeatSelfHandoff) {
+        // Stretch cleanup resets both reusable engines to 1x. Repeat One is
+        // not a tempo-matched DJ handoff, so preserve the user's chosen rate.
+        await outgoing.setSpeed(outgoingPlaybackSpeed);
+        await incoming.setSpeed(outgoingPlaybackSpeed);
+      }
       await outgoing.setLoopMode(LoopMode.off);
 
       // Gapless concatenating source fights dual-engine crossfade (index jumps,
@@ -443,12 +530,27 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         final session = await AudioSession.instance;
         await session.setActive(true);
       } catch (_) {}
-      await _prepareDjHandoff(
-        outgoing: outgoing,
-        incoming: incoming,
-        outgoingSong: outgoingSong,
-        incomingSong: nextSong,
-      );
+      if (!repeatSelfHandoff) {
+        await _prepareDjHandoff(
+          outgoing: outgoing,
+          incoming: incoming,
+          outgoingSong: outgoingSong,
+          incomingSong: nextSong,
+        );
+      } else {
+        _activeDjExecutionPlan = null;
+        _lastDjBassDuckNeeded = false;
+        _lastDjCrossfadeBiasMs = 0;
+        _lastDjIncomingBeatMs = const <int>[];
+        _lastDjIncomingBpm = null;
+        _lastDjEnergyScore = 0;
+        _lastDjStrategy = null;
+        _lastDjTransitionScore = null;
+        _lastDjTransitionConfidence = null;
+        _lastDjTransitionRisks = <String>[];
+        _lastDjTransitionDurationMs = null;
+        _lastDjRecoveryAttempts = 0;
+      }
       final djExecution = _activeDjExecutionPlan;
       final bassDuckNeeded = _lastDjBassDuckNeeded;
       if (_automaticTransitionGeneration != transitionGeneration ||
@@ -477,25 +579,27 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         (step) => step?.action == 'trigger_sfx',
         orElse: () => null,
       );
-      final plannedSfxMs = sfxStep?.atMs ?? 0;
-      final fadeWindowMs = milliseconds.clamp(500, 12000);
-      DjTrackProfile? outProfile;
-      try {
-        final id = outgoingSong?.id;
-        if (id != null && _djAnalysis != null) {
-          outProfile = await _djAnalysis!.getProfile(id);
-        }
-      } catch (_) {}
-      await _engageDjTransitionSfx(
-        energyScore: _lastDjEnergyScore,
-        transitionKind: _djTransitionKindFromName(_lastDjStrategy),
-        delay: _snapSfxDelayToPhrase(
-          planned: Duration(milliseconds: plannedSfxMs),
-          fadeMs: fadeWindowMs,
+      if (!repeatSelfHandoff) {
+        final plannedSfxMs = sfxStep?.atMs ?? 0;
+        final fadeWindowMs = milliseconds.clamp(500, 12000);
+        DjTrackProfile? outProfile;
+        try {
+          final id = outgoingSong?.id;
+          if (id != null && _djAnalysis != null) {
+            outProfile = await _djAnalysis!.getProfile(id);
+          }
+        } catch (_) {}
+        await _engageDjTransitionSfx(
+          energyScore: _lastDjEnergyScore,
+          transitionKind: _djTransitionKindFromName(_lastDjStrategy),
+          delay: _snapSfxDelayToPhrase(
+            planned: Duration(milliseconds: plannedSfxMs),
+            fadeMs: fadeWindowMs,
+            outgoingProfile: outProfile,
+          ),
           outgoingProfile: outProfile,
-        ),
-        outgoingProfile: outProfile,
-      );
+        );
+      }
 
       // A user can select a different Library track while preparation awaits
       // analysis/SFX work. Re-check ownership immediately before starting B;
@@ -622,7 +726,8 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       }
 
       // DJ Mode: long fades (8–12s) + stretch/SFX feel mushy and raise static risk.
-      final djActive = _djBeatAlignActive || _djTempoMatchActive || _djSfxActive;
+      final djActive = !repeatSelfHandoff &&
+          (_djBeatAlignActive || _djTempoMatchActive || _djSfxActive);
       final maxMs = djActive ? 6500 : 12000;
       final plannedMs =
           (milliseconds + _lastDjCrossfadeBiasMs).clamp(500, maxMs).toInt();
@@ -869,6 +974,8 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
           await Future<void>.delayed(Duration(milliseconds: sleep));
         }
       }
+      // SFX teardown resolves the injected Media3 session during the prepared
+      // handoff too; it must never touch retired legacy EnginePair getters.
       await _restoreDjTransitionSfx();
       if (transitionWasPreempted()) {
         await ResonateDiagnostics.record('crossfade_cancelled', {
@@ -934,7 +1041,9 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       if (transitionWasPreempted()) return false;
       // Hard guarantee: incoming must be audible before we flip active engine.
       try {
-        await incoming.setSpeed(1.0);
+        await incoming.setSpeed(
+          repeatSelfHandoff ? outgoingPlaybackSpeed : 1.0,
+        );
         if (transitionWasPreempted()) return false;
         await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
         if (transitionWasPreempted()) return false;
@@ -950,6 +1059,16 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       } catch (_) {}
       if (transitionWasPreempted()) return false;
       _activeIsA = !_activeIsA; // Phase 2: only crossfade may leave Engine B active
+      if (repeatSelfHandoff) {
+        // The newly active copy must retain Repeat One as a safety net if a
+        // later standby preload fails; the idle deck remains non-looping.
+        try {
+          await incoming.setLoopMode(
+            _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+          );
+        } catch (_) {}
+        try { await outgoing.setLoopMode(LoopMode.off); } catch (_) {}
+      }
       _queueIndex = nextIndex;
       currentSong = nextSong;
       // Apply the incoming track's cached trim after this crossfade releases volume ownership.
@@ -966,7 +1085,9 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       }
       // Audible guarantee: UI must not show B playing while engine is silent.
       try {
-        await incoming.setSpeed(1.0);
+        await incoming.setSpeed(
+          repeatSelfHandoff ? outgoingPlaybackSpeed : 1.0,
+        );
         if (transitionWasPreempted()) return false;
         await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
         if (transitionWasPreempted()) return false;
@@ -1002,7 +1123,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       _bindActivePlayerStreams();
       await _startHistoryEvent(nextSong);
       if (transitionWasPreempted()) return false;
-      _publishServiceState();
+
       notifyListeners();
       if (transitionWasPreempted()) return false;
       try { await outgoing.stop(); } catch (_) {}
@@ -1017,6 +1138,21 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         'intentToken': intentToken,
         'activeEngine': _activeIsA ? 'A' : 'B',
       });
+      // Speak only after the crossfade has committed, never for an aborted or
+      // preempted transition. Automatic DJ mixing remains Player-origin.
+      if (!repeatSelfHandoff) {
+        unawaited(VoiceCueService.instance.speakForEvent(
+        // A normal crossfade is an outro-to-intro handoff. Resolve the
+        // event-specific phrase first (Smooth handoff); use Nice transition
+        // only when the manifest has no matching event cue.
+        eventType: 'transition_outro_intro',
+        origin: VoiceCueOrigin.playerAuto,
+        eventId: 'auto_crossfade_commit_${intentToken}_${nextSong.id}',
+        semanticGroup: 'transition_feedback',
+        fallbackCueId: 'dj_transition_performance.voice_dj_nice_transition',
+        confirmed: true,
+        ));
+      }
       return true;
     } catch (e, stack) {
       // Cancellation can race any awaited engine operation. If a user command
@@ -1037,6 +1173,18 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         return false;
       }
       await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
+      if (repeatSelfHandoff) {
+        try { await incoming.stop(); } catch (_) {}
+        try { await outgoing.setSpeed(outgoingPlaybackSpeed); } catch (_) {}
+        try {
+          await outgoing.setLoopMode(
+            _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+          );
+        } catch (_) {}
+        try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
+        debugPrint('Repeat One crossfade failed; preserving the active single-deck loop: $e');
+        return false;
+      }
       debugPrint('True crossfade failed: $e'); debugPrint('$stack');
       try { await incoming.stop(); } catch (_) {}
       try { await outgoing.setSpeed(1.0); } catch (_) {}
@@ -1102,6 +1250,10 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         unawaited(_refreshTrackLevelingFor(currentSong));
         try {
           await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
+          if (repeatSelfHandoff) {
+            await audioPlayer.setSpeed(outgoingPlaybackSpeed);
+            await inactivePlayer.setSpeed(1.0);
+          }
         } catch (_) {}
         try {
           await _restoreDjTransitionSfx();
@@ -1188,7 +1340,12 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       // continuation now that the hand-off is finished.
       if (_completionObservedDuringCrossfade) {
         final completedSongId = _completionObservedSongId;
-        final completedStillCurrent = completedSongId != null &&
+        // A Repeat One self-crossfade deliberately keeps the same song ID
+        // and queue index while replacing the physical playback occurrence.
+        // A completion from the outgoing deck must not restart the newly
+        // promoted copy at zero.
+        final completedStillCurrent = !repeatSelfHandoff &&
+            completedSongId != null &&
             currentSong?.id == completedSongId;
         _completionObservedDuringCrossfade = false;
         _completionObservedSongId = null;

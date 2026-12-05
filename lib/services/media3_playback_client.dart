@@ -129,11 +129,14 @@ class Media3PlaybackState {
     this.shuffleModeEnabled = false,
     this.audioUnderrunCountA = 0,
     this.audioUnderrunCountB = 0,
+    this.scratchDiagnosticsA = const <String, Object?>{},
+    this.scratchDiagnosticsB = const <String, Object?>{},
     this.lastUnderrunDeck,
     this.lastUnderrunBufferSizeFrames = 0,
     this.lastUnderrunBufferSizeMs = 0,
     this.lastUnderrunElapsedSinceFeedMs = 0,
     this.lastUnderrunElapsedRealtimeMs = 0,
+    this.lastUnderrunContext = const <String, Object?>{},
     this.lastMediaTransitionDeckId,
     this.lastMediaTransitionMediaId,
     this.lastMediaTransitionReason = -1,
@@ -189,11 +192,15 @@ class Media3PlaybackState {
   final bool shuffleModeEnabled;
   final int audioUnderrunCountA;
   final int audioUnderrunCountB;
+  final Map<String, Object?> scratchDiagnosticsA;
+  final Map<String, Object?> scratchDiagnosticsB;
   final String? lastUnderrunDeck;
   final int lastUnderrunBufferSizeFrames;
   final int lastUnderrunBufferSizeMs;
   final int lastUnderrunElapsedSinceFeedMs;
   final int lastUnderrunElapsedRealtimeMs;
+  /// Physical deck/player/route snapshot captured on the underrun callback.
+  final Map<String, Object?> lastUnderrunContext;
   final String? lastMediaTransitionDeckId;
   final String? lastMediaTransitionMediaId;
   final int lastMediaTransitionReason;
@@ -229,6 +236,9 @@ class Media3PlaybackState {
     final audioDiagnostics = rawAudioDiagnostics is Map
         ? Map<Object?, Object?>.from(rawAudioDiagnostics)
         : const <Object?, Object?>{};
+    Map<String, Object?> diagnosticMap(Object? value) => value is Map
+        ? Map<String, Object?>.from(value)
+        : const <String, Object?>{};
     return Media3PlaybackState(
       connected: boolValue(map['connected']),
       isPlaying: boolValue(map['isPlaying']),
@@ -285,11 +295,14 @@ class Media3PlaybackState {
       shuffleModeEnabled: boolValue(map['shuffleModeEnabled']),
       audioUnderrunCountA: integerValue(audioDiagnostics['underrunCountA']),
       audioUnderrunCountB: integerValue(audioDiagnostics['underrunCountB']),
+      scratchDiagnosticsA: diagnosticMap(audioDiagnostics['scratchDeckA']),
+      scratchDiagnosticsB: diagnosticMap(audioDiagnostics['scratchDeckB']),
       lastUnderrunDeck: stringValue(audioDiagnostics['lastUnderrunDeck']),
       lastUnderrunBufferSizeFrames: integerValue(audioDiagnostics['lastUnderrunBufferSizeFrames']),
       lastUnderrunBufferSizeMs: integerValue(audioDiagnostics['lastUnderrunBufferSizeMs']),
       lastUnderrunElapsedSinceFeedMs: integerValue(audioDiagnostics['lastUnderrunElapsedSinceFeedMs']),
       lastUnderrunElapsedRealtimeMs: integerValue(audioDiagnostics['lastUnderrunElapsedRealtimeMs']),
+      lastUnderrunContext: diagnosticMap(audioDiagnostics['lastUnderrunContext']),
       lastMediaTransitionDeckId: stringValue(map['lastMediaTransitionDeckId']),
       lastMediaTransitionMediaId: stringValue(map['lastMediaTransitionMediaId']),
       lastMediaTransitionReason: integerValue(map['lastMediaTransitionReason'], -1),
@@ -316,6 +329,78 @@ class Media3PlaybackState {
 }
 
 /// Typed command/state boundary for native Media3 playback.
+/// Detects abrupt gain changes on the same physical Media3 deck.
+///
+/// Logical active/standby gain fields are deliberately not compared here:
+/// those roles swap at native promotion and can produce a large apparent
+/// delta even when neither physical AudioPlayer changed its output gain.
+class Media3PhysicalGainDiagnostics {
+  static const double defaultThreshold = 0.35;
+  static const Set<String> _transitionStates = <String>{
+    'starting',
+    'fading',
+    'completed',
+  };
+
+  static Map<String, Object?>? detect(
+    Media3PlaybackState previous,
+    Media3PlaybackState current, {
+    double threshold = defaultThreshold,
+  }) {
+    if (!threshold.isFinite || threshold <= 0 || threshold > 1) {
+      throw ArgumentError.value(threshold, 'threshold');
+    }
+    final transitionObserved =
+        _transitionStates.contains(previous.crossfadeStatus) ||
+        _transitionStates.contains(current.crossfadeStatus);
+    if (!transitionObserved) return null;
+
+    final previousDecks = <String, Media3DjDeckSnapshot?>{
+      'A': previous.deckA,
+      'B': previous.deckB,
+    };
+    final currentDecks = <String, Media3DjDeckSnapshot?>{
+      'A': current.deckA,
+      'B': current.deckB,
+    };
+    final changes = <String, Object?>{};
+    for (final deckId in const <String>['A', 'B']) {
+      final before = previousDecks[deckId];
+      final after = currentDecks[deckId];
+      if (before == null ||
+          after == null ||
+          before.audioSessionId == null ||
+          before.audioSessionId != after.audioSessionId) {
+        continue;
+      }
+      final delta = (after.volume - before.volume).abs();
+      if (delta >= threshold) {
+        changes[deckId] = <String, Object?>{
+          'gainBefore': before.volume,
+          'gainAfter': after.volume,
+          'gainDelta': delta,
+          'audioSessionId': before.audioSessionId,
+          'mediaIdBefore': before.mediaId,
+          'mediaIdAfter': after.mediaId,
+        };
+      }
+    }
+    if (changes.isEmpty) return null;
+    return <String, Object?>{
+      'physicalDeckChanges': changes,
+      'threshold': threshold,
+      'previousActiveDeckId': previous.activeDeckId,
+      'activeDeckId': current.activeDeckId,
+      'activeRoleChanged': previous.activeDeckId != current.activeDeckId,
+      'crossfadeStatusBefore': previous.crossfadeStatus,
+      'crossfadeStatus': current.crossfadeStatus,
+      'crossfadeProgress': current.crossfadeProgress,
+      'positionMs': current.position.inMilliseconds,
+      'mediaId': current.mediaId,
+    };
+  }
+}
+
 class Media3PlaybackClient {
   Media3PlaybackClient({
     MethodChannel? methodChannel,
@@ -408,31 +493,17 @@ class Media3PlaybackClient {
           'isBuffering': state.isBuffering,
           'audioSessionId': state.audioSessionId,
           'standbyAudioSessionId': state.standbyAudioSessionId,
+          'underrunContext': state.lastUnderrunContext,
         }));
       }
 
-      final activeGainDelta = (state.activeDeckVolume - previous.activeDeckVolume).abs();
-      final standbyGainDelta = (state.standbyDeckVolume - previous.standbyDeckVolume).abs();
-      final transitionObserved = state.crossfadeStatus == 'fading' ||
-          state.crossfadeStatus == 'starting' ||
-          previous.crossfadeStatus == 'fading' ||
-          previous.crossfadeStatus == 'starting';
-      if (transitionObserved &&
-          (activeGainDelta >= 0.35 || standbyGainDelta >= 0.35)) {
-        unawaited(ResonateDiagnostics.record('media3_crossfade_gain_discontinuity', {
-          'activeGainBefore': previous.activeDeckVolume,
-          'activeGainAfter': state.activeDeckVolume,
-          'standbyGainBefore': previous.standbyDeckVolume,
-          'standbyGainAfter': state.standbyDeckVolume,
-          'activeGainDelta': activeGainDelta,
-          'standbyGainDelta': standbyGainDelta,
-          'threshold': 0.35,
-          'positionMs': state.position.inMilliseconds,
-          'mediaId': state.mediaId,
-          'activeDeckId': state.activeDeckId,
-          'crossfadeStatus': state.crossfadeStatus,
-          'crossfadeProgress': state.crossfadeProgress,
-        }));
+      final physicalGainChange =
+          Media3PhysicalGainDiagnostics.detect(previous, state);
+      if (physicalGainChange != null) {
+        unawaited(ResonateDiagnostics.record(
+          'media3_crossfade_physical_gain_discontinuity',
+          physicalGainChange,
+        ));
       }
 
       if (state.hasError &&
@@ -589,6 +660,34 @@ class Media3PlaybackClient {
       'activeSpeed': activeSpeed,
       'standbySpeed': standbySpeed,
     });
+  }
+
+  /// Applies a bounded, temporary pairwise level trim to the logical decks.
+  /// This is independent of master volume, track leveling and manual channel gain.
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  }) async {
+    for (final entry in <String, double>{
+      'activeGain': activeGain,
+      'standbyGain': standbyGain,
+    }.entries) {
+      if (!entry.value.isFinite || entry.value < 0.5 || entry.value > 1.4126) {
+        throw ArgumentError.value(
+          entry.value,
+          entry.key,
+          'Must be finite and between 0.5 (-6 dB) and 1.4126 (+3 dB).',
+        );
+      }
+    }
+    await _invokeAccepted('setAutomaticDjPairGains', <String, Object>{
+      'activeGain': activeGain,
+      'standbyGain': standbyGain,
+    });
+  }
+
+  Future<void> clearAutomaticDjPairGains() async {
+    await _invokeAccepted('clearAutomaticDjPairGains', const <String, Object>{});
   }
 
   /// Applies a temporary EQ curve to one logical deck. The native DSP
@@ -782,8 +881,149 @@ class Media3PlaybackClient {
     });
   }
 
-  /// Publishes one platter's signed velocity to its identity-checked native deck.
-  /// This is a control primitive; the native PCM path remains pass-through for now.
+  /// Starts bounded post-DSP tail capture for a physical deck before scratch release.
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    await _invokeAccepted('beginDjScratchReleaseCapture', <String, Object>{
+      'deckId': deckId,
+      'expectedMediaId': expectedMediaId,
+    });
+  }
+
+  /// Transfers the sealed PCM tail asynchronously; native code performs the
+  /// AudioTrack write/drain on its dedicated control worker.
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    final outcome = await _methodChannel.invokeMethod<String>(
+      'transferDjScratchReleaseTail',
+      <String, Object>{
+        'deckId': deckId,
+        'expectedMediaId': expectedMediaId,
+      },
+    );
+    if (outcome != 'READY_FOR_RELEASE') {
+      throw PlatformException(
+        code: 'DJ_SCRATCH_RELEASE_FAILED',
+        message: 'Native scratch release did not establish a ready handoff.',
+        details: outcome,
+      );
+    }
+  }
+
+  /// Seeks once to the frozen platter cursor. Native service then waits for a
+  /// fresh, timestamp-aligned post-seek PCM block and owns the gain ramp.
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty || cursor.isNegative) {
+      throw ArgumentError('Scratch release requires a track identity and nonnegative cursor.');
+    }
+    // The native transfer call drains the bounded tail on its worker.
+    // Wait for the explicit DRAINED phase before asking the lifecycle to seek
+    // and rejoin Media3; a fixed delay is not sufficient.
+    var drained = false;
+    for (var attempt = 0; attempt < 120; attempt++) {
+      drained = await _methodChannel.invokeMethod<bool>(
+        'isDjScratchReleaseDrained',
+        <String, Object>{
+          'deckId': deckId,
+          'expectedMediaId': expectedMediaId,
+        },
+      ) == true;
+      if (drained) break;
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    if (!drained) {
+      throw TimeoutException('Native scratch release tail did not drain in time.');
+    }
+    final outcome = await _methodChannel.invokeMethod<String>(
+      'requestDjScratchRelease',
+      <String, Object>{
+        'deckId': deckId,
+        'expectedMediaId': expectedMediaId,
+        'cursorMediaTimeUs': cursor.inMicroseconds,
+      },
+    );
+    if (outcome != 'WAITING_FOR_PCM_ALIGNMENT') {
+      throw PlatformException(
+        code: 'DJ_SCRATCH_RELEASE_REJECTED',
+        message: 'Native scratch release did not accept the seek handoff.',
+        details: outcome,
+      );
+    }
+  }
+
+  /// Aborts a pending capture/release generation after gesture cancellation or identity loss.
+  Future<void> abortDjScratchReleaseCapture() async {
+    await _invokeAccepted('abortDjScratchReleaseCapture', const <String, Object>{});
+  }
+
+  /// Queries the native continuous-PCM route before a jog gesture can use it.
+  /// Release artifacts remain fail-closed until physical-device validation.
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    return await _methodChannel.invokeMethod<bool>(
+          'isDjScratchControlReady',
+          <String, Object>{
+            'deckId': deckId,
+            'expectedMediaId': expectedMediaId,
+          },
+        ) ==
+        true;
+  }
+
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    return await _methodChannel.invokeMethod<bool>(
+      'isDjScratchReleaseInFlight',
+      <String, Object>{'deckId': deckId, 'expectedMediaId': expectedMediaId},
+    ) == true;
+  }
+
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) {
+      throw ArgumentError.value(expectedMediaId, 'expectedMediaId', 'Must not be empty.');
+    }
+    final value = await _methodChannel.invokeMethod<int>(
+      'getDjScratchCursorMediaTimeUs',
+      <String, Object>{'deckId': deckId, 'expectedMediaId': expectedMediaId},
+    );
+    return value == null ? null : Duration(microseconds: value);
+  }
+
+  /// Publishes signed platter velocity to the native timestamped PCM renderer.
+  /// This is available in debug test builds; release artifacts remain gated.
   Future<void> setDjScratchControl({
     required String deckId,
     required String expectedMediaId,
@@ -821,6 +1061,32 @@ class Media3PlaybackClient {
       'deckId': deckId,
       'startMs': start.inMilliseconds,
       'endMs': end.inMilliseconds,
+      'expectedMediaId': expectedMediaId,
+    });
+  }
+
+  Future<void> setAutomaticDjLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required Duration triggerAt,
+    required int repeatCount,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (start.isNegative || end <= start ||
+        end - start < const Duration(milliseconds: 120) ||
+        triggerAt < start || triggerAt > end ||
+        repeatCount < 1 || repeatCount > 2 ||
+        expectedMediaId.trim().isEmpty) {
+      throw ArgumentError('Automatic DJ loops require ordered points, an in-range trigger, one or two repeats and a track identity.');
+    }
+    await _invokeAccepted('setAutomaticDjLoopRange', <String, Object>{
+      'deckId': deckId,
+      'startMs': start.inMilliseconds,
+      'endMs': end.inMilliseconds,
+      'triggerAtMs': triggerAt.inMilliseconds,
+      'repeatCount': repeatCount,
       'expectedMediaId': expectedMediaId,
     });
   }
@@ -884,6 +1150,46 @@ class Media3PlaybackClient {
       throw ArgumentError('DJ filter requires bypass/low-pass/high-pass and cutoff from 40 to 18000 Hz.');
     }
     await _invokeAccepted('setDjDeckFilter', <String, Object>{'deckId': deckId, 'type': type, 'cutoffHz': cutoffHz});
+  }
+
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty || mode < 0 || mode > 3 ||
+        !wet.isFinite || wet < 0 || wet > 0.7 ||
+        !feedback.isFinite || feedback < 0 || feedback > 0.65 ||
+        !delayMs.isFinite || delayMs < 40 || delayMs > 650 ||
+        !rateHz.isFinite || rateHz < 0.05 || rateHz > 3) {
+      throw ArgumentError('Automatic DJ FX requires an identity and bounded PCM effect parameters.');
+    }
+    await _invokeAccepted('setAutomaticDjFx', <String, Object>{
+      'deckId': deckId,
+      'expectedMediaId': expectedMediaId,
+      'mode': mode,
+      'wet': wet,
+      'feedback': feedback,
+      'delayMs': delayMs,
+      'rateHz': rateHz,
+    });
+  }
+
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _validatePhysicalDeck(deckId);
+    if (expectedMediaId.trim().isEmpty) throw ArgumentError.value(expectedMediaId, 'expectedMediaId');
+    await _invokeAccepted('clearAutomaticDjFx', <String, Object>{
+      'deckId': deckId,
+      'expectedMediaId': expectedMediaId,
+    });
   }
 
   void _validatePhysicalDeck(String deckId) {

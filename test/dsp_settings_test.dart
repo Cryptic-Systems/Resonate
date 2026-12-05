@@ -174,6 +174,84 @@ void main() {
       expect(customBank.parametricEqBands[16].q, 2.5);
     });
 
+    test('repairs already-saved original advanced profiles without changing custom Q', () {
+      const frequencies = [
+        20.0, 25, 32, 40, 50, 63, 80, 100, 125, 160,
+        200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
+        2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
+      ];
+      final oldBuiltIn = DspSettings.fromJson({
+        'version': DspSettings.schemaVersion,
+        'preset': 'Resonate Subforge',
+        'parametricEqBands': [
+          for (final hz in frequencies)
+            {'frequencyHz': hz, 'gainDb': 2, 'q': 1, 'type': 0},
+        ],
+      });
+      expect(oldBuiltIn.parametricEqBands.every((band) => band.q == 4.3), isTrue);
+
+      final custom = DspSettings.fromJson({
+        'version': DspSettings.schemaVersion,
+        'preset': 'My Custom Curve',
+        'parametricEqBands': [
+          for (var i = 0; i < frequencies.length; i++)
+            {
+              'frequencyHz': frequencies[i],
+              'gainDb': 0,
+              'q': i == 17 ? 1.0 : 2.5,
+              'type': 0,
+            },
+        ],
+      });
+      expect(custom.parametricEqBands[17].q, 1.0);
+      expect(custom.parametricEqBands[16].q, 2.5);
+    });
+
+    test('repairs only default-Q peak sections in saved advanced profiles', () {
+      const frequencies = [
+        20.0, 25, 32, 40, 50, 63, 80, 100, 125, 160,
+        200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
+        2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
+      ];
+      final restored = DspSettings.fromJson({
+        'version': DspSettings.schemaVersion,
+        'preset': 'Resonate Subforge',
+        'parametricEqBands': [
+          for (var i = 0; i < frequencies.length; i++)
+            {
+              'frequencyHz': frequencies[i],
+              'gainDb': i == 4 ? 5.0 : 0.0,
+              'q': i == 3 ? 0.707 : i == 5 ? 4.0 : 1.0,
+              'type': i == 3 ? 1 : 0,
+            },
+        ],
+      });
+      expect(restored.parametricEqBands[0].q, 4.3);
+      expect(restored.parametricEqBands[3].q, 0.707);
+      expect(restored.parametricEqBands[3].type, 1);
+      expect(restored.parametricEqBands[5].q, 4.0);
+      expect(restored.parametricEqBands[4].q, 4.3);
+
+      // A user may have saved a variation under a custom name before the
+      // original advanced-profile Q default was corrected.
+      final renamedVariation = DspSettings.fromJson({
+        'version': DspSettings.schemaVersion,
+        'preset': 'My Subforge Variation',
+        'parametricEqBands': [
+          for (var i = 0; i < frequencies.length; i++)
+            {
+              'frequencyHz': frequencies[i],
+              'gainDb': i == 4 ? 3.0 : 0.0,
+              'q': i == 3 ? 0.707 : i == 5 ? 4.0 : 1.0,
+              'type': i == 3 ? 1 : 0,
+            },
+        ],
+      });
+      expect(renamedVariation.parametricEqBands[0].q, 4.3);
+      expect(renamedVariation.parametricEqBands[3].q, 0.707);
+      expect(renamedVariation.parametricEqBands[5].q, 4.0);
+    });
+
     test('schema v5 migrates intelligence controls to safe independent defaults', () {
       final restored = DspSettings.fromJson({
         'version': 5,
@@ -247,6 +325,65 @@ void main() {
         'parametricEqBands': [],
       });
       expect(restored.parametricEqBands, isEmpty);
+    });
+
+    test('rejects malformed or oversized EQ arrays without shifting bands', () {
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'eqBandGainsDb': [1.0, 'bad', 3.0],
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'eqBandGainsDb': List<double>.filled(32, 0),
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'parametricEqBands': List.generate(
+            32,
+            (i) => {'frequencyHz': 100 + i},
+          ),
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'parametricEqBands': [
+            {'frequencyHz': double.nan, 'gainDb': 2},
+          ],
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => DspSettings.fromJson({
+          'version': DspSettings.schemaVersion,
+          'parametricEqBands': [
+            {'frequencyHz': 1000, 'gainDb': 'loud'},
+          ],
+        }),
+        throwsFormatException,
+      );
+    });
+
+    test('keeps valid legacy parametric bands with omitted optional fields', () {
+      final restored = DspSettings.fromJson({
+        'version': 3,
+        'parametricEqBands': [
+          {'frequencyHz': 1000, 'gainDb': 2},
+        ],
+      });
+      expect(restored.parametricEqBands, hasLength(1));
+      expect(restored.parametricEqBands.single.frequencyHz, 1000);
+      expect(restored.parametricEqBands.single.gainDb, 2);
+      expect(restored.parametricEqBands.single.q, 4.3);
+      expect(restored.parametricEqBands.single.type, 0);
     });
 
     test('clamps controls independently and rejects unknown schema', () {

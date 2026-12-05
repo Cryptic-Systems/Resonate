@@ -105,3 +105,8 @@ preamp, bounded by the DSP's -6 dB floor. This is a conservative heuristic, not
 a measurement of actual output or clipping. It can reduce effective gain but
 does not automatically boost output to compensate for EQ cuts; that would need
 a separate loudness/peak model and native clipping/device validation.
+
+
+## Automatic idle-analysis resource guard
+
+Automatic startup, resume, and event-triggered scans use a 12-song resumable batch rather than an effectively unbounded library pass. Manual/settings scans retain their explicit larger budget. Android memory-pressure callbacks cancel optional idle-library analysis and queued waveform work; active playback and DSP are not paused. A later ordinary analysis opportunity may start another bounded batch.

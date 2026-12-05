@@ -1,19 +1,28 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'resonate_permission_service.dart';
 
 class AudioEffectsBridge {
   static const MethodChannel _channel =
       MethodChannel('com.aetherion.resonate/audio_effects');
-  static const MethodChannel _mediaChannel =
-      MethodChannel('com.aetherion.resonate/media_store');
 
   /// Android Visualizer reads a limited playback spectrum, not microphone
   /// recordings. Request permission only when the user is using visualization.
   static Future<bool> requestVisualizationPermission() async {
     try {
-      return await _mediaChannel.invokeMethod<bool>('requestVisualizationPermission') ?? false;
+      return await ResonatePermissionService.requestMicrophone();
     } catch (e) {
       debugPrint('Visualization permission request failed: $e');
+      return false;
+    }
+  }
+
+  /// Reads the current optional microphone grant without showing a prompt.
+  static Future<bool> hasVisualizationPermission() async {
+    try {
+      return (await ResonatePermissionService.status()).microphone;
+    } catch (e) {
+      debugPrint('Reading visualization permission failed: $e');
       return false;
     }
   }

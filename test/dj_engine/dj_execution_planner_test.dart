@@ -21,6 +21,35 @@ void main() {
     analysisConfidence: 0.92,
   );
 
+  test('rejects structurally incomplete key data at execution boundary', () {
+    const malformed = DjTrackProfile(
+      songId: 'partial-key',
+      durationMs: 240000,
+      beatGrid: DjBeatGrid(bpm: 128, confidence: 0.92),
+      keyMode: 'minor',
+      keyConfidence: 0.8,
+      spectrum: DjSpectralProfile(bassDensity: 0.5),
+      analysisConfidence: 0.92,
+    );
+    const candidate = DjTransitionCandidate(
+      kind: DjTransitionKind.safeCrossfade,
+      outgoingStartMs: 220000,
+      incomingStartMs: 0,
+      durationMs: 8000,
+      score: 0.8,
+      confidence: 0.9,
+    );
+
+    final plan = planner.plan(
+      outgoing: malformed,
+      incoming: incoming,
+      candidate: candidate,
+    );
+
+    expect(plan.fallback, isTrue);
+    expect(plan.reason, 'invalid_track_profile');
+  });
+
   test('falls back when multiple severe risks conflict with a high score', () {
     const candidate = DjTransitionCandidate(
       kind: DjTransitionKind.phraseBlend,

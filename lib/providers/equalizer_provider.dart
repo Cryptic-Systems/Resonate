@@ -17,6 +17,7 @@ import 'bluetooth_provider.dart';
 import '../services/audio_effects_bridge.dart';
 import '../services/audio_output_route.dart';
 import '../services/equalizer_dvc_sync.dart';
+import '../services/backup_change_tracker.dart';
 
 /// One band in the app's fixed 10-band software curve (source of truth).
 class StudioBand {
@@ -207,6 +208,7 @@ class EqualizerProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('equalizer_learned_eq', value);
+      BackupChangeTracker.changed();
     } catch (_) {}
     if (value) unawaited(_applyLeanForCurrent());
     notifyListeners();
@@ -316,6 +318,7 @@ class EqualizerProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('equalizer_bt_profiles', value);
+      BackupChangeTracker.changed();
     } catch (_) {}
     if (value) unawaited(_applyLeanForCurrent());
     notifyListeners();
@@ -336,6 +339,7 @@ class EqualizerProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('equalizer_bt_profiles_map', jsonEncode(_btProfilePresets));
+      BackupChangeTracker.changed();
     } catch (_) {}
   }
 
@@ -530,7 +534,11 @@ class EqualizerProvider extends ChangeNotifier {
         ParametricEqBand(
           frequencyHz: hz,
           gainDb: gains[hz] ?? 0,
-          q: qValues[hz] ?? 1.0,
+          // The studio grid is spaced at roughly one-third octave. A Q of 1.0
+          // makes adjacent peak filters overlap much more than intended and
+          // can create substantial cumulative boost. Keep the neutral studio
+          // default narrow; intentional shelves and custom Q values are explicit.
+          q: qValues[hz] ?? 4.3,
           type: filterTypes[hz] ?? 0,
         ),
     ];
@@ -772,6 +780,14 @@ class EqualizerProvider extends ChangeNotifier {
     return candidate;
   }
 
+  @visibleForTesting
+  static bool shouldUsePresetFallback({required bool hasSavedStudioCurve}) =>
+      !hasSavedStudioCurve;
+
+  /// Re-read and apply the canonical persisted DSP profile after recovery.
+  /// This synchronizes the live provider and native engine without a restart.
+  Future<void> reloadFromSavedSettings() => _initialize();
+
   Future<void> _initialize() async {
     try {
       // Do NOT await legacy hardware equalizer.parameters here. That completer finishes
@@ -814,14 +830,16 @@ class EqualizerProvider extends ChangeNotifier {
       await _loadCustomPresets(prefs);
       await _loadCustomSoundProfiles(prefs);
 
-      // Restore studio curve from prefs if present.
-      var restoredStudio = false;
+      // Canonical parametric data is already the complete studio curve.
+      // Only consult the legacy per-band preferences when neither canonical
+      // parametric nor canonical graphic-EQ values are available.
+      var restoredStudio = restoredParametric.isNotEmpty;
       if (canonical.eqBandGainsDb.length == studioBands.length) {
         for (var i = 0; i < studioBands.length; i++) {
           studioBands[i].gainDb = canonical.eqBandGainsDb[i];
         }
         restoredStudio = true;
-      } else {
+      } else if (!restoredStudio) {
         for (var i = 0; i < studioBands.length; i++) {
           final v = prefs.getDouble('eq_studio_band_$i');
           if (v != null) {
@@ -830,27 +848,19 @@ class EqualizerProvider extends ChangeNotifier {
           }
         }
       }
-      if (!restoredStudio) {
-        // Migrate old hardware-only saves via preset name.
+      // The canonical snapshot is authoritative when it contains a saved
+      // curve. Resolve a catalogue preset only for legacy installs that have
+      // neither canonical nor mirrored studio-band values. Re-applying a
+      // built-in preset here used to overwrite an imported custom variation
+      // whenever its display name matched a built-in profile.
+      if (shouldUsePresetFallback(hasSavedStudioCurve: restoredStudio) &&
+          preset != 'Custom') {
         final match = allPresets.where((p) => p.name == preset);
-        if (match.isNotEmpty) {
-          _applyStudioGains(match.first.gains);
-        }
+        if (match.isNotEmpty) _applyStudioGains(match.first.gains);
       }
 
       for (final b in studioBands) {
         bands[b.label] = b.gainDb;
-      }
-
-      // Re-assert saved preset onto studio bands (Custom keeps restored prefs).
-      if (preset != 'Custom') {
-        final match = allPresets.where((p) => p.name == preset);
-        if (match.isNotEmpty) {
-          _applyStudioGains(match.first.gains);
-          for (final b in studioBands) {
-            bands[b.label] = b.gainDb;
-          }
-        }
       }
       // Restore the full active native profile immediately. These registry
       // calls update sticky state even if playback has not created a sink yet.
@@ -876,13 +886,9 @@ class EqualizerProvider extends ChangeNotifier {
       await _loadHardwareBands();
       // Hardware EQ is no longer part of the active audio path. Keep its
       // parameters available for capability/UI inspection only.
-      // Re-apply the studio curve through the mature DSP engine.
-      if (preset != 'Custom') {
-        final match = allPresets.where((p) => p.name == preset);
-        if (match.isNotEmpty) {
-          _applyStudioGains(match.first.gains);
-        }
-      }
+      // Hardware binding is observational only. The active studio curve
+      // already lives in the canonical DSP snapshot; re-applying a named
+      // catalogue preset here would overwrite imported/custom variations.
       await _pushToHardware(priority: PlaybackControlPriority.background);
       await _applyPreamp(priority: PlaybackControlPriority.background);
       await _pushLiveDspCurve(priority: PlaybackControlPriority.background);
@@ -1209,7 +1215,7 @@ class EqualizerProvider extends ChangeNotifier {
       // The graphic EQ gain slider cannot alter a low/high-pass response;
       // convert that band back to a peak filter so the visible control works.
       type: existingFilter.type >= 3 ? 0 : existingFilter.type,
-      q: existingFilter.type >= 3 ? 1 : existingFilter.q,
+      q: existingFilter.type >= 3 ? 4.3 : existingFilter.q,
     );
     bands[studioBands[index].label] = studioBands[index].gainDb;
     preset = 'Custom';
@@ -1778,6 +1784,7 @@ class EqualizerProvider extends ChangeNotifier {
         'resonate_custom_sound_profiles_v1',
         jsonEncode(customSoundProfiles.map((profile) => profile.toJson()).toList()),
       );
+      BackupChangeTracker.changed();
     } catch (e) {
       debugPrint('custom sound profiles save failed: $e');
     }
@@ -1790,6 +1797,7 @@ class EqualizerProvider extends ChangeNotifier {
         'equalizer_custom_presets_v1',
         jsonEncode(customPresets.map((p) => p.toJson()).toList()),
       );
+      BackupChangeTracker.changed();
     } catch (e) {
       debugPrint('custom presets save failed: $e');
     }

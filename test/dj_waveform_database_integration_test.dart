@@ -3,7 +3,11 @@ import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:resonate/dj_engine/analysis/dj_waveform_chunk.dart';
+import 'package:resonate/models/dj_analysis.dart';
+import 'package:resonate/models/song.dart';
+import 'package:resonate/models/playlist.dart';
 import 'package:resonate/services/database_helper.dart';
+import 'package:resonate/services/backup_change_tracker.dart';
 
 void main() {
   late Database db;
@@ -440,6 +444,150 @@ void main() {
     expect(oldManifest['completed_indices_json'], '[]');
     expect(await db.query('song_dj_profiles'), hasLength(2));
     expect(await db.query('song_dj_analysis'), isEmpty);
+  });
+
+  test('version 9 migration adds key confidence once and preserves legacy rows', () async {
+    final legacy = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    await legacy.execute(
+      'CREATE TABLE song_dj_analysis (song_id TEXT PRIMARY KEY, '
+      'key_root INTEGER, key_mode TEXT)',
+    );
+    await legacy.insert('song_dj_analysis', {
+      'song_id': 'legacy-key',
+      'key_root': 5,
+      'key_mode': 'minor',
+    });
+
+    await helper.upgradeForTesting(legacy, 9, 10);
+    // Re-running the migration must not fail or duplicate the column.
+    await helper.upgradeForTesting(legacy, 9, 10);
+
+    final columns = await legacy.rawQuery(
+      'PRAGMA table_info(song_dj_analysis)',
+    );
+    expect(
+      columns.where((column) => column['name'] == 'key_confidence'),
+      hasLength(1),
+    );
+    final row = (await legacy.query('song_dj_analysis')).single;
+    expect(row['key_root'], 5);
+    expect(row['key_mode'], 'minor');
+    expect(row['key_confidence'], 0);
+    await legacy.close();
+  });
+
+  test('cancelled DJ metadata transactions roll back writes', () async {
+    var profileChecks = 0;
+    await helper.upsertDjProfileJson(
+      songId: 'cancelled-profile',
+      fingerprint: 'fingerprint',
+      durationMs: 12000,
+      analyzedAt: DateTime.utc(2026, 1, 1),
+      analysisVersion: 11,
+      profileJson: '{}',
+      shouldCommit: () => ++profileChecks < 4,
+    );
+
+    expect(await db.query(
+      'song_dj_profiles',
+      where: 'song_id = ?',
+      whereArgs: ['cancelled-profile'],
+    ), isEmpty);
+
+    var analysisChecks = 0;
+    await helper.upsertDjAnalysis(
+      const DjAnalysis(
+        songId: 'cancelled-analysis',
+        keyRoot: 2,
+        keyMode: 'major',
+        keyConfidence: 0.8,
+      ),
+      shouldCommit: () => ++analysisChecks < 4,
+    );
+
+    expect(await db.query(
+      'song_dj_analysis',
+      where: 'song_id = ?',
+      whereArgs: ['cancelled-analysis'],
+    ), isEmpty);
+  });
+
+
+  test('backup tracker observes playlist removals, DJ deletes and waveform pruning', () async {
+    var backupChanges = 0;
+    BackupChangeTracker.register(() => backupChanges++);
+
+    await helper.insertSong(Song(
+      id: 'tracked-song',
+      title: 'Tracked song',
+      artist: 'Artist',
+      album: 'Album',
+      filePath: '/tracked.mp3',
+      duration: Duration(minutes: 3),
+      dateAdded: DateTime.utc(2026, 1, 1),
+    ));
+    await helper.insertPlaylist(Playlist(
+      id: 'tracked-playlist',
+      name: 'Tracked playlist',
+      songIds: const [],
+      createdAt: DateTime.utc(2026, 1, 1),
+    ));
+    await helper.addSongToPlaylist('tracked-playlist', 'tracked-song', 0);
+    backupChanges = 0;
+
+    expect(await helper.removeSongFromPlaylist('tracked-playlist', 'tracked-song'), 1);
+    expect(backupChanges, 1);
+
+    await db.insert('song_dj_profiles', {
+      'song_id': 'tracked-song',
+      'profile_json': '{}',
+      'analysis_version': 1,
+    });
+    await db.insert('song_dj_analysis', {
+      'song_id': 'tracked-song',
+      'analysis_version': 1,
+    });
+    backupChanges = 0;
+    await helper.deleteDjProfile('tracked-song');
+    await helper.deleteDjAnalysis('tracked-song');
+    expect(backupChanges, 2);
+
+    const identity = DjWaveformIdentity(
+      songId: 'tracked-song',
+      analysisVersion: 1,
+      sourceFingerprint: 'tracked-fingerprint',
+      durationMs: 8000,
+      schemaVersion: 1,
+    );
+    await helper.prepareDjWaveformManifest(
+      identity: identity,
+      expectedChunkCount: 1,
+    );
+    await helper.upsertDjWaveformChunk(
+      chunk: DjWaveformChunk(
+        songId: identity.songId,
+        analysisVersion: identity.analysisVersion,
+        chunkIndex: 0,
+        requestedStartMs: 0,
+        requestedEndMs: 8000,
+        actualStartMs: 0,
+        actualEndMs: 8000,
+        sourceFingerprint: identity.sourceFingerprint,
+        durationMs: identity.durationMs,
+        schemaVersion: identity.schemaVersion,
+        sampleRate: 44100,
+        channels: 2,
+        peaks: const [0.2, 0.4],
+        completedAt: DateTime.utc(2026, 1, 1),
+      ),
+      expectedChunkCount: 1,
+    );
+    backupChanges = 0;
+    expect(await helper.pruneDjWaveformChunks(maxChunks: 0), 1);
+    expect(backupChanges, 1);
   });
 
 }

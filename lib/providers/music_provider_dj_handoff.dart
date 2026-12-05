@@ -183,6 +183,114 @@ extension MusicProviderDjHandoff on MusicProvider {
     }
   }
 
+  /// Query the native continuous-PCM route before the jog gesture uses it.
+  /// A false result preserves the existing preview-and-seek behavior.
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    final session = _media3ProviderSession;
+    if (session is! PlaybackDjScratchReadinessSession) return false;
+    return (session as PlaybackDjScratchReadinessSession).isDjScratchControlReady(
+      deckId: deckId,
+      expectedMediaId: expectedMediaId,
+    );
+  }
+
+  /// Publish signed platter velocity to the native timestamped PCM control path.
+  /// The native renderer remains fail-closed until its production gate is enabled.
+  Future<void> setDjScratchControl({
+    required String deckId,
+    required String expectedMediaId,
+    required bool active,
+    required double velocity,
+    required Duration anchor,
+  }) => _runDjDeckCommand<void>(
+        'scratch_control_$deckId',
+        (session) async {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchSession) {
+            throw UnsupportedError('The active playback session does not expose native scratch control.');
+          }
+          await scratchSession.setDjScratchControl(
+            deckId: deckId,
+            expectedMediaId: expectedMediaId,
+            active: active,
+            velocity: velocity,
+            anchor: anchor,
+          );
+        },
+      );
+
+  /// Prepare the bounded post-DSP PCM tail before a future live scratch gesture.
+  /// This API is intentionally separate from jog seeking; callers must not arm
+  /// it unless the native continuous-PCM renderer is active and validated.
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runDjDeckCommand<void>(
+        'scratch_capture_begin_$deckId',
+        (session) async {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchReleaseSession) {
+            throw UnsupportedError('The active playback session does not expose scratch release capture.');
+          }
+          await scratchSession.beginDjScratchReleaseCapture(
+            deckId: deckId,
+            expectedMediaId: expectedMediaId,
+          );
+        },
+      );
+
+  /// Transfer the sealed PCM tail to the verified route-bound release renderer.
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _runDjDeckCommand<void>(
+        'scratch_capture_transfer_$deckId',
+        (session) async {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchReleaseSession) {
+            throw UnsupportedError('The active playback session does not expose scratch release transfer.');
+          }
+          await scratchSession.transferDjScratchReleaseTail(
+            deckId: deckId,
+            expectedMediaId: expectedMediaId,
+          );
+        },
+      );
+
+  /// Return the native deck to the frozen platter cursor after tail transfer.
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  }) => _runDjDeckCommand<void>(
+        'scratch_release_$deckId',
+        (session) async {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchReleaseSession) {
+            throw UnsupportedError('The active playback session does not expose scratch release handoff.');
+          }
+          await scratchSession.requestDjScratchRelease(
+            deckId: deckId,
+            expectedMediaId: expectedMediaId,
+            cursor: cursor,
+          );
+        },
+      );
+
+  Future<void> abortDjScratchReleaseCapture() => _runDjDeckCommand<void>(
+        'scratch_capture_abort',
+        (session) async {
+          final scratchSession = session as Object;
+          if (scratchSession is! PlaybackDjScratchReleaseSession) {
+            throw UnsupportedError('The active playback session does not expose scratch release abort.');
+          }
+          await scratchSession.abortDjScratchReleaseCapture();
+        },
+      );
+
   Future<void> enableDjDualDeckMode() async {
     _djDualDeckModeRequested = true;
     try {
@@ -852,8 +960,16 @@ extension MusicProviderDjHandoff on MusicProvider {
           'leaseHeldForReview': true,
         },
       );
-      _publishServiceState();
+
       notifyListeners();
+      unawaited(VoiceCueService.instance.speakForEvent(
+        eventType: 'incoming_track_prepared',
+        origin: VoiceCueOrigin.djManual,
+        eventId: 'manual_standby_ready_${incomingSong.id}_${incomingQueueIndex}_${DateTime.now().microsecondsSinceEpoch}',
+        semanticGroup: 'incoming_preparation',
+        fallbackCueId: 'deck_console_workspace.console_standby_ready',
+        confirmed: true,
+      ));
     } catch (error) {
       _manualDjPreparedDeck = null;
       _manualDjPreparedLease = null;
@@ -1223,7 +1339,7 @@ extension MusicProviderDjHandoff on MusicProvider {
       _reconcileMedia3ProviderSession();
       await _refreshTrackLevelingFor(prepared.incomingSong);
       if (!lease.isCurrent) return;
-      _publishServiceState();
+
       notifyListeners();
       await ResonateDiagnostics.recordDj(
         stage: 'manual_transition',
@@ -1651,77 +1767,6 @@ extension MusicProviderDjHandoff on MusicProvider {
   /// Builds a player-agnostic DJ handoff for the injected Media3 session.
   /// The incoming phrase offset and independent deck rates are applied during
   /// standby preload, before the native equal-power crossfade is armed.
-  Future<void> _prepareMedia3RepeatSelfDjTransition(
-    Song song,
-    int outgoingPositionMs,
-    int generation,
-  ) async {
-    final transportEpoch = _userTransportEpoch;
-    try {
-      final preparation = await _prepareMedia3DjHandoff(
-        outgoingSong: song,
-        incomingSong: song,
-        outgoingPositionMs: outgoingPositionMs,
-      );
-      if (_disposed ||
-          generation != _repeatSelfDjPlanGeneration ||
-          transportEpoch != _userTransportEpoch ||
-          _repeatMode != PlaybackRepeatMode.one ||
-          currentSong?.id != song.id ||
-          !_djHandoffsLive) {
-        return;
-      }
-
-      final profile = preparation.outgoingProfile;
-      final cueMs = preparation.outgoingStartPosition?.inMilliseconds;
-      final trackDurationMs =
-          profile?.durationMs ?? song.duration.inMilliseconds;
-      final fadeMs = preparation.transitionDurationMs ?? _crossfadeDurationMs;
-      final hasSafeOutro = profile != null &&
-          cueMs != null &&
-          cueMs >= outgoingPositionMs &&
-          cueMs <= trackDurationMs - 2000 &&
-          trackDurationMs - cueMs <= 30000 &&
-          trackDurationMs - cueMs >= fadeMs + 1200 &&
-          (profile.transitions.safeMixOuts.any(
-                (point) => point.timeMs == cueMs,
-              ) ||
-              profile.transitions.bestOutroMs == cueMs);
-      if (hasSafeOutro) {
-        _repeatSelfDjPreparation = preparation;
-        await ResonateDiagnostics.recordDj(
-          stage: 'repeat_self_dj_plan',
-          outcome: 'prepared',
-          reason: 'safe_outro_to_same_track_intro',
-          songId: song.id,
-          extra: {
-            'outgoingCueMs': cueMs,
-            'incomingCueMs': preparation.incomingStartPosition.inMilliseconds,
-            'durationMs': fadeMs,
-          },
-        );
-      } else {
-        await ResonateDiagnostics.recordDj(
-          stage: 'repeat_self_dj_plan',
-          outcome: 'safe_fallback',
-          reason: 'no_confident_outgoing_mix_point',
-          songId: song.id,
-        );
-      }
-    } catch (error) {
-      await ResonateDiagnostics.recordDj(
-        stage: 'repeat_self_dj_plan',
-        outcome: 'safe_fallback',
-        reason: 'planning_failed: $error',
-        songId: song.id,
-      );
-    } finally {
-      if (generation == _repeatSelfDjPlanGeneration) {
-        _repeatSelfDjPlanning = false;
-      }
-    }
-  }
-
   Future<Media3DjTransitionPreparation> _prepareMedia3DjHandoff({
     required Song outgoingSong,
     required Song incomingSong,
@@ -1798,6 +1843,7 @@ extension MusicProviderDjHandoff on MusicProvider {
                 maxDurationMs: presetUsable ? 15000 : 6500,
                 policy: _djPolicy,
                 preferredKind: presetUsable ? pairPreset?.preferredKind : null,
+                allowReviewedLateCue: presetUsable,
               );
         final execution = _djEngine.execution.plan(
           outgoing: profileA,
@@ -1824,6 +1870,55 @@ extension MusicProviderDjHandoff on MusicProvider {
         }
         if (!execution.fallback) {
           _activeDjExecutionPlan = execution;
+
+          // Automatic loops are optional embellishments: proposal confidence,
+          // active-deck identity and native acceptance must all pass. A rejected
+          // loop never blocks the normal Media3 handoff.
+          final automaticLoop = const DjAutomaticLoopPlanner().plan(
+            profile: profileA,
+            currentPositionMs: outgoingPositionMs,
+            transitionKind: candidate.kind,
+          );
+          final media3Session = _media3ProviderSession;
+          if (automaticLoop != null &&
+              media3Session is PlaybackAutomaticDjLoopBackend &&
+              _media3ProviderSessionActive) {
+            final loopBackend =
+                media3Session as PlaybackAutomaticDjLoopBackend;
+            final activeDeckId = _media3ShadowState?.activeDeckId ?? 'A';
+            try {
+              await loopBackend.setAutomaticDjLoopRange(
+                deckId: activeDeckId,
+                start: Duration(milliseconds: automaticLoop.startMs),
+                end: Duration(milliseconds: automaticLoop.endMs),
+                triggerAt: Duration(milliseconds: automaticLoop.triggerAtMs),
+                repeatCount: 1,
+                expectedMediaId: outgoingSong.id,
+              );
+              await ResonateDiagnostics.recordDj(
+                stage: 'media3_automatic_loop',
+                outcome: 'armed',
+                reason: automaticLoop.reason,
+                songId: outgoingSong.id,
+                extra: {
+                  'deckId': activeDeckId,
+                  'startMs': automaticLoop.startMs,
+                  'endMs': automaticLoop.endMs,
+                  'triggerAtMs': automaticLoop.triggerAtMs,
+                  'bars': automaticLoop.bars,
+                  'confidence': automaticLoop.confidence,
+                  'repeatCount': 1,
+                },
+              );
+            } catch (error) {
+              await ResonateDiagnostics.recordDj(
+                stage: 'media3_automatic_loop',
+                outcome: 'skipped',
+                reason: 'native_loop_rejected: $error',
+                songId: outgoingSong.id,
+              );
+            }
+          }
           _lastDjCrossfadeBiasMs = execution.steps
               .where((step) => step.action == 'extend_crossfade')
               .map((step) => (step.parameters['durationMs'] as num?)?.toInt())
@@ -1907,6 +2002,7 @@ extension MusicProviderDjHandoff on MusicProvider {
             activeSpeed: activeSpeed,
             standbySpeed: standbySpeed,
             outgoingProfile: profileA,
+            incomingProfile: profileB,
             transitionKind: candidate.kind,
             outgoingStartPosition: hasPlannedOutgoingCue
                 ? Duration(milliseconds: candidate.outgoingStartMs)
@@ -1999,15 +2095,18 @@ extension MusicProviderDjHandoff on MusicProvider {
                 );
           if (target != null) seekMs = target.inMilliseconds;
         }
-        final safeSeekMs = seekMs.clamp(
-          0,
-          incomingSong.duration.inMilliseconds > 0
+        final safeSeekMs = DjIncomingEntryPolicy.normalizeAutomaticEntryMs(
+          requestedMs: seekMs,
+          durationMs: incomingSong.duration.inMilliseconds > 0
               ? incomingSong.duration.inMilliseconds
-              : seekMs,
-        ).toInt();
+              : analysisB.durationMs,
+        );
+        final lateEntryRejected = safeSeekMs != seekMs;
         final stretch = plan.stretch;
-        final activeSpeed = stretch?.speedOutgoing ?? 1.0;
-        final standbySpeed = stretch?.speedIncoming ?? 1.0;
+        // A phase solution outside the incoming opening must not skip into
+        // the middle of the track. Drop the associated stretch with the seek.
+        final activeSpeed = lateEntryRejected ? 1.0 : (stretch?.speedOutgoing ?? 1.0);
+        final standbySpeed = lateEntryRejected ? 1.0 : (stretch?.speedIncoming ?? 1.0);
         _lastDjIncomingBeatMs = const <int>[];
         _lastDjIncomingBpm = plan.bpmB;
         _djStretchSpeedOut = activeSpeed;
@@ -2030,6 +2129,8 @@ extension MusicProviderDjHandoff on MusicProvider {
           extra: {
             ...plan.toDiagExtra(),
             'incomingStartMs': safeSeekMs,
+            'requestedIncomingStartMs': seekMs,
+            'lateIncomingCueRejected': lateEntryRejected,
             'activeSpeed': activeSpeed,
             'standbySpeed': standbySpeed,
           },
@@ -2180,6 +2281,7 @@ class Media3DjTransitionPreparation {
     this.activeSpeed = 1.0,
     this.standbySpeed = 1.0,
     this.outgoingProfile,
+    this.incomingProfile,
     this.transitionKind,
     this.outgoingStartPosition,
     this.transitionDurationMs,
@@ -2192,6 +2294,7 @@ class Media3DjTransitionPreparation {
   final double activeSpeed;
   final double standbySpeed;
   final DjTrackProfile? outgoingProfile;
+  final DjTrackProfile? incomingProfile;
   final DjTransitionKind? transitionKind;
   /// Selected outgoing mix point from a reviewed cue or live DJ analysis.
   final Duration? outgoingStartPosition;

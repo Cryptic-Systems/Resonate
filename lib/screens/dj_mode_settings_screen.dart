@@ -98,7 +98,9 @@ class DjModeSettingsScreen extends StatelessWidget {
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              _aggressivenessCard(context, dj, on),
+              _aggressivenessCard(context, dj, on, mixing: true),
+              const SizedBox(height: 10),
+              _aggressivenessCard(context, dj, on, mixing: false),
               const SizedBox(height: 12),
               _minConfidenceCard(context, dj, on),
               const SizedBox(height: 16),
@@ -168,7 +170,7 @@ class DjModeSettingsScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Library analysis runs automatically after Resonate scans your music. It builds BPM, beat-grid, energy and transition profiles for DJ features, pauses while music is playing, and resumes when the player is idle or the app returns to the foreground. Android Battery Saver can defer background work.',
+                    'Library scans and waveform work run in small batches while Resonate is open and playback is idle. They pause when music starts or the app backgrounds, then resume when you return. A small deck-priority analysis may run during foreground playback; no DJ analysis is kept alive in the background.',
                     style: text.bodySmall,
                   ),
                 ),
@@ -180,12 +182,28 @@ class DjModeSettingsScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Safe keeps crossfades gentle. Musical leans into phrase and energy '
-                    'blends when analysis is strong. Min confidence skips fancy plans '
-                    'below the threshold — playback never stops. Early skips teach the '
-                    'planner which transitions to avoid next time.',
+                    'Mixing personality and effects behaviour are independent. Safe is conservative, '
+                    'Balanced adapts to the music, and Musical allows more expressive '
+                    'choices. Min confidence still protects uncertain transitions; '
+                    'normal playback continues whenever analysis is unavailable.',
                     style: text.bodySmall,
                   ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: dj.stopLibraryAnalysis,
+                  icon: const Icon(Icons.stop_circle_outlined),
+                  label: const Text('Stop current library analysis'),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  'Stopping takes effect safely after the current track analysis finishes. Playback is not interrupted.',
+                  style: TextStyle(fontSize: 12),
                 ),
               ),
             ],
@@ -198,8 +216,9 @@ class DjModeSettingsScreen extends StatelessWidget {
   Widget _aggressivenessCard(
     BuildContext context,
     DjModeProvider dj,
-    bool on,
-  ) {
+    bool on, {
+    required bool mixing,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return ResonateGlassCard(
       margin: EdgeInsets.zero,
@@ -208,14 +227,24 @@ class DjModeSettingsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Aggressiveness',
+            mixing ? 'Mixing personality' : 'Scratching & DJ effects',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
           ),
           const SizedBox(height: 4),
           Text(
-            dj.aggressiveness.subtitle,
+            mixing
+                ? switch (dj.mixingAggressiveness) {
+                    DjAggressiveness.safe => 'Conservative transitions with stricter confidence and risk gates.',
+                    DjAggressiveness.balanced => 'Adaptive transition choices, balancing musical flow and safety.',
+                    DjAggressiveness.musical => 'More expressive phrase and energy-led transitions when analysis supports them.',
+                  }
+                : switch (dj.effectsAggressiveness) {
+                    DjAggressiveness.safe => 'Effects are rare and restrained; prioritise clean blends.',
+                    DjAggressiveness.balanced => 'Use effects situationally when they support the transition.',
+                    DjAggressiveness.musical => 'Allow more creative scratches and performance effects when they fit.',
+                  },
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 10),
@@ -231,9 +260,15 @@ class DjModeSettingsScreen extends StatelessWidget {
                       label: Text(a.label),
                     ),
                 ],
-                selected: {dj.aggressiveness},
+                selected: {mixing ? dj.mixingAggressiveness : dj.effectsAggressiveness},
                 onSelectionChanged: (s) {
-                  if (s.isNotEmpty) dj.setAggressiveness(s.first);
+                  if (s.isNotEmpty) {
+                    if (mixing) {
+                      dj.setMixingAggressiveness(s.first);
+                    } else {
+                      dj.setEffectsAggressiveness(s.first);
+                    }
+                  }
                 },
                 style: ButtonStyle(
                   visualDensity: VisualDensity.compact,

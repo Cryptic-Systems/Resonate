@@ -36,6 +36,11 @@ import 'playback/playback_control_arbiter.dart';
 import 'services/playback_diagnostics_observer.dart';
 import 'services/resonate_diagnostics.dart';
 import 'services/workspace_lifecycle_coordinator.dart';
+import 'services/workspace_transition_controller.dart';
+import 'services/voice_cue_service.dart';
+import 'services/backup_change_tracker.dart';
+import 'services/resonate_backup_service.dart';
+import 'services/resonate_permission_service.dart';
 
 /// Brand spectrum from the Resonate mark: cyan-blue → violet → pink → orange.
 class ResonateBrand {
@@ -267,6 +272,25 @@ Future<void> main() async {
     return false; // Keep the platform's normal uncaught-error handling.
   };
 
+  // Recover any restore interrupted by Android before opening the library DB.
+  // Keep this fail-closed: if the database cannot be recovered, do not start
+  // providers against a potentially inconsistent library. The error handlers
+  // are installed first so the failure is retained in the local flight recorder.
+  try {
+    await ResonateBackupService.recoverInterruptedRestore();
+  } catch (error, stack) {
+    try {
+      await ResonateDiagnostics.recordCrash(
+        error,
+        stack,
+        source: 'backup_restore_startup_recovery',
+      );
+    } catch (_) {
+      // Preserve the original recovery error if diagnostics storage is unavailable.
+    }
+    rethrow;
+  }
+
   // Preserve normal console output while adding a sanitized local copy to the
   // flight recorder. This captures plugin/native warnings routed via debugPrint.
   final originalDebugPrint = debugPrint;
@@ -290,6 +314,11 @@ Future<void> main() async {
     DeviceOrientation.portraitDown,
   ]);
 
+  BackupChangeTracker.register(
+    ResonateBackupService.settingsChanged,
+    onProgressChanged: ResonateBackupService.progressChanged,
+  );
+  unawaited(ResonateBackupService.maybeRunScheduledBackup().catchError((_) {}));
   runApp(const ResonateApp());
 }
 
@@ -303,6 +332,13 @@ class ResonateApp extends StatelessWidget {
         Provider<PlaybackControlArbiter>(
           create: (_) => PlaybackControlArbiter(
             onDiagnostic: (event) {
+              // Successful low-level writes and lease renewals can occur many
+              // times during one interaction. They add noise without helping
+              // diagnose failures, so retain ownership boundaries and denials.
+              if (event.type == PlaybackControlDiagnosticType.writeAccepted ||
+                  event.type == PlaybackControlDiagnosticType.renewed) {
+                return;
+              }
               unawaited(ResonateDiagnostics.record('playback_control_arbiter', {
                 'type': event.type.name,
                 'generation': event.generation,
@@ -318,8 +354,13 @@ class ResonateApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => ExperienceProvider()),
-        ChangeNotifierProvider(create: (_) => WorkspaceLifecycleCoordinator()),
+        ChangeNotifierProvider(create: (_) {
+          final lifecycle = WorkspaceLifecycleCoordinator();
+          VoiceCueService.instance.attachWorkspaceLifecycle(lifecycle);
+          return lifecycle;
+        }),
         ChangeNotifierProvider(create: (_) => ShellNav()),
+        ChangeNotifierProvider(create: (_) => WorkspaceTransitionController()),
         ChangeNotifierProvider(create: (_) => AskResonateController()),
         ChangeNotifierProvider(
           create: (context) {
@@ -328,6 +369,8 @@ class ResonateApp extends StatelessWidget {
               playbackControlArbiter: context.read<PlaybackControlArbiter>(),
               deferMedia3UntilSettingsReady: true,
             );
+            // Voice cues duck the canonical music master without touching user gain settings.
+            VoiceCueService.instance.attachMusicDucking(provider.setVoiceCueDucking);
             // Media3 starts after persisted DSP and playback settings are restored.
             return provider;
           },
@@ -412,15 +455,16 @@ class ResonateApp extends StatelessWidget {
         ChangeNotifierProvider(
           lazy: false,
           create: (context) =>
-              PlaybackFeaturesProvider(music: context.read<MusicProvider>()),
+              PlaybackFeaturesProvider(
+                music: context.read<MusicProvider>(),
+                workspaceLifecycle: context.read<WorkspaceLifecycleCoordinator>(),
+              ),
         ),
         ChangeNotifierProvider(
           lazy: false,
           create: (context) {
             final music = context.read<MusicProvider>();
-            return AudioVisualizationProvider(
-              workspaceLifecycle: context.read<WorkspaceLifecycleCoordinator>(),
-            )
+            return AudioVisualizationProvider()
               ..bindPlayback(
                 listenable: music,
                 isPlaying: () => music.isPlaying,
@@ -550,7 +594,7 @@ class _LifecycleHomeState extends State<_LifecycleHome>
     _lastBluetoothSignature = signature;
     unawaited(ResonateDiagnostics.record('audio_route_state_changed', {
       'bluetoothConnected': bluetooth.bluetoothConnected,
-      'deviceNamePresent': (bluetooth.connectedDeviceName ?? '').isNotEmpty,
+      'deviceNamePresent': bluetooth.connectedDeviceName.isNotEmpty,
       'audioContext': bluetooth.audioContext.name,
     }));
     try {
@@ -603,6 +647,12 @@ class _LifecycleHomeState extends State<_LifecycleHome>
     final djMode = context.read<DjModeProvider>();
     djMode.setAppForeground(state == AppLifecycleState.resumed);
     if (state == AppLifecycleState.resumed) {
+      // Re-query Android after returning from Settings: users may have granted
+      // or revoked media, microphone, or notification access while away.
+      // Permission refresh is deliberately non-blocking and never gates audio.
+      unawaited(ResonatePermissionService.status()
+          .then<void>((_) {})
+          .catchError((Object _) {}));
       unawaited(context.read<MusicProvider>().onAppForegrounded());
       _startForegroundAnalysisOpportunities();
       try {
@@ -623,30 +673,104 @@ class _LifecycleHomeState extends State<_LifecycleHome>
 
   @override
   void didHaveMemoryPressure() {
-    unawaited(ResonateDiagnostics.record('app_memory_pressure', {
-      'songId': context.read<MusicProvider>().currentSong?.id,
-      'isPlaying': context.read<MusicProvider>().isPlaying,
-      'lifecycleState': WidgetsBinding.instance.lifecycleState?.name,
-    }));
+    try {
+      final music = context.read<MusicProvider>();
+      unawaited(ResonateDiagnostics.record('app_memory_pressure', {
+        'songId': music.currentSong?.id,
+        'isPlaying': music.isPlaying,
+        'lifecycleState': WidgetsBinding.instance.lifecycleState?.name,
+      }));
+      // Optional background DJ analysis yields immediately; active playback
+      // and its DSP pipeline are deliberately left untouched.
+      context.read<DjModeProvider>().onMemoryPressure();
+    } catch (error, stack) {
+      unawaited(ResonateDiagnostics.recordCrash(
+        error,
+        stack,
+        source: 'memory_pressure_handler',
+      ));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ExperienceProvider>(
-      builder: (context, experience, _) {
-        if (!experience.isReady) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (experience.needsInitialSelection) {
-          return const ExperienceSelectorScreen();
-        }
-        return switch (experience.selected!) {
-          ResonateExperience.player => const HomeScreen(),
-          ResonateExperience.resonatixDj => const DjExperienceShell(),
-        };
-      },
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Consumer<ExperienceProvider>(
+          builder: (context, experience, _) {
+            if (!experience.isReady) {
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (experience.needsInitialSelection) {
+              return const ExperienceSelectorScreen();
+            }
+            return switch (experience.selected!) {
+              ResonateExperience.player => const HomeScreen(),
+              ResonateExperience.resonatixDj => const DjExperienceShell(),
+            };
+          },
+        ),
+        Consumer<WorkspaceTransitionController>(
+          builder: (context, transition, _) {
+            final active = transition.isTransitioning;
+            final colors = Theme.of(context).colorScheme;
+            return Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !active,
+                child: AnimatedOpacity(
+                  opacity: active ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  child: Material(
+                    color: colors.surface,
+                    child: SafeArea(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.graphic_eq_rounded,
+                                size: 58,
+                                color: colors.primary,
+                              ),
+                              const SizedBox(height: 24),
+                              Text(
+                                transition.title,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.headlineSmall,
+                              ),
+                              const SizedBox(height: 14),
+                              SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: colors.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              Text(
+                                'Getting your controls ready',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }

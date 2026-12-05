@@ -171,11 +171,13 @@ DjTransitionPlan planDjTransition({
   int? outgoingPositionMs,
   int? outgoingDurationMs,
 }) {
+  // Never let raw cached key fields influence a transition unless the
+  // persisted evidence passed the model's confidence and validity checks.
   final harmonic = harmonicCompatibility(
-    rootA: analysisA.keyRoot,
-    modeA: analysisA.keyMode,
-    rootB: analysisB.keyRoot,
-    modeB: analysisB.keyMode,
+    rootA: analysisA.hasUsableKey ? analysisA.keyRoot : null,
+    modeA: analysisA.hasUsableKey ? analysisA.keyMode : null,
+    rootB: analysisB.hasUsableKey ? analysisB.keyRoot : null,
+    modeB: analysisB.hasUsableKey ? analysisB.keyMode : null,
   );
   final energyScore = energyCompatibility(analysisA.energy, analysisB.energy);
   final energyKnown =

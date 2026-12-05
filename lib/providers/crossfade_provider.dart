@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'music_provider.dart';
+import '../services/backup_change_tracker.dart';
 
 class CrossfadeProvider extends ChangeNotifier {
   final MusicProvider music;
@@ -78,6 +79,12 @@ class CrossfadeProvider extends ChangeNotifier {
 
   Future<void> applyPreset(double value) => setDuration(value);
 
+  /// Re-read crossfade preferences after restoring a portable settings bundle.
+  Future<void> reloadFromSavedSettings() async {
+    _userChangedSettings = false;
+    await _load();
+  }
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -106,6 +113,7 @@ class CrossfadeProvider extends ChangeNotifier {
       await prefs.setBool('crossfade_enabled', isEnabled);
       await prefs.setDouble('crossfade_duration', duration);
       await prefs.setString('crossfade_fade_type', fadeType);
+      BackupChangeTracker.changed();
     } catch (e) {
       debugPrint('Crossfade settings save failed: $e');
     }

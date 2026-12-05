@@ -1,5 +1,7 @@
-package com.aetherion.resonate.dsp
+package com.Aetherion.Resonate.dsp
 
+import com.aetherion.resonate.dsp.DjScratchPcmRingBuffer
+import com.aetherion.resonate.dsp.DjScratchControlMailbox
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
@@ -8,40 +10,36 @@ import kotlin.math.roundToInt
  * Per-physical-deck PCM render policy, owned exclusively by the audio thread.
  *
  * Active platter control reads timestamp-anchored frames from that deck's
- * bounded PCM history. Releasing the platter crossfades back to the live
- * Media3 input over a short fixed interval. Any invalid anchor/history/layout
- * fails closed: the caller must forward the untouched input block.
+ * bounded PCM history. On pointer release it continues rendering the buffered
+ * history at 1x; it MUST NOT crossfade to the current Media3 input because the
+ * decoder can be ahead of the audible scratch cursor. The service owns the
+ * later sealed-tail / seek / PCM-alignment handoff. A generation reset ends
+ * this hold. Invalid history fails closed so the caller can abort the handoff.
  *
  * No locks, callbacks, collection operations, or per-frame allocations occur
- * in render(). The two-sample scratch array is allocated once per policy.
+ * in render(). The interpolation array is allocated once per policy.
  */
-internal class DjScratchRenderPolicy(
-    private val releaseFadeMs: Int = DEFAULT_RELEASE_FADE_MS,
-) {
-    companion object {
-        const val DEFAULT_RELEASE_FADE_MS = 5
-        private const val MAX_ABS_VELOCITY = 4.0
-    }
-
+internal class DjScratchRenderPolicy {
     private val interpolated = FloatArray(2)
     private var cursorFrame = 0.0
     private var velocity = 1.0
     private var lastSequence = Long.MIN_VALUE
-    private var releaseFramesRemaining = 0
-    private var releaseFramesTotal = 0
     private var scratchActive = false
-
-    init {
-        require(releaseFadeMs in 1..50) { "releaseFadeMs must be between 1 and 50" }
-    }
+    private var releaseHold = false
 
     internal fun isScratchActiveForTest(): Boolean = scratchActive
+    internal fun isReleaseHoldForTest(): Boolean = releaseHold
     internal fun cursorFrameForTest(): Double = cursorFrame
+
+    /** Cursor destination after the last rendered output frame, in media time. */
+    fun cursorMediaTimeUs(ring: DjScratchPcmRingBuffer): Long? =
+        if (scratchActive) ring.mediaTimeUsAtFramePosition(cursorFrame) else null
 
     /**
      * Renders a complete PCM16 block into [output]. The input buffer is never
      * advanced or modified. Returns true only when output contains a complete
-     * scratch/release block; false means the caller must pass input through.
+     * scratch block; false means the caller must pass input through and abort
+     * any release handoff that was relying on scratch continuity.
      */
     fun render(
         input: ByteBuffer,
@@ -59,14 +57,11 @@ internal class DjScratchRenderPolicy(
         }
 
         val frameCount = inputBytes / bytesPerFrame
-        val source = input.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         output.clear()
         output.order(ByteOrder.LITTLE_ENDIAN)
 
         if (snapshot.active) {
-            if (!snapshot.velocity.isFinite() ||
-                kotlin.math.abs(snapshot.velocity) > MAX_ABS_VELOCITY
-            ) {
+            if (!snapshot.velocity.isFinite() || kotlin.math.abs(snapshot.velocity) > MAX_ABS_VELOCITY) {
                 reset()
                 return false
             }
@@ -80,71 +75,33 @@ internal class DjScratchRenderPolicy(
                 velocity = snapshot.velocity
                 lastSequence = snapshot.sequence
             }
-            val blockStartCursor = cursorFrame
-            for (frame in 0 until frameCount) {
-                if (!ring.readInterpolatedFrame(cursorFrame, interpolated)) {
-                    // Keep the anchor/cursor so a later PCM block can satisfy a
-                    // forward look-ahead; the caller discards this partial output.
-                    cursorFrame = blockStartCursor
-                    return false
-                }
-                for (channel in 0 until ring.channelCount) {
-                    output.putShort(toPcm16(interpolated[channel]))
-                }
-                cursorFrame += velocity
+            releaseHold = false
+        } else {
+            if (!scratchActive) return false
+            if (snapshot.sequence != lastSequence) {
+                // Pointer-up is not permission to jump to decoder-ahead input.
+                // Keep reading the same PCM history at normal forward rate while
+                // the control plane seals/transfers the release tail and seeks.
+                lastSequence = snapshot.sequence
+                velocity = 1.0
+                releaseHold = true
             }
-            scratchActive = true
-            releaseFramesRemaining = 0
-            releaseFramesTotal = 0
-            output.flip()
-            return true
+            if (!releaseHold) return false
         }
 
-        if (!scratchActive) return false
-        if (snapshot.sequence != lastSequence) {
-            lastSequence = snapshot.sequence
-            releaseFramesTotal = maxOf(1, ring.sampleRate * releaseFadeMs / 1_000)
-            releaseFramesRemaining = releaseFramesTotal
-        }
-        if (releaseFramesRemaining <= 0) {
-            reset()
-            return false
-        }
-
-        val liveStartPosition = source.position()
         val blockStartCursor = cursorFrame
-        val fadeFrames = minOf(frameCount, releaseFramesRemaining)
-        for (frame in 0 until fadeFrames) {
+        for (frame in 0 until frameCount) {
             if (!ring.readInterpolatedFrame(cursorFrame, interpolated)) {
                 cursorFrame = blockStartCursor
+                output.clear()
                 return false
             }
-            val liveOffset = liveStartPosition + frame * bytesPerFrame
-            val alpha = (releaseFramesTotal - releaseFramesRemaining + frame).toFloat() /
-                (releaseFramesTotal - 1).coerceAtLeast(1).toFloat()
             for (channel in 0 until ring.channelCount) {
-                val liveSample = source.getShort(liveOffset + channel * Short.SIZE_BYTES).toFloat()
-                val mixed = interpolated[channel] * (1.0f - alpha) + liveSample * alpha
-                output.putShort(toPcm16(mixed))
+                output.putShort(toPcm16(interpolated[channel]))
             }
-            cursorFrame += 1.0
+            cursorFrame += velocity
         }
-        releaseFramesRemaining -= fadeFrames
-
-        val remainingFrames = frameCount - fadeFrames
-        if (remainingFrames > 0) {
-            val remainingBytes = remainingFrames * bytesPerFrame
-            source.position(liveStartPosition + fadeFrames * bytesPerFrame)
-            val liveTail = source.slice().order(ByteOrder.LITTLE_ENDIAN)
-            liveTail.limit(remainingBytes)
-            output.put(liveTail)
-        }
-
-        if (releaseFramesRemaining == 0) {
-            scratchActive = false
-            velocity = 1.0
-            lastSequence = Long.MIN_VALUE
-        }
+        scratchActive = true
         output.flip()
         return true
     }
@@ -154,12 +111,15 @@ internal class DjScratchRenderPolicy(
         cursorFrame = 0.0
         velocity = 1.0
         lastSequence = Long.MIN_VALUE
-        releaseFramesRemaining = 0
-        releaseFramesTotal = 0
         scratchActive = false
+        releaseHold = false
     }
 
     private fun toPcm16(sample: Float): Short =
         sample.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat())
             .roundToInt().toShort()
+
+    private companion object {
+        const val MAX_ABS_VELOCITY = 4.0
+    }
 }

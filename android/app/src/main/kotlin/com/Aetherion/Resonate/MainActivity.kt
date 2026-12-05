@@ -2,24 +2,68 @@ package com.Aetherion.Resonate
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.media.AudioManager
+import android.database.sqlite.SQLiteDatabase
+import androidx.documentfile.provider.DocumentFile
 import android.provider.DocumentsContract
+import android.provider.Settings
 import com.Aetherion.Resonate.media.PermissionHelper
 import com.Aetherion.Resonate.media.Media3PlaybackBridge
 import com.Aetherion.Resonate.media.AudioCommunicationGuard
 import com.aetherion.resonate.dsp.DspEngineJni
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import kotlin.math.roundToInt
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 
 class MainActivity : FlutterActivity() {
+    private companion object {
+        // Must match DatabaseHelper._databaseVersion in lib/services/database_helper.dart.
+        const val MIN_SUPPORTED_RESTORE_DATABASE_VERSION = 1
+        const val CURRENT_RESTORE_DATABASE_VERSION = 10
+    }
+
+    /**
+     * JSONObject.similar is not present in every Android org.json implementation.
+     * Compare parsed JSON recursively so object key ordering is irrelevant while
+     * array ordering and primitive values remain significant.
+     */
+    private fun jsonValuesEqual(left: Any?, right: Any?): Boolean {
+        if (left is org.json.JSONObject && right is org.json.JSONObject) {
+            val leftKeys = left.keys().asSequence().toSet()
+            val rightKeys = right.keys().asSequence().toSet()
+            if (leftKeys != rightKeys) return false
+            return leftKeys.all { key -> jsonValuesEqual(left.opt(key), right.opt(key)) }
+        }
+        if (left is org.json.JSONArray && right is org.json.JSONArray) {
+            if (left.length() != right.length()) return false
+            return (0 until left.length()).all { index ->
+                jsonValuesEqual(left.opt(index), right.opt(index))
+            }
+        }
+        return left == right || (left != null && right != null && left.toString() == right.toString())
+    }
+
     private val channelName = "com.aetherion.resonate/media_store"
     private val folderRequestCode = 6168
     private val diagnosticFileRequestCode = 6170
+    private val backupFolderRequestCode = 6171
     private var folderResult: MethodChannel.Result? = null
     private var diagnosticFileResult: MethodChannel.Result? = null
+    private var backupFolderResult: MethodChannel.Result? = null
     private var pendingDiagnosticBytes: ByteArray? = null
     private var pendingDiagnosticMime: String = "application/json"
     private val permissionHelper by lazy { PermissionHelper(this) }
@@ -28,38 +72,60 @@ class MainActivity : FlutterActivity() {
     private val pcmAnalysisHandler = PcmAnalysisHandler(this)
     private val folderScanHandler = FolderScanHandler(this) { permissionHelper.hasAudioPermission() }
     private val psychicAnalysisExecutor = Executors.newSingleThreadExecutor()
+    // SAF providers can block for seconds while querying cloud/removable storage.
+    // Serialize backup I/O away from Flutter's platform/UI thread.
+    private val backupIoExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ResonateBackupIO").apply { isDaemon = true }
+    }
+
+    private fun runBackupIo(
+        originalResult: MethodChannel.Result,
+        operation: (MethodChannel.Result) -> Unit,
+    ) {
+        backupIoExecutor.execute {
+            val mainThreadResult = object : MethodChannel.Result {
+                override fun success(value: Any?) {
+                    runOnUiThread { originalResult.success(value) }
+                }
+                override fun error(code: String, message: String?, details: Any?) {
+                    runOnUiThread { originalResult.error(code, message, details) }
+                }
+                override fun notImplemented() {
+                    runOnUiThread { originalResult.notImplemented() }
+                }
+            }
+            try {
+                operation(mainThreadResult)
+            } catch (error: Throwable) {
+                mainThreadResult.error("BACKUP_IO_FAILED", error.message, null)
+            }
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
-                "startDjAnalysisForegroundService" -> {
-                    try {
-                        val serviceIntent = Intent(this, DjAnalysisForegroundService::class.java)
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                            startForegroundService(serviceIntent)
-                        } else {
-                            startService(serviceIntent)
-                        }
-                        result.success(true)
-                    } catch (error: Throwable) {
-                        result.error("DJ_ANALYSIS_SERVICE_START_FAILED", error.message, null)
-                    }
-                }
-                "refreshDjAnalysisForegroundService" -> {
-                    result.success(DjAnalysisForegroundService.heartbeat())
-                }
-                "stopDjAnalysisForegroundService" -> {
-                    try {
-                        stopService(Intent(this, DjAnalysisForegroundService::class.java))
-                        result.success(true)
-                    } catch (error: Throwable) {
-                        result.error("DJ_ANALYSIS_SERVICE_STOP_FAILED", error.message, null)
-                    }
-                }
+                "getAppVersion" -> result.success("${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}")
+                "getPermissionStatus" -> result.success(permissionHelper.permissionStatus())
                 "requestAudioPermission" -> permissionHelper.requestAudioPermission(result)
                 "requestVisualizationPermission" -> permissionHelper.requestVisualizationPermission(result)
                 "requestNotificationPermission" -> permissionHelper.requestNotificationPermission(result)
+                "openAppNotificationSettings" -> {
+                    try {
+                        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                            }
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (error: Throwable) {
+                        result.error("NOTIFICATION_SETTINGS_FAILED", error.message, null)
+                    }
+                }
                 "isCommunicationActive" -> {
                     val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
                     result.success(AudioCommunicationGuard.isActive(audioManager.mode))
@@ -67,7 +133,95 @@ class MainActivity : FlutterActivity() {
                 "getSystemVolume" -> getSystemVolume(result)
                 "setSystemVolume" -> setSystemVolume(call.argument<Double>("value") ?: 1.0, result)
                 "pickFolder" -> pickFolder(result)
+                "pickBackupFolder" -> pickBackupFolder(result)
+                "setBackupPassphrase" -> {
+                    try {
+                        BackupPassphraseVault.save(applicationContext, call.argument<String>("passphrase") ?: "")
+                        result.success(true)
+                    } catch (error: Throwable) {
+                        result.error("BACKUP_PASSPHRASE_SAVE_FAILED", error.message, null)
+                    }
+                }
+                "getBackupPassphrase" -> {
+                    try {
+                        result.success(BackupPassphraseVault.load(applicationContext))
+                    } catch (error: Throwable) {
+                        result.error("BACKUP_PASSPHRASE_READ_FAILED", error.message, null)
+                    }
+                }
+                "clearBackupPassphrase" -> {
+                    try {
+                        BackupPassphraseVault.clear(applicationContext)
+                        result.success(true)
+                    } catch (error: Throwable) {
+                        result.error("BACKUP_PASSPHRASE_CLEAR_FAILED", error.message, null)
+                    }
+                }
                 "saveDiagnosticReport" -> saveDiagnosticReport(call.argument<String>("fileName") ?: "resonate-diagnostics.json", call.argument<ByteArray>("bytes") ?: ByteArray(0), result)
+                "publishBackupSnapshot" -> runBackupIo(result) { backupResult -> publishBackupSnapshot(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("pendingName") ?: "",
+                    call.argument<String>("snapshotName") ?: "",
+                    call.argument<String>("passphrase"),
+                    backupResult,
+                ) }
+                "discardBackupSnapshot" -> runBackupIo(result) { backupResult -> discardBackupSnapshot(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("pendingName") ?: "",
+                    backupResult,
+                ) }
+                "pruneBackupSnapshots" -> runBackupIo(result) { backupResult -> pruneBackupSnapshots(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<Int>("keepCount") ?: 30,
+                    backupResult,
+                ) }
+                "listBackupSnapshots" -> runBackupIo(result) { backupResult -> listBackupSnapshots(
+                    call.argument<String>("treeUri") ?: "",
+                    backupResult,
+                ) }
+                "readBackupJson" -> runBackupIo(result) { backupResult -> readBackupJson(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("snapshotName") ?: "",
+                    call.argument<String>("relativePath") ?: "",
+                    backupResult,
+                ) }
+                "restoreBackupDatabase" -> runBackupIo(result) { backupResult -> restoreBackupDatabase(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("snapshotName") ?: "",
+                    backupResult,
+                ) }
+                "rollbackBackupDatabase" -> runBackupIo(result, ::rollbackBackupDatabase)
+                "recoverInterruptedBackupDatabaseRestore" -> runBackupIo(result, ::recoverInterruptedBackupDatabaseRestore)
+                "finalizeBackupDatabaseRestore" -> runBackupIo(result, ::finalizeBackupDatabaseRestore)
+                "getBackupCapabilities" -> getBackupCapabilities(result)
+                "setWeeklyBackupSchedule" -> setWeeklyBackupSchedule(
+                    call.argument<Boolean>("enabled") ?: false,
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<Boolean>("includeProgress") ?: false,
+                    result,
+                )
+                "writeBackupFile" -> runBackupIo(result) { backupResult -> writeBackupFile(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("relativePath") ?: "",
+                    call.argument<String>("mimeType") ?: "application/octet-stream",
+                    call.argument<ByteArray>("bytes") ?: ByteArray(0),
+                    backupResult,
+                ) }
+                "writeBackupEncryptedDatabaseFromPath" -> runBackupIo(result) { backupResult -> writeBackupEncryptedDatabaseFromPath(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("relativePath") ?: "",
+                    call.argument<String>("mimeType") ?: "application/octet-stream",
+                    call.argument<String>("sourcePath") ?: "",
+                    call.argument<String>("passphrase") ?: "",
+                    backupResult,
+                ) }
+                "writeBackupFileFromPath" -> runBackupIo(result) { backupResult -> writeBackupFileFromPath(
+                    call.argument<String>("treeUri") ?: "",
+                    call.argument<String>("relativePath") ?: "",
+                    call.argument<String>("mimeType") ?: "application/octet-stream",
+                    call.argument<String>("sourcePath") ?: "",
+                    backupResult,
+                ) }
                 "scanAudio" -> result.success(folderScanHandler.scanAudio(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Boolean>("includeNonMusic") ?: false))
                 "scanModeFolder" -> folderScanHandler.scanModeFolderAsync(call.argument<String>("folderUri") ?: "", result)
                 "getAudioSize" -> result.success(folderScanHandler.getAudioSize(call.argument<List<String>>("folders") ?: emptyList()))
@@ -158,6 +312,22 @@ class MainActivity : FlutterActivity() {
         startActivityForResult(intent, folderRequestCode)
     }
 
+    private fun pickBackupFolder(result: MethodChannel.Result) {
+        backupFolderResult = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+        }
+        try {
+            startActivityForResult(intent, backupFolderRequestCode)
+        } catch (error: Throwable) {
+            backupFolderResult = null
+            result.error("BACKUP_FOLDER_PICKER_FAILED", error.message, null)
+        }
+    }
+
     private fun saveDiagnosticReport(fileName: String, bytes: ByteArray, result: MethodChannel.Result) {
         if (bytes.isEmpty()) { result.error("EMPTY_REPORT", "Diagnostic report is empty.", null); return }
         diagnosticFileResult = result
@@ -175,6 +345,847 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun backupSnapshotDirectory(treeUriValue: String, snapshotName: String): androidx.documentfile.provider.DocumentFile {
+        require(snapshotName.matches(Regex("(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)"))) {
+            "Invalid backup snapshot name."
+        }
+        val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+            ?: throw IllegalStateException("Backup folder permission is no longer available.")
+        // Prefer a complete direct-child snapshot, then fall back to the
+        // legacy Resonate/Backups location even when the new folder exists.
+        val candidates = listOfNotNull(
+            tree.findFile(snapshotName),
+            tree.findFile("Backups")?.findFile(snapshotName),
+            tree.findFile("Resonate")?.findFile("Backups")?.findFile(snapshotName),
+        )
+        return candidates.firstOrNull { it.isDirectory && isCompleteBackupSnapshot(it) }
+            ?: throw IllegalStateException("Selected backup snapshot was not found or is incomplete.")
+    }
+
+    /** Makes a staged snapshot visible only after every required payload validates. */
+    private fun publishBackupSnapshot(
+        treeUriValue: String,
+        pendingName: String,
+        snapshotName: String,
+        passphrase: String?,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            require(pendingName.matches(Regex("""\.resonate_backup_[A-Za-z0-9T._-]+\.pending"""))) {
+                "Invalid pending backup name."
+            }
+            require(snapshotName.matches(Regex("""resonate_backup_[A-Za-z0-9T._-]+"""))) {
+                "Invalid published backup name."
+            }
+            val tree = DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+                ?: throw IllegalStateException("Backup folder permission is unavailable.")
+            val backups = tree.findFile("Backups")
+                ?: throw IllegalStateException("Backup history folder is missing.")
+            val pending = backups.findFile(pendingName)?.takeIf { it.isDirectory }
+                ?: throw IllegalStateException("Staged backup folder is missing.")
+            require(backups.findFile(snapshotName) == null) { "A backup with this timestamp already exists." }
+
+            fun readJson(parent: DocumentFile, name: String): org.json.JSONObject {
+                val file = parent.findFile(name)?.takeIf { it.isFile }
+                    ?: throw IllegalStateException("Required backup file $name is missing.")
+                val raw = contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalStateException("Could not read backup file $name.")
+                return org.json.JSONObject(raw)
+            }
+            val manifest = readJson(pending, "manifest.json")
+            require(manifest.optString("format") == "resonate_recovery_backup" &&
+                manifest.optInt("schemaVersion") == 1) { "Backup manifest format is unsupported." }
+            require(manifest.optString("encryption") == "AES-256-GCM") {
+                "New recovery snapshots must use authenticated AES-256-GCM encryption."
+            }
+            val encrypted = true
+            val recoveryPassphrase = if (encrypted) {
+                passphrase?.takeIf { it.length >= 12 }
+                    ?: throw IllegalStateException("The recovery passphrase is unavailable for this backup.")
+            } else null
+
+            fun readAuthenticatedPayload(folderName: String, fileName: String): org.json.JSONObject {
+                val payload = readJson(
+                    pending.findFile(folderName) ?: throw IllegalStateException("$folderName folder is missing."),
+                    fileName,
+                )
+                if (!encrypted) return payload
+                val context = "$folderName/$fileName"
+                val plaintext = ResonateBackupFileCrypto.decryptJsonPayload(
+                    payload, recoveryPassphrase!!, context,
+                )
+                return org.json.JSONObject(String(plaintext, StandardCharsets.UTF_8))
+            }
+
+            fun requirePayload(folderName: String, fileName: String) {
+                val payload = readAuthenticatedPayload(folderName, fileName)
+                val expected = when (fileName) {
+                    "general_settings.json" -> "resonate_general_settings"
+                    "equalizer.json" -> null
+                    "intelligence_settings.json" -> "resonate_intelligence_settings"
+                    "intelligence_memory.json" -> "resonate_intelligence_memory"
+                    else -> null
+                }
+                if (expected != null) require(
+                    payload.optString("format") == expected && payload.optInt("version") == 1,
+                ) {
+                    "Backup payload $folderName/$fileName has an unsupported format or version."
+                }
+                when (fileName) {
+                    "general_settings.json" -> require(payload.optJSONObject("settings") != null) {
+                        "General settings payload is incomplete."
+                    }
+                    "equalizer.json" -> {
+                        require(
+                            payload.optString("format") in setOf("resonate_equalizer_backup", "resonate_equalizer_settings") &&
+                                payload.optInt("version") == 1 &&
+                                payload.optJSONObject("dsp") != null,
+                        ) { "Equalizer payload is invalid or incomplete." }
+                    }
+                    "intelligence_settings.json" -> require(payload.optJSONObject("settings") != null) {
+                        "Intelligence settings payload is incomplete."
+                    }
+                    "intelligence_memory.json" -> require(payload.optJSONObject("memory") != null) {
+                        "Intelligence memory payload is incomplete."
+                    }
+                }
+            }
+            requirePayload("Settings", "general_settings.json")
+            requirePayload("Equalizer", "equalizer.json")
+            requirePayload("Intelligence", "intelligence_settings.json")
+            if (encrypted) {
+                val authEnvelope = readJson(pending, "manifest.auth.json")
+                val authenticatedManifest = org.json.JSONObject(
+                    String(
+                        ResonateBackupFileCrypto.decryptJsonPayload(
+                            authEnvelope, recoveryPassphrase!!, "manifest.auth.json",
+                        ),
+                        StandardCharsets.UTF_8,
+                    ),
+                )
+                require(jsonValuesEqual(authenticatedManifest, manifest)) {
+                    "Backup manifest authentication failed; the snapshot metadata was modified."
+                }
+            }
+            if (manifest.optBoolean("includesProgress")) {
+                val progress = pending.findFile("Progress")
+                    ?: throw IllegalStateException("Progress folder is missing.")
+                val database = progress.findFile("resonate_library.db")?.takeIf { it.isFile }
+                    ?: throw IllegalStateException("Progress database is missing.")
+                requirePayload("Progress", "intelligence_memory.json")
+                val temp = File(cacheDir, "resonate_publish_check_${System.currentTimeMillis()}.db")
+                try {
+                    if (encrypted) {
+                        val recoveryPassphrase = passphrase
+                            ?: throw IllegalStateException("The recovery passphrase is unavailable for this backup.")
+                        val encryptedSource = File(cacheDir, "resonate_publish_encrypted_${System.currentTimeMillis()}.bin")
+                        try {
+                            contentResolver.openInputStream(database.uri)?.use { input ->
+                                encryptedSource.outputStream().use { output ->
+                                    input.copyTo(output, 64 * 1024)
+                                    output.fd.sync()
+                                }
+                            } ?: throw IllegalStateException("Could not read progress database.")
+                            require(java.io.BufferedInputStream(encryptedSource.inputStream()).use {
+                                ResonateBackupFileCrypto.isEncrypted(it)
+                            }) { "The progress database is not encrypted." }
+                            ResonateBackupFileCrypto.decryptFile(
+                                encryptedSource, temp, recoveryPassphrase, "Progress/resonate_library.db",
+                            )
+                        } finally {
+                            encryptedSource.delete()
+                        }
+                    } else {
+                        contentResolver.openInputStream(database.uri)?.use { input ->
+                            temp.outputStream().use { output -> input.copyTo(output); output.fd.sync() }
+                        } ?: throw IllegalStateException("Could not read progress database.")
+                    }
+                    val check = SQLiteDatabase.openDatabase(temp.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+                    try {
+                        check.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                            require(cursor.moveToFirst() && cursor.getString(0) == "ok") {
+                                "Progress database failed integrity validation."
+                            }
+                        }
+                    } finally { check.close() }
+                } finally { temp.delete() }
+            }
+            // Recheck consent at the native publication boundary. A user may
+            // revoke automatic/progress consent while a large snapshot is being
+            // encrypted; such a snapshot must never become a visible recovery point.
+            val currentBackupPrefs = getSharedPreferences(
+                "FlutterSharedPreferences", android.content.Context.MODE_PRIVATE,
+            )
+            val reason = manifest.optString("reason")
+            val automaticRun = reason in setOf(
+                "weekly", "settings_changed", "progress_changed", "consent_enabled",
+            )
+            BackupConsentPublicationPolicy.validate(
+                automaticConsentRequired = automaticRun,
+                automaticConsentGranted = currentBackupPrefs.getBoolean(
+                    "flutter.resonate_backup_consent_v1", false,
+                ),
+                expectedConsentRevision = manifest.optString("consentRevision", "0"),
+                currentConsentRevision = currentBackupPrefs.getString(
+                    "flutter.resonate_backup_consent_revision_v1", "0",
+                ) ?: "0",
+                progressConsentRequired = manifest.optBoolean("includesProgress") && reason != "pre_restore",
+                progressConsentGranted = currentBackupPrefs.getBoolean(
+                    "flutter.resonate_backup_progress_consent_v1", false,
+                ),
+                expectedProgressRevision = manifest.optString("progressConsentRevision", "0"),
+                currentProgressRevision = currentBackupPrefs.getString(
+                    "flutter.resonate_backup_progress_consent_revision_v1", "0",
+                ) ?: "0",
+                destinationUnchanged = currentBackupPrefs.getString(
+                    "flutter.resonate_backup_tree_uri_v1", null,
+                ) == treeUriValue,
+                passphraseUnchanged = BackupPassphraseVault.load(applicationContext) == recoveryPassphrase,
+            )
+            if (!pending.renameTo(snapshotName)) {
+                throw IllegalStateException("Android could not publish the completed backup snapshot.")
+            }
+            val published = backups.findFile(snapshotName)
+                ?: throw IllegalStateException("Published backup could not be verified.")
+            require(published.isDirectory && published.findFile("manifest.json")?.isFile == true) {
+                "Published backup is incomplete."
+            }
+            result.success(snapshotName)
+        } catch (error: Throwable) {
+            result.error("BACKUP_PUBLISH_FAILED", error.message, null)
+        }
+    }
+
+    /** Rejects abandoned, malformed, or incomplete folders from restore history. */
+    private fun isCompleteBackupSnapshot(snapshot: androidx.documentfile.provider.DocumentFile): Boolean {
+        return try {
+            val name = snapshot.name ?: return false
+            if (!name.matches(Regex("""(resonate_backup_[A-Za-z0-9T._-]+|weekly_[A-Za-z0-9_-]+)"""))) return false
+            fun hasFile(folder: String, file: String): Boolean =
+                snapshot.findFile(folder)?.findFile(file)?.isFile == true
+            val manifestFile = snapshot.findFile("manifest.json")?.takeIf { it.isFile } ?: return false
+            val manifest = contentResolver.openInputStream(manifestFile.uri)?.bufferedReader()?.use {
+                org.json.JSONObject(it.readText())
+            } ?: return false
+            val format = manifest.optString("format")
+            if (format !in setOf("resonate_recovery_backup", "resonate_weekly_recovery_snapshot") ||
+                manifest.optInt("schemaVersion") != 1) return false
+            if (manifest.optString("encryption") == "AES-256-GCM" &&
+                snapshot.findFile("manifest.auth.json")?.isFile != true) return false
+            if (!hasFile("Settings", "general_settings.json") ||
+                !hasFile("Equalizer", "equalizer.json") ||
+                !hasFile("Intelligence", "intelligence_settings.json")) return false
+            if (manifest.optBoolean("includesProgress") &&
+                (!hasFile("Progress", "resonate_library.db") ||
+                    !hasFile("Progress", "intelligence_memory.json"))) return false
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** Removes only the exact unpublished staging folder for an aborted snapshot. */
+    private fun discardBackupSnapshot(
+        treeUriValue: String,
+        pendingName: String,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            require(pendingName.matches(Regex("""\.resonate_backup_[A-Za-z0-9T._-]+\.pending"""))) {
+                "Invalid pending backup name."
+            }
+            val tree = DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+                ?: throw IllegalStateException("Backup folder permission is unavailable.")
+            val pending = tree.findFile("Backups")?.findFile(pendingName)
+            if (pending != null) {
+                require(pending.isDirectory) { "Pending backup path is not a directory." }
+                fun deleteRecursively(item: DocumentFile) {
+                    if (item.isDirectory) item.listFiles().forEach(::deleteRecursively)
+                    if (!item.delete()) throw IllegalStateException("Could not remove incomplete backup data.")
+                }
+                deleteRecursively(pending)
+            }
+            result.success(true)
+        } catch (error: Throwable) {
+            result.error("BACKUP_DISCARD_FAILED", error.message, null)
+        }
+    }
+
+    private fun pruneBackupSnapshots(
+        treeUriValue: String,
+        keepCount: Int,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+                ?: throw IllegalStateException("Backup folder permission is no longer available.")
+            // Apply retention across both the current direct-child layout and
+            // the legacy Resonate/Backups location so upgrades do not strand
+            // old snapshots or allow the combined history to grow indefinitely.
+            // Accept all supported selection shapes:
+            // 1) the parent folder containing Backups/,
+            // 2) the Backups folder itself (common when importing an existing archive),
+            // 3) the legacy Resonate/Backups location.
+            val backupDirectories = listOfNotNull(
+                tree,
+                tree.findFile("Backups"),
+                tree.findFile("Resonate")?.findFile("Backups"),
+            ).distinctBy { it.uri }
+            if (backupDirectories.isEmpty()) {
+                result.success(0)
+                return
+            }
+            // Pending folders are never restore points; remove abandoned staging after 24 hours.
+            val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+            backupDirectories.forEach { directory ->
+                directory.listFiles()
+                    .filter { it.isDirectory && it.name?.endsWith(".pending") == true && it.lastModified() in 1..staleBefore }
+                    .forEach { it.delete() }
+            }
+            val snapshots = backupDirectories
+                .flatMap { it.listFiles().toList() }
+                .filter { it.isDirectory && isCompleteBackupSnapshot(it) }
+                .sortedByDescending { it.lastModified() }
+                .distinctBy { it.name }
+            var removed = 0
+            snapshots.drop(keepCount.coerceAtLeast(1)).forEach {
+                if (it.delete()) removed++
+            }
+            result.success(removed)
+        } catch (error: Throwable) {
+            result.error("BACKUP_PRUNE_FAILED", error.message, null)
+        }
+    }
+
+    private fun listBackupSnapshots(treeUriValue: String, result: MethodChannel.Result) {
+        try {
+            val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(this, Uri.parse(treeUriValue))
+                ?: throw IllegalStateException("Backup folder permission is no longer available.")
+            // Merge the current direct-child location with the legacy location.
+            // This keeps older recovery points visible after the folder-layout migration.
+            val backupDirectories = listOfNotNull(
+                tree.findFile("Backups"),
+                tree.findFile("Resonate")?.findFile("Backups"),
+            ).distinctBy { it.uri }
+            val snapshots = backupDirectories
+                .flatMap { it.listFiles().toList() }
+                .filter { it.isDirectory && isCompleteBackupSnapshot(it) }
+                .distinctBy { it.name }
+                .sortedByDescending { it.lastModified() }
+                .map {
+                    val manifestFile = it.findFile("manifest.json")
+                    val manifest = manifestFile?.let { file ->
+                        runCatching {
+                            contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { reader ->
+                                org.json.JSONObject(reader.readText())
+                            }
+                        }.getOrNull()
+                    }
+                    mapOf(
+                        "name" to it.name.orEmpty(),
+                        "createdAt" to it.lastModified(),
+                        "hasProgress" to (it.findFile("Progress")?.findFile("resonate_library.db")?.isFile == true),
+                        "progressBackupStatus" to manifest?.optString("progressBackupStatus", "unknown"),
+                        "encrypted" to (manifest?.optString("encryption") == "AES-256-GCM"),
+                        "reason" to manifest?.optString("reason", "weekly"),
+                    )
+                } ?: emptyList()
+            result.success(snapshots)
+        } catch (error: Throwable) {
+            result.error("BACKUP_LIST_FAILED", error.message, null)
+        }
+    }
+
+    private fun readBackupJson(
+        treeUriValue: String,
+        snapshotName: String,
+        relativePath: String,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            val parts = relativePath.split('/').filter { it.isNotBlank() }
+            require(parts.isNotEmpty() && parts.none { it == "." || it == ".." })
+            var file = backupSnapshotDirectory(treeUriValue, snapshotName)
+            for (part in parts) {
+                file = file.findFile(part) ?: throw IllegalStateException("Backup file $relativePath is missing.")
+            }
+            require(file.isFile)
+            val bytes = contentResolver.openInputStream(file.uri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("Could not read backup file.")
+            result.success(bytes)
+        } catch (error: Throwable) {
+            result.error("BACKUP_READ_FAILED", error.message, null)
+        }
+    }
+
+    private fun restoreBackupDatabase(
+        treeUriValue: String,
+        snapshotName: String,
+        result: MethodChannel.Result,
+    ) {
+        val databaseFile = getDatabasePath("resonate.db")
+        val staging = File(databaseFile.parentFile, "resonate.db.restore")
+        val previous = File(databaseFile.parentFile, "resonate.db.pre_restore")
+        try {
+            val snapshot = backupSnapshotDirectory(treeUriValue, snapshotName)
+            val source = snapshot.findFile("Progress")
+                ?.findFile("resonate_library.db")
+                ?: throw IllegalStateException("This backup does not contain analysis progress.")
+            val snapshotManifest = snapshot.findFile("manifest.json")?.let { file ->
+                contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { org.json.JSONObject(it.readText()) }
+            } ?: throw IllegalStateException("The backup manifest is missing.")
+            val encrypted = snapshotManifest.optString("encryption") == "AES-256-GCM"
+            if (encrypted) {
+                val passphrase = BackupPassphraseVault.load(applicationContext)
+                    ?: throw IllegalStateException("Set the recovery passphrase before restoring this progress backup.")
+                val encryptedSource = File(cacheDir, "resonate_restore_encrypted_${System.currentTimeMillis()}.bin")
+                try {
+                    contentResolver.openInputStream(source.uri)?.use { input ->
+                        encryptedSource.outputStream().use { output ->
+                            input.copyTo(output, 64 * 1024)
+                            output.fd.sync()
+                        }
+                    } ?: throw IllegalStateException("Could not read the saved library database.")
+                    require(java.io.BufferedInputStream(encryptedSource.inputStream()).use {
+                        ResonateBackupFileCrypto.isEncrypted(it)
+                    }) { "The saved library database is not encrypted." }
+                    ResonateBackupFileCrypto.decryptFile(
+                        encryptedSource, staging, passphrase, "Progress/resonate_library.db",
+                    )
+                } finally {
+                    encryptedSource.delete()
+                }
+            } else {
+                contentResolver.openInputStream(source.uri)?.use { input ->
+                    staging.outputStream().use { output -> input.copyTo(output); output.fd.sync() }
+                } ?: throw IllegalStateException("Could not read the saved library database.")
+            }
+
+            val check = android.database.sqlite.SQLiteDatabase.openDatabase(
+                staging.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+            )
+            try {
+                check.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                    if (!cursor.moveToFirst() || cursor.getString(0) != "ok") {
+                        throw IllegalStateException("The saved library database failed integrity validation.")
+                    }
+                }
+
+                // Keep this upper bound in sync with DatabaseHelper._databaseVersion.
+                // Older supported schemas are accepted so SQLiteOpenHelper can migrate them.
+                val schemaVersion = check.version
+                if (schemaVersion !in MIN_SUPPORTED_RESTORE_DATABASE_VERSION..CURRENT_RESTORE_DATABASE_VERSION) {
+                    throw IllegalStateException(
+                        "The saved library database schema version $schemaVersion is not supported."
+                    )
+                }
+
+                val requiredTables = setOf("songs", "playlists", "playlist_songs", "favorites")
+                val presentTables = mutableSetOf<String>()
+                check.rawQuery(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?)",
+                    requiredTables.toTypedArray(),
+                ).use { cursor ->
+                    while (cursor.moveToNext()) presentTables.add(cursor.getString(0))
+                }
+                val missingTables = requiredTables - presentTables
+                if (missingTables.isNotEmpty()) {
+                    throw IllegalStateException(
+                        "The saved library database is missing required Resonate tables: ${missingTables.sorted().joinToString()}."
+                    )
+                }
+            } finally {
+                check.close()
+            }
+
+            File(databaseFile.path + "-wal").delete()
+            File(databaseFile.path + "-shm").delete()
+            previous.delete()
+            if (databaseFile.exists() && !databaseFile.renameTo(previous)) {
+                throw IllegalStateException("Could not preserve the current library before restore.")
+            }
+            if (!staging.renameTo(databaseFile)) {
+                if (previous.exists()) previous.renameTo(databaseFile)
+                throw IllegalStateException("Could not activate the restored library database.")
+            }
+            result.success(true)
+        } catch (error: Throwable) {
+            staging.delete()
+            if (!databaseFile.exists() && previous.exists()) previous.renameTo(databaseFile)
+            result.error("BACKUP_DATABASE_RESTORE_FAILED", error.message, null)
+        }
+    }
+
+    /** Discards the rollback copy only after Dart has applied all restored settings. */
+    private fun finalizeBackupDatabaseRestore(result: MethodChannel.Result) {
+        try {
+            val previous = File(getDatabasePath("resonate.db").parentFile, "resonate.db.pre_restore")
+            if (previous.exists() && !previous.delete()) {
+                throw IllegalStateException("Could not clean up the committed restore safety copy.")
+            }
+            result.success(true)
+        } catch (error: Throwable) {
+            result.error("BACKUP_DATABASE_FINALIZE_FAILED", error.message, null)
+        }
+    }
+
+    /** Startup recovery for a process killed after DB activation but before restore completion. */
+    private fun recoverInterruptedBackupDatabaseRestore(result: MethodChannel.Result) {
+        val previous = File(getDatabasePath("resonate.db").parentFile, "resonate.db.pre_restore")
+        if (!previous.isFile) {
+            result.success(false)
+            return
+        }
+        rollbackBackupDatabase(result)
+    }
+
+    /** Restores the database retained by the immediately preceding successful activation. */
+    private fun rollbackBackupDatabase(result: MethodChannel.Result) {
+        val databaseFile = getDatabasePath("resonate.db")
+        val previous = File(databaseFile.parentFile, "resonate.db.pre_restore")
+        val failed = File(databaseFile.parentFile, "resonate.db.failed_restore")
+        try {
+            if (!previous.isFile) {
+                throw IllegalStateException("The pre-restore library copy is no longer available.")
+            }
+            File(databaseFile.path + "-wal").delete()
+            File(databaseFile.path + "-shm").delete()
+            failed.delete()
+            if (databaseFile.exists() && !databaseFile.renameTo(failed)) {
+                throw IllegalStateException("Could not stage the failed restored library for rollback.")
+            }
+            if (!previous.renameTo(databaseFile)) {
+                if (failed.exists()) failed.renameTo(databaseFile)
+                throw IllegalStateException("Could not reactivate the previous library database.")
+            }
+            failed.delete()
+            result.success(true)
+        } catch (error: Throwable) {
+            if (!databaseFile.exists() && failed.exists()) failed.renameTo(databaseFile)
+            result.error("BACKUP_DATABASE_ROLLBACK_FAILED", error.message, null)
+        }
+    }
+
+    private fun getBackupCapabilities(result: MethodChannel.Result) {
+        try {
+            // Probe the same Android system SQLite engine used by SQLiteDatabase
+            // without opening or mutating Resonate's live library database.
+            val probe = android.database.sqlite.SQLiteDatabase.create(null)
+            val version = try {
+                probe.rawQuery("SELECT sqlite_version()", null).use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else "0.0.0"
+                }
+            } finally {
+                probe.close()
+            }
+            val parts = version.split('.').mapNotNull { it.toIntOrNull() }
+            val supported = parts.getOrNull(0)?.let { major ->
+                major > 3 || (major == 3 && (parts.getOrNull(1) ?: 0) >= 27)
+            } ?: false
+            result.success(
+                mapOf(
+                    "sqliteVersion" to version,
+                    "supportsProgressBackup" to supported,
+                ),
+            )
+        } catch (error: Throwable) {
+            result.error("BACKUP_CAPABILITY_CHECK_FAILED", error.message, null)
+        }
+    }
+
+    private fun setWeeklyBackupSchedule(
+        enabled: Boolean,
+        treeUri: String,
+        includeProgress: Boolean,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            val workManager = WorkManager.getInstance(applicationContext)
+            if (!enabled) {
+                workManager.cancelUniqueWork(ResonateWeeklyBackupWorker.UNIQUE_WORK_NAME)
+                val paused = org.json.JSONObject()
+                    .put("status", "paused")
+                    .put("at", System.currentTimeMillis())
+                    .put("detail", "Automatic weekly backups are disabled.")
+                getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("flutter.resonate_backup_worker_status_v1", paused.toString())
+                    .commit()
+                result.success(true)
+                return
+            }
+
+            require(treeUri.isNotBlank()) { "Choose a backup folder before enabling weekly backups." }
+            val passphrase = BackupPassphraseVault.load(applicationContext)
+            require(passphrase != null && passphrase.length >= 12) {
+                "Set a recovery passphrase before enabling weekly backups."
+            }
+            val uri = Uri.parse(treeUri)
+            val access = contentResolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission && it.isWritePermission
+            }
+            require(access) { "Backup folder access is not available. Choose the folder again." }
+            val prefs = getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
+            require(prefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUri) {
+                "The selected backup destination changed. Reopen Backup & Restore and try again."
+            }
+            require(prefs.getBoolean("flutter.resonate_backup_consent_v1", false)) {
+                "Automatic backup consent is disabled."
+            }
+            val progressAllowed = includeProgress &&
+                prefs.getBoolean("flutter.resonate_backup_progress_consent_v1", false)
+            val request = PeriodicWorkRequestBuilder<ResonateWeeklyBackupWorker>(7, TimeUnit.DAYS)
+                .setInputData(
+                    androidx.work.Data.Builder()
+                        .putString(ResonateWeeklyBackupWorker.KEY_TREE_URI, treeUri)
+                        .putBoolean(ResonateWeeklyBackupWorker.KEY_INCLUDE_PROGRESS, progressAllowed)
+                        .build(),
+                )
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiresBatteryNotLow(true)
+                        .build(),
+                )
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                ResonateWeeklyBackupWorker.UNIQUE_WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request,
+            )
+            val scheduled = org.json.JSONObject()
+                .put("status", "scheduled")
+                .put("at", System.currentTimeMillis())
+                .put("detail", "Encrypted weekly snapshots are scheduled. Android may defer execution while the device is idle or battery is low.")
+            prefs.edit()
+                .putString("flutter.resonate_backup_worker_status_v1", scheduled.toString())
+                .commit()
+            result.success(true)
+        } catch (error: Throwable) {
+            result.error("BACKUP_SCHEDULING_FAILED", error.message, null)
+        }
+    }
+
+    private fun writeBackupFile(
+        treeUriValue: String,
+        relativePath: String,
+        mimeType: String,
+        bytes: ByteArray,
+        result: MethodChannel.Result,
+    ) {
+        if (bytes.isEmpty()) {
+            result.error("BACKUP_INVALID_INPUT", "Backup file content is empty.", null)
+            return
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        writeBackupFileAtomically(treeUriValue, relativePath, mimeType, digest, { output ->
+            output.write(bytes)
+            output.flush()
+        }, result)
+    }
+
+    /**
+     * Streams a generated SQLite snapshot from Resonate's private database
+     * directory. Only the exact generated snapshot filename is accepted; the
+     * method cannot be used to export arbitrary app-private files.
+     */
+    private fun writeBackupFileFromPath(
+        treeUriValue: String,
+        relativePath: String,
+        mimeType: String,
+        sourcePath: String,
+        result: MethodChannel.Result,
+    ) {
+        try {
+            if (sourcePath.isBlank()) {
+                throw IllegalArgumentException("Backup source file is missing.")
+            }
+            val source = File(sourcePath).canonicalFile
+            val databaseDirectory = getDatabasePath("resonate.db").parentFile?.canonicalFile
+                ?: throw IllegalStateException("The private database directory is unavailable.")
+            if (source.parentFile != databaseDirectory ||
+                !source.name.matches(Regex("resonate_backup_snapshot_[0-9]+\\.db"))) {
+                throw IllegalArgumentException("Only generated Resonate database snapshots can be streamed to backup storage.")
+            }
+            if (!source.isFile || source.length() <= 0L) {
+                throw IllegalStateException("The generated library snapshot is missing or empty.")
+            }
+            val expectedDigest = source.inputStream().use { sha256(it) }
+            writeBackupFileAtomically(treeUriValue, relativePath, mimeType, expectedDigest, { output ->
+                source.inputStream().use { input ->
+                    input.copyTo(output, 64 * 1024)
+                    output.flush()
+                }
+            }, result)
+        } catch (error: SecurityException) {
+            result.error("BACKUP_ACCESS_REVOKED", error.message, null)
+        } catch (error: IllegalArgumentException) {
+            result.error("BACKUP_INVALID_SOURCE", error.message, null)
+        } catch (error: Throwable) {
+            result.error("BACKUP_WRITE_FAILED", error.message, null)
+        }
+    }
+
+    /**
+     * Encrypts a generated SQLite snapshot in bounded memory before atomically
+     * publishing it to the user-selected backup folder.
+     */
+    private fun writeBackupEncryptedDatabaseFromPath(
+        treeUriValue: String,
+        relativePath: String,
+        mimeType: String,
+        sourcePath: String,
+        passphrase: String,
+        result: MethodChannel.Result,
+    ) {
+        val encryptedFile = File(cacheDir, "resonate_encrypted_backup_${System.currentTimeMillis()}.bin")
+        try {
+            val source = File(sourcePath).canonicalFile
+            val databaseDirectory = getDatabasePath("resonate.db").parentFile?.canonicalFile
+                ?: throw IllegalStateException("The private database directory is unavailable.")
+            if (source.parentFile != databaseDirectory ||
+                !source.name.matches(Regex("resonate_backup_snapshot_[0-9]+\\.db"))) {
+                throw IllegalArgumentException("Only generated Resonate database snapshots can be encrypted.")
+            }
+            ResonateBackupFileCrypto.encryptFile(
+                source, encryptedFile, passphrase, "Progress/resonate_library.db",
+            )
+            val digest = encryptedFile.inputStream().use { sha256(it) }
+            writeBackupFileAtomically(treeUriValue, relativePath, mimeType, digest, { output ->
+                encryptedFile.inputStream().use { input ->
+                    input.copyTo(output, 64 * 1024)
+                    output.flush()
+                }
+            }, result)
+        } catch (error: Throwable) {
+            result.error("BACKUP_ENCRYPT_FAILED", error.message, null)
+        } finally {
+            encryptedFile.delete()
+        }
+    }
+
+    /**
+     * Stages and verifies a backup file using streaming SHA-256 digests. Large
+     * SQLite files never need to be materialized as a Dart or Kotlin byte array.
+     */
+    private fun writeBackupFileAtomically(
+        treeUriValue: String,
+        relativePath: String,
+        mimeType: String,
+        expectedDigest: ByteArray,
+        writeContent: (OutputStream) -> Unit,
+        result: MethodChannel.Result,
+    ) {
+        if (treeUriValue.isBlank()) {
+            result.error("BACKUP_INVALID_INPUT", "Backup destination is empty.", null)
+            return
+        }
+        val segments = relativePath.split('/').filter { it.isNotBlank() }
+        if (segments.isEmpty() || segments.any { it == "." || it == ".." }) {
+            result.error("BACKUP_INVALID_PATH", "Invalid backup file path.", null)
+            return
+        }
+        try {
+            val treeUri = Uri.parse(treeUriValue)
+            val hasPersistedAccess = contentResolver.persistedUriPermissions.any {
+                it.uri == treeUri && it.isReadPermission && it.isWritePermission
+            }
+            if (!hasPersistedAccess) {
+                throw SecurityException("Backup folder access has been revoked. Choose the backup folder again in Settings.")
+            }
+            val tree = DocumentFile.fromTreeUri(
+                this,
+                treeUri,
+            ) ?: throw SecurityException("Backup folder access is unavailable. Choose the backup folder again in Settings.")
+            var directory = tree
+            for (segment in segments.dropLast(1)) {
+                directory = directory.findFile(segment)
+                    ?: directory.createDirectory(segment)
+                    ?: throw IllegalStateException("Android could not create backup folder $segment.")
+                if (!directory.isDirectory) {
+                    throw IllegalStateException("Backup path component $segment is not a folder.")
+                }
+            }
+
+            val fileName = segments.last()
+            val token = java.util.UUID.randomUUID().toString().replace("-", "")
+            val temporaryName = ".$fileName.$token.pending"
+            val previousName = ".$fileName.$token.previous"
+            val temporary = directory.createFile(mimeType, temporaryName)
+                ?: throw IllegalStateException("Android could not stage backup file $fileName.")
+            var previous: DocumentFile? = null
+            try {
+                contentResolver.openOutputStream(temporary.uri, "wt")?.use { stream ->
+                    writeContent(stream)
+                    stream.flush()
+                } ?: throw IllegalStateException("Android could not open the staged backup file.")
+
+                val stagedDigest = contentResolver.openInputStream(temporary.uri)?.use {
+                    sha256(it)
+                } ?: throw IllegalStateException("Android could not verify the staged backup file.")
+                if (!MessageDigest.isEqual(stagedDigest, expectedDigest)) {
+                    throw IllegalStateException("Backup file verification failed; the previous file was preserved.")
+                }
+
+                val existing = directory.findFile(fileName)
+                if (existing != null) {
+                    if (!existing.isFile || !existing.renameTo(previousName)) {
+                        throw IllegalStateException("Android could not safely stage the previous backup file.")
+                    }
+                    previous = directory.findFile(previousName)
+                        ?: throw IllegalStateException("The previous backup file could not be located after staging.")
+                }
+
+                if (!temporary.renameTo(fileName)) {
+                    throw IllegalStateException("Android could not atomically replace backup file $fileName.")
+                }
+                val published = directory.findFile(fileName)
+                    ?: throw IllegalStateException("The replaced backup file could not be verified.")
+                val publishedDigest = contentResolver.openInputStream(published.uri)?.use {
+                    sha256(it)
+                } ?: throw IllegalStateException("Android could not verify the replaced backup file.")
+                if (!MessageDigest.isEqual(publishedDigest, expectedDigest)) {
+                    published.delete()
+                    previous?.renameTo(fileName)
+                    throw IllegalStateException("The replaced backup file failed verification; the previous file was restored.")
+                }
+                previous?.delete()
+                result.success(true)
+            } catch (error: Throwable) {
+                // Best-effort rollback: never delete the only known-good copy.
+                val current = directory.findFile(fileName)
+                val recoverablePrevious = previous ?: directory.findFile(previousName)
+                if (recoverablePrevious != null) {
+                    // If publication already renamed the new file into place,
+                    // discard that unverified replacement before restoring the
+                    // previous known-good document.
+                    current?.delete()
+                    recoverablePrevious.renameTo(fileName)
+                }
+                directory.findFile(temporaryName)?.delete()
+                throw error
+            }
+        } catch (error: SecurityException) {
+            result.error(
+                "BACKUP_ACCESS_REVOKED",
+                error.message ?: "Backup folder access was revoked. Choose the backup folder again in Settings.",
+                null,
+            )
+        } catch (error: Throwable) {
+            result.error("BACKUP_WRITE_FAILED", error.message, null)
+        }
+    }
+
+    private fun sha256(input: InputStream): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count > 0) digest.update(buffer, 0, count)
+        }
+        return digest.digest()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == diagnosticFileRequestCode) {
@@ -189,6 +1200,40 @@ class MainActivity : FlutterActivity() {
                     ?: throw IllegalStateException("Could not open selected document.")
                 result.success(data.data!!.toString())
             } catch (e: Exception) { result.error("SAVE_FAILED", e.message, null) }
+            return
+        }
+        if (requestCode == backupFolderRequestCode) {
+            val result = backupFolderResult
+            backupFolderResult = null
+            if (result == null) return
+            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                result.success(null)
+                return
+            }
+            val uri = data.data!!
+            val requested = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val grantFlags = data.flags and requested
+            if (grantFlags and requested != requested) {
+                result.error(
+                    "BACKUP_FOLDER_PERMISSION_MISSING",
+                    "Android must grant read and write access to the selected folder. Please choose it again.",
+                    null,
+                )
+                return
+            }
+            try {
+                contentResolver.takePersistableUriPermission(uri, grantFlags)
+                val persisted = contentResolver.persistedUriPermissions.any {
+                    it.uri == uri && it.isReadPermission && it.isWritePermission
+                }
+                if (!persisted) throw IllegalStateException("Folder access was not retained.")
+                val documentId = DocumentsContract.getTreeDocumentId(uri)
+                val name = documentId.substringAfter(':').trim('/').substringAfterLast('/').ifBlank { "Documents" }
+                result.success(mapOf("uri" to uri.toString(), "name" to name))
+            } catch (error: Throwable) {
+                result.error("BACKUP_FOLDER_PERMISSION_FAILED", error.message, null)
+            }
             return
         }
         if (requestCode != folderRequestCode) return
@@ -238,6 +1283,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        backupIoExecutor.shutdown()
         media3PlaybackBridge?.release()
         media3PlaybackBridge = null
         effectsChannelHandler.release()

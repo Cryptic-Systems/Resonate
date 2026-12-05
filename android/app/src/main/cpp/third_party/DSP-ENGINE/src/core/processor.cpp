@@ -435,6 +435,19 @@ static void limiter_fast(DspEngine* eng, int frames) {
         if (target < gain) gain += atk * (target - gain);
         else gain += rel * (target - gain);
 
+        /*
+         * Fast mode has no lookahead buffer, so attack smoothing alone cannot
+         * catch a sudden transient before it reaches the output. Enforce an
+         * immediate current-sample gain ceiling after the smoothed envelope
+         * calculation. This is a gain correction (not post-gain hard clipping),
+         * and the corrected value is retained for the next sample.
+         */
+        const sample_t ceiling = eng->lim_ceiling;
+        if (peak > sample_t(1e-12) && peak * gain > ceiling) {
+            gain = ceiling / peak;
+        }
+        if (!sample_finite(gain) || gain < sample_t(0)) gain = sample_t(0);
+
         eng->lim_env[0]  = env;
         eng->lim_gain[0] = gain;
         limiter_update_gr_meter(eng, gain);

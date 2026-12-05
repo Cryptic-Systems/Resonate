@@ -15,6 +15,11 @@ import 'music_provider.dart';
 /// When [isEnabled] is false (default), every feature gate is off and
 /// [MusicProvider] playback / crossfade behavior is unchanged.
 class DjModeProvider extends ChangeNotifier {
+  // Automatic lifecycle scans are small resumable batches. Manual/settings
+  // scans may use a larger explicit budget, but events must not launch a full
+  // library decode pass in one foreground/background session.
+  static const int _eventIdleScanSongBudget = 12;
+
   DjModeProvider({required this.music, DjAnalysisService? analysis})
       : _analysis = analysis ?? DjAnalysisService() {
     _idle = DjIdleAnalysisService(
@@ -38,7 +43,8 @@ class DjModeProvider extends ChangeNotifier {
   int _maxStretchPercent = 6;
   bool _analyzeIdle = true;
   bool _transitionSfx = true;
-  DjAggressiveness _aggressiveness = DjAggressiveness.balanced;
+  DjAggressiveness _mixingAggressiveness = DjAggressiveness.balanced;
+  DjAggressiveness _effectsAggressiveness = DjAggressiveness.balanced;
   double _minConfidence = 0.40;
   bool _loaded = false;
   late final Future<void> ready;
@@ -58,14 +64,24 @@ class DjModeProvider extends ChangeNotifier {
   bool get tempoMatchActive => _enabled && _tempoMatch;
   bool get harmonicMixActive => _enabled && _harmonicMix;
   bool get transitionSfx => _transitionSfx;
-  DjAggressiveness get aggressiveness => _aggressiveness;
+  DjAggressiveness get mixingAggressiveness => _mixingAggressiveness;
+  DjAggressiveness get effectsAggressiveness => _effectsAggressiveness;
+  /// Compatibility alias for existing consumers; transition policy only.
+  DjAggressiveness get aggressiveness => _mixingAggressiveness;
   double get minConfidence => _minConfidence;
   DjPolicy get policy => DjPolicy(
-        aggressiveness: _aggressiveness,
+        aggressiveness: _mixingAggressiveness,
         minConfidence: _minConfidence,
         harmonicMix: harmonicMixActive,
       );
   bool get analyzeIdleActive => _analyzeIdle;
+  bool get isLibraryAnalysisRunning => _idle.isAnalysisRunning;
+
+  /// User-facing cancellation for the current bounded background analysis batch.
+  void stopLibraryAnalysis() {
+    _idle.stop();
+    notifyListeners();
+  }
 
   bool get beatAlign => _beatAlign;
   bool get tempoMatch => _tempoMatch;
@@ -74,6 +90,12 @@ class DjModeProvider extends ChangeNotifier {
   bool get analyzeIdle => _analyzeIdle;
 
   DjAnalysisService get analysis => _analysis;
+
+  /// Rehydrates DJ preferences after an imported backup changes SharedPreferences.
+  Future<void> reloadFromSavedSettings() async {
+    await ready;
+    await _load();
+  }
 
   Future<void> _load() async {
     try {
@@ -84,7 +106,9 @@ class DjModeProvider extends ChangeNotifier {
       _maxStretchPercent = await DjModeSettingsStore.maxStretchPercent();
       _analyzeIdle = true; // mandatory library analysis is independent of DJ playback opt-in.
       _transitionSfx = await DjModeSettingsStore.transitionSfx();
-      _aggressiveness = await DjModeSettingsStore.aggressiveness();
+      await DjModeSettingsStore.migrateAggressivenessPreferences();
+      _mixingAggressiveness = await DjModeSettingsStore.mixingAggressiveness();
+      _effectsAggressiveness = await DjModeSettingsStore.effectsAggressiveness();
       _minConfidence = await DjModeSettingsStore.minConfidence();
     } catch (e) {
       debugPrint('DjModeProvider load failed: $e');
@@ -104,6 +128,7 @@ class DjModeProvider extends ChangeNotifier {
         sfxActive: _enabled && _transitionSfx,
         analysis: _analysis,
         policy: policy,
+        effectsAggressiveness: _effectsAggressiveness,
       );
     } catch (e) {
       debugPrint('DjMode sync to music failed: $e');
@@ -159,11 +184,24 @@ class DjModeProvider extends ChangeNotifier {
   }
 
 
-  Future<void> setAggressiveness(DjAggressiveness value) async {
-    _aggressiveness = value;
+  Future<void> setMixingAggressiveness(DjAggressiveness value) async {
+    _mixingAggressiveness = value;
     _syncToMusic();
     notifyListeners();
-    await DjModeSettingsStore.setAggressiveness(value);
+    await DjModeSettingsStore.setMixingAggressiveness(value);
+  }
+
+  Future<void> setEffectsAggressiveness(DjAggressiveness value) async {
+    _effectsAggressiveness = value;
+    _syncToMusic();
+    notifyListeners();
+    await DjModeSettingsStore.setEffectsAggressiveness(value);
+  }
+
+  /// Legacy API: retain the former coupled behaviour for older callers.
+  Future<void> setAggressiveness(DjAggressiveness value) async {
+    await setMixingAggressiveness(value);
+    await setEffectsAggressiveness(value);
   }
 
   Future<void> setMinConfidence(double value) async {
@@ -210,7 +248,7 @@ class DjModeProvider extends ChangeNotifier {
   bool _isDeckAnalysisSafe() =>
       !_disposed &&
       !music.transitionInProgress &&
-      (_appForeground || _idle.canContinueInBackground);
+      _appForeground;
 
   void _resumePriorityAnalysis() {
     if (!_loaded || _disposed || !_isDeckAnalysisSafe()) return;
@@ -221,23 +259,23 @@ class DjModeProvider extends ChangeNotifier {
   }
 
   void _maybeStartIdleScan() {
-    // Start the Android foreground service while the Activity is visible.
-    // Once started, the current serial scan may continue after backgrounding.
+    // Analysis is deliberately foreground-only; Android background work is
+    // reserved for tasks with an approved, deferrable WorkManager design.
     if (!_loaded || !_appForeground || !_isAnalysisStillIdle()) return;
-    // One resumable pass covers the complete library. Each completed track is
-    // persisted before advancing, so a process stop resumes by skipping it.
+    // Keep automatic work to a small resumable batch. Further opportunities
+    // can continue the library scan without monopolizing the process.
     unawaited(_idle.startIfNeeded(
-      maxSongs: 1 << 30,
+      maxSongs: _eventIdleScanSongBudget,
       maxWaveformChunks: 2,
       isStillIdle: _isAnalysisStillIdle,
     ));
   }
 
   bool _isAnalysisStillIdle() =>
-      !music.isPlaying && !music.transitionInProgress;
+      _appForeground && !music.isPlaying && !music.transitionInProgress;
 
-  /// A new scan must be started while the Activity is foregrounded. An
-  /// already-running foreground service may continue the scan in background.
+  /// Scans run only while the Activity is foregrounded and resume in bounded
+  /// batches when the user returns to Resonate.
   /// Console visibility and route changes are not treated as foreground proof.
   void setAppForeground(bool foreground) {
     if (_appForeground == foreground) return;
@@ -245,9 +283,8 @@ class DjModeProvider extends ChangeNotifier {
     if (!foreground) {
       _eventScanDebounce?.cancel();
       _eventScanDebounce = null;
-      // Do not cancel an already-started scan: its native foreground service
-      // and partial wake lock now support background execution.
-      if (!_idle.canContinueInBackground) _idle.stop();
+      // Pause optional CPU-intensive analysis as soon as the app backgrounds.
+      _idle.stop();
     } else {
       _maybeStartIdleScan();
     }
@@ -270,11 +307,20 @@ class DjModeProvider extends ChangeNotifier {
         reason: reason,
       ));
       unawaited(_idle.startIfNeeded(
-        maxSongs: 1 << 30,
+        maxSongs: _eventIdleScanSongBudget,
         maxWaveformChunks: 2,
         isStillIdle: _isAnalysisStillIdle,
       ));
     });
+  }
+
+  /// Android memory pressure is a hard stop for optional library analysis.
+  /// The in-flight native decode is cooperatively cancelled and no new event
+  /// batch is scheduled until a later ordinary analysis opportunity.
+  void onMemoryPressure() {
+    _eventScanDebounce?.cancel();
+    _eventScanDebounce = null;
+    _idle.stop();
   }
 
   void _onMusicChanged() {
