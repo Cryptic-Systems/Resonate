@@ -867,11 +867,13 @@ extension MusicProviderMedia3 on MusicProvider {
             delayMs: plan.delayMs,
             rateHz: plan.rateHz,
           );
+          // Mark immediately after native acceptance so a revoked lease still
+          // runs the identity-checked cleanup instead of leaving FX latched.
+          automaticFxApplied = true;
           if (!stillOwnsTransition()) {
             await clearAutomaticFx();
             return;
           }
-          automaticFxApplied = true;
           unawaited(ResonateDiagnostics.recordDj(
             stage: 'media3_automatic_dj_fx',
             outcome: 'applied',
