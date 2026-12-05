@@ -241,6 +241,10 @@ internal class DjScratchTimestampProcessor(
         lastConsumedTimestamp = null
         lastOutputMediaTimeUs = null
         latestSourceObservation = null
+        // A release flush follows the service's muted, cursor-derived seek.
+        // Resume pass-through only after platter control has been released;
+        // an unrelated flush during active scratching must remain fail-closed.
+        if (controlMailbox.snapshot()?.active != true) scratchRenderFaulted = false
         latestControlSnapshot = null
         pcmRing?.clear()
         ringAvailableFrames = 0
