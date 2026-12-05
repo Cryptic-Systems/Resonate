@@ -36,6 +36,7 @@ class LibraryProvider extends ChangeNotifier {
 
   LibraryProvider() {
     _visibility.addListener(_onVisibilityChanged);
+    DatabaseHelper.restoreGeneration.addListener(_onDatabaseRestored);
     _initializeLibraryAsync();
   }
 
