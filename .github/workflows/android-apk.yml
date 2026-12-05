@@ -106,6 +106,14 @@ jobs:
           RESONATE_CI_DEBUG_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' && 'true' || 'false' }}
         run: flutter build apk --release --no-shrink
 
+      - name: Verify release APK has real-time DJ scratching enabled
+        run: |
+          set -euo pipefail
+          generated="$(find build/app -path "*/generated/source/buildConfig/release/*/BuildConfig.java" -o -path "*/generated/source/buildConfig/release/*/BuildConfig.kt" | head -n 1)"
+          test -n "$generated"
+          grep -Eq 'ENABLE_DJ_SCRATCH_TESTING = true' "$generated"
+          echo "Release BuildConfig confirms real-time DJ scratching is enabled."
+
       - name: Verify release APK signature and package structure
         run: |
           set -euo pipefail
