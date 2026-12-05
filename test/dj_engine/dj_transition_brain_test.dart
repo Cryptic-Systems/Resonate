@@ -326,8 +326,8 @@ void main() {
       outgoingPositionMs: 220000,
     ).firstWhere((value) => value.kind == DjTransitionKind.safeCrossfade);
 
-    // Phrase score is multiplied by the safe-crossfade phrase weight (0.92).
-    expect(candidate.scores['phrase'], closeTo(0.46, 0.0001));
+    // Phrase score is multiplied by the safe-crossfade phrase weight (0.55).
+    expect(candidate.scores['phrase'], closeTo(0.275, 0.0001));
     expect(engine.brain.generate(
       outgoing: outgoing,
       incoming: incoming,
