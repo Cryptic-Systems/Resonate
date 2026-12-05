@@ -214,6 +214,26 @@ void main() {
     expect(imported['customSoundProfiles'], isEmpty);
   });
 
+  test('encrypted recovery EQ payload imports with its authenticated file context', () async {
+    final document = {
+      'format': 'resonate_equalizer_backup',
+      'version': 1,
+      'dsp': DspSettings(preampDb: -1.5).toJson(),
+      'customPresets': <dynamic>[],
+      'customSoundProfiles': <dynamic>[],
+    };
+    final envelope = await ResonateBackupCrypto.encrypt(
+      utf8.encode(jsonEncode(document)),
+      passphrase: 'correct horse battery staple',
+      context: 'Equalizer/equalizer.json',
+    );
+
+    final imported = await ResonateBackupService.importEqualizerJson(
+      jsonEncode(envelope),
+    );
+    expect((imported['dsp'] as DspSettings).preampDb, -1.5);
+  });
+
   test('complete EQ import rejects malformed custom preset data before applying', () async {
     final source = jsonEncode({
       'format': 'resonate_equalizer_settings',
