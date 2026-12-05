@@ -462,6 +462,13 @@ class DjTransitionBrain {
     if (silenceScore > 0.5 && !_hasTrustedSilenceNear(a, outPos)) {
       risks.add(DjRiskType.silenceEvidenceMismatch);
     }
+    // The PCM profile builder records drops and chorus boundaries as risky
+    // entry points. Keep a full-energy incoming deck away from those moments
+    // unless the measured point is distant or weakly supported.
+    if (b.transitions.riskyPoints.any((point) =>
+        point.confidence >= 0.65 && (point.timeMs - inPos).abs() <= 8000)) {
+      risks.add(DjRiskType.riskyEntry);
+    }
     return risks;
   }
 
@@ -476,6 +483,7 @@ class DjTransitionBrain {
         DjRiskType.tempoInstability => 0.10,
         DjRiskType.lowConfidence => 0.04,
         DjRiskType.silenceEvidenceMismatch => 0.10,
+        DjRiskType.riskyEntry => 0.12,
       };
     }
     return penalty.clamp(0.0, 0.55).toDouble();
