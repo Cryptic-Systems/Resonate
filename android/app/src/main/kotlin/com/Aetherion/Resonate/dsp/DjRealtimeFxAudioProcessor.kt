@@ -202,7 +202,6 @@ internal class DjRealtimeFxAudioProcessor(
                 phase = 0.0
                 allPassState.fill(0f)
                 activeMode = MODE_OFF
-                break
             }
         }
         inputBuffer.position(inputBuffer.limit())
