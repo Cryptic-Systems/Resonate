@@ -593,7 +593,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     final status = _restoreStatus ?? stages.first;
     var active = stages.indexWhere((stage) => status.startsWith(stage));
     if (active < 0) {
-      active = status.startsWith('Refreshing') ? stages.length - 2 : 0;
+      active = status.startsWith('Refreshing') ? stages.length - 1 : 0;
     }
     final scheme = Theme.of(context).colorScheme;
     return ResonateGlassCard(
