@@ -574,6 +574,9 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                 onScratchReady: (mediaId) => music.isDjScratchControlReady(
                   deckId: id, expectedMediaId: mediaId,
                 ),
+                onScratchAnchor: (mediaId) => music.getDjScratchCursor(
+                  deckId: id, expectedMediaId: mediaId,
+                ),
                 onScratchBeginCapture: (mediaId) => music.beginDjScratchReleaseCapture(
                   deckId: id, expectedMediaId: mediaId,
                 ),
@@ -779,6 +782,7 @@ class _ConsoleDeck extends StatefulWidget {
     required this.jogSeekEnabled,
     required this.onJogSeek,
     required this.onScratchReady,
+    required this.onScratchAnchor,
     required this.onScratchBeginCapture,
     required this.onScratchCommand,
     required this.onScratchAbort,
@@ -815,6 +819,7 @@ class _ConsoleDeck extends StatefulWidget {
   final Future<void> Function(int type, double cutoffHz) onFilterChanged;
   final Future<void> Function(Duration position) onJogSeek;
   final Future<bool> Function(String expectedMediaId) onScratchReady;
+  final Future<Duration?> Function(String expectedMediaId) onScratchAnchor;
   final Future<void> Function(String expectedMediaId) onScratchBeginCapture;
   final Future<void> Function(DjScratchGestureCommand command) onScratchCommand;
   final Future<void> Function() onScratchAbort;
@@ -864,6 +869,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   DjConsoleScratchSample? _latestScratchSample;
   Duration? _jogStartPosition;
   Duration? _jogPreviewPosition;
+  double? _jogStartAngle;
+  double? _jogLatestAngle;
   String? _jogSongId;
   String? _jogMediaId;
   Duration? _loopInPreview;
@@ -996,6 +1003,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       position: widget.position,
       duration: widget.duration,
     );
+    _jogStartAngle = angle;
+    _jogLatestAngle = angle;
     _jogStartPosition = widget.position;
     _jogPreviewPosition = widget.position;
     _jogSongId = widget.expectedSongId;
@@ -1018,6 +1027,16 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         _scratchPreparationPending = false;
         return;
       }
+      // The PCM ring is timestamped before output buffering. Anchor the first
+      // platter sample to Media3's audible sink clock, not Flutter's polled
+      // player position, which may sit outside the retained PCM history.
+      final audibleAnchor = await widget.onScratchAnchor(mediaId);
+      if (audibleAnchor == null || audibleAnchor.isNegative ||
+          !mounted || token != _scratchPreparationToken ||
+          _jogMediaId != mediaId || _jogStartPosition == null) {
+        _scratchPreparationPending = false;
+        return;
+      }
       // Live PCM scratching is independent of the optional release-tail
       // handoff. Single-deck console sessions may not acquire that handoff,
       // but must still be allowed to render the platter gesture.
@@ -1036,6 +1055,15 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         _scratchReleaseCaptureStarted = false;
         return;
       }
+      _scratchGesture.begin(
+        angleRadians: _jogLatestAngle ?? _jogStartAngle ?? 0.0,
+        timestamp: _jogClock.elapsed,
+        position: audibleAnchor,
+        duration: widget.duration,
+      );
+      _jogStartPosition = audibleAnchor;
+      _jogPreviewPosition = audibleAnchor;
+      _latestScratchSample = null;
       _scratchCommandFailed = false;
       final generation = _scratchCommandLane.begin(
         deckId: widget.deck, expectedMediaId: mediaId,
@@ -1069,6 +1097,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       localPosition.dy - center.dy,
       localPosition.dx - center.dx,
     );
+    _jogLatestAngle = angle;
     final sample = _scratchGesture.update(
       angleRadians: angle,
       timestamp: _jogClock.elapsed,
@@ -1124,6 +1153,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _jogPreviewPosition = null;
     _jogSongId = null;
     _jogMediaId = null;
+    _jogStartAngle = null;
+    _jogLatestAngle = null;
   }
 
   Future<void> _finishJog() async {
