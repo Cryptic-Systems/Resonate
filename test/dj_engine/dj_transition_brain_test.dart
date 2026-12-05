@@ -435,6 +435,8 @@ void main() {
       (candidate) => candidate.kind == DjTransitionKind.phraseBlend,
     );
     expect(phrase.incomingStartMs, 7500);
+    // The outgoing deck also lands on its next trusted 16-beat boundary.
+    expect(phrase.outgoingStartMs, 225000);
   });
 
   test('does not phrase-align tracks with incompatible phrase meters', () {
