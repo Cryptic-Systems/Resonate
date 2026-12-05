@@ -81,6 +81,12 @@ class DatabaseHelper {
   factory DatabaseHelper() => _instance;
   DatabaseHelper._internal();
   static Database? _database;
+  /// Broadcasts successful recovery database replacement to long-lived providers.
+  static final ValueNotifier<int> restoreGeneration = ValueNotifier<int>(0);
+
+  static void signalDatabaseRestored() {
+    restoreGeneration.value++;
+  }
   bool _healthy = true;
   String? _lastDatabaseError;
 
