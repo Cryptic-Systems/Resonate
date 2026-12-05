@@ -86,7 +86,29 @@ jobs:
 
       - name: Android DSP unit tests
         working-directory: android
-        run: ./gradlew app:testDebugUnitTest --no-daemon
+        shell: bash
+        run: |
+          set -uo pipefail
+          log_file="$RUNNER_TEMP/resonate-android-unit-tests.log"
+          max_attempts=3
+          for attempt in $(seq 1 "$max_attempts"); do
+            echo "Android DSP unit tests: attempt $attempt/$max_attempts"
+            if ./gradlew app:testDebugUnitTest --no-daemon 2>&1 | tee "$log_file"; then
+              exit 0
+            fi
+            status=${PIPESTATUS[0]}
+            if ! grep -Eiq 'HTTP 429|status code 429|Too Many Requests|HTTP 5[0-9][0-9]|timed out|Connection reset|Could not GET' "$log_file"; then
+              echo "Gradle failed for a non-transient reason; not retrying."
+              exit "$status"
+            fi
+            if [ "$attempt" -eq "$max_attempts" ]; then
+              echo "::error::Gradle dependency resolution remained unavailable after $max_attempts attempts."
+              exit "$status"
+            fi
+            delay=$((attempt * 20))
+            echo "Transient repository/network failure; retrying in ${delay}s."
+            sleep "$delay"
+          done
 
       - name: Configure optional Play upload keystore
         if: github.event_name != 'pull_request'
