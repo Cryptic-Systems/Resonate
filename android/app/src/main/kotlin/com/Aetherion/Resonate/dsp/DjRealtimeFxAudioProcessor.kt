@@ -87,6 +87,9 @@ internal class DjRealtimeFxAudioProcessor(
         if (delayCapacityFrames <= 0 || bytesPerFrame <= 0 ||
             bytes % bytesPerFrame != 0 || snapshot.mode == MODE_OFF
         ) {
+            // Clear a previous effect's delay/all-pass history exactly once when
+            // automation disables it; do not repeatedly clear on every dry block.
+            if (snapshot.mode == MODE_OFF && activeMode != MODE_OFF) resetState()
             output.put(inputBuffer)
             output.flip()
             return
@@ -132,11 +135,11 @@ internal class DjRealtimeFxAudioProcessor(
                 when (snapshot.mode) {
                     MODE_ECHO -> {
                         wetSignal = delayed
-                        stored = (dry + delayed * currentFeedback).coerceIn(-OUTPUT_CEILING, OUTPUT_CEILING)
+                        stored = (dry + delayed * currentFeedback).coerceIn(-1f, 1f)
                     }
                     MODE_FLANGER -> {
                         wetSignal = delayed
-                        stored = (dry + delayed * currentFeedback * 0.5f).coerceIn(-OUTPUT_CEILING, OUTPUT_CEILING)
+                        stored = (dry + delayed * currentFeedback * 0.5f).coerceIn(-1f, 1f)
                     }
                     MODE_PHASER -> {
                         var allPass = dry
@@ -148,7 +151,7 @@ internal class DjRealtimeFxAudioProcessor(
                             allPassState[stateIndex] = allPass + coefficient * next
                             allPass = next
                         }
-                        wetSignal = allPass.coerceIn(-OUTPUT_CEILING, OUTPUT_CEILING)
+                        wetSignal = allPass.coerceIn(-1f, 1f)
                         stored = dry
                     }
                     else -> {
@@ -157,11 +160,11 @@ internal class DjRealtimeFxAudioProcessor(
                     }
                 }
                 delayLine[slot] = stored
-                val mixed = when (snapshot.mode) {
-                    MODE_PHASER -> dry * (1f - currentWet) + wetSignal * currentWet
-                    else -> dry * (1f - currentWet) + wetSignal * currentWet
-                }.coerceIn(-OUTPUT_CEILING, OUTPUT_CEILING)
-                output.putShort((mixed * 32767f).toInt().coerceIn(-32768, 32767).toShort())
+                val mixed = (dry * (1f - currentWet) + wetSignal * currentWet)
+                    .coerceIn(-1f, 1f)
+                // Use the asymmetric PCM16 range so dry/full-scale samples remain
+                // bit-exact instead of being attenuated by an unrelated limiter.
+                output.putShort((mixed * 32768f).toInt().coerceIn(-32768, 32767).toShort())
             }
             writeFrame++
             if (writeFrame == delayCapacityFrames) writeFrame = 0
@@ -196,6 +199,5 @@ internal class DjRealtimeFxAudioProcessor(
         private const val MAX_DELAY_SECONDS = 0.70
         private const val ALL_PASS_STAGES = 4
         private const val PARAMETER_SMOOTHING = 0.08f
-        private const val OUTPUT_CEILING = 0.9886f
     }
 }
