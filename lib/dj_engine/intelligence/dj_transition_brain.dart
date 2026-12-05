@@ -301,15 +301,22 @@ class DjTransitionBrain {
   }
 
   double _phraseScore(DjTrackProfile a, DjTrackProfile b, int inPos) {
-    if (!a.beatGrid.usable || !b.beatGrid.usable) return 0.5;
+    // Phrase alignment is only meaningful when both decks have independent
+    // bar/phrase evidence. Missing meter evidence must remain neutral for
+    // beat-level and ordinary crossfade candidates, not become a penalty.
+    if (!_phraseGridTrusted(a.beatGrid) ||
+        !_phraseGridTrusted(b.beatGrid) ||
+        a.beatGrid.beatsPerPhrase != b.beatGrid.beatsPerPhrase) {
+      return 0.5;
+    }
+
     final bar = b.beatGrid.downbeatMs.isEmpty
         ? b.beatGrid.barConfidence
         : _distanceToAny(inPos, b.beatGrid.downbeatMs) <= 140
             ? b.beatGrid.downbeatConfidence
             : 0.45;
     final phrase = b.beatGrid.phraseConfidence;
-    final compatibleMeter = a.beatGrid.beatsPerPhrase == b.beatGrid.beatsPerPhrase;
-    return ((bar * 0.40) + (phrase * 0.40) + (compatibleMeter ? 0.20 : 0.0))
+    return ((bar * 0.40) + (phrase * 0.40) + 0.20)
         .clamp(0.0, 1.0).toDouble();
   }
 
