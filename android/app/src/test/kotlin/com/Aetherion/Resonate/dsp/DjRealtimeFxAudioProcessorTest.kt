@@ -70,6 +70,38 @@ class DjRealtimeFxAudioProcessorTest {
     }
 
     @Test
+    fun zero_wet_preserves_full_scale_pcm_bit_exactly() {
+        val processor = processor()
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_ECHO, 0f, 0.4f, 40f, 0.25f,
+        ))
+        val source = shortArrayOf(
+            Short.MIN_VALUE, Short.MAX_VALUE, -30000, 30000, -1, 0, 1,
+        )
+        assertEquals(source.toList(), render(processor, source).toList())
+    }
+
+    @Test
+    fun disabling_and_reenabling_effect_does_not_replay_stale_delay_tail() {
+        val processor = processor()
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_ECHO, 1f, 0.5f, 40f, 0.25f,
+        ))
+        render(processor, shortArrayOf(12000))
+
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_OFF, 0f, 0f, 40f, 0.25f,
+        ))
+        render(processor, shortArrayOf(0))
+
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_ECHO, 1f, 0.5f, 40f, 0.25f,
+        ))
+        val output = render(processor, ShortArray(41))
+        assertEquals(0.toShort(), output[40])
+    }
+
+    @Test
     fun invalid_effect_parameters_are_rejected_without_replacing_state() {
         val processor = processor()
         assertFalse(processor.publish(
