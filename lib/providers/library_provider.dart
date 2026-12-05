@@ -40,6 +40,10 @@ class LibraryProvider extends ChangeNotifier {
     _initializeLibraryAsync();
   }
 
+  void _onDatabaseRestored() {
+    unawaitedRefresh();
+  }
+
   void _onVisibilityChanged() {
     final next = _visibility.restrictedSongIds;
     final changed = !_sameSet(_restrictedSongIds, next);
