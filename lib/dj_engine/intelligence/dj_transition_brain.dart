@@ -135,16 +135,19 @@ class DjTransitionBrain {
         final outgoingPhraseIsNearAnchor =
             outgoingPhrase >= outgoingAnchor &&
             outgoingPhrase - outgoingAnchor <= 8000;
-        final phraseOut = outgoingPhraseIsNearAnchor
-            ? outgoingPhrase
-            : outgoingAnchor;
-        add(
-          DjTransitionKind.phraseBlend,
-          phrase,
-          (baseDuration * 1.15).round().clamp(2000, effectiveMaxDurationMs).toInt(),
-          _scorePair(outgoing, incoming, phraseOut, phrase, 0.92, 0.88, policy: policy),
-          outMs: phraseOut,
-        );
+        // A phrase blend must land both decks on compatible phrase
+        // boundaries. If the outgoing boundary is too far from its selected
+        // mix-out cue, keep the beat/safe candidates instead of labelling a
+        // one-sided alignment as a phrase blend.
+        if (outgoingPhraseIsNearAnchor) {
+          add(
+            DjTransitionKind.phraseBlend,
+            phrase,
+            (baseDuration * 1.15).round().clamp(2000, effectiveMaxDurationMs).toInt(),
+            _scorePair(outgoing, incoming, outgoingPhrase, phrase, 0.92, 0.88, policy: policy),
+            outMs: outgoingPhrase,
+          );
+        }
       }
     }
 
