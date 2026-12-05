@@ -29,6 +29,10 @@ class ListeningHistoryProvider extends ChangeNotifier {
     });
   }
 
+  void _onDatabaseRestored() {
+    unawaited(load());
+  }
+
   Future<void> load() async {
     _loading = true;
     notifyListeners();
