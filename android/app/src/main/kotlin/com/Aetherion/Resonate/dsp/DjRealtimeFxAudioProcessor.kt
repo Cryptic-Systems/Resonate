@@ -36,6 +36,10 @@ internal class DjRealtimeFxAudioProcessor(
     private var delayLine = FloatArray(0)
     private var allPassState = FloatArray(0)
     private var writeFrame = 0
+    // Number of initialized frames in the circular delay line. Resetting this
+    // counter invalidates stale tails without clearing a large array on the
+    // real-time audio thread.
+    private var validFrames = 0
     private var phase = 0.0
     private var activeMode = MODE_OFF
     private var currentWet = 0f
@@ -129,7 +133,11 @@ internal class DjRealtimeFxAudioProcessor(
             for (channel in 0 until channels) {
                 val dry = source.short.toFloat() / 32768f
                 val slot = writeFrame * channels + channel
-                val delayed = delayLine[readFrame * channels + channel]
+                val delayed = if (validFrames >= delayFrames) {
+                    delayLine[readFrame * channels + channel]
+                } else {
+                    0f
+                }
                 val wetSignal: Float
                 val stored: Float
                 when (snapshot.mode) {
@@ -168,13 +176,16 @@ internal class DjRealtimeFxAudioProcessor(
             }
             writeFrame++
             if (writeFrame == delayCapacityFrames) writeFrame = 0
+            if (validFrames < delayCapacityFrames) validFrames++
         }
         inputBuffer.position(inputBuffer.limit())
         output.flip()
     }
 
     private fun resetState() {
-        delayLine.fill(0f)
+        // Invalidate delay history in O(1); do not zero the full delay line
+        // from queueInput, which runs on Media3's real-time audio path.
+        validFrames = 0
         allPassState.fill(0f)
         writeFrame = 0
         phase = 0.0
