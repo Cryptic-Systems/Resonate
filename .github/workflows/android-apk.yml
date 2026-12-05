@@ -127,7 +127,7 @@ jobs:
           for path in candidates:
               source = path.read_text(errors="replace")
               match = re.search(
-                  r"ENABLE_DJ_SCRATCH_TESTING\\s*=\\s*(true|false)",
+                  r"ENABLE_DJ_SCRATCH_TESTING\s*=\s*(true|false)",
                   source,
               )
               if match:
