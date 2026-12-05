@@ -280,7 +280,8 @@ void main() {
     ).firstWhere((item) => item.kind == DjTransitionKind.safeCrossfade);
 
     expect(candidate.risks, isNot(contains(DjRiskType.structureCollision)));
-    expect(candidate.scores['structure'], closeTo(0.65, 0.0001));
+    // safeCrossfade applies its 0.60 structure weight to the neutral 0.65 baseline.
+    expect(candidate.scores['structure'], closeTo(0.39, 0.0001));
   });
 
   test('does not trust overlapping section labels at a transition point', () {
@@ -307,7 +308,8 @@ void main() {
       outgoingPositionMs: 220000,
     ).firstWhere((item) => item.kind == DjTransitionKind.safeCrossfade);
 
-    expect(candidate.scores['structure'], closeTo(1.0, 0.0001));
+    // The incoming intro is trusted, so its perfect raw structure score is weighted by 0.60.
+    expect(candidate.scores['structure'], closeTo(0.60, 0.0001));
     expect(candidate.risks, isNot(contains(DjRiskType.structureCollision)));
   });
 
