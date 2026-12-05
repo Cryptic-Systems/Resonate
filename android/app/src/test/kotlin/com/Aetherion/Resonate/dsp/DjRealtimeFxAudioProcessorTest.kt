@@ -152,6 +152,44 @@ class DjRealtimeFxAudioProcessorTest {
     }
 
     @Test
+    fun parameter_smoothing_is_independent_of_audio_block_size() {
+        fun prepared(): DjRealtimeFxAudioProcessor {
+            val processor = processor()
+            assertTrue(processor.publish(
+                DjRealtimeFxAudioProcessor.MODE_ECHO, 0.4f, 0.1f, 80f, 0.2f,
+            ))
+            render(processor, ShortArray(100) { index ->
+                (kotlin.math.sin(index * 0.17) * 9000).toInt().toShort()
+            })
+            assertTrue(processor.publish(
+                DjRealtimeFxAudioProcessor.MODE_ECHO, 0.4f, 0.6f, 220f, 2.4f,
+            ))
+            return processor
+        }
+
+        val source = ShortArray(180) { index ->
+            (kotlin.math.sin((index + 100) * 0.23) * 11000).toInt().toShort()
+        }
+        val wholeBlock = render(prepared(), source)
+
+        val chunkedProcessor = prepared()
+        val chunkSizes = intArrayOf(1, 7, 13, 3, 29, 5, 41, 2, 17, 31, 31)
+        val chunked = ArrayList<Short>(source.size)
+        var offset = 0
+        for (requestedSize in chunkSizes) {
+            if (offset >= source.size) break
+            val end = (offset + requestedSize).coerceAtMost(source.size)
+            chunked.addAll(render(chunkedProcessor, source.copyOfRange(offset, end)).toList())
+            offset = end
+        }
+        if (offset < source.size) {
+            chunked.addAll(render(chunkedProcessor, source.copyOfRange(offset, source.size)).toList())
+        }
+
+        assertEquals(wholeBlock.toList(), chunked)
+    }
+
+    @Test
     fun flush_invalidates_echo_history_before_the_next_audio_segment() {
         val processor = processor()
         assertTrue(processor.publish(
