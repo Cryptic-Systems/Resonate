@@ -551,11 +551,13 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       await context.read<AudioVisualizationProvider>().reloadFromSavedSettings();
       await context.read<AskResonateController>().reloadFromSavedSettings();
       await context.read<IntelligenceProvider>().reloadFromSavedSettings();
-      // The progress restore replaces the SQLite file underneath the app.
-      // Refresh the history provider only after activation and all settings
-      // have completed, so the UI does not retain its pre-restore in-memory rows.
-      // Library sort/filter/visibility preferences are portable settings too,
-      // so refresh the library for both settings-only and full restores.
+      // Publish one app-wide database generation change only after the restore
+      // transaction has committed. Long-lived database-backed providers listen
+      // for this event and rebuild their in-memory projections without a process
+      // restart. Settings-only restores still refresh portable library settings.
+      if (choice == 'full') {
+        DatabaseHelper.signalDatabaseRestored();
+      }
       await context.read<LibraryProvider>().reloadAfterBackupRestore();
       if (choice == 'full') {
         await context.read<PlaylistProvider>().reloadAfterBackupRestore();
