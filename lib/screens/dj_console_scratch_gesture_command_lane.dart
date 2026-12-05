@@ -77,7 +77,6 @@ class DjScratchGestureCommandLane {
     required String expectedMediaId,
     required double velocity,
     required Duration anchor,
-    bool releaseCaptureStarted = false,
   }) {
     if (!_matches(generation, deckId, expectedMediaId) ||
         !velocity.isFinite || velocity.abs() > 4.0 || anchor.isNegative) {
@@ -101,6 +100,7 @@ class DjScratchGestureCommandLane {
     required String deckId,
     required String expectedMediaId,
     required Duration anchor,
+    bool releaseCaptureStarted = false,
   }) {
     if (!_matches(generation, deckId, expectedMediaId) || anchor.isNegative) {
       return;
