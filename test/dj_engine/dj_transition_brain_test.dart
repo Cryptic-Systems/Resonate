@@ -601,7 +601,7 @@ void main() {
       durationMs: 240000,
       beatGrid: const DjBeatGrid(bpm: 128, confidence: 0.95),
       transitions: const DjTransitionMarkers(
-        bestIntroMs: 0,
+        bestIntroMs: 6000,
         safeMixIns: [
           DjTimePoint(12000, confidence: 0.35),
           DjTimePoint(4000, confidence: 0.80),
