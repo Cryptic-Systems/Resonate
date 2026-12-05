@@ -1398,6 +1398,29 @@ extension MusicProviderMedia3 on MusicProvider {
         await _restoreDjTransitionSfx();
       }
     } finally {
+      // Last-resort identity-bound cleanup covers exceptions and early exits.
+      // Native validation prevents an old transition from clearing FX on a
+      // replacement track loaded into either physical deck.
+      final incomingPhysicalDeckId = outgoingDeckId == 'A' ? 'B' : 'A';
+      for (final target in <String, String>{
+        outgoingDeckId: outgoingSong.id,
+        incomingPhysicalDeckId: nextSong.id,
+      }.entries) {
+        try {
+          await session.clearAutomaticDjFx(
+            deckId: target.key,
+            expectedMediaId: target.value,
+          );
+        } catch (cleanupError) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: 'final_cleanup_failed',
+            reason: cleanupError.toString(),
+            songId: nextSong.id,
+            extra: {'deckId': target.key, 'mediaId': target.value},
+          ));
+        }
+      }
       if (transitionGeneration == _automaticTransitionGeneration) {
         _repeatSelfHandoffArmed = false;
         _repeatSelfHandoffInFlight = false;
