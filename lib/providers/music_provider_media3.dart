@@ -804,6 +804,9 @@ extension MusicProviderMedia3 on MusicProvider {
         incoming: preparation?.incomingProfile,
         enabled: djActive && !repeatSelfHandoff,
       );
+      final automaticFxSession = session is PlaybackDjDeckSession
+          ? session as PlaybackDjDeckSession
+          : null;
       final automaticFxDeckId = automaticFxPlan?.onIncomingDeck == true
           ? incomingDeckId
           : outgoingDeckId;
@@ -814,9 +817,10 @@ extension MusicProviderMedia3 on MusicProvider {
       var automaticFxFailed = false;
 
       Future<void> clearAutomaticFx() async {
-        if (automaticFxPlan == null || !automaticFxApplied) return;
+        if (automaticFxPlan == null || !automaticFxApplied ||
+            automaticFxSession == null) return;
         try {
-          await session.clearAutomaticDjFx(
+          await automaticFxSession.clearAutomaticDjFx(
             deckId: automaticFxDeckId,
             expectedMediaId: automaticFxMediaId,
           );
@@ -841,7 +845,8 @@ extension MusicProviderMedia3 on MusicProvider {
 
       Future<void> tickAutomaticFx(double progress) async {
         final plan = automaticFxPlan;
-        if (plan == null || automaticFxFailed || !stillOwnsTransition()) return;
+        if (plan == null || automaticFxFailed || automaticFxSession == null ||
+            !stillOwnsTransition()) return;
         if (automaticFxApplied && progress >= plan.endProgress) {
           await clearAutomaticFx();
           return;
@@ -858,7 +863,7 @@ extension MusicProviderMedia3 on MusicProvider {
           return;
         }
         try {
-          await session.setAutomaticDjFx(
+          await automaticFxSession.setAutomaticDjFx(
             deckId: automaticFxDeckId,
             expectedMediaId: automaticFxMediaId,
             mode: plan.mode,
@@ -1407,7 +1412,8 @@ extension MusicProviderMedia3 on MusicProvider {
         incomingPhysicalDeckId: nextSong.id,
       }.entries) {
         try {
-          await session.clearAutomaticDjFx(
+          if (automaticFxSession == null) continue;
+          await automaticFxSession.clearAutomaticDjFx(
             deckId: target.key,
             expectedMediaId: target.value,
           );
