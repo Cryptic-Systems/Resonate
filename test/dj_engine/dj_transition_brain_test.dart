@@ -11,6 +11,7 @@ void main() {
     int key = 0,
     double energy = 0.7,
     DjSectionType section = DjSectionType.outro,
+    double sectionConfidence = 0.9,
     List<DjSilenceRegion> silenceRegions = const [],
     List<DjTimePoint> riskyPoints = const [],
     List<DjEnergyPoint>? energyCurve,
@@ -29,7 +30,7 @@ void main() {
       keyMode: 'minor',
       keyConfidence: 0.9,
       sections: [
-        DjSection(type: section, startMs: 220000, endMs: 240000, confidence: 0.9, energy: energy),
+        DjSection(type: section, startMs: 220000, endMs: 240000, confidence: sectionConfidence, energy: energy),
       ],
       energyCurve: energyCurve ?? [
         DjEnergyPoint(timeMs: 220000, value: energy),
@@ -259,6 +260,55 @@ void main() {
 
     expect(matched.scores['psychic'], greaterThan(mismatched.scores['psychic']!));
     expect(matched.score, greaterThan(mismatched.score));
+  });
+
+  test('ignores low-confidence section labels for structure scoring and risk', () {
+    final outgoing = track(
+      id: 'weak-drop-out',
+      section: DjSectionType.drop,
+      sectionConfidence: 0.40,
+    );
+    final incoming = track(
+      id: 'weak-drop-in',
+      section: DjSectionType.drop,
+      sectionConfidence: 0.40,
+    );
+    final candidate = engine.brain.generate(
+      outgoing: outgoing,
+      incoming: incoming,
+      outgoingPositionMs: 220000,
+    ).firstWhere((item) => item.kind == DjTransitionKind.safeCrossfade);
+
+    expect(candidate.risks, isNot(contains(DjRiskType.structureCollision)));
+    expect(candidate.scores['structure'], closeTo(0.65, 0.0001));
+  });
+
+  test('does not trust overlapping section labels at a transition point', () {
+    final source = track(id: 'ambiguous-sections');
+    final ambiguous = DjTrackProfile(
+      songId: source.songId,
+      durationMs: source.durationMs,
+      beatGrid: source.beatGrid,
+      keyRoot: source.keyRoot,
+      keyMode: source.keyMode,
+      keyConfidence: source.keyConfidence,
+      sections: const [
+        DjSection(type: DjSectionType.drop, startMs: 210000, endMs: 230000, confidence: 0.9),
+        DjSection(type: DjSectionType.outro, startMs: 215000, endMs: 235000, confidence: 0.9),
+      ],
+      energyCurve: source.energyCurve,
+      spectrum: source.spectrum,
+      transitions: source.transitions,
+      analysisConfidence: source.analysisConfidence,
+    );
+    final candidate = engine.brain.generate(
+      outgoing: ambiguous,
+      incoming: track(id: 'clear-intro', section: DjSectionType.intro),
+      outgoingPositionMs: 220000,
+    ).firstWhere((item) => item.kind == DjTransitionKind.safeCrossfade);
+
+    expect(candidate.scores['structure'], closeTo(1.0, 0.0001));
+    expect(candidate.risks, isNot(contains(DjRiskType.structureCollision)));
   });
 
   test('penalizes incoming entry points near confident drops and choruses', () {
