@@ -703,9 +703,10 @@ class DjPcmProfileAnalyzer {
         type: type,
         startMs: start,
         endMs: end,
-        confidence: sample.features.keyConfidence > 0
-            ? sample.features.keyConfidence.clamp(0.0, 0.90).toDouble()
-            : 0.55,
+        // Key confidence describes harmonic evidence, not section
+        // classification. Until section-specific confidence is measured,
+        // keep structural labels deliberately conservative.
+        confidence: 0.55,
         energy: _featureEnergy(sample.features),
       ));
     }
