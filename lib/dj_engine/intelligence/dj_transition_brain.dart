@@ -464,13 +464,84 @@ class DjTransitionBrain {
   }
 
   double _structureScore(DjTrackProfile a, DjTrackProfile b, int outPos, int inPos) {
-    final ao = _trustedSectionAt(a, outPos)?.type ?? DjSectionType.unknown;
-    final bi = _trustedSectionAt(b, inPos)?.type ?? DjSectionType.unknown;
-    if (ao == DjSectionType.outro || ao == DjSectionType.breakdown) return 1.0;
-    if (bi == DjSectionType.intro || bi == DjSectionType.breakdown) return 1.0;
-    if (ao == DjSectionType.chorus && bi == DjSectionType.chorus) return 0.45;
-    if (ao == DjSectionType.drop && bi == DjSectionType.drop) return 0.35;
-    return 0.65;
+    final outgoingSection = _trustedSectionAt(a, outPos);
+    final incomingSection = _trustedSectionAt(b, inPos);
+    final ao = outgoingSection?.type ?? DjSectionType.unknown;
+    final bi = incomingSection?.type ?? DjSectionType.unknown;
+    final base = ao == DjSectionType.outro || ao == DjSectionType.breakdown
+        ? 1.0
+        : bi == DjSectionType.intro || bi == DjSectionType.breakdown
+            ? 1.0
+            : ao == DjSectionType.chorus && bi == DjSectionType.chorus
+                ? 0.45
+                : ao == DjSectionType.drop && bi == DjSectionType.drop
+                    ? 0.35
+                    : 0.65;
+    return (base +
+            _outgoingTrajectoryAdjustment(a, outgoingSection, outPos) +
+            _incomingTrajectoryAdjustment(b, incomingSection))
+        .clamp(0.0, 1.0)
+        .toDouble();
+  }
+
+  // Trajectory is inferred only from adjacent, individually trusted sections.
+  // A large analysis gap or overlap leaves the existing section-only score intact.
+  DjSection? _nextTrustedSection(DjTrackProfile profile, DjSection current) {
+    final next = profile.sections
+        .where((section) =>
+            _validSection(profile, section) &&
+            section.startMs >= current.endMs)
+        .toList()
+      ..sort((x, y) => x.startMs.compareTo(y.startMs));
+    if (next.isEmpty || next.first.startMs - current.endMs > 30000) return null;
+    if (next.length > 1 && next[1].startMs == next.first.startMs) return null;
+    return next.first;
+  }
+
+  double _incomingTrajectoryAdjustment(
+    DjTrackProfile profile,
+    DjSection? current,
+  ) {
+    if (current == null) return 0.0;
+    final next = _nextTrustedSection(profile, current);
+    if (next == null) return 0.0;
+    if ((current.type == DjSectionType.intro ||
+            current.type == DjSectionType.verse ||
+            current.type == DjSectionType.preChorus ||
+            current.type == DjSectionType.breakdown) &&
+        next.type == DjSectionType.drop) {
+      return 0.12;
+    }
+    if (current.type == DjSectionType.verse &&
+        next.type == DjSectionType.chorus) {
+      return 0.08;
+    }
+    return 0.0;
+  }
+
+  double _outgoingTrajectoryAdjustment(
+    DjTrackProfile profile,
+    DjSection? current,
+    int anchorMs,
+  ) {
+    if (current == null) return 0.0;
+    final remaining = current.endMs - anchorMs;
+    // Avoid cutting a chorus/drop while substantial trusted material remains.
+    if (remaining > 8000 &&
+        (current.type == DjSectionType.chorus ||
+            current.type == DjSectionType.drop)) {
+      return -0.12;
+    }
+    // A build that is clearly heading into a drop should normally be allowed
+    // to resolve before handing off; weak or distant next-section evidence
+    // does not affect the score.
+    final next = _nextTrustedSection(profile, current);
+    if (current.type == DjSectionType.build &&
+        next?.type == DjSectionType.drop &&
+        remaining > 4000) {
+      return -0.08;
+    }
+    return 0.0;
   }
 
   double _analysisConfidence(DjTrackProfile a, DjTrackProfile b) =>
