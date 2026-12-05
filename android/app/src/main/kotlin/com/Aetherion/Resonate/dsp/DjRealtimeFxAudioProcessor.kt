@@ -225,7 +225,9 @@ internal class DjRealtimeFxAudioProcessor(
             writeFrame++
             if (writeFrame == delayCapacityFrames) writeFrame = 0
             if (validFrames < delayCapacityFrames) validFrames++
-            if (wetRampRemainingFrames == 0 && wetRampTarget == 0f &&
+            if (activeMode != MODE_OFF &&
+                wetRampRemainingFrames == 0 &&
+                wetRampTarget == 0f &&
                 currentWet == 0f
             ) {
                 val replacement = pendingModeSettings
