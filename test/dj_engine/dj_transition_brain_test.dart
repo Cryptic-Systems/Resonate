@@ -476,6 +476,46 @@ void main() {
     expect(candidates.any((c) => c.kind == DjTransitionKind.phraseBlend), isFalse);
   });
 
+  test('does not label a one-sided alignment as a phrase blend', () {
+    DjTrackProfile phraseTrack({
+      required String id,
+      required int outroMs,
+    }) => DjTrackProfile(
+      songId: id,
+      durationMs: 240000,
+      beatGrid: const DjBeatGrid(
+        bpm: 128,
+        confidence: 0.95,
+        firstBeatMs: 0,
+        beatMs: [0, 469, 938, 1406, 1875, 2344, 2813, 3281],
+        downbeatMs: [0, 1875],
+        downbeatConfidence: 0.9,
+        barConfidence: 0.9,
+        phraseConfidence: 0.9,
+        beatsPerPhrase: 32,
+      ),
+      transitions: DjTransitionMarkers(
+        bestIntroMs: 0,
+        bestOutroMs: outroMs,
+      ),
+      analysisConfidence: 0.9,
+    );
+
+    final outgoing = phraseTrack(id: 'long-phrase-out', outroMs: 211000);
+    final incoming = phraseTrack(id: 'long-phrase-in', outroMs: 220000);
+    final candidates = engine.brain.generate(
+      outgoing: outgoing,
+      incoming: incoming,
+      outgoingPositionMs: 200000,
+    );
+
+    // The next outgoing 32-beat phrase boundary is 225s, fourteen
+    // seconds after the selected 211s mix-out cue: too far to defer to.
+    expect(candidates.any((c) => c.kind == DjTransitionKind.phraseBlend), isFalse);
+    expect(candidates.any((c) => c.kind == DjTransitionKind.beatBlend), isTrue);
+    expect(candidates.any((c) => c.kind == DjTransitionKind.safeCrossfade), isTrue);
+  });
+
   test('plans repeat-one from a safe outro cue into the same track intro', () {
     final self = track(id: 'repeat-self', section: DjSectionType.outro);
     final candidates = engine.brain.generate(
