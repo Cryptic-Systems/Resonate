@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:resonate/dj_engine/dj_engine.dart';
+import 'package:resonate/services/dj_pcm_features.dart';
 
 class _FixedFeatureAnalyzer extends DjPcmFeatureAnalyzer {
   final DjPcmFeatures result;
