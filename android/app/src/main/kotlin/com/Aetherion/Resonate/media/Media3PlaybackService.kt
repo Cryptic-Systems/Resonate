@@ -48,9 +48,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-// Debug builds enable PCM scratch for controlled device validation.
-// Release builds remain fail-closed until the route-bound release handoff is
-// validated on physical devices and explicitly promoted to production.
+// Build variants opt into the PCM scratch path for controlled device validation.
+// Production promotion remains separate from enabling a release-candidate build.
 private val ENABLE_DJ_SCRATCH_AUDIO = BuildConfig.ENABLE_DJ_SCRATCH_TESTING
 
 /**
