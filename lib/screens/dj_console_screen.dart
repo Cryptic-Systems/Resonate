@@ -1114,7 +1114,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _scratchGeneration = null;
     _latestScratchSample = null;
     _scratchCommandLane.invalidate();
-    if (shouldAbort && shouldAbortCapture) unawaited(widget.onScratchAbort());
+    if (shouldAbort) unawaited(widget.onScratchAbort());
   }
 
   void _clearJog({bool invalidateNative = true}) {
