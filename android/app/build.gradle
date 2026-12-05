@@ -42,7 +42,7 @@ android {
             buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
         }
         release {
-            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "false"
+            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
         }
     }
 
