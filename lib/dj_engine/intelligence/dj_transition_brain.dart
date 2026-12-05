@@ -265,11 +265,19 @@ class DjTransitionBrain {
 
   double _tempoScore(DjTrackProfile a, DjTrackProfile b) {
     final x = a.beatGrid.bpm, y = b.beatGrid.bpm;
-    if (x == null || y == null) return 0.5;
-    final direct = (x - y).abs() / x;
-    final halfDouble = ((x * 2) - y).abs() / (x * 2);
-    final d = direct < halfDouble ? direct : halfDouble;
-    return (1 - d / 0.20).clamp(0.0, 1.0).toDouble();
+    if (x == null || y == null || !x.isFinite || !y.isFinite || x <= 0 || y <= 0) {
+      return 0.5;
+    }
+
+    // Compare the faster/slower ratio so half-time and double-time readings
+    // are treated symmetrically. A 64 BPM halftime grid and a 128 BPM grid
+    // describe the same pulse relationship; the previous directional formula
+    // handled 128→64 differently from 64→128 and understated valid matches.
+    final ratio = x > y ? x / y : y / x;
+    final directDistance = ratio - 1.0;
+    final halfDoubleDistance = (ratio - 2.0).abs() / 2.0;
+    final distance = math.min(directDistance, halfDoubleDistance);
+    return (1 - distance / 0.20).clamp(0.0, 1.0).toDouble();
   }
 
   double _harmonicScore(DjTrackProfile a, DjTrackProfile b) {
