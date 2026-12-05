@@ -276,7 +276,7 @@ class DjTransitionBrain {
     final ratio = x > y ? x / y : y / x;
     final directDistance = ratio - 1.0;
     final halfDoubleDistance = (ratio - 2.0).abs() / 2.0;
-    final distance = math.min(directDistance, halfDoubleDistance);
+    final distance = directDistance < halfDoubleDistance ? directDistance : halfDoubleDistance;
     return (1 - distance / 0.20).clamp(0.0, 1.0).toDouble();
   }
 
