@@ -161,6 +161,28 @@ void main() {
     expect(plan.fallback, isFalse);
   });
 
+  test('scores half-time and double-time tempo readings symmetrically', () {
+    final fast = track(id: 'fast-128', bpm: 128);
+    final halfTime = track(id: 'half-64', bpm: 64);
+    final nearTempo = track(id: 'near-120', bpm: 120);
+
+    double tempo(DjTrackProfile outgoing, DjTrackProfile incoming) {
+      return engine.brain.generate(
+        outgoing: outgoing,
+        incoming: incoming,
+        outgoingPositionMs: 220000,
+      ).firstWhere((candidate) =>
+          candidate.kind == DjTransitionKind.safeCrossfade).scores['tempo']!;
+    }
+
+    final fastToHalf = tempo(fast, halfTime);
+    final halfToFast = tempo(halfTime, fast);
+    expect(fastToHalf, 1.0);
+    expect(halfToFast, 1.0);
+    expect(fastToHalf, halfToFast);
+    expect(tempo(fast, nearTempo), greaterThan(0.5));
+  });
+
   test('harmonic mix enables harmonic compatibility scoring', () {
     final outgoing = track(id: 'a', key: 0);
     final incoming = track(id: 'b', key: 0);
