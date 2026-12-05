@@ -797,6 +797,108 @@ extension MusicProviderMedia3 on MusicProvider {
       var lastAutomaticEqProgress = -1.0;
       var automaticEqAvailable = djActive && !repeatSelfHandoff;
       var automaticEqFailureRecorded = false;
+      final incomingDeckId = outgoingDeckId == 'A' ? 'B' : 'A';
+      final automaticFxPlan = DjAutomaticFxPlan.plan(
+        transitionKind: preparation?.transitionKind,
+        outgoing: preparation?.outgoingProfile,
+        incoming: preparation?.incomingProfile,
+        enabled: djActive && !repeatSelfHandoff,
+      );
+      final automaticFxDeckId = automaticFxPlan?.onIncomingDeck == true
+          ? incomingDeckId
+          : outgoingDeckId;
+      final automaticFxMediaId = automaticFxPlan?.onIncomingDeck == true
+          ? nextSong.id
+          : outgoingSong.id;
+      var automaticFxApplied = false;
+      var automaticFxFailed = false;
+
+      Future<void> clearAutomaticFx() async {
+        if (automaticFxPlan == null || !automaticFxApplied) return;
+        try {
+          await session.clearAutomaticDjFx(
+            deckId: automaticFxDeckId,
+            expectedMediaId: automaticFxMediaId,
+          );
+          automaticFxApplied = false;
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: 'cleared',
+            reason: automaticFxPlan.reason,
+            songId: nextSong.id,
+            extra: {'deckId': automaticFxDeckId, 'mode': automaticFxPlan.mode},
+          ));
+        } catch (error) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: 'cleanup_failed',
+            reason: error.toString(),
+            songId: nextSong.id,
+            extra: {'deckId': automaticFxDeckId, 'mode': automaticFxPlan.mode},
+          ));
+        }
+      }
+
+      Future<void> tickAutomaticFx(double progress) async {
+        final plan = automaticFxPlan;
+        if (plan == null || automaticFxFailed || !stillOwnsTransition()) return;
+        if (automaticFxApplied && progress >= plan.endProgress) {
+          await clearAutomaticFx();
+          return;
+        }
+        if (automaticFxApplied || progress < plan.startProgress ||
+            session.crossfadeStatus != 'fading') return;
+        final live = _media3ShadowState;
+        if (live == null ||
+            live.activeDeckId != outgoingDeckId ||
+            live.incomingMediaId != nextSong.id ||
+            live.crossfadeStatus != 'fading') return;
+        final deck = automaticFxDeckId == 'A' ? live.deckA : live.deckB;
+        if (deck == null || !deck.isPlaying || deck.mediaId != automaticFxMediaId) {
+          return;
+        }
+        try {
+          await session.setAutomaticDjFx(
+            deckId: automaticFxDeckId,
+            expectedMediaId: automaticFxMediaId,
+            mode: plan.mode,
+            wet: plan.wet,
+            feedback: plan.feedback,
+            delayMs: plan.delayMs,
+            rateHz: plan.rateHz,
+          );
+          if (!stillOwnsTransition()) {
+            await clearAutomaticFx();
+            return;
+          }
+          automaticFxApplied = true;
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: 'applied',
+            reason: plan.reason,
+            songId: nextSong.id,
+            extra: {
+              'deckId': automaticFxDeckId,
+              'mediaId': automaticFxMediaId,
+              'mode': plan.mode,
+              'progress': progress,
+              'wet': plan.wet,
+              'feedback': plan.feedback,
+              'delayMs': plan.delayMs,
+              'rateHz': plan.rateHz,
+            },
+          ));
+        } catch (error) {
+          automaticFxFailed = true;
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: 'skipped',
+            reason: error.toString(),
+            songId: nextSong.id,
+            extra: {'deckId': automaticFxDeckId, 'mode': plan.mode},
+          ));
+        }
+      }
 
       Future<void> applyAutomaticEqBlend(double progress) async {
         if (!automaticEqAvailable) return;
@@ -852,6 +954,11 @@ extension MusicProviderMedia3 on MusicProvider {
         }
         automaticEqAvailable = false;
       }
+      Future<void> clearAutomaticTransitionEffects() async {
+        await clearAutomaticEqBlend();
+        await clearAutomaticFx();
+      }
+
       while (!_crossfadeRuntime.acknowledgesNativePromotion(
         crossfadeStatus: session.crossfadeStatus,
         activeDeckId: _media3ShadowState?.activeDeckId ?? outgoingDeckId,
@@ -891,12 +998,12 @@ extension MusicProviderMedia3 on MusicProvider {
           fadeElapsedMs = 0;
         }
         if (!stillOwnsTransition()) {
-          await clearAutomaticEqBlend();
+          await clearAutomaticTransitionEffects();
           return;
         }
         await tickAutomaticBeatSync();
         if (!stillOwnsTransition()) {
-          await clearAutomaticEqBlend();
+          await clearAutomaticTransitionEffects();
           return;
         }
         final automaticEqProgress =
@@ -908,9 +1015,14 @@ extension MusicProviderMedia3 on MusicProvider {
             now.difference(lastAutomaticEqTick) >= const Duration(milliseconds: 110)) {
           await applyAutomaticEqBlend(automaticEqProgress);
           if (!stillOwnsTransition()) {
-            await clearAutomaticEqBlend();
+            await clearAutomaticTransitionEffects();
             return;
           }
+        }
+        await tickAutomaticFx(automaticEqProgress);
+        if (!stillOwnsTransition()) {
+          await clearAutomaticTransitionEffects();
+          return;
         }
         if (_djSfxEngaged) {
           await _tickDjClubFxSweep(
@@ -925,7 +1037,7 @@ extension MusicProviderMedia3 on MusicProvider {
       // occurrence above form the promotion acknowledgement. Capture the live
       // incoming position; all recovery below is deliberately transport-neutral.
       if (!stillOwnsTransition()) {
-        await clearAutomaticEqBlend();
+        await clearAutomaticTransitionEffects();
         return;
       }
       incomingPositionAtPromotion = session.position;
@@ -933,7 +1045,7 @@ extension MusicProviderMedia3 on MusicProvider {
       // Both logical roles are cleared: after promotion the role-to-physical-
       // deck mapping has swapped, but clearing both removes only this temporary
       // transition layer and preserves persistent Player/DJ EQ.
-      await clearAutomaticEqBlend();
+      await clearAutomaticTransitionEffects();
       if (!stillOwnsTransition()) return;
       await session.setDeckPlaybackSpeeds(
         activeSpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
