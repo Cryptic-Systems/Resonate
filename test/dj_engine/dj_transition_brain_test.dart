@@ -343,7 +343,7 @@ void main() {
 
     DjTransitionCandidate safe(DjTrackProfile incoming) =>
         engine.brain.generate(
-          outgoing: track(id: 'trajectory-out'),
+          outgoing: track(id: 'trajectory-out', section: DjSectionType.verse),
           incoming: incoming,
           outgoingPositionMs: 220000,
         ).firstWhere((candidate) =>
