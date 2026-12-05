@@ -677,6 +677,14 @@ class Media3PlaybackService : MediaSessionService() {
         if (deck != null) {
             DspEngineSinkHook.abortReleaseTailCapture(deck)
             djScratchMailboxes[deck]?.clear()
+        } else {
+            // Live PCM scratching can run without a release-tail capture (for
+            // example, on the single-deck console). Cancellation must still
+            // retire any active platter mailbox or the audio thread can keep
+            // rendering an orphaned scratch cursor.
+            djScratchMailboxes.values.forEach { mailbox ->
+                if (mailbox.snapshot()?.active == true) mailbox.clear()
+            }
         }
         djScratchReleaseDeckId = null
         djScratchReleaseMediaId = null
