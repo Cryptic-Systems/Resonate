@@ -32,8 +32,9 @@ import 'dj_waveform_viewport_policy.dart';
 /// Landscape-first visual foundation for the future performance console.
 ///
 /// The Console exposes only controls backed by the existing Media3 authority.
-/// Platter gestures preview and commit one bounded Media3 seek on release.
-/// True bidirectional scratch remains gated until its native PCM handoff is validated.
+/// Platter gestures render signed velocity through the native Media3 PCM chain.
+/// Release uses the route-bound tail handoff when available, otherwise it rejoins
+/// Media3 at the final platter cursor with one bounded seek.
 class DjConsoleScreen extends StatefulWidget {
   const DjConsoleScreen({super.key});
 
@@ -1031,7 +1032,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       if (!mounted || token != _scratchPreparationToken ||
           _jogMediaId != mediaId || _jogSongId != widget.expectedSongId ||
           _jogStartPosition == null) {
-        await widget.onScratchAbort();
+        if (captureStarted) await widget.onScratchAbort();
+        _scratchReleaseCaptureStarted = false;
         return;
       }
       _scratchCommandFailed = false;
@@ -1083,9 +1085,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         anchor: sample.anchor,
       );
     }
-    // The deterministic signed-velocity mapper supplies a bounded cursor.
-    // Until native PCM scratching is enabled, this cursor is only a preview
-    // and is committed as one Media3 seek when the gesture ends.
+    // The deterministic signed-velocity mapper supplies the cursor sent to
+    // the native PCM renderer. This value also anchors the release handoff.
     setState(() => _jogPreviewPosition = sample.anchor);
   }
 
