@@ -369,6 +369,11 @@ class DjTransitionBrain {
     return best.toDouble();
   }
 
+  bool _isTrustedTransitionCue(DjTimePoint point) =>
+      point.timeMs >= 0 &&
+      point.confidence.isFinite &&
+      point.confidence >= 0.65;
+
   int _bestOutgoingAnchor(DjTrackProfile profile, int currentMs) {
     // A trusted, sustained tail-silence region takes precedence over generic
     // outro markers. It is selected only when it is still ahead of playback,
@@ -380,7 +385,8 @@ class DjTransitionBrain {
     if (silenceCue != null) return silenceCue;
 
     final candidates = profile.transitions.safeMixOuts
-        .map((p) => p.timeMs)
+        .where(_isTrustedTransitionCue)
+        .map((point) => point.timeMs)
         .where((ms) => ms >= currentMs &&
             (profile.durationMs == null || ms < profile.durationMs!))
         .toList();
@@ -393,7 +399,9 @@ class DjTransitionBrain {
 
   int _bestIncomingAnchor(DjTrackProfile profile, {bool allowReviewedLateCue = false}) {
     final candidates = <int>[
-      ...profile.transitions.safeMixIns.map((p) => p.timeMs),
+      ...profile.transitions.safeMixIns
+          .where(_isTrustedTransitionCue)
+          .map((point) => point.timeMs),
       if (profile.transitions.bestIntroMs != null) profile.transitions.bestIntroMs!,
     ];
     final eligible = allowReviewedLateCue
