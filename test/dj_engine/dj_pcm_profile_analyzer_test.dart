@@ -5,6 +5,19 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:resonate/dj_engine/dj_engine.dart';
 
+class _FixedFeatureAnalyzer extends DjPcmFeatureAnalyzer {
+  final DjPcmFeatures result;
+  const _FixedFeatureAnalyzer(this.result);
+
+  @override
+  DjPcmFeatures analyze(
+    Uint8List pcm,
+    int sampleRate,
+    int channels, {
+    String windowRole = 'start',
+  }) => result;
+}
+
 void main() {
   test('profile key is usable only with valid root mode and finite confidence', () {
     const valid = DjTrackProfile(
@@ -45,6 +58,34 @@ void main() {
     );
     expect(invalidMode.hasKey, isFalse);
     expect(invalidRoot.hasKey, isFalse);
+  });
+
+  test('section confidence is independent from key confidence', () {
+    const features = _FixedFeatureAnalyzer(DjPcmFeatures(
+      keyRoot: 7,
+      keyMode: 'major',
+      keyConfidence: 0.95,
+      sectionHint: 'drop',
+      bodyEnergy: 4000,
+    ));
+    final profile = DjPcmProfileAnalyzer(features: features).analyze(
+      songId: 'separate-section-confidence',
+      durationMs: 10000,
+      windows: [
+        DjDecodedPcmWindow(
+          pcm: Uint8List(8000 * 2),
+          sampleRate: 8000,
+          channels: 1,
+          startMs: 0,
+          role: 'start',
+        ),
+      ],
+    );
+
+    expect(profile.keyConfidence, closeTo(0.95, 0.001));
+    expect(profile.sections, hasLength(1));
+    expect(profile.sections.single.type, DjSectionType.drop);
+    expect(profile.sections.single.confidence, 0.55);
   });
 
   test('PCM profile analyzer is codec-agnostic at the decoded PCM boundary', () {
