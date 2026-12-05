@@ -52,6 +52,10 @@ internal class DjScratchTimestampProcessor(
     internal fun latestControlSnapshotForTest(): DjScratchControlMailbox.Snapshot? =
         latestControlSnapshot
 
+    /** True when this configured deck can render live PCM scratch blocks. */
+    internal fun isLiveScratchReady(): Boolean =
+        enableScratchRendering && configured && pcmRing != null && ringCapacityFrames > 0
+
     // One bounded PCM history and render cursor per physical deck.
     private var pcmRing: DjScratchPcmRingBuffer? = null
     @Volatile private var ringCapacityFrames = 0
