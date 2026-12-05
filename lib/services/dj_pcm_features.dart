@@ -382,7 +382,6 @@ class DjPcmFeatureAnalyzer {
     }
 
     final periodFrames = bestLag;
-    final periodMs = periodFrames * hop * 1000 / rate;
     final normalizedPeak = bestScore /
         math.max(1e-9, onsetEnergy * onsetEnergy / math.max(1, onset.length));
     final peakStrength = (normalizedPeak / 2.5).clamp(0.0, 1.0).toDouble();
@@ -444,20 +443,17 @@ class DjPcmFeatureAnalyzer {
       positions.add((frame * hop * 1000 ~/ rate));
       frame += periodFrames;
     }
-    final downbeats = <int>[];
-    for (var i = 0; i < positions.length; i += 4) {
-      downbeats.add(positions[i]);
-    }
-    final barConfidence = (confidence * 0.78).clamp(0.0, 0.9).toDouble();
-    final phraseConfidence = (barConfidence * 0.82).clamp(0.0, 0.85).toDouble();
+    // A stable beat period does not identify meter or the first beat of a
+    // bar. Do not manufacture downbeats by taking every fourth beat: expose
+    // beat timing only until recurring accent evidence can establish meter.
     return (
       positions: positions,
       confidence: confidence,
       phaseStability: phaseStability,
-      downbeatMs: downbeats,
-      downbeatConfidence: barConfidence,
-      barConfidence: barConfidence,
-      phraseConfidence: phraseConfidence,
+      downbeatMs: const <int>[],
+      downbeatConfidence: 0.0,
+      barConfidence: 0.0,
+      phraseConfidence: 0.0,
     );
   }
 
