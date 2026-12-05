@@ -464,8 +464,8 @@ class DjTransitionBrain {
   }
 
   double _structureScore(DjTrackProfile a, DjTrackProfile b, int outPos, int inPos) {
-    final ao = a.sectionAt(outPos)?.type ?? DjSectionType.unknown;
-    final bi = b.sectionAt(inPos)?.type ?? DjSectionType.unknown;
+    final ao = _trustedSectionAt(a, outPos)?.type ?? DjSectionType.unknown;
+    final bi = _trustedSectionAt(b, inPos)?.type ?? DjSectionType.unknown;
     if (ao == DjSectionType.outro || ao == DjSectionType.breakdown) return 1.0;
     if (bi == DjSectionType.intro || bi == DjSectionType.breakdown) return 1.0;
     if (ao == DjSectionType.chorus && bi == DjSectionType.chorus) return 0.45;
@@ -491,7 +491,8 @@ class DjTransitionBrain {
     if ((a.spectrum.bassDensity - b.spectrum.bassDensity).abs() > 0.45) risks.add(DjRiskType.bassCollision);
     if ((a.energyAt(outPos) - b.energyAt(inPos)).abs() > 0.45) risks.add(DjRiskType.energyShock);
     if (_harmonicScore(a, b) < 0.3) risks.add(DjRiskType.harmonicConflict);
-    if (a.sectionAt(outPos)?.type == DjSectionType.drop && b.sectionAt(inPos)?.type == DjSectionType.drop) {
+    if (_trustedSectionAt(a, outPos)?.type == DjSectionType.drop &&
+        _trustedSectionAt(b, inPos)?.type == DjSectionType.drop) {
       risks.add(DjRiskType.structureCollision);
     }
     if (!a.beatGrid.usable || !b.beatGrid.usable) risks.add(DjRiskType.lowConfidence);
@@ -558,9 +559,40 @@ class DjTransitionBrain {
     return boundary < ms ? boundary + phraseMs.round() : boundary;
   }
 
+  // Section labels are produced by partial/windowed analysis in some paths.
+  // Only let well-formed, sufficiently confident regions steer the DJ.
+  static const double _minimumSectionConfidence = 0.65;
+
+  bool _validSection(DjTrackProfile profile, DjSection section) {
+    final duration = profile.durationMs;
+    return section.startMs >= 0 &&
+        section.endMs > section.startMs &&
+        section.durationMs >= 1000 &&
+        (duration == null || section.endMs <= duration) &&
+        section.confidence.isFinite &&
+        section.confidence >= _minimumSectionConfidence &&
+        section.confidence <= 1.0 &&
+        section.energy.isFinite &&
+        section.energy >= 0.0 &&
+        section.energy <= 1.0;
+  }
+
+  DjSection? _trustedSectionAt(DjTrackProfile profile, int positionMs) {
+    final matches = profile.sections.where((section) =>
+        _validSection(profile, section) &&
+        positionMs >= section.startMs &&
+        positionMs < section.endMs);
+    // Overlapping trusted labels are ambiguous; don't arbitrarily pick one.
+    final iterator = matches.iterator;
+    if (!iterator.moveNext()) return null;
+    final selected = iterator.current;
+    if (iterator.moveNext()) return null;
+    return selected;
+  }
+
   DjSection? _findSection(DjTrackProfile profile, DjSectionType type) {
     for (final section in profile.sections) {
-      if (section.type == type) return section;
+      if (section.type == type && _validSection(profile, section)) return section;
     }
     return null;
   }
