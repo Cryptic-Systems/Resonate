@@ -240,7 +240,7 @@ internal class DjRealtimeFxAudioProcessor(
         output.flip()
     }
 
-    private fun configureParameterRamp(
+    private inline fun configureParameterRamp(
         target: Float,
         current: Float,
         previousTarget: Float,
