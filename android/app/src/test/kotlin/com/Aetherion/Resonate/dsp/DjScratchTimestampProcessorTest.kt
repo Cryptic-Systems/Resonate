@@ -278,8 +278,10 @@ class DjScratchTimestampProcessorTest {
         processor.queueInput(releasing)
         assertEquals(listOf(0, 0), samples(processor.output))
 
-        // An explicit abort retires the generation and restores safe passthrough.
-        assertTrue(mailbox.clear("track-1"))
+        // The release coordinator's cursor-derived seek flushes Media3 only
+        // after silencing the canonical output. With the platter released, that
+        // flush is the safe boundary for returning to aligned decoder PCM.
+        processor.flush()
         val recovered = ByteBuffer.allocateDirect(2).order(ByteOrder.LITTLE_ENDIAN).apply {
             putShort(24_000)
             flip()
