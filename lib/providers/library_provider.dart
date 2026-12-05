@@ -125,6 +125,7 @@ class LibraryProvider extends ChangeNotifier {
   @override
   void dispose() {
     _visibility.removeListener(_onVisibilityChanged);
+    DatabaseHelper.restoreGeneration.removeListener(_onDatabaseRestored);
     super.dispose();
   }
 }
