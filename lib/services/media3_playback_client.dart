@@ -973,8 +973,8 @@ class Media3PlaybackClient {
     await _invokeAccepted('abortDjScratchReleaseCapture', const <String, Object>{});
   }
 
-  /// Queries the native continuous-PCM route before a jog gesture can use it.
-  /// Release artifacts remain fail-closed until physical-device validation.
+  /// Queries whether the configured Media3 PCM processor can render live
+  /// platter control. Release-tail transfer is checked separately at gesture start.
   Future<bool> isDjScratchControlReady({
     required String deckId,
     required String expectedMediaId,
@@ -1023,7 +1023,7 @@ class Media3PlaybackClient {
   }
 
   /// Publishes signed platter velocity to the native timestamped PCM renderer.
-  /// This is available in debug test builds; release artifacts remain gated.
+  /// Release candidates may enable this path for physical-device validation.
   Future<void> setDjScratchControl({
     required String deckId,
     required String expectedMediaId,

@@ -86,7 +86,29 @@ jobs:
 
       - name: Android DSP unit tests
         working-directory: android
-        run: ./gradlew app:testDebugUnitTest --no-daemon
+        shell: bash
+        run: |
+          set -uo pipefail
+          log_file="$RUNNER_TEMP/resonate-android-unit-tests.log"
+          max_attempts=3
+          for attempt in $(seq 1 "$max_attempts"); do
+            echo "Android DSP unit tests: attempt $attempt/$max_attempts"
+            if ./gradlew app:testDebugUnitTest --no-daemon 2>&1 | tee "$log_file"; then
+              exit 0
+            fi
+            status=${PIPESTATUS[0]}
+            if ! grep -Eiq 'HTTP 429|status code 429|Too Many Requests|HTTP 5[0-9][0-9]|timed out|Connection reset|Could not GET' "$log_file"; then
+              echo "Gradle failed for a non-transient reason; not retrying."
+              exit "$status"
+            fi
+            if [ "$attempt" -eq "$max_attempts" ]; then
+              echo "::error::Gradle dependency resolution remained unavailable after $max_attempts attempts."
+              exit "$status"
+            fi
+            delay=$((attempt * 20))
+            echo "Transient repository/network failure; retrying in ${delay}s."
+            sleep "$delay"
+          done
 
       - name: Configure optional Play upload keystore
         if: github.event_name != 'pull_request'
@@ -105,6 +127,47 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           RESONATE_CI_DEBUG_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' && 'true' || 'false' }}
         run: flutter build apk --release --no-shrink
+
+      - name: Verify release APK has real-time DJ scratching enabled
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("build/app")
+          candidates = [
+              path for path in root.rglob("BuildConfig.java")
+              if "release" in path.parts
+          ]
+          if not candidates:
+              all_configs = list(root.rglob("BuildConfig.java"))
+              raise SystemExit(
+                  "No release BuildConfig.java found. BuildConfig candidates: "
+                  + ", ".join(str(path) for path in all_configs)
+              )
+          matches = []
+          for path in candidates:
+              source = path.read_text(errors="replace")
+              match = re.search(
+                  r"ENABLE_DJ_SCRATCH_TESTING\s*=\s*(true|false)",
+                  source,
+              )
+              if match:
+                  matches.append((path, match.group(1)))
+          if not matches:
+              raise SystemExit(
+                  "Release BuildConfig found but ENABLE_DJ_SCRATCH_TESTING "
+                  "was absent. Files: " + ", ".join(str(path) for path in candidates)
+              )
+          disabled = [str(path) for path, value in matches if value != "true"]
+          if disabled:
+              raise SystemExit(
+                  "Release APK has DJ scratching disabled in: " + ", ".join(disabled)
+              )
+          for path, value in matches:
+              print(f"Verified {path}: ENABLE_DJ_SCRATCH_TESTING = {value}")
+          print("Release BuildConfig confirms real-time DJ scratching is enabled.")
+          PY
 
       - name: Verify release APK signature and package structure
         run: |

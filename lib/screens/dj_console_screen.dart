@@ -32,8 +32,9 @@ import 'dj_waveform_viewport_policy.dart';
 /// Landscape-first visual foundation for the future performance console.
 ///
 /// The Console exposes only controls backed by the existing Media3 authority.
-/// Platter gestures preview and commit one bounded Media3 seek on release.
-/// True bidirectional scratch remains gated until its native PCM handoff is validated.
+/// Platter gestures render signed velocity through the native Media3 PCM chain.
+/// Release uses the route-bound tail handoff when available, otherwise it rejoins
+/// Media3 at the final platter cursor with one bounded seek.
 class DjConsoleScreen extends StatefulWidget {
   const DjConsoleScreen({super.key});
 
@@ -585,15 +586,25 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                     anchor: command.anchor,
                   );
                   if (!command.active) {
-                    await music.transferDjScratchReleaseTail(
-                      deckId: command.deckId,
-                      expectedMediaId: command.expectedMediaId,
-                    );
-                    await music.requestDjScratchRelease(
-                      deckId: command.deckId,
-                      expectedMediaId: command.expectedMediaId,
-                      cursor: command.anchor,
-                    );
+                    if (command.releaseCaptureStarted) {
+                      await music.transferDjScratchReleaseTail(
+                        deckId: command.deckId,
+                        expectedMediaId: command.expectedMediaId,
+                      );
+                      await music.requestDjScratchRelease(
+                        deckId: command.deckId,
+                        expectedMediaId: command.expectedMediaId,
+                        cursor: command.anchor,
+                      );
+                    } else {
+                      // Live PCM scratching still ran through Media3. Without
+                      // a transferable tail, rejoin at the final platter cursor.
+                      await music.seekDjDeck(
+                        deckId: command.deckId,
+                        position: command.anchor,
+                        expectedMediaId: command.expectedMediaId,
+                      );
+                    }
                   }
                 },
                 onScratchAbort: music.abortDjScratchReleaseCapture,
@@ -848,6 +859,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   bool _scratchPreparationPending = false;
   int? _scratchGeneration;
   bool _scratchNativeReady = false;
+  bool _scratchReleaseCaptureStarted = false;
   bool _scratchCommandFailed = false;
   DjConsoleScratchSample? _latestScratchSample;
   Duration? _jogStartPosition;
@@ -1006,13 +1018,22 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         _scratchPreparationPending = false;
         return;
       }
-      await widget.onScratchBeginCapture(mediaId);
-      captureStarted = true;
+      // Live PCM scratching is independent of the optional release-tail
+      // handoff. Single-deck console sessions may not acquire that handoff,
+      // but must still be allowed to render the platter gesture.
+      try {
+        await widget.onScratchBeginCapture(mediaId);
+        captureStarted = true;
+      } catch (error) {
+        debugPrint('DJ scratch release-tail capture unavailable; using aligned seek recovery: $error');
+      }
+      _scratchReleaseCaptureStarted = captureStarted;
       _scratchPreparationPending = false;
       if (!mounted || token != _scratchPreparationToken ||
           _jogMediaId != mediaId || _jogSongId != widget.expectedSongId ||
           _jogStartPosition == null) {
-        await widget.onScratchAbort();
+        if (captureStarted) await widget.onScratchAbort();
+        _scratchReleaseCaptureStarted = false;
         return;
       }
       _scratchCommandFailed = false;
@@ -1064,9 +1085,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         anchor: sample.anchor,
       );
     }
-    // The deterministic signed-velocity mapper supplies a bounded cursor.
-    // Until native PCM scratching is enabled, this cursor is only a preview
-    // and is committed as one Media3 seek when the gesture ends.
+    // The deterministic signed-velocity mapper supplies the cursor sent to
+    // the native PCM renderer. This value also anchors the release handoff.
     setState(() => _jogPreviewPosition = sample.anchor);
   }
 
@@ -1085,10 +1105,11 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
 
   void _invalidateNativeScratch() {
     final shouldAbort = _scratchNativeReady || _scratchGeneration != null ||
-        _scratchPreparationPending;
+        _scratchPreparationPending || _scratchReleaseCaptureStarted;
     _scratchPreparationToken++;
     _scratchPreparationPending = false;
     _scratchNativeReady = false;
+    _scratchReleaseCaptureStarted = false;
     _scratchGeneration = null;
     _latestScratchSample = null;
     _scratchCommandLane.invalidate();
@@ -1130,12 +1151,14 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
           deckId: widget.deck,
           expectedMediaId: expectedMediaId,
           anchor: target,
+          releaseCaptureStarted: _scratchReleaseCaptureStarted,
         );
         await _scratchCommandLane.waitUntilIdle();
         if (_scratchCommandFailed) {
           throw StateError('Native scratch release command failed.');
         }
         _scratchNativeReady = false;
+        _scratchReleaseCaptureStarted = false;
         _scratchGeneration = null;
       } else {
         _invalidateNativeScratch();

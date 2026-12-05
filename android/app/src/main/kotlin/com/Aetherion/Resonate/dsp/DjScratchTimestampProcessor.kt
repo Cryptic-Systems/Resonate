@@ -52,12 +52,20 @@ internal class DjScratchTimestampProcessor(
     internal fun latestControlSnapshotForTest(): DjScratchControlMailbox.Snapshot? =
         latestControlSnapshot
 
+    /** True when this configured deck can render live PCM scratch blocks. */
+    internal fun isLiveScratchReady(): Boolean =
+        enableScratchRendering && configured && pcmRing != null && ringCapacityFrames > 0
+
     // One bounded PCM history and render cursor per physical deck.
     private var pcmRing: DjScratchPcmRingBuffer? = null
     @Volatile private var ringCapacityFrames = 0
     @Volatile private var configured = false
     @Volatile private var ringAvailableFrames = 0
     @Volatile private var cursorMediaTimeUs: Long? = null
+    // Once an established scratch cursor loses valid PCM, keep output silent
+    // until the control mailbox generation is explicitly retired. A one-block
+    // fallback is insufficient: the next decoder block may still be ahead.
+    @Volatile private var scratchRenderFaulted = false
     private val renderPolicy = DjScratchRenderPolicy()
     private val pcmBlocks = AtomicLong()
     private val timestampMatches = AtomicLong()
@@ -84,6 +92,7 @@ internal class DjScratchTimestampProcessor(
             "ringCapacityFrames" to ringCapacityFrames,
             "ringAvailableFrames" to ringAvailableFrames,
             "cursorMediaTimeUs" to cursorMediaTimeUs,
+            "scratchRenderFaulted" to scratchRenderFaulted,
             "lastControlActive" to (control?.active == true),
             "lastControlVelocity" to control?.velocity,
             "lastControlAnchorMediaTimeUs" to control?.anchorMediaTimeUs,
@@ -149,6 +158,7 @@ internal class DjScratchTimestampProcessor(
             pcmRing?.clear()
             renderPolicy.reset()
             latestControlSnapshot = null
+            scratchRenderFaulted = false
             lastMailboxGeneration = mailboxState.generation
             historyGenerationResets.incrementAndGet()
         }
@@ -173,6 +183,19 @@ internal class DjScratchTimestampProcessor(
             timestampMisses.incrementAndGet()
         }
         val output = replaceOutputBuffer(inputBuffer.remaining())
+        if (scratchRenderFaulted) {
+            // Keep silencing every subsequent block after a previously
+            // established cursor fails. Only an explicit mailbox generation
+            // reset may return this deck to ordinary pass-through playback.
+            activeRenderFallbacks.incrementAndGet()
+            lastOutputMediaTimeUs = cursorMediaTimeUs ?: lastOutputMediaTimeUs
+            cursorMediaTimeUs = lastOutputMediaTimeUs
+            output.clear()
+            repeat(inputBuffer.remaining()) { output.put(0) }
+            output.flip()
+            inputBuffer.position(inputBuffer.limit())
+            return
+        }
         val ring = pcmRing
         val scratchBlockStartMediaTimeUs = if (ring != null) {
             if (latestControlSnapshot?.active == true) {
@@ -196,8 +219,9 @@ internal class DjScratchTimestampProcessor(
             inputBuffer.position(inputBuffer.limit())
         } else if (scratchWasActive) {
             // Never leak decoder-ahead PCM after an established scratch timeline
-            // loses its history/anchor. Silence this block and let the control
-            // plane observe the render-fallback diagnostic and abort the handoff.
+            // loses its history/anchor. Latch the fault until mailbox generation
+            // retirement so subsequent blocks cannot fall back to decoder PCM.
+            scratchRenderFaulted = true
             activeRenderFallbacks.incrementAndGet()
             lastOutputMediaTimeUs = scratchBlockStartMediaTimeUs
             cursorMediaTimeUs = scratchBlockStartMediaTimeUs
@@ -221,6 +245,10 @@ internal class DjScratchTimestampProcessor(
         lastConsumedTimestamp = null
         lastOutputMediaTimeUs = null
         latestSourceObservation = null
+        // A release flush follows the service's muted, cursor-derived seek.
+        // Resume pass-through only after platter control has been released;
+        // an unrelated flush during active scratching must remain fail-closed.
+        if (controlMailbox.snapshot()?.active != true) scratchRenderFaulted = false
         latestControlSnapshot = null
         pcmRing?.clear()
         ringAvailableFrames = 0
@@ -240,6 +268,7 @@ internal class DjScratchTimestampProcessor(
         ringCapacityFrames = 0
         ringAvailableFrames = 0
         cursorMediaTimeUs = null
+        scratchRenderFaulted = false
         configured = false
         lastMailboxGeneration = controlMailbox.state().generation
         renderPolicy.reset()

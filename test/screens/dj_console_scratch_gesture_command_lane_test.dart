@@ -94,6 +94,35 @@ void main() {
       lane.dispose();
     });
 
+    test('release carries whether a native tail capture was acquired', () async {
+      final sent = <DjScratchGestureCommand>[];
+      final lane = DjScratchGestureCommandLane(
+        send: (command) async => sent.add(command),
+      );
+      final generation = lane.begin(deckId: 'A', expectedMediaId: 'track');
+      lane.release(
+        generation: generation,
+        deckId: 'A',
+        expectedMediaId: 'track',
+        anchor: const Duration(seconds: 3),
+        releaseCaptureStarted: false,
+      );
+      await lane.waitUntilIdle();
+      expect(sent.single.releaseCaptureStarted, isFalse);
+
+      final next = lane.begin(deckId: 'B', expectedMediaId: 'other-track');
+      lane.release(
+        generation: next,
+        deckId: 'B',
+        expectedMediaId: 'other-track',
+        anchor: const Duration(seconds: 5),
+        releaseCaptureStarted: true,
+      );
+      await lane.waitUntilIdle();
+      expect(sent.last.releaseCaptureStarted, isTrue);
+      lane.dispose();
+    });
+
     test('invalidation clears pending movement and prevents late release', () async {
       final first = Completer<void>();
       final sent = <DjScratchGestureCommand>[];

@@ -164,6 +164,11 @@ object DspEngineSinkHook {
         releaseTailProcessorsByDeck[deckId]?.forEach { it.abortCapture() }
     }
 
+    /** True only when the configured deck processor can render live PCM scratch. */
+    @JvmStatic
+    internal fun isLiveScratchReady(deckId: String): Boolean =
+        scratchProcessorsByDeck[deckId]?.lastOrNull()?.isLiveScratchReady() == true
+
     /** Latest scratch pipeline counters; no PCM data is exposed or retained here. */
     @JvmStatic
     fun scratchDiagnostics(deckId: String): Map<String, Any?> {

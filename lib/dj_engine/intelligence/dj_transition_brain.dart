@@ -56,15 +56,16 @@ class DjTransitionBrain {
     final effectiveMaxDurationMs = maxDurationMs < 2000 ? 2000 : maxDurationMs;
     final baseDuration = preferredDurationMs.clamp(2000, effectiveMaxDurationMs).toInt();
 
-    void add(DjTransitionKind kind, int inMs, int duration, Map<String, double> scores) {
+    void add(DjTransitionKind kind, int inMs, int duration, Map<String, double> scores, {int? outMs}) {
+      final selectedOutMs = outMs ?? outgoingAnchor;
       // A blend must fit entirely inside the remaining playable material on
       // both decks. Unknown durations remain unconstrained rather than guessed.
-      if (outgoingAnchor < 0 || inMs < 0 ||
+      if (selectedOutMs < 0 || inMs < 0 ||
           (!allowReviewedLateCue &&
               !DjIncomingEntryPolicy.isAutomaticOpeningEntry(inMs, incoming.durationMs))) return;
       final outgoingAvailable = outgoing.durationMs == null
           ? null
-          : outgoing.durationMs! - outgoingAnchor;
+          : outgoing.durationMs! - selectedOutMs;
       final incomingAvailable = incoming.durationMs == null
           ? null
           : incoming.durationMs! - inMs;
@@ -81,7 +82,7 @@ class DjTransitionBrain {
       }
       if (durationLimit < 2000) return;
       final boundedDuration = duration.clamp(2000, durationLimit).toInt();
-      final risk = _risks(outgoing, incoming, outgoingAnchor, inMs);
+      final risk = _risks(outgoing, incoming, selectedOutMs, inMs);
       final confidence = _confidence(outgoing, incoming, scores);
       final score = (_weightedScore(scores, policy: policy)
               - _riskPenalty(risk) * policy.riskPenaltyScale
@@ -90,7 +91,7 @@ class DjTransitionBrain {
           .toDouble();
       result.add(DjTransitionCandidate(
         kind: kind,
-        outgoingStartMs: outgoingAnchor,
+        outgoingStartMs: selectedOutMs,
         incomingStartMs: inMs,
         durationMs: boundedDuration,
         score: score,
@@ -127,12 +128,26 @@ class DjTransitionBrain {
           _phraseGridTrusted(incoming.beatGrid) &&
           outgoing.beatGrid.beatsPerPhrase == incoming.beatGrid.beatsPerPhrase) {
         final phrase = _nextPhrase(incoming, aligned);
-        add(
-          DjTransitionKind.phraseBlend,
-          phrase,
-          (baseDuration * 1.15).round().clamp(2000, effectiveMaxDurationMs).toInt(),
-          _scorePair(outgoing, incoming, outgoingAnchor, phrase, 0.92, 0.88, policy: policy),
-        );
+        final outgoingPhrase = _nextPhrase(outgoing, outgoingAnchor);
+        // Keep the selected safe/manual mix-out as the baseline. A phrase
+        // boundary may refine it only when it is close enough to avoid
+        // delaying the handoff past the intended outro or saved cue.
+        final outgoingPhraseIsNearAnchor =
+            outgoingPhrase >= outgoingAnchor &&
+            outgoingPhrase - outgoingAnchor <= 8000;
+        // A phrase blend must land both decks on compatible phrase
+        // boundaries. If the outgoing boundary is too far from its selected
+        // mix-out cue, keep the beat/safe candidates instead of labelling a
+        // one-sided alignment as a phrase blend.
+        if (outgoingPhraseIsNearAnchor) {
+          add(
+            DjTransitionKind.phraseBlend,
+            phrase,
+            (baseDuration * 1.15).round().clamp(2000, effectiveMaxDurationMs).toInt(),
+            _scorePair(outgoing, incoming, outgoingPhrase, phrase, 0.92, 0.88, policy: policy),
+            outMs: outgoingPhrase,
+          );
+        }
       }
     }
 
@@ -265,11 +280,19 @@ class DjTransitionBrain {
 
   double _tempoScore(DjTrackProfile a, DjTrackProfile b) {
     final x = a.beatGrid.bpm, y = b.beatGrid.bpm;
-    if (x == null || y == null) return 0.5;
-    final direct = (x - y).abs() / x;
-    final halfDouble = ((x * 2) - y).abs() / (x * 2);
-    final d = direct < halfDouble ? direct : halfDouble;
-    return (1 - d / 0.20).clamp(0.0, 1.0).toDouble();
+    if (x == null || y == null || !x.isFinite || !y.isFinite || x <= 0 || y <= 0) {
+      return 0.5;
+    }
+
+    // Compare the faster/slower ratio so half-time and double-time readings
+    // are treated symmetrically. A 64 BPM halftime grid and a 128 BPM grid
+    // describe the same pulse relationship; the previous directional formula
+    // handled 128→64 differently from 64→128 and understated valid matches.
+    final ratio = x > y ? x / y : y / x;
+    final directDistance = ratio - 1.0;
+    final halfDoubleDistance = (ratio - 2.0).abs() / 2.0;
+    final distance = directDistance < halfDoubleDistance ? directDistance : halfDoubleDistance;
+    return (1 - distance / 0.20).clamp(0.0, 1.0).toDouble();
   }
 
   double _harmonicScore(DjTrackProfile a, DjTrackProfile b) {
@@ -293,20 +316,34 @@ class DjTransitionBrain {
   }
 
   double _phraseScore(DjTrackProfile a, DjTrackProfile b, int inPos) {
-    if (!a.beatGrid.usable || !b.beatGrid.usable) return 0.5;
+    // Phrase alignment is only meaningful when both decks have independent
+    // bar/phrase evidence. Missing meter evidence must remain neutral for
+    // beat-level and ordinary crossfade candidates, not become a penalty.
+    if (!_phraseGridTrusted(a.beatGrid) ||
+        !_phraseGridTrusted(b.beatGrid) ||
+        a.beatGrid.beatsPerPhrase != b.beatGrid.beatsPerPhrase) {
+      return 0.5;
+    }
+
     final bar = b.beatGrid.downbeatMs.isEmpty
         ? b.beatGrid.barConfidence
         : _distanceToAny(inPos, b.beatGrid.downbeatMs) <= 140
             ? b.beatGrid.downbeatConfidence
             : 0.45;
     final phrase = b.beatGrid.phraseConfidence;
-    final compatibleMeter = a.beatGrid.beatsPerPhrase == b.beatGrid.beatsPerPhrase;
-    return ((bar * 0.40) + (phrase * 0.40) + (compatibleMeter ? 0.20 : 0.0))
+    return ((bar * 0.40) + (phrase * 0.40) + 0.20)
         .clamp(0.0, 1.0).toDouble();
   }
 
+  // PCM energy is sampled in short, separated windows. Do not extrapolate a
+  // value or trend across the unanalysed gaps between those windows.
+  static const int _maximumLocalEnergyEvidenceDistanceMs =
+      DjTrackProfile.maximumEnergyEvidenceDistanceMs;
+
   double _energyTrajectoryScore(DjTrackProfile a, DjTrackProfile b, int outPos, int inPos) {
-    final level = 1 - (a.energyAt(outPos) - b.energyAt(inPos)).abs();
+    final outEnergy = a.energyAt(outPos);
+    final inEnergy = b.energyAt(inPos);
+    final level = 1 - (outEnergy - inEnergy).abs();
     final outSlope = _slopeAt(a, outPos);
     final inSlope = _slopeAt(b, inPos);
     final direction = ((-outSlope * inSlope) > 0 ? 0.78 : 1.0);
@@ -316,17 +353,17 @@ class DjTransitionBrain {
   }
 
   double _slopeAt(DjTrackProfile p, int ms) {
-    if (p.energyCurve.isEmpty) return 0;
-    var best = p.energyCurve.first;
-    var distance = (best.timeMs - ms).abs();
-    for (final point in p.energyCurve.skip(1)) {
-      final d = (point.timeMs - ms).abs();
-      if (d < distance) {
+    DjEnergyPoint? best;
+    var distance = _maximumLocalEnergyEvidenceDistanceMs + 1;
+    for (final point in p.energyCurve) {
+      if (point.timeMs < 0 || !point.slope.isFinite) continue;
+      final candidateDistance = (point.timeMs - ms).abs();
+      if (candidateDistance < distance) {
         best = point;
-        distance = d;
+        distance = candidateDistance;
       }
     }
-    return best.slope;
+    return best?.slope.clamp(-0.5, 0.5).toDouble() ?? 0;
   }
 
   double _distanceToAny(int target, List<int> points) {
@@ -339,6 +376,11 @@ class DjTransitionBrain {
     return best.toDouble();
   }
 
+  bool _isTrustedTransitionCue(DjTimePoint point) =>
+      point.timeMs >= 0 &&
+      point.confidence.isFinite &&
+      point.confidence >= 0.65;
+
   int _bestOutgoingAnchor(DjTrackProfile profile, int currentMs) {
     // A trusted, sustained tail-silence region takes precedence over generic
     // outro markers. It is selected only when it is still ahead of playback,
@@ -350,7 +392,8 @@ class DjTransitionBrain {
     if (silenceCue != null) return silenceCue;
 
     final candidates = profile.transitions.safeMixOuts
-        .map((p) => p.timeMs)
+        .where(_isTrustedTransitionCue)
+        .map((point) => point.timeMs)
         .where((ms) => ms >= currentMs &&
             (profile.durationMs == null || ms < profile.durationMs!))
         .toList();
@@ -363,7 +406,9 @@ class DjTransitionBrain {
 
   int _bestIncomingAnchor(DjTrackProfile profile, {bool allowReviewedLateCue = false}) {
     final candidates = <int>[
-      ...profile.transitions.safeMixIns.map((p) => p.timeMs),
+      ...profile.transitions.safeMixIns
+          .where(_isTrustedTransitionCue)
+          .map((point) => point.timeMs),
       if (profile.transitions.bestIntroMs != null) profile.transitions.bestIntroMs!,
     ];
     final eligible = allowReviewedLateCue
@@ -419,13 +464,84 @@ class DjTransitionBrain {
   }
 
   double _structureScore(DjTrackProfile a, DjTrackProfile b, int outPos, int inPos) {
-    final ao = a.sectionAt(outPos)?.type ?? DjSectionType.unknown;
-    final bi = b.sectionAt(inPos)?.type ?? DjSectionType.unknown;
-    if (ao == DjSectionType.outro || ao == DjSectionType.breakdown) return 1.0;
-    if (bi == DjSectionType.intro || bi == DjSectionType.breakdown) return 1.0;
-    if (ao == DjSectionType.chorus && bi == DjSectionType.chorus) return 0.45;
-    if (ao == DjSectionType.drop && bi == DjSectionType.drop) return 0.35;
-    return 0.65;
+    final outgoingSection = _trustedSectionAt(a, outPos);
+    final incomingSection = _trustedSectionAt(b, inPos);
+    final ao = outgoingSection?.type ?? DjSectionType.unknown;
+    final bi = incomingSection?.type ?? DjSectionType.unknown;
+    final base = ao == DjSectionType.outro || ao == DjSectionType.breakdown
+        ? 1.0
+        : bi == DjSectionType.intro || bi == DjSectionType.breakdown
+            ? 1.0
+            : ao == DjSectionType.chorus && bi == DjSectionType.chorus
+                ? 0.45
+                : ao == DjSectionType.drop && bi == DjSectionType.drop
+                    ? 0.35
+                    : 0.65;
+    return (base +
+            _outgoingTrajectoryAdjustment(a, outgoingSection, outPos) +
+            _incomingTrajectoryAdjustment(b, incomingSection))
+        .clamp(0.0, 1.0)
+        .toDouble();
+  }
+
+  // Trajectory is inferred only from adjacent, individually trusted sections.
+  // A large analysis gap or overlap leaves the existing section-only score intact.
+  DjSection? _nextTrustedSection(DjTrackProfile profile, DjSection current) {
+    final next = profile.sections
+        .where((section) =>
+            _validSection(profile, section) &&
+            section.startMs >= current.endMs)
+        .toList()
+      ..sort((x, y) => x.startMs.compareTo(y.startMs));
+    if (next.isEmpty || next.first.startMs - current.endMs > 30000) return null;
+    if (next.length > 1 && next[1].startMs == next.first.startMs) return null;
+    return next.first;
+  }
+
+  double _incomingTrajectoryAdjustment(
+    DjTrackProfile profile,
+    DjSection? current,
+  ) {
+    if (current == null) return 0.0;
+    final next = _nextTrustedSection(profile, current);
+    if (next == null) return 0.0;
+    if ((current.type == DjSectionType.intro ||
+            current.type == DjSectionType.verse ||
+            current.type == DjSectionType.preChorus ||
+            current.type == DjSectionType.breakdown) &&
+        next.type == DjSectionType.drop) {
+      return 0.12;
+    }
+    if (current.type == DjSectionType.verse &&
+        next.type == DjSectionType.chorus) {
+      return 0.08;
+    }
+    return 0.0;
+  }
+
+  double _outgoingTrajectoryAdjustment(
+    DjTrackProfile profile,
+    DjSection? current,
+    int anchorMs,
+  ) {
+    if (current == null) return 0.0;
+    final remaining = current.endMs - anchorMs;
+    // Avoid cutting a chorus/drop while substantial trusted material remains.
+    if (remaining > 8000 &&
+        (current.type == DjSectionType.chorus ||
+            current.type == DjSectionType.drop)) {
+      return -0.12;
+    }
+    // A build that is clearly heading into a drop should normally be allowed
+    // to resolve before handing off; weak or distant next-section evidence
+    // does not affect the score.
+    final next = _nextTrustedSection(profile, current);
+    if (current.type == DjSectionType.build &&
+        next?.type == DjSectionType.drop &&
+        remaining > 4000) {
+      return -0.08;
+    }
+    return 0.0;
   }
 
   double _analysisConfidence(DjTrackProfile a, DjTrackProfile b) =>
@@ -446,13 +562,21 @@ class DjTransitionBrain {
     if ((a.spectrum.bassDensity - b.spectrum.bassDensity).abs() > 0.45) risks.add(DjRiskType.bassCollision);
     if ((a.energyAt(outPos) - b.energyAt(inPos)).abs() > 0.45) risks.add(DjRiskType.energyShock);
     if (_harmonicScore(a, b) < 0.3) risks.add(DjRiskType.harmonicConflict);
-    if (a.sectionAt(outPos)?.type == DjSectionType.drop && b.sectionAt(inPos)?.type == DjSectionType.drop) {
+    if (_trustedSectionAt(a, outPos)?.type == DjSectionType.drop &&
+        _trustedSectionAt(b, inPos)?.type == DjSectionType.drop) {
       risks.add(DjRiskType.structureCollision);
     }
     if (!a.beatGrid.usable || !b.beatGrid.usable) risks.add(DjRiskType.lowConfidence);
     final silenceScore = _outgoingSilenceScore(a, outPos);
     if (silenceScore > 0.5 && !_hasTrustedSilenceNear(a, outPos)) {
       risks.add(DjRiskType.silenceEvidenceMismatch);
+    }
+    // The PCM profile builder records drops and chorus boundaries as risky
+    // entry points. Keep a full-energy incoming deck away from those moments
+    // unless the measured point is distant or weakly supported.
+    if (b.transitions.riskyPoints.any((point) =>
+        point.confidence >= 0.65 && (point.timeMs - inPos).abs() <= 8000)) {
+      risks.add(DjRiskType.riskyEntry);
     }
     return risks;
   }
@@ -468,6 +592,7 @@ class DjTransitionBrain {
         DjRiskType.tempoInstability => 0.10,
         DjRiskType.lowConfidence => 0.04,
         DjRiskType.silenceEvidenceMismatch => 0.10,
+        DjRiskType.riskyEntry => 0.12,
       };
     }
     return penalty.clamp(0.0, 0.55).toDouble();
@@ -486,28 +611,59 @@ class DjTransitionBrain {
   }
 
   int _nextPhrase(DjTrackProfile profile, int ms) {
-    final beats = profile.beatGrid.beatMs;
-    final phraseSize = profile.beatGrid.beatsPerPhrase;
-    if (beats.length >= phraseSize) {
-      final start = beats.indexWhere((b) => b >= ms);
-      if (start >= 0) {
-        final boundary = start + ((phraseSize - (start % phraseSize)) % phraseSize);
-        if (boundary < beats.length) return beats[boundary];
-      }
+    final grid = profile.beatGrid;
+    final bpm = grid.bpm;
+    if (bpm == null || !bpm.isFinite || bpm <= 0 ||
+        grid.beatsPerPhrase <= 0) {
+      return _nextBeat(profile, ms);
     }
-    final beat = _nextBeat(profile, ms);
-    final bpm = profile.beatGrid.bpm;
-    if (bpm == null) return beat;
-    final beatMs = 60000 / bpm;
-    final first = profile.beatGrid.firstBeatMs ?? 0;
-    final phraseMs = beatMs * profile.beatGrid.beatsPerPhrase;
-    final n = ((beat - first) / phraseMs).ceil();
-    return first + (n * phraseMs).round();
+
+    // Anchor phrase phase to the track-relative first beat, never to the
+    // first item in a possibly truncated PCM window. A beatMs list may begin
+    // halfway through a phrase, so using its list index modulo phrase length
+    // can incorrectly promote an arbitrary stored beat to a phrase boundary.
+    final first = grid.firstBeatMs ?? 0;
+    final phraseMs = (60000 / bpm) * grid.beatsPerPhrase;
+    if (!phraseMs.isFinite || phraseMs <= 0) return _nextBeat(profile, ms);
+    final phraseNumber = ((ms - first) / phraseMs).ceil();
+    final boundary = first + (phraseNumber * phraseMs).round();
+    return boundary < ms ? boundary + phraseMs.round() : boundary;
+  }
+
+  // Section labels are produced by partial/windowed analysis in some paths.
+  // Only let well-formed, sufficiently confident regions steer the DJ.
+  static const double _minimumSectionConfidence = 0.65;
+
+  bool _validSection(DjTrackProfile profile, DjSection section) {
+    final duration = profile.durationMs;
+    return section.startMs >= 0 &&
+        section.endMs > section.startMs &&
+        section.durationMs >= 1000 &&
+        (duration == null || section.endMs <= duration) &&
+        section.confidence.isFinite &&
+        section.confidence >= _minimumSectionConfidence &&
+        section.confidence <= 1.0 &&
+        section.energy.isFinite &&
+        section.energy >= 0.0 &&
+        section.energy <= 1.0;
+  }
+
+  DjSection? _trustedSectionAt(DjTrackProfile profile, int positionMs) {
+    final matches = profile.sections.where((section) =>
+        _validSection(profile, section) &&
+        positionMs >= section.startMs &&
+        positionMs < section.endMs);
+    // Overlapping trusted labels are ambiguous; don't arbitrarily pick one.
+    final iterator = matches.iterator;
+    if (!iterator.moveNext()) return null;
+    final selected = iterator.current;
+    if (iterator.moveNext()) return null;
+    return selected;
   }
 
   DjSection? _findSection(DjTrackProfile profile, DjSectionType type) {
     for (final section in profile.sections) {
-      if (section.type == type) return section;
+      if (section.type == type && _validSection(profile, section)) return section;
     }
     return null;
   }
