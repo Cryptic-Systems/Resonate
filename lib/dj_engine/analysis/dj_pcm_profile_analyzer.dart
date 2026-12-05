@@ -142,7 +142,7 @@ class DjPcmProfileAnalyzer {
         ? 0.5
         : energy.fold<double>(0, (s, p) => s + p.loudness) / energy.length;
     final spectrum = _aggregateSpectrum(featureSamples);
-    final downbeat = _aggregateDownbeatEvidence(featureSamples, beatPositions);
+    final downbeat = _aggregateDownbeatEvidence(featureSamples);
 
     return DjTrackProfile(
       songId: songId,
@@ -623,15 +623,16 @@ class DjPcmProfileAnalyzer {
   }
 
   ({List<int> positions, double downbeatConfidence, double barConfidence, double phraseConfidence})
-      _aggregateDownbeatEvidence(List<_FeatureSample> samples, List<int> globalBeats) {
-    final values = samples.map((s) => s.features.downbeatConfidence).where((v) => v > 0).toList();
-    if (values.isEmpty || globalBeats.length < 8) {
-      return (positions: const <int>[], downbeatConfidence: 0.0, barConfidence: 0.0, phraseConfidence: 0.0);
-    }
-    final confidence = (values.reduce((a, b) => a + b) / values.length).clamp(0.0, 0.9).toDouble();
-    final positions = <int>[];
-    for (var i = 0; i < globalBeats.length; i += 4) positions.add(globalBeats[i]);
-    return (positions: positions, downbeatConfidence: confidence, barConfidence: confidence, phraseConfidence: (confidence * 0.82).clamp(0.0, 0.85).toDouble());
+      _aggregateDownbeatEvidence(List<_FeatureSample> samples) {
+    // Beat phase is not meter evidence. Until the feature analyzer supplies
+    // independently measured recurring bar accents, keep bar and phrase
+    // alignment unavailable rather than fabricating every-fourth-beat cues.
+    return (
+      positions: const <int>[],
+      downbeatConfidence: 0.0,
+      barConfidence: 0.0,
+      phraseConfidence: 0.0,
+    );
   }
 
   List<DjTimePoint> _detectHarmonicChanges(List<_FeatureSample> samples) {
