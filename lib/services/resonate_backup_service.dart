@@ -856,14 +856,34 @@ class ResonateBackupService {
       throw const FormatException('Expected a Resonate EQ/DSP settings bundle.');
     }
     final bundle = Map<String, dynamic>.from(decoded);
-    if ((bundle['format'] != 'resonate_equalizer_settings' &&
-            bundle['format'] != 'resonate_equalizer_backup') ||
-        bundle['version'] != 1 ||
-        bundle['dsp'] is! Map) {
-      throw const FormatException('Unsupported or incomplete Resonate EQ/DSP export.');
+
+    // Accept both the complete portable EQ bundle and a standalone DSP
+    // settings document. Older Resonate builds exposed DSP-only JSON, while
+    // newer builds export the complete bundle. Reject unrelated JSON, but do
+    // not force users to manually wrap a valid DSP settings document.
+    final format = bundle['format'];
+    final wrappedDsp = bundle['dsp'] ?? bundle['settings'];
+    final isCompleteBundle =
+        (format == 'resonate_equalizer_settings' ||
+            format == 'resonate_equalizer_backup') &&
+        bundle['version'] == 1 &&
+        wrappedDsp is Map;
+    final isStandaloneDsp = wrappedDsp == null &&
+        (bundle.containsKey('eqBandGainsDb') ||
+            bundle.containsKey('parametricEqBands')) &&
+        bundle['version'] is num;
+    final isLegacyDspWrapper =
+        format == 'resonate_dsp_settings' &&
+        wrappedDsp is Map &&
+        bundle['version'] is num;
+    if (!isCompleteBundle && !isStandaloneDsp && !isLegacyDspWrapper) {
+      throw const FormatException(
+        'Unsupported JSON. Choose a Resonate EQ/DSP export or a Resonate DSP settings file.',
+      );
     }
 
-    final dspMap = (bundle['dsp'] as Map).map(
+    final dspSource = isStandaloneDsp ? bundle : wrappedDsp as Map;
+    final dspMap = dspSource.map(
       (key, value) => MapEntry(key.toString(), value),
     );
     final dsp = DspSettings.fromJson(dspMap);
