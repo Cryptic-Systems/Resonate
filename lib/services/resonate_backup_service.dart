@@ -855,7 +855,29 @@ class ResonateBackupService {
     if (decoded is! Map) {
       throw const FormatException('Expected a Resonate EQ/DSP settings bundle.');
     }
-    final bundle = Map<String, dynamic>.from(decoded);
+    var bundle = Map<String, dynamic>.from(decoded);
+
+    // EQ documents inside a recovery snapshot use the same authenticated
+    // envelope as the other backup payloads. Their AAD context is stable even
+    // when selected through Android's document picker (which may hide the
+    // original SAF path).
+    if (bundle['format'] == 'resonate_encrypted_payload') {
+      final passphrase = await getRecoveryPassphrase();
+      if (passphrase == null || passphrase.isEmpty) {
+        throw StateError(
+          'This EQ/DSP file is encrypted. Set or enter the recovery passphrase before importing it.',
+        );
+      }
+      bundle = await compute<Map<String, Object?>, Map<String, dynamic>>(
+        _decryptBackupPayloadInBackground,
+        <String, Object?>{
+          'envelope': bundle,
+          'passphrase': passphrase,
+          'context': 'Equalizer/equalizer.json',
+        },
+        debugLabel: 'Resonate EQ settings decryption',
+      );
+    }
 
     // Accept both the complete portable EQ bundle and a standalone DSP
     // settings document. Older Resonate builds exposed DSP-only JSON, while
