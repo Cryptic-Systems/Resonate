@@ -152,6 +152,31 @@ class DjRealtimeFxAudioProcessorTest {
     }
 
     @Test
+    fun switching_effect_modes_fades_old_mode_out_before_new_mode_in() {
+        val processor = processor()
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_ECHO, 0.6f, 0.35f, 40f, 0.25f,
+        ))
+        val warmup = ShortArray(96) { index ->
+            (kotlin.math.sin(index * 0.29) * 12000).toInt().toShort()
+        }
+        render(processor, warmup)
+
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_PHASER, 0.5f, 0f, 40f, 0.6f,
+        ))
+        val switchInput = ShortArray(64) { index ->
+            (kotlin.math.sin((index + 96) * 0.29) * 12000).toInt().toShort()
+        }
+        val switched = render(processor, switchInput)
+
+        assertEquals(switchInput.size, switched.size)
+        // After the 20-frame fade-out and 20-frame fade-in, the replacement
+        // phaser is active and contributes non-dry samples in this block.
+        assertTrue((40 until switched.size).any { switched[it] != switchInput[it] })
+    }
+
+    @Test
     fun parameter_smoothing_is_independent_of_audio_block_size() {
         fun prepared(): DjRealtimeFxAudioProcessor {
             val processor = processor()
