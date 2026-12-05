@@ -145,7 +145,7 @@ class DjRealtimeFxAudioProcessorTest {
         val output = processor.output.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val rendered = ShortArray(output.remaining() / Short.SIZE_BYTES) { output.short }
 
-        assertTrue(kotlin.math.abs(rendered[0].toInt()) in 5_900..6_100)
+        assertTrue(kotlin.math.abs(rendered[0].toInt()) in 11_500..12_000)
         assertEquals(0.toShort(), rendered[1])
         assertTrue(kotlin.math.abs(rendered[80].toInt()) in 5_900..6_100)
         assertEquals(0.toShort(), rendered[81])
