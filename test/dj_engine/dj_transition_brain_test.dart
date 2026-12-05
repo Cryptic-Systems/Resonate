@@ -284,6 +284,85 @@ void main() {
     expect(risky.score, lessThan(clear.score));
   });
 
+  DjTrackProfile withMeter(DjTrackProfile source, {
+    required List<int> downbeats,
+    double downbeatConfidence = 0.9,
+    double barConfidence = 0.9,
+    double phraseConfidence = 0.9,
+    int beatsPerPhrase = 16,
+  }) {
+    return DjTrackProfile(
+      songId: source.songId,
+      durationMs: source.durationMs,
+      beatGrid: DjBeatGrid(
+        bpm: 128,
+        confidence: 0.95,
+        firstBeatMs: 0,
+        beatMs: const [0, 469, 938, 1406, 1875, 2344, 2813, 3281],
+        downbeatMs: downbeats,
+        downbeatConfidence: downbeatConfidence,
+        barConfidence: barConfidence,
+        phraseConfidence: phraseConfidence,
+        beatsPerPhrase: beatsPerPhrase,
+      ),
+      keyRoot: source.keyRoot,
+      keyMode: source.keyMode,
+      keyConfidence: source.keyConfidence,
+      sections: source.sections,
+      energyCurve: source.energyCurve,
+      spectrum: source.spectrum,
+      transitions: source.transitions,
+      silenceRegions: source.silenceRegions,
+      analysisConfidence: source.analysisConfidence,
+    );
+  }
+
+  test('missing meter evidence stays neutral for beat-level transition scoring', () {
+    final outgoing = track(id: 'meter-unknown-out');
+    final incoming = track(id: 'meter-unknown-in', section: DjSectionType.intro);
+    final candidate = engine.brain.generate(
+      outgoing: outgoing,
+      incoming: incoming,
+      outgoingPositionMs: 220000,
+    ).firstWhere((value) => value.kind == DjTransitionKind.safeCrossfade);
+
+    // Phrase score is multiplied by the safe-crossfade phrase weight (0.92).
+    expect(candidate.scores['phrase'], closeTo(0.46, 0.0001));
+    expect(engine.brain.generate(
+      outgoing: outgoing,
+      incoming: incoming,
+      outgoingPositionMs: 220000,
+    ).any((value) => value.kind == DjTransitionKind.beatBlend), isTrue);
+  });
+
+  test('trusted meter evidence rewards aligned bars without penalizing beat fallback', () {
+    final outgoing = withMeter(track(id: 'meter-out'), downbeats: const [0, 1875]);
+    final alignedIncoming = withMeter(
+      track(id: 'meter-aligned', section: DjSectionType.intro),
+      downbeats: const [0, 1875],
+    );
+    final offsetIncoming = withMeter(
+      track(id: 'meter-offset', section: DjSectionType.intro),
+      downbeats: const [200, 2075],
+    );
+
+    DjTransitionCandidate safe(DjTrackProfile incoming) =>
+        engine.brain.generate(
+          outgoing: outgoing,
+          incoming: incoming,
+          outgoingPositionMs: 220000,
+        ).firstWhere((value) => value.kind == DjTransitionKind.safeCrossfade);
+
+    final aligned = safe(alignedIncoming);
+    final offset = safe(offsetIncoming);
+    expect(aligned.scores['phrase'], greaterThan(offset.scores['phrase']!));
+    expect(engine.brain.generate(
+      outgoing: outgoing,
+      incoming: alignedIncoming,
+      outgoingPositionMs: 220000,
+    ).any((value) => value.kind == DjTransitionKind.phraseBlend), isTrue);
+  });
+
   test('requires phrase and bar confidence before proposing phrase blends', () {
     final reliable = track(id: 'reliable');
     final weakPhrase = DjTrackProfile(
