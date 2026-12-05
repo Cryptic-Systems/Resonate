@@ -56,15 +56,16 @@ class DjTransitionBrain {
     final effectiveMaxDurationMs = maxDurationMs < 2000 ? 2000 : maxDurationMs;
     final baseDuration = preferredDurationMs.clamp(2000, effectiveMaxDurationMs).toInt();
 
-    void add(DjTransitionKind kind, int inMs, int duration, Map<String, double> scores) {
+    void add(DjTransitionKind kind, int inMs, int duration, Map<String, double> scores, {int? outMs}) {
+      final selectedOutMs = outMs ?? outgoingAnchor;
       // A blend must fit entirely inside the remaining playable material on
       // both decks. Unknown durations remain unconstrained rather than guessed.
-      if (outgoingAnchor < 0 || inMs < 0 ||
+      if (selectedOutMs < 0 || inMs < 0 ||
           (!allowReviewedLateCue &&
               !DjIncomingEntryPolicy.isAutomaticOpeningEntry(inMs, incoming.durationMs))) return;
       final outgoingAvailable = outgoing.durationMs == null
           ? null
-          : outgoing.durationMs! - outgoingAnchor;
+          : outgoing.durationMs! - selectedOutMs;
       final incomingAvailable = incoming.durationMs == null
           ? null
           : incoming.durationMs! - inMs;
@@ -81,7 +82,7 @@ class DjTransitionBrain {
       }
       if (durationLimit < 2000) return;
       final boundedDuration = duration.clamp(2000, durationLimit).toInt();
-      final risk = _risks(outgoing, incoming, outgoingAnchor, inMs);
+      final risk = _risks(outgoing, incoming, selectedOutMs, inMs);
       final confidence = _confidence(outgoing, incoming, scores);
       final score = (_weightedScore(scores, policy: policy)
               - _riskPenalty(risk) * policy.riskPenaltyScale
@@ -90,7 +91,7 @@ class DjTransitionBrain {
           .toDouble();
       result.add(DjTransitionCandidate(
         kind: kind,
-        outgoingStartMs: outgoingAnchor,
+        outgoingStartMs: selectedOutMs,
         incomingStartMs: inMs,
         durationMs: boundedDuration,
         score: score,
@@ -142,6 +143,7 @@ class DjTransitionBrain {
           phrase,
           (baseDuration * 1.15).round().clamp(2000, effectiveMaxDurationMs).toInt(),
           _scorePair(outgoing, incoming, phraseOut, phrase, 0.92, 0.88, policy: policy),
+          outMs: phraseOut,
         );
       }
     }
