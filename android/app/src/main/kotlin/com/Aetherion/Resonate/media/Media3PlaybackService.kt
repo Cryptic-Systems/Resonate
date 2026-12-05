@@ -1081,9 +1081,11 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     /**
-     * Explicit readiness handshake for Flutter. This reports true only when the
-     * production PCM renderer gate is open and the requested physical deck has
-     * a live, identity-matched PCM route. It never changes playback state.
+     * Live-scratch readiness is based on the configured Media3 PCM processor,
+     * not the optional AudioTrack release-tail handoff. That handoff is needed
+     * only for gapless release; it must not block audible platter control in a
+     * single-deck console session or on a route that cannot be independently
+     * reopened by AudioTrack.
      */
     fun isDjScratchControlReady(deckId: String, expectedMediaId: String): Boolean {
         if (!ENABLE_DJ_SCRATCH_AUDIO ||
@@ -1096,14 +1098,8 @@ class Media3PlaybackService : MediaSessionService() {
         if (player.mediaItemCount == 0 || player.currentMediaItem?.mediaId != expectedMediaId ||
             !player.isPlaying
         ) return false
-        val mailbox = djScratchMailboxes[deckId] ?: return false
-        val route = scratchActualOutputRoute(deckId) ?: return false
-        val contract = scratchOutputContract(deckId) ?: return false
-        return route.audioSessionId == player.audioSessionId &&
-            contract.audioSessionId == route.audioSessionId &&
-            contract.routeDeviceId == route.routeDeviceId &&
-            contract.sampleRate == route.sampleRate &&
-            contract.channelCount == route.channelCount
+        if (djScratchMailboxes[deckId] == null) return false
+        return DspEngineSinkHook.isLiveScratchReady(deckId)
     }
 
     /** Read the exact timestamped PCM cursor while the current media occurrence owns it. */
