@@ -725,7 +725,10 @@ void main() {
     ).firstWhere((value) => value.kind == DjTransitionKind.safeCrossfade);
 
     expect(candidate.outgoingStartMs, 220000);
-    expect(candidate.scores['energy'], greaterThanOrEqualTo(0.9));
+    // The outgoing deck has local evidence at the selected anchor, but the
+    // incoming deck has no sampled energy curve. Its energy must remain neutral
+    // rather than borrowing the profile-wide fallback value as measured data.
+    expect(candidate.scores['energy'], closeTo(0.705, 0.001));
     expect(candidate.risks, isNot(contains(DjRiskType.energyShock)));
   });
 
