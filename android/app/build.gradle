@@ -16,7 +16,7 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "false"
+        buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
 
         externalNativeBuild {
             cmake {
@@ -34,9 +34,9 @@ android {
         buildConfig true
     }
 
-    // Enable real PCM platter rendering only in debug builds so the feature can
-    // be exercised on test devices. Release/Play artifacts remain fail-closed
-    // until device validation explicitly authorizes production exposure.
+    // Enable real PCM platter rendering in both debug and release candidate APKs.
+    // This branch is for normal-APK physical validation; do not merge/promote
+    // the feature to production until the device validation checklist passes.
     buildTypes {
         debug {
             buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
