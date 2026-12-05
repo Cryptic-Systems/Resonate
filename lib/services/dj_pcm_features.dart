@@ -443,17 +443,95 @@ class DjPcmFeatureAnalyzer {
       positions.add((frame * hop * 1000 ~/ rate));
       frame += periodFrames;
     }
-    // A stable beat period does not identify meter or the first beat of a
-    // bar. Do not manufacture downbeats by taking every fourth beat: expose
-    // beat timing only until recurring accent evidence can establish meter.
+    // Estimate meter only from recurring per-beat accent evidence. A stable
+    // beat grid by itself is not enough: compare all four possible bar phases
+    // across multiple complete bars, and require the same phase to dominate
+    // in both halves of the window.
+    final beatStrengths = <double>[];
+    for (final beatMs in positions) {
+      final center = (beatMs * rate / (1000 * hop)).round();
+      final radius = math.max(1, periodFrames ~/ 5);
+      var strength = 0.0;
+      for (var j = math.max(0, center - radius);
+          j <= math.min(onset.length - 1, center + radius);
+          j++) {
+        if (onset[j] > strength) strength = onset[j];
+      }
+      beatStrengths.add(strength);
+    }
+
+    var downbeatMs = const <int>[];
+    var downbeatConfidence = 0.0;
+    var barConfidence = 0.0;
+    var phraseConfidence = 0.0;
+    final completeBars = beatStrengths.length ~/ 4;
+    if (completeBars >= 3) {
+      final phaseMeans = List<double>.filled(4, 0.0);
+      for (var phase = 0; phase < 4; phase++) {
+        for (var bar = 0; bar < completeBars; bar++) {
+          phaseMeans[phase] += beatStrengths[bar * 4 + phase];
+        }
+        phaseMeans[phase] /= completeBars;
+      }
+      final ranked = List<int>.generate(4, (i) => i)
+        ..sort((a, b) => phaseMeans[b].compareTo(phaseMeans[a]));
+      final bestPhase = ranked.first;
+      final bestStrength = phaseMeans[bestPhase];
+      final runnerUp = phaseMeans[ranked[1]];
+      final contrast = bestStrength <= 1e-9
+          ? 0.0
+          : ((bestStrength - runnerUp) / bestStrength)
+              .clamp(0.0, 1.0).toDouble();
+
+      final halfBars = completeBars ~/ 2;
+      bool phaseWins(int startBar, int endBar) {
+        final means = List<double>.filled(4, 0.0);
+        final count = endBar - startBar;
+        if (count < 2) return false;
+        for (var phase = 0; phase < 4; phase++) {
+          for (var bar = startBar; bar < endBar; bar++) {
+            means[phase] += beatStrengths[bar * 4 + phase];
+          }
+          means[phase] /= count;
+        }
+        var winner = 0;
+        for (var phase = 1; phase < 4; phase++) {
+          if (means[phase] > means[winner]) winner = phase;
+        }
+        return winner == bestPhase;
+      }
+
+      final phaseStable = halfBars >= 2 &&
+          phaseWins(0, halfBars) &&
+          phaseWins(halfBars, completeBars);
+      if (contrast >= 0.12 && phaseStable) {
+        final evidence = (contrast * 2.0).clamp(0.0, 0.85).toDouble();
+        downbeatConfidence = (evidence * confidence).clamp(0.0, 0.85).toDouble();
+        barConfidence = downbeatConfidence;
+        phraseConfidence = completeBars >= 4
+            ? (barConfidence * 0.78).clamp(0.0, 0.75).toDouble()
+            : 0.0;
+        if (downbeatConfidence >= 0.35) {
+          downbeatMs = [
+            for (var bar = 0; bar < completeBars; bar++)
+              positions[bar * 4 + bestPhase],
+          ];
+        } else {
+          downbeatConfidence = 0.0;
+          barConfidence = 0.0;
+          phraseConfidence = 0.0;
+        }
+      }
+    }
+
     return (
       positions: positions,
       confidence: confidence,
       phaseStability: phaseStability,
-      downbeatMs: const <int>[],
-      downbeatConfidence: 0.0,
-      barConfidence: 0.0,
-      phraseConfidence: 0.0,
+      downbeatMs: downbeatMs,
+      downbeatConfidence: downbeatConfidence,
+      barConfidence: barConfidence,
+      phraseConfidence: phraseConfidence,
     );
   }
 
