@@ -17,8 +17,6 @@ class ListeningHistoryScreen extends StatefulWidget {
 
 class _ListeningHistoryScreenState extends State<ListeningHistoryScreen>
     with WidgetsBindingObserver {
-  bool _wasCurrentRoute = false;
-
   @override
   void initState() {
     super.initState();
@@ -26,20 +24,6 @@ class _ListeningHistoryScreenState extends State<ListeningHistoryScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<ListeningHistoryProvider>().load();
     });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // ModalRoute is an inherited notifier: this also fires when a route above
-    // the retained screen is pushed or popped, without polling or app restart.
-    final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
-    if (isCurrent && !_wasCurrentRoute) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.read<ListeningHistoryProvider>().load();
-      });
-    }
-    _wasCurrentRoute = isCurrent;
   }
 
   @override
