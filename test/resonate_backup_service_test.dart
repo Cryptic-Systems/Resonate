@@ -201,6 +201,19 @@ void main() {
     expect(profiles.single.name, 'Studio Custom');
   });
 
+  test('standalone DSP settings JSON imports without a complete EQ bundle', () async {
+    final source = jsonEncode(
+      DspSettings(preampDb: -2.5, limiterMode: 2).toJson(),
+    );
+
+    final imported = await ResonateBackupService.importEqualizerJson(source);
+    final dsp = imported['dsp'] as DspSettings;
+    expect(dsp.preampDb, -2.5);
+    expect(dsp.limiterMode, 2);
+    expect(imported['customPresets'], isEmpty);
+    expect(imported['customSoundProfiles'], isEmpty);
+  });
+
   test('complete EQ import rejects malformed custom preset data before applying', () async {
     final source = jsonEncode({
       'format': 'resonate_equalizer_settings',
