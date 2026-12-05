@@ -582,6 +582,45 @@ void main() {
     expect(safe.incomingStartMs, 10000);
   });
 
+  test('ignores low-confidence saved mix cues and uses trusted anchors', () {
+    final outgoing = DjTrackProfile(
+      songId: 'cue-out',
+      durationMs: 240000,
+      beatGrid: const DjBeatGrid(bpm: 128, confidence: 0.95),
+      transitions: const DjTransitionMarkers(
+        bestOutroMs: 220000,
+        safeMixOuts: [
+          DjTimePoint(205000, confidence: 0.40),
+          DjTimePoint(218000, confidence: 0.82),
+        ],
+      ),
+      analysisConfidence: 0.9,
+    );
+    final incoming = DjTrackProfile(
+      songId: 'cue-in',
+      durationMs: 240000,
+      beatGrid: const DjBeatGrid(bpm: 128, confidence: 0.95),
+      transitions: const DjTransitionMarkers(
+        bestIntroMs: 0,
+        safeMixIns: [
+          DjTimePoint(12000, confidence: 0.35),
+          DjTimePoint(4000, confidence: 0.80),
+        ],
+      ),
+      analysisConfidence: 0.9,
+    );
+
+    final safe = engine.brain.generate(
+      outgoing: outgoing,
+      incoming: incoming,
+      outgoingPositionMs: 200000,
+    ).firstWhere((candidate) =>
+        candidate.kind == DjTransitionKind.safeCrossfade);
+
+    expect(safe.outgoingStartMs, 218000);
+    expect(safe.incomingStartMs, 4000);
+  });
+
   test('keeps a usable fallback when analysis is absent', () {
     const unknown = DjTrackProfile(songId: 'unknown');
     final plan = engine.planTransition(
