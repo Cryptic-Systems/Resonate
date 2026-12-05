@@ -1105,8 +1105,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
 
   void _invalidateNativeScratch() {
     final shouldAbort = _scratchNativeReady || _scratchGeneration != null ||
-        _scratchPreparationPending;
-    final shouldAbortCapture = _scratchReleaseCaptureStarted;
+        _scratchPreparationPending || _scratchReleaseCaptureStarted;
     _scratchPreparationToken++;
     _scratchPreparationPending = false;
     _scratchNativeReady = false;
