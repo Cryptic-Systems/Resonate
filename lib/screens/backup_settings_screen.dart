@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 
 import '../services/resonate_backup_service.dart';
+import '../services/database_helper.dart';
 import '../providers/equalizer_provider.dart';
 import '../providers/audio_effects_provider.dart';
 import '../providers/crossfade_provider.dart';
