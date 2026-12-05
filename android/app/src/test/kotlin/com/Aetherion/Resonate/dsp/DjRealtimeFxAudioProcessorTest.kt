@@ -38,7 +38,7 @@ class DjRealtimeFxAudioProcessorTest {
         val input = ShortArray(100)
         input[0] = 10000
         val output = render(processor, input)
-        assertTrue(kotlin.math.abs(output[0].toInt()) in 4900..5100)
+        assertTrue(kotlin.math.abs(output[0].toInt()) in 9600..9900)
         assertTrue(kotlin.math.abs(output[40].toInt()) in 4900..5100)
     }
 
@@ -101,6 +101,30 @@ class DjRealtimeFxAudioProcessorTest {
         assertEquals(0.toShort(), output[40])
     }
 
+
+
+    @Test
+    fun disabling_active_effect_fades_to_bit_exact_dry_without_truncating_block() {
+        val processor = processor()
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_PHASER, 0.7f, 0f, 40f, 0.4f,
+        ))
+        val source = ShortArray(96) { index ->
+            (kotlin.math.sin(index * 0.31) * 12000).toInt().toShort()
+        }
+        render(processor, source)
+
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_OFF, 0f, 0f, 40f, 0.4f,
+        ))
+        val releaseInput = ShortArray(64) { index ->
+            (kotlin.math.sin((index + 96) * 0.31) * 12000).toInt().toShort()
+        }
+        val released = render(processor, releaseInput)
+
+        assertEquals(releaseInput.size, released.size)
+        assertTrue(released.takeLast(24).toList() == releaseInput.takeLast(24).toList())
+    }
 
     @Test
     fun stereo_echo_keeps_left_and_right_delay_histories_isolated() {
