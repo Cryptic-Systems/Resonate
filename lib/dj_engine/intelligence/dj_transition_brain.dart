@@ -509,23 +509,23 @@ class DjTransitionBrain {
   }
 
   int _nextPhrase(DjTrackProfile profile, int ms) {
-    final beats = profile.beatGrid.beatMs;
-    final phraseSize = profile.beatGrid.beatsPerPhrase;
-    if (beats.length >= phraseSize) {
-      final start = beats.indexWhere((b) => b >= ms);
-      if (start >= 0) {
-        final boundary = start + ((phraseSize - (start % phraseSize)) % phraseSize);
-        if (boundary < beats.length) return beats[boundary];
-      }
+    final grid = profile.beatGrid;
+    final bpm = grid.bpm;
+    if (bpm == null || !bpm.isFinite || bpm <= 0 ||
+        grid.beatsPerPhrase <= 0) {
+      return _nextBeat(profile, ms);
     }
-    final beat = _nextBeat(profile, ms);
-    final bpm = profile.beatGrid.bpm;
-    if (bpm == null) return beat;
-    final beatMs = 60000 / bpm;
-    final first = profile.beatGrid.firstBeatMs ?? 0;
-    final phraseMs = beatMs * profile.beatGrid.beatsPerPhrase;
-    final n = ((beat - first) / phraseMs).ceil();
-    return first + (n * phraseMs).round();
+
+    // Anchor phrase phase to the track-relative first beat, never to the
+    // first item in a possibly truncated PCM window. A beatMs list may begin
+    // halfway through a phrase, so using its list index modulo phrase length
+    // can incorrectly promote an arbitrary stored beat to a phrase boundary.
+    final first = grid.firstBeatMs ?? 0;
+    final phraseMs = (60000 / bpm) * grid.beatsPerPhrase;
+    if (!phraseMs.isFinite || phraseMs <= 0) return _nextBeat(profile, ms);
+    final phraseNumber = ((ms - first) / phraseMs).ceil();
+    final boundary = first + (phraseNumber * phraseMs).round();
+    return boundary < ms ? boundary + phraseMs.round() : boundary;
   }
 
   DjSection? _findSection(DjTrackProfile profile, DjSectionType type) {
