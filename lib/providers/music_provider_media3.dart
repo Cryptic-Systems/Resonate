@@ -1406,14 +1406,17 @@ extension MusicProviderMedia3 on MusicProvider {
       // Last-resort identity-bound cleanup covers exceptions and early exits.
       // Native validation prevents an old transition from clearing FX on a
       // replacement track loaded into either physical deck.
+      final cleanupSession = session is PlaybackDjDeckSession
+          ? session as PlaybackDjDeckSession
+          : null;
       final incomingPhysicalDeckId = outgoingDeckId == 'A' ? 'B' : 'A';
       for (final target in <String, String>{
         outgoingDeckId: outgoingSong.id,
         incomingPhysicalDeckId: nextSong.id,
       }.entries) {
         try {
-          if (automaticFxSession == null) continue;
-          await automaticFxSession.clearAutomaticDjFx(
+          if (cleanupSession == null) continue;
+          await cleanupSession.clearAutomaticDjFx(
             deckId: target.key,
             expectedMediaId: target.value,
           );
