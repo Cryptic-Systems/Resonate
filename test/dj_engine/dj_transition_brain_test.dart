@@ -308,8 +308,9 @@ void main() {
       outgoingPositionMs: 220000,
     ).firstWhere((item) => item.kind == DjTransitionKind.safeCrossfade);
 
-    // The incoming intro is trusted, so its perfect raw structure score is weighted by 0.60.
-    expect(candidate.scores['structure'], closeTo(0.60, 0.0001));
+    // The helper's intro section starts at 220s, not the incoming 0s anchor;
+    // therefore no section is trusted at the actual entry point (neutral 0.65 × 0.60).
+    expect(candidate.scores['structure'], closeTo(0.39, 0.0001));
     expect(candidate.risks, isNot(contains(DjRiskType.structureCollision)));
   });
 
