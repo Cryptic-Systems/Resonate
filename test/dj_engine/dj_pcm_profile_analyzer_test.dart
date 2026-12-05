@@ -89,6 +89,36 @@ void main() {
     expect(profile.sections.single.confidence, 0.55);
   });
 
+  test('beat periodicity alone never fabricates bar or phrase boundaries', () {
+    const features = _FixedFeatureAnalyzer(DjPcmFeatures(
+      beatMs: [0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000],
+      beatConfidence: 0.92,
+      beatPhaseStability: 0.9,
+      // Even an upstream confidence value cannot turn periodic beats into
+      // meter evidence when no independently observed downbeats exist.
+      downbeatConfidence: 0.9,
+    ));
+    final profile = DjPcmProfileAnalyzer(features: features).analyze(
+      songId: 'no-fabricated-phrases',
+      durationMs: 10000,
+      windows: [
+        DjDecodedPcmWindow(
+          pcm: Uint8List(8000 * 2),
+          sampleRate: 8000,
+          channels: 1,
+          startMs: 0,
+          role: 'start',
+        ),
+      ],
+    );
+
+    expect(profile.beatGrid.beatMs, isNotEmpty);
+    expect(profile.beatGrid.downbeatMs, isEmpty);
+    expect(profile.beatGrid.downbeatConfidence, 0);
+    expect(profile.beatGrid.barConfidence, 0);
+    expect(profile.beatGrid.phraseConfidence, 0);
+  });
+
   test('PCM profile analyzer is codec-agnostic at the decoded PCM boundary', () {
     final analyzer = const DjPcmProfileAnalyzer();
     final profile = analyzer.analyze(
