@@ -624,14 +624,59 @@ class DjPcmProfileAnalyzer {
 
   ({List<int> positions, double downbeatConfidence, double barConfidence, double phraseConfidence})
       _aggregateDownbeatEvidence(List<_FeatureSample> samples) {
-    // Beat phase is not meter evidence. Until the feature analyzer supplies
-    // independently measured recurring bar accents, keep bar and phrase
-    // alignment unavailable rather than fabricating every-fourth-beat cues.
+    final positions = <int>[];
+    final downbeatValues = <double>[];
+    final barValues = <double>[];
+    final phraseValues = <double>[];
+
+    for (final sample in samples) {
+      final features = sample.features;
+      // Only accept explicitly measured accent positions. Beat periodicity,
+      // key confidence, or section confidence are not substitutes for meter.
+      if (features.downbeatMs.isEmpty ||
+          !features.downbeatConfidence.isFinite ||
+          features.downbeatConfidence < 0.35 ||
+          !features.barConfidence.isFinite ||
+          features.barConfidence < 0.35) {
+        continue;
+      }
+      for (final localMs in features.downbeatMs) {
+        if (localMs < 0) continue;
+        final globalMs = sample.window.startMs + localMs;
+        if (globalMs >= 0) positions.add(globalMs);
+      }
+      downbeatValues.add(features.downbeatConfidence.clamp(0.0, 0.85).toDouble());
+      barValues.add(features.barConfidence.clamp(0.0, 0.85).toDouble());
+      if (features.phraseConfidence.isFinite &&
+          features.phraseConfidence >= 0.35) {
+        phraseValues.add(features.phraseConfidence.clamp(0.0, 0.75).toDouble());
+      }
+    }
+
+    positions.sort();
+    final uniquePositions = <int>[];
+    for (final position in positions) {
+      if (uniquePositions.isEmpty ||
+          position - uniquePositions.last > 80) {
+        uniquePositions.add(position);
+      }
+    }
+    if (uniquePositions.length < 3 || downbeatValues.isEmpty) {
+      return (
+        positions: const <int>[],
+        downbeatConfidence: 0.0,
+        barConfidence: 0.0,
+        phraseConfidence: 0.0,
+      );
+    }
+
+    double mean(List<double> values) =>
+        values.reduce((a, b) => a + b) / values.length;
     return (
-      positions: const <int>[],
-      downbeatConfidence: 0.0,
-      barConfidence: 0.0,
-      phraseConfidence: 0.0,
+      positions: uniquePositions,
+      downbeatConfidence: mean(downbeatValues),
+      barConfidence: mean(barValues),
+      phraseConfidence: phraseValues.isEmpty ? 0.0 : mean(phraseValues),
     );
   }
 
