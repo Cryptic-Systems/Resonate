@@ -36,6 +36,12 @@ class PlaylistProvider extends ChangeNotifier {
   Future<void> reorderSong(String playlistId, String songId, int newPosition) async { try { await _service.reorderSong(playlistId, songId, newPosition); await loadPlaylists(); } catch (e) { debugPrint('Reorder playlist song failed: $e'); } }
   Future<List<Song>> songsFor(String playlistId) => _service.getSongs(playlistId);
 
+  @override
+  void dispose() {
+    DatabaseHelper.restoreGeneration.removeListener(_onDatabaseRestored);
+    super.dispose();
+  }
+
   Future<void> refreshSmartPlaylists({required List<Song> recommended, required List<Song> favorites, required List<Song> recent}) async {
     if (_smartRefreshing) return;
     _smartRefreshing = true; notifyListeners();
