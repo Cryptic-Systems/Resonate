@@ -22,6 +22,7 @@ class ListeningHistoryProvider extends ChangeNotifier {
   bool get isLoading => _loading;
 
   ListeningHistoryProvider() {
+    DatabaseHelper.restoreGeneration.addListener(_onDatabaseRestored);
     load();
     _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!_loading) load();
