@@ -36,6 +36,8 @@ class DjAutomaticFxPlan {
         transitionKind == null ||
         outgoing == null ||
         incoming == null ||
+        !outgoing.analysisConfidence.isFinite ||
+        !incoming.analysisConfidence.isFinite ||
         outgoing.analysisConfidence < 0.68 ||
         incoming.analysisConfidence < 0.68) {
       return null;
