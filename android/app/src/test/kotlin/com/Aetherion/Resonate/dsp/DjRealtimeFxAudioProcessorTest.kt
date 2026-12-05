@@ -101,6 +101,47 @@ class DjRealtimeFxAudioProcessorTest {
         assertEquals(0.toShort(), output[40])
     }
 
+
+    @Test
+    fun stereo_echo_keeps_left_and_right_delay_histories_isolated() {
+        val processor = DjRealtimeFxAudioProcessor("A").apply {
+            configure(AudioProcessor.AudioFormat(1_000, 2, C.ENCODING_PCM_16BIT))
+        }
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_ECHO, 0.5f, 0f, 40f, 0.25f,
+        ))
+        val interleaved = ShortArray(100 * 2)
+        interleaved[0] = 12_000 // left impulse only
+        interleaved[1] = 0
+        val input = ByteBuffer.allocateDirect(interleaved.size * Short.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN)
+        interleaved.forEach(input::putShort)
+        input.flip()
+        processor.queueInput(input)
+        val output = processor.output.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        val rendered = ShortArray(output.remaining() / Short.SIZE_BYTES) { output.short }
+
+        assertTrue(kotlin.math.abs(rendered[0].toInt()) in 5_900..6_100)
+        assertEquals(0.toShort(), rendered[1])
+        assertTrue(kotlin.math.abs(rendered[80].toInt()) in 5_900..6_100)
+        assertEquals(0.toShort(), rendered[81])
+    }
+
+    @Test
+    fun flush_invalidates_echo_history_before_the_next_audio_segment() {
+        val processor = processor()
+        assertTrue(processor.publish(
+            DjRealtimeFxAudioProcessor.MODE_ECHO, 0.5f, 0f, 40f, 0.25f,
+        ))
+        val first = ShortArray(100)
+        first[0] = 12_000
+        render(processor, first)
+
+        processor.flush()
+        val nextSegment = render(processor, ShortArray(100))
+        assertEquals(0.toShort(), nextSegment[40])
+    }
+
     @Test
     fun invalid_effect_parameters_are_rejected_without_replacing_state() {
         val processor = processor()
