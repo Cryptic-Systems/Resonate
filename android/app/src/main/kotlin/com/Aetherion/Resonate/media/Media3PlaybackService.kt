@@ -1116,9 +1116,16 @@ class Media3PlaybackService : MediaSessionService() {
         ) return null
         val player = playerForPhysicalDeck(deckId) ?: return null
         if (player.currentMediaItem?.mediaId != expectedMediaId) return null
-        val snapshot = djScratchMailboxes[deckId]?.snapshot() ?: return null
-        if (snapshot.mediaId != expectedMediaId) return null
-        return DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)
+        val snapshot = djScratchMailboxes[deckId]?.snapshot()
+        if (snapshot?.active == true) {
+            if (snapshot.mediaId != expectedMediaId) return null
+            // Prefer the live PCM cursor once rendering has established it.
+            // Before the first scratch block, anchor to Media3's audible sink
+            // clock rather than the Flutter/player polling position.
+            DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)?.let { return it }
+        }
+        if (snapshot != null && snapshot.mediaId != expectedMediaId) return null
+        return timestampedSinksByDeck[deckId]?.audibleMediaPositionUs()
     }
 
     /** The native tail drain must finish before a cursor release is requested. */
