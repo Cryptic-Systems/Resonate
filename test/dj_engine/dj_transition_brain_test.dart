@@ -314,6 +314,76 @@ void main() {
     expect(candidate.risks, isNot(contains(DjRiskType.structureCollision)));
   });
 
+  test('rewards a trusted incoming pre-chorus that resolves into a drop', () {
+    DjTrackProfile incomingWithBuild({required bool includeDrop}) =>
+        DjTrackProfile(
+          songId: includeDrop ? 'incoming-build-drop' : 'incoming-build-only',
+          durationMs: 240000,
+          beatGrid: const DjBeatGrid(bpm: 128, confidence: 0.95),
+          sections: [
+            const DjSection(
+              type: DjSectionType.preChorus,
+              startMs: 0,
+              endMs: 12000,
+              confidence: 0.92,
+              energy: 0.68,
+            ),
+            if (includeDrop)
+              const DjSection(
+                type: DjSectionType.drop,
+                startMs: 12000,
+                endMs: 42000,
+                confidence: 0.94,
+                energy: 0.92,
+              ),
+          ],
+          transitions: const DjTransitionMarkers(bestIntroMs: 0),
+          analysisConfidence: 0.9,
+        );
+
+    DjTransitionCandidate safe(DjTrackProfile incoming) =>
+        engine.brain.generate(
+          outgoing: track(id: 'trajectory-out'),
+          incoming: incoming,
+          outgoingPositionMs: 220000,
+        ).firstWhere((candidate) =>
+            candidate.kind == DjTransitionKind.safeCrossfade);
+
+    final progressing = safe(incomingWithBuild(includeDrop: true));
+    final unresolved = safe(incomingWithBuild(includeDrop: false));
+    expect(progressing.scores['structure'],
+        greaterThan(unresolved.scores['structure']!));
+  });
+
+  test('avoids cutting a trusted chorus with substantial material remaining', () {
+    final chorusOutgoing = track(
+      id: 'outgoing-chorus',
+      section: DjSectionType.chorus,
+    );
+    final neutralOutgoing = track(
+      id: 'outgoing-neutral',
+      section: DjSectionType.verse,
+    );
+    final incoming = DjTrackProfile(
+      songId: 'incoming-no-section-at-entry',
+      durationMs: 240000,
+      beatGrid: const DjBeatGrid(bpm: 128, confidence: 0.95),
+      transitions: const DjTransitionMarkers(bestIntroMs: 0),
+      analysisConfidence: 0.9,
+    );
+
+    DjTransitionCandidate safe(DjTrackProfile outgoing) =>
+        engine.brain.generate(
+          outgoing: outgoing,
+          incoming: incoming,
+          outgoingPositionMs: 220000,
+        ).firstWhere((candidate) =>
+            candidate.kind == DjTransitionKind.safeCrossfade);
+
+    expect(safe(chorusOutgoing).scores['structure'],
+        lessThan(safe(neutralOutgoing).scores['structure']!));
+  });
+
   test('penalizes incoming entry points near confident drops and choruses', () {
     final outgoing = track(id: 'outgoing-risk-test');
     final clearIncoming = track(id: 'clear-incoming', section: DjSectionType.intro);
