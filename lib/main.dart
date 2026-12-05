@@ -253,9 +253,6 @@ ThemeData _theme(Brightness brightness, {bool pureBlack = false}) {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Recover any restore interrupted by Android before opening the library DB.
-  await ResonateBackupService.recoverInterruptedRestore();
-
   // Capture framework and uncaught asynchronous failures in the local flight
   // recorder, while preserving Flutter's normal error presentation.
   FlutterError.onError = (details) {
@@ -274,6 +271,25 @@ Future<void> main() async {
     ));
     return false; // Keep the platform's normal uncaught-error handling.
   };
+
+  // Recover any restore interrupted by Android before opening the library DB.
+  // Keep this fail-closed: if the database cannot be recovered, do not start
+  // providers against a potentially inconsistent library. The error handlers
+  // are installed first so the failure is retained in the local flight recorder.
+  try {
+    await ResonateBackupService.recoverInterruptedRestore();
+  } catch (error, stack) {
+    try {
+      await ResonateDiagnostics.recordCrash(
+        error,
+        stack,
+        source: 'backup_restore_startup_recovery',
+      );
+    } catch (_) {
+      // Preserve the original recovery error if diagnostics storage is unavailable.
+    }
+    rethrow;
+  }
 
   // Preserve normal console output while adding a sanitized local copy to the
   // flight recorder. This captures plugin/native warnings routed via debugPrint.
