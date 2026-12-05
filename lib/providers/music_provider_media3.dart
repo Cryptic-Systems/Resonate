@@ -815,6 +815,7 @@ extension MusicProviderMedia3 on MusicProvider {
           : outgoingSong.id;
       var automaticFxApplied = false;
       var automaticFxFailed = false;
+      var automaticFxFinished = false;
 
       Future<void> clearAutomaticFx() async {
         if (automaticFxPlan == null || !automaticFxApplied ||
@@ -845,10 +846,13 @@ extension MusicProviderMedia3 on MusicProvider {
 
       Future<void> tickAutomaticFx(double progress) async {
         final plan = automaticFxPlan;
-        if (plan == null || automaticFxFailed || automaticFxSession == null ||
-            !stillOwnsTransition()) return;
-        if (automaticFxApplied && progress >= plan.endProgress) {
-          await clearAutomaticFx();
+        if (plan == null || automaticFxFailed || automaticFxFinished ||
+            automaticFxSession == null || !stillOwnsTransition()) return;
+        if (progress >= plan.endProgress) {
+          // Close the window permanently even if clearing needs a retry; do
+          // not re-arm the effect on the next polling tick near fade completion.
+          automaticFxFinished = true;
+          if (automaticFxApplied) await clearAutomaticFx();
           return;
         }
         if (automaticFxApplied || progress < plan.startProgress ||
