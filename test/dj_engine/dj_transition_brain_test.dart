@@ -391,6 +391,52 @@ void main() {
     expect(candidates.any((c) => c.kind == DjTransitionKind.phraseBlend), isFalse);
   });
 
+  test('phrase boundary stays anchored when the stored beat window starts mid-phrase', () {
+    final outgoing = DjTrackProfile(
+      songId: 'phrase-window-out',
+      durationMs: 240000,
+      beatGrid: const DjBeatGrid(
+        bpm: 128,
+        confidence: 0.95,
+        firstBeatMs: 0,
+        beatMs: [0, 469, 938, 1406, 1875, 2344, 2813, 3281],
+        downbeatMs: [0, 1875, 3750, 5625],
+        downbeatConfidence: 0.9,
+        barConfidence: 0.9,
+        phraseConfidence: 0.9,
+      ),
+      transitions: const DjTransitionMarkers(bestIntroMs: 0, bestOutroMs: 220000),
+      analysisConfidence: 0.9,
+    );
+    final incoming = DjTrackProfile(
+      songId: 'phrase-window-in',
+      durationMs: 240000,
+      beatGrid: DjBeatGrid(
+        bpm: 128,
+        confidence: 0.95,
+        firstBeatMs: 0,
+        // The PCM window begins at beat 7, not at the track's first beat.
+        beatMs: List<int>.generate(32, (i) => 3281 + (i * 469)),
+        downbeatMs: const [0, 1875, 3750, 5625, 7500, 9375],
+        downbeatConfidence: 0.9,
+        barConfidence: 0.9,
+        phraseConfidence: 0.9,
+      ),
+      transitions: const DjTransitionMarkers(bestIntroMs: 0, bestOutroMs: 220000),
+      analysisConfidence: 0.9,
+    );
+
+    final candidates = engine.brain.generate(
+      outgoing: outgoing,
+      incoming: incoming,
+      outgoingPositionMs: 220000,
+    );
+    final phrase = candidates.firstWhere(
+      (candidate) => candidate.kind == DjTransitionKind.phraseBlend,
+    );
+    expect(phrase.incomingStartMs, 7500);
+  });
+
   test('does not phrase-align tracks with incompatible phrase meters', () {
     final outgoing = DjTrackProfile(
       songId: 'meter-16',
