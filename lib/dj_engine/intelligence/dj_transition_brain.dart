@@ -337,11 +337,12 @@ class DjTransitionBrain {
 
   // PCM energy is sampled in short, separated windows. Do not extrapolate a
   // value or trend across the unanalysed gaps between those windows.
-  static const int _maximumLocalEnergyEvidenceDistanceMs = 30000;
+  static const int _maximumLocalEnergyEvidenceDistanceMs =
+      DjTrackProfile.maximumEnergyEvidenceDistanceMs;
 
   double _energyTrajectoryScore(DjTrackProfile a, DjTrackProfile b, int outPos, int inPos) {
-    final outEnergy = _energyAt(a, outPos);
-    final inEnergy = _energyAt(b, inPos);
+    final outEnergy = a.energyAt(outPos);
+    final inEnergy = b.energyAt(inPos);
     final level = 1 - (outEnergy - inEnergy).abs();
     final outSlope = _slopeAt(a, outPos);
     final inSlope = _slopeAt(b, inPos);
@@ -349,21 +350,6 @@ class DjTransitionBrain {
     final choreography = (0.5 + (inSlope - outSlope).clamp(-0.5, 0.5)).clamp(0.0, 1.0);
     return (level * 0.65 + choreography * 0.20 + direction * 0.15)
         .clamp(0.0, 1.0).toDouble();
-  }
-
-  double _energyAt(DjTrackProfile profile, int ms) {
-    DjEnergyPoint? best;
-    var distance = _maximumLocalEnergyEvidenceDistanceMs + 1;
-    for (final point in profile.energyCurve) {
-      if (point.timeMs < 0 || !point.value.isFinite ||
-          point.value < 0 || point.value > 1) continue;
-      final candidateDistance = (point.timeMs - ms).abs();
-      if (candidateDistance < distance) {
-        best = point;
-        distance = candidateDistance;
-      }
-    }
-    return best == null ? 0.5 : best.value;
   }
 
   double _slopeAt(DjTrackProfile p, int ms) {
