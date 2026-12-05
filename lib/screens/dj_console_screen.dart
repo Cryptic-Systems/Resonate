@@ -585,15 +585,25 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                     anchor: command.anchor,
                   );
                   if (!command.active) {
-                    await music.transferDjScratchReleaseTail(
-                      deckId: command.deckId,
-                      expectedMediaId: command.expectedMediaId,
-                    );
-                    await music.requestDjScratchRelease(
-                      deckId: command.deckId,
-                      expectedMediaId: command.expectedMediaId,
-                      cursor: command.anchor,
-                    );
+                    if (command.releaseCaptureStarted) {
+                      await music.transferDjScratchReleaseTail(
+                        deckId: command.deckId,
+                        expectedMediaId: command.expectedMediaId,
+                      );
+                      await music.requestDjScratchRelease(
+                        deckId: command.deckId,
+                        expectedMediaId: command.expectedMediaId,
+                        cursor: command.anchor,
+                      );
+                    } else {
+                      // Live PCM scratching still ran through Media3. Without
+                      // a transferable tail, rejoin at the final platter cursor.
+                      await music.seekDjDeck(
+                        deckId: command.deckId,
+                        position: command.anchor,
+                        expectedMediaId: command.expectedMediaId,
+                      );
+                    }
                   }
                 },
                 onScratchAbort: music.abortDjScratchReleaseCapture,
@@ -848,6 +858,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   bool _scratchPreparationPending = false;
   int? _scratchGeneration;
   bool _scratchNativeReady = false;
+  bool _scratchReleaseCaptureStarted = false;
   bool _scratchCommandFailed = false;
   DjConsoleScratchSample? _latestScratchSample;
   Duration? _jogStartPosition;
@@ -1006,8 +1017,16 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         _scratchPreparationPending = false;
         return;
       }
-      await widget.onScratchBeginCapture(mediaId);
-      captureStarted = true;
+      // Live PCM scratching is independent of the optional release-tail
+      // handoff. Single-deck console sessions may not acquire that handoff,
+      // but must still be allowed to render the platter gesture.
+      try {
+        await widget.onScratchBeginCapture(mediaId);
+        captureStarted = true;
+      } catch (error) {
+        debugPrint('DJ scratch release-tail capture unavailable; using aligned seek recovery: $error');
+      }
+      _scratchReleaseCaptureStarted = captureStarted;
       _scratchPreparationPending = false;
       if (!mounted || token != _scratchPreparationToken ||
           _jogMediaId != mediaId || _jogSongId != widget.expectedSongId ||
@@ -1086,13 +1105,15 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   void _invalidateNativeScratch() {
     final shouldAbort = _scratchNativeReady || _scratchGeneration != null ||
         _scratchPreparationPending;
+    final shouldAbortCapture = _scratchReleaseCaptureStarted;
     _scratchPreparationToken++;
     _scratchPreparationPending = false;
     _scratchNativeReady = false;
+    _scratchReleaseCaptureStarted = false;
     _scratchGeneration = null;
     _latestScratchSample = null;
     _scratchCommandLane.invalidate();
-    if (shouldAbort) unawaited(widget.onScratchAbort());
+    if (shouldAbort && shouldAbortCapture) unawaited(widget.onScratchAbort());
   }
 
   void _clearJog({bool invalidateNative = true}) {
@@ -1130,12 +1151,14 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
           deckId: widget.deck,
           expectedMediaId: expectedMediaId,
           anchor: target,
+          releaseCaptureStarted: _scratchReleaseCaptureStarted,
         );
         await _scratchCommandLane.waitUntilIdle();
         if (_scratchCommandFailed) {
           throw StateError('Native scratch release command failed.');
         }
         _scratchNativeReady = false;
+        _scratchReleaseCaptureStarted = false;
         _scratchGeneration = null;
       } else {
         _invalidateNativeScratch();
