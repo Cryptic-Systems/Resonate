@@ -849,6 +849,56 @@ class Media3PlaybackRuntime {
         await (backend as PlaybackDjDeckBackend).clearDjDeckEq(deckId: deckId);
       });
 
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  }) => _run(() async {
+        _ensureAlive();
+        if ((deckId != 'A' && deckId != 'B') ||
+            expectedMediaId.trim().isEmpty ||
+            mode < 0 || mode > 3 ||
+            !wet.isFinite || wet < 0 || wet > 0.7 ||
+            !feedback.isFinite || feedback < 0 || feedback > 0.65 ||
+            !delayMs.isFinite || delayMs < 40 || delayMs > 650 ||
+            !rateHz.isFinite || rateHz < 0.05 || rateHz > 3) {
+          throw ArgumentError('Automatic DJ FX requires a physical deck, media identity and bounded parameters.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjDeckBackend) {
+          throw UnsupportedError('The active playback backend does not support automatic DJ effects.');
+        }
+        await (backend as PlaybackDjDeckBackend).setAutomaticDjFx(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+          mode: mode,
+          wet: wet,
+          feedback: feedback,
+          delayMs: delayMs,
+          rateHz: rateHz,
+        );
+      });
+
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _run(() async {
+        _ensureAlive();
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Clearing automatic DJ FX requires a physical deck and media identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjDeckBackend) return;
+        await (backend as PlaybackDjDeckBackend).clearAutomaticDjFx(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+        );
+      });
+
   Future<void> setDjDeckFilter({required String deckId, required int type, required double cutoffHz}) => _run(() async {
     if ((deckId != 'A' && deckId != 'B') || !const [0, 3, 4].contains(type) || !cutoffHz.isFinite || cutoffHz < 40 || cutoffHz > 18000) {
       throw ArgumentError('DJ filter requires physical deck A/B, type 0/3/4 and cutoff 40–18000 Hz.');
