@@ -127,11 +127,21 @@ class DjTransitionBrain {
           _phraseGridTrusted(incoming.beatGrid) &&
           outgoing.beatGrid.beatsPerPhrase == incoming.beatGrid.beatsPerPhrase) {
         final phrase = _nextPhrase(incoming, aligned);
+        final outgoingPhrase = _nextPhrase(outgoing, outgoingAnchor);
+        // Keep the selected safe/manual mix-out as the baseline. A phrase
+        // boundary may refine it only when it is close enough to avoid
+        // delaying the handoff past the intended outro or saved cue.
+        final outgoingPhraseIsNearAnchor =
+            outgoingPhrase >= outgoingAnchor &&
+            outgoingPhrase - outgoingAnchor <= 8000;
+        final phraseOut = outgoingPhraseIsNearAnchor
+            ? outgoingPhrase
+            : outgoingAnchor;
         add(
           DjTransitionKind.phraseBlend,
           phrase,
           (baseDuration * 1.15).round().clamp(2000, effectiveMaxDurationMs).toInt(),
-          _scorePair(outgoing, incoming, outgoingAnchor, phrase, 0.92, 0.88, policy: policy),
+          _scorePair(outgoing, incoming, phraseOut, phrase, 0.92, 0.88, policy: policy),
         );
       }
     }
