@@ -335,8 +335,14 @@ class DjTransitionBrain {
         .clamp(0.0, 1.0).toDouble();
   }
 
+  // PCM energy is sampled in short, separated windows. Do not extrapolate a
+  // value or trend across the unanalysed gaps between those windows.
+  static const int _maximumLocalEnergyEvidenceDistanceMs = 30000;
+
   double _energyTrajectoryScore(DjTrackProfile a, DjTrackProfile b, int outPos, int inPos) {
-    final level = 1 - (a.energyAt(outPos) - b.energyAt(inPos)).abs();
+    final outEnergy = _energyAt(a, outPos);
+    final inEnergy = _energyAt(b, inPos);
+    final level = 1 - (outEnergy - inEnergy).abs();
     final outSlope = _slopeAt(a, outPos);
     final inSlope = _slopeAt(b, inPos);
     final direction = ((-outSlope * inSlope) > 0 ? 0.78 : 1.0);
@@ -345,18 +351,33 @@ class DjTransitionBrain {
         .clamp(0.0, 1.0).toDouble();
   }
 
-  double _slopeAt(DjTrackProfile p, int ms) {
-    if (p.energyCurve.isEmpty) return 0;
-    var best = p.energyCurve.first;
-    var distance = (best.timeMs - ms).abs();
-    for (final point in p.energyCurve.skip(1)) {
-      final d = (point.timeMs - ms).abs();
-      if (d < distance) {
+  double _energyAt(DjTrackProfile profile, int ms) {
+    DjEnergyPoint? best;
+    var distance = _maximumLocalEnergyEvidenceDistanceMs + 1;
+    for (final point in profile.energyCurve) {
+      if (point.timeMs < 0 || !point.value.isFinite ||
+          point.value < 0 || point.value > 1) continue;
+      final candidateDistance = (point.timeMs - ms).abs();
+      if (candidateDistance < distance) {
         best = point;
-        distance = d;
+        distance = candidateDistance;
       }
     }
-    return best.slope;
+    return best == null ? 0.5 : best.value;
+  }
+
+  double _slopeAt(DjTrackProfile p, int ms) {
+    DjEnergyPoint? best;
+    var distance = _maximumLocalEnergyEvidenceDistanceMs + 1;
+    for (final point in p.energyCurve) {
+      if (point.timeMs < 0 || !point.slope.isFinite) continue;
+      final candidateDistance = (point.timeMs - ms).abs();
+      if (candidateDistance < distance) {
+        best = point;
+        distance = candidateDistance;
+      }
+    }
+    return best?.slope.clamp(-0.5, 0.5).toDouble() ?? 0;
   }
 
   double _distanceToAny(int target, List<int> points) {
