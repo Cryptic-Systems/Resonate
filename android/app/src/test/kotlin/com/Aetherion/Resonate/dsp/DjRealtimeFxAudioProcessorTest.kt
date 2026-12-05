@@ -85,7 +85,7 @@ class DjRealtimeFxAudioProcessorTest {
     fun disabling_and_reenabling_effect_does_not_replay_stale_delay_tail() {
         val processor = processor()
         assertTrue(processor.publish(
-            DjRealtimeFxAudioProcessor.MODE_ECHO, 1f, 0.5f, 40f, 0.25f,
+            DjRealtimeFxAudioProcessor.MODE_ECHO, 0.7f, 0.5f, 40f, 0.25f,
         ))
         render(processor, shortArrayOf(12000))
 
@@ -95,7 +95,7 @@ class DjRealtimeFxAudioProcessorTest {
         render(processor, shortArrayOf(0))
 
         assertTrue(processor.publish(
-            DjRealtimeFxAudioProcessor.MODE_ECHO, 1f, 0.5f, 40f, 0.25f,
+            DjRealtimeFxAudioProcessor.MODE_ECHO, 0.7f, 0.5f, 40f, 0.25f,
         ))
         val output = render(processor, ShortArray(41))
         assertEquals(0.toShort(), output[40])
