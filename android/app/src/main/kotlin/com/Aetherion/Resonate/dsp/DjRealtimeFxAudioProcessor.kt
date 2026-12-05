@@ -49,6 +49,15 @@ internal class DjRealtimeFxAudioProcessor(
     private var currentFeedback = 0f
     private var currentDelayMs = 280f
     private var currentRateHz = 0.25f
+    private var feedbackRampTarget = 0f
+    private var feedbackRampStep = 0f
+    private var feedbackRampRemainingFrames = 0
+    private var delayRampTarget = 280f
+    private var delayRampStep = 0f
+    private var delayRampRemainingFrames = 0
+    private var rateRampTarget = 0.25f
+    private var rateRampStep = 0f
+    private var rateRampRemainingFrames = 0
 
     fun publish(
         mode: Int,
@@ -109,6 +118,7 @@ internal class DjRealtimeFxAudioProcessor(
             currentFeedback = snapshot.feedback
             currentDelayMs = snapshot.delayMs
             currentRateHz = snapshot.rateHz
+            resetParameterRamps()
         } else if (snapshot.mode == MODE_OFF && activeMode != MODE_OFF) {
             // Keep rendering the current algorithm while its wet contribution
             // ramps to zero; only then retire its delay and all-pass history.
@@ -119,9 +129,30 @@ internal class DjRealtimeFxAudioProcessor(
             return
         } else {
             if (snapshot.mode != MODE_OFF) configureWetRamp(snapshot.wet)
-            currentFeedback += (snapshot.feedback - currentFeedback) * PARAMETER_SMOOTHING
-            currentDelayMs += (snapshot.delayMs - currentDelayMs) * PARAMETER_SMOOTHING
-            currentRateHz += (snapshot.rateHz - currentRateHz) * PARAMETER_SMOOTHING
+            configureParameterRamp(
+                snapshot.feedback, currentFeedback, feedbackRampTarget,
+                feedbackRampRemainingFrames,
+            ) { target, step, remaining ->
+                feedbackRampTarget = target
+                feedbackRampStep = step
+                feedbackRampRemainingFrames = remaining
+            }
+            configureParameterRamp(
+                snapshot.delayMs, currentDelayMs, delayRampTarget,
+                delayRampRemainingFrames,
+            ) { target, step, remaining ->
+                delayRampTarget = target
+                delayRampStep = step
+                delayRampRemainingFrames = remaining
+            }
+            configureParameterRamp(
+                snapshot.rateHz, currentRateHz, rateRampTarget,
+                rateRampRemainingFrames,
+            ) { target, step, remaining ->
+                rateRampTarget = target
+                rateRampStep = step
+                rateRampRemainingFrames = remaining
+            }
         }
 
         val effectMode = activeMode
@@ -129,6 +160,7 @@ internal class DjRealtimeFxAudioProcessor(
         output.order(ByteOrder.LITTLE_ENDIAN)
         val frames = bytes / bytesPerFrame
         for (frame in 0 until frames) {
+            advanceParameterRamps()
             if (wetRampRemainingFrames > 0) {
                 currentWet += wetRampStep
                 wetRampRemainingFrames--
@@ -208,6 +240,49 @@ internal class DjRealtimeFxAudioProcessor(
         output.flip()
     }
 
+    private fun configureParameterRamp(
+        target: Float,
+        current: Float,
+        previousTarget: Float,
+        remainingFrames: Int,
+        publish: (Float, Float, Int) -> Unit,
+    ) {
+        if (target == previousTarget && remainingFrames > 0) return
+        if (target == previousTarget && current == target) return
+        val frames = (sampleRate * PARAMETER_RAMP_MILLISECONDS / 1000).coerceAtLeast(1)
+        publish(target, (target - current) / frames.toFloat(), frames)
+    }
+
+    private fun advanceParameterRamps() {
+        if (feedbackRampRemainingFrames > 0) {
+            currentFeedback += feedbackRampStep
+            feedbackRampRemainingFrames--
+            if (feedbackRampRemainingFrames == 0) currentFeedback = feedbackRampTarget
+        }
+        if (delayRampRemainingFrames > 0) {
+            currentDelayMs += delayRampStep
+            delayRampRemainingFrames--
+            if (delayRampRemainingFrames == 0) currentDelayMs = delayRampTarget
+        }
+        if (rateRampRemainingFrames > 0) {
+            currentRateHz += rateRampStep
+            rateRampRemainingFrames--
+            if (rateRampRemainingFrames == 0) currentRateHz = rateRampTarget
+        }
+    }
+
+    private fun resetParameterRamps() {
+        feedbackRampTarget = currentFeedback
+        feedbackRampStep = 0f
+        feedbackRampRemainingFrames = 0
+        delayRampTarget = currentDelayMs
+        delayRampStep = 0f
+        delayRampRemainingFrames = 0
+        rateRampTarget = currentRateHz
+        rateRampStep = 0f
+        rateRampRemainingFrames = 0
+    }
+
     private fun configureWetRamp(target: Float) {
         if (target == wetRampTarget && wetRampRemainingFrames > 0) return
         if (target == wetRampTarget && currentWet == target) return
@@ -229,6 +304,7 @@ internal class DjRealtimeFxAudioProcessor(
         wetRampTarget = 0f
         wetRampStep = 0f
         wetRampRemainingFrames = 0
+        resetParameterRamps()
     }
 
     override fun onFlush() = resetState()
@@ -248,7 +324,7 @@ internal class DjRealtimeFxAudioProcessor(
         const val MODE_PHASER = 3
         private const val MAX_DELAY_SECONDS = 0.70
         private const val ALL_PASS_STAGES = 4
-        private const val PARAMETER_SMOOTHING = 0.08f
+        private const val PARAMETER_RAMP_MILLISECONDS = 20
         private const val WET_RAMP_MILLISECONDS = 20
     }
 }
