@@ -729,6 +729,34 @@ void main() {
     expect(candidate.risks, isNot(contains(DjRiskType.energyShock)));
   });
 
+  test('distant energy samples cannot mislead transition trajectory scoring', () {
+    final outgoing = track(
+      id: 'stale-energy-out',
+      energyCurve: const [
+        DjEnergyPoint(timeMs: 0, value: 0.0, slope: -0.5),
+        DjEnergyPoint(timeMs: 10000, value: 0.0, slope: -0.5),
+      ],
+    );
+    final incoming = track(
+      id: 'stale-energy-in',
+      section: DjSectionType.intro,
+      energyCurve: const [
+        DjEnergyPoint(timeMs: 100000, value: 1.0, slope: 0.5),
+        DjEnergyPoint(timeMs: 120000, value: 1.0, slope: 0.5),
+      ],
+    );
+
+    final candidate = engine.brain.generate(
+      outgoing: outgoing,
+      incoming: incoming,
+      outgoingPositionMs: 200000,
+    ).firstWhere((value) => value.kind == DjTransitionKind.safeCrossfade);
+
+    // Both anchors are outside the 30-second evidence window. Missing local
+    // evidence is neutral rather than borrowing unrelated track sections.
+    expect(candidate.scores['energy'], closeTo(0.9, 0.0001));
+  });
+
   test('caps blend duration to both decks remaining playable material', () {
     final shortOutgoing = DjTrackProfile(
       songId: 'out',
