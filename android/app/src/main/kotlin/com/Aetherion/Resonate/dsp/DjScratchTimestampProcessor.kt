@@ -52,14 +52,32 @@ internal class DjScratchTimestampProcessor(
     internal fun latestControlSnapshotForTest(): DjScratchControlMailbox.Snapshot? =
         latestControlSnapshot
 
-    /** True when this configured deck can render live PCM scratch blocks. */
-    internal fun isLiveScratchReady(): Boolean =
-        enableScratchRendering && configured && pcmRing != null && ringCapacityFrames > 0
+    internal data class PublishedHistoryWindow(
+        val oldestMediaTimeUs: Long,
+        val newestMediaTimeUs: Long,
+        val availableFrames: Int,
+        val monotonic: Boolean,
+    )
+
+    // Read by the control thread without touching the audio-thread-owned ring.
+    @Volatile
+    private var publishedHistoryWindow: PublishedHistoryWindow? = null
+
+    /** True only after timestamped PCM has warmed the ring around the audible anchor. */
+    internal fun isLiveScratchReady(anchorMediaTimeUs: Long? = null): Boolean {
+        if (!enableScratchRendering || !configured || ringCapacityFrames <= 0) return false
+        val window = publishedHistoryWindow ?: return false
+        val minimumWarmFrames = (configuredSampleRate / 20).coerceAtLeast(1)
+        if (!window.monotonic || window.availableFrames < minimumWarmFrames) return false
+        return anchorMediaTimeUs == null ||
+            anchorMediaTimeUs in window.oldestMediaTimeUs..window.newestMediaTimeUs
+    }
 
     // One bounded PCM history and render cursor per physical deck.
     private var pcmRing: DjScratchPcmRingBuffer? = null
     @Volatile private var ringCapacityFrames = 0
     @Volatile private var configured = false
+    @Volatile private var configuredSampleRate = 0
     @Volatile private var ringAvailableFrames = 0
     @Volatile private var cursorMediaTimeUs: Long? = null
     // Once an established scratch cursor loses valid PCM, keep output silent
@@ -91,6 +109,10 @@ internal class DjScratchTimestampProcessor(
             "historyGenerationResets" to historyGenerationResets.get(),
             "ringCapacityFrames" to ringCapacityFrames,
             "ringAvailableFrames" to ringAvailableFrames,
+            "historyOldestMediaTimeUs" to publishedHistoryWindow?.oldestMediaTimeUs,
+            "historyNewestMediaTimeUs" to publishedHistoryWindow?.newestMediaTimeUs,
+            "historyMonotonic" to publishedHistoryWindow?.monotonic,
+            "historyWarm" to isLiveScratchReady(),
             "cursorMediaTimeUs" to cursorMediaTimeUs,
             "scratchRenderFaulted" to scratchRenderFaulted,
             "lastControlActive" to (control?.active == true),
@@ -126,6 +148,8 @@ internal class DjScratchTimestampProcessor(
         lastOutputMediaTimeUs = null
         latestSourceObservation = null
         configured = true
+        configuredSampleRate = inputAudioFormat.sampleRate
+        publishedHistoryWindow = null
         DspEngineSinkHook.trackScratchProcessor(this, deckId)
         pcmRing = if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT &&
             inputAudioFormat.sampleRate > 0 && inputAudioFormat.channelCount in 1..2
@@ -142,6 +166,7 @@ internal class DjScratchTimestampProcessor(
         }
         ringCapacityFrames = pcmRing?.capacityFrames ?: 0
         ringAvailableFrames = 0
+        publishedHistoryWindow = null
         lastMailboxGeneration = controlMailbox.state().generation
         return inputAudioFormat
     }
@@ -178,7 +203,22 @@ internal class DjScratchTimestampProcessor(
                 presentationTimeUs = timestamp.presentationTimeUs,
             )
             timestampMatches.incrementAndGet()
-            pcmRing?.append(inputBuffer, timestamp.presentationTimeUs)
+            val ring = pcmRing
+            ring?.append(inputBuffer, timestamp.presentationTimeUs)
+            if (ring != null) {
+                val oldest = ring.oldestMediaTimeUs
+                val newest = ring.newestMediaTimeUs
+                publishedHistoryWindow = if (oldest != null && newest != null) {
+                    PublishedHistoryWindow(
+                        oldestMediaTimeUs = oldest,
+                        newestMediaTimeUs = newest,
+                        availableFrames = ring.availableFrames,
+                        monotonic = ring.hasMonotonicMediaTimes,
+                    )
+                } else {
+                    null
+                }
+            }
         } else {
             timestampMisses.incrementAndGet()
         }
@@ -252,6 +292,7 @@ internal class DjScratchTimestampProcessor(
         latestControlSnapshot = null
         pcmRing?.clear()
         ringAvailableFrames = 0
+        publishedHistoryWindow = null
         cursorMediaTimeUs = null
         lastMailboxGeneration = controlMailbox.state().generation
         renderPolicy.reset()
@@ -266,7 +307,9 @@ internal class DjScratchTimestampProcessor(
         pcmRing?.clear()
         pcmRing = null
         ringCapacityFrames = 0
+        configuredSampleRate = 0
         ringAvailableFrames = 0
+        publishedHistoryWindow = null
         cursorMediaTimeUs = null
         scratchRenderFaulted = false
         configured = false
