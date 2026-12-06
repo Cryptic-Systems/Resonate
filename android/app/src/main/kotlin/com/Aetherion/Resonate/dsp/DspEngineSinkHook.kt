@@ -164,10 +164,11 @@ object DspEngineSinkHook {
         releaseTailProcessorsByDeck[deckId]?.forEach { it.abortCapture() }
     }
 
-    /** True only when the configured deck processor can render live PCM scratch. */
+    /** True only when timestamped PCM history is warm around the audible cursor. */
     @JvmStatic
-    internal fun isLiveScratchReady(deckId: String): Boolean =
-        scratchProcessorsByDeck[deckId]?.lastOrNull()?.isLiveScratchReady() == true
+    internal fun isLiveScratchReady(deckId: String, anchorMediaTimeUs: Long? = null): Boolean =
+        scratchProcessorsByDeck[deckId]?.lastOrNull()
+            ?.isLiveScratchReady(anchorMediaTimeUs) == true
 
     /** Latest scratch pipeline counters; no PCM data is exposed or retained here. */
     @JvmStatic
