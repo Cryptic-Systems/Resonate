@@ -67,13 +67,28 @@ internal class DjScratchPcmRingBuffer(
      * If a block exceeds capacity, only its newest frames are retained.
      * Returns the number of frames appended, or zero for malformed/empty data.
      */
-    fun append(input: ByteBuffer, presentationTimeUs: Long): Int {
+    fun append(
+        input: ByteBuffer,
+        presentationTimeUs: Long,
+        protectedFrame: Long? = null,
+    ): Int {
         if (presentationTimeUs < 0L || !input.hasRemaining()) return 0
         val bytesPerFrame = channelCount * Short.SIZE_BYTES
         val byteCount = input.remaining()
         if (byteCount % bytesPerFrame != 0) return 0
 
         val totalFrames = byteCount / bytesPerFrame
+        if (protectedFrame != null) {
+            // Do not evict the active platter cursor. If the decoder has moved
+            // more than one ring-capacity ahead during a long reverse gesture,
+            // stop accepting new history until the cursor catches up.
+            if (protectedFrame !in oldestFrame until nextWriteFrame) return 0
+            val projectedOldest = maxOf(
+                oldestFrame,
+                (nextWriteFrame + totalFrames.toLong() - capacityFrames).coerceAtLeast(0L),
+            )
+            if (projectedOldest > kotlin.math.floor(protectedFrame.toDouble()).toLong()) return 0
+        }
         val skippedFrames = (totalFrames - capacityFrames).coerceAtLeast(0)
         val framesToCopy = totalFrames - skippedFrames
         val source = input.duplicate().order(ByteOrder.LITTLE_ENDIAN)
