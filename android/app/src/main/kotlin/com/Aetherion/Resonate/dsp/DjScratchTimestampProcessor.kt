@@ -181,6 +181,8 @@ internal class DjScratchTimestampProcessor(
         val mailboxState = controlMailbox.state()
         if (mailboxState.generation != lastMailboxGeneration) {
             pcmRing?.clear()
+            ringAvailableFrames = 0
+            publishedHistoryWindow = null
             renderPolicy.reset()
             latestControlSnapshot = null
             scratchRenderFaulted = false
