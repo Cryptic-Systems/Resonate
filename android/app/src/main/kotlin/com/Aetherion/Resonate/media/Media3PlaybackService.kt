@@ -1106,7 +1106,11 @@ class Media3PlaybackService : MediaSessionService() {
             !player.isPlaying
         ) return false
         if (djScratchMailboxes[deckId] == null) return false
-        return DspEngineSinkHook.isLiveScratchReady(deckId)
+        // A configured ring is not enough: the audible sink clock must resolve
+        // inside warmed, monotonic timestamped PCM history before Flutter starts
+        // the platter gesture. This prevents a false-ready seek fallback.
+        val audibleAnchorUs = scratchAudibleMediaPositionUs(deckId) ?: return false
+        return DspEngineSinkHook.isLiveScratchReady(deckId, audibleAnchorUs)
     }
 
     /** Read the exact timestamped PCM cursor while the current media occurrence owns it. */
@@ -1163,6 +1167,9 @@ class Media3PlaybackService : MediaSessionService() {
             !player.isPlaying || anchorMediaTimeUs < 0L
         ) return false
         val mailbox = djScratchMailboxes[deckId] ?: return false
+        if (active && !DspEngineSinkHook.isLiveScratchReady(deckId, anchorMediaTimeUs)) {
+            return false
+        }
         // This processor runs before Media3's Sonic/AudioTrack speed stage.
         // Compensate the cursor rate so downstream playback speed does not
         // multiply the operator's requested audible platter rate a second time.
