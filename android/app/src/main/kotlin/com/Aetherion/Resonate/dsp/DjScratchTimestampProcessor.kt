@@ -206,7 +206,13 @@ internal class DjScratchTimestampProcessor(
             )
             timestampMatches.incrementAndGet()
             val ring = pcmRing
-            ring?.append(inputBuffer, timestamp.presentationTimeUs)
+            // Freeze the bounded source history as soon as platter control starts.
+            // The decoder continues producing ahead-of-cursor PCM, but must not
+            // overwrite frames that reverse/hold rendering or release-tail drain
+            // still owns. A mailbox generation reset/flush reopens capture.
+            val retainHistory = latestControlSnapshot?.active != true &&
+                !renderPolicy.isScratchActiveForTest()
+            if (retainHistory) ring?.append(inputBuffer, timestamp.presentationTimeUs)
             if (ring != null) {
                 val oldest = ring.oldestMediaTimeUs
                 val newest = ring.newestMediaTimeUs
