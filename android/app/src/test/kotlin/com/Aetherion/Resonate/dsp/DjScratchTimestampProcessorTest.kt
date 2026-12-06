@@ -241,10 +241,10 @@ class DjScratchTimestampProcessorTest {
         assertTrue(mailbox.publish("track-1", true, 1.0, 5_000L))
         processor.queueInput(active)
         assertEquals(listOf(5_000, 6_000), samples(processor.output))
-        // The decoder is still advancing, but the scratch cursor now owns this
-        // frozen four-second history and must not have its source frames evicted.
-        assertEquals(10, processor.pcmRingForTest()!!.availableFrames)
-        assertEquals(10L, processor.pcmRingForTest()!!.nextWriteFrame)
+        // Decoder-ahead PCM may extend the tail while the active cursor remains
+        // protected from ring wrap.
+        assertEquals(12, processor.pcmRingForTest()!!.availableFrames)
+        assertEquals(12L, processor.pcmRingForTest()!!.nextWriteFrame)
 
         val decoderAhead = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
             putShort(20_000)
@@ -256,8 +256,8 @@ class DjScratchTimestampProcessorTest {
         processor.queueInput(decoderAhead)
 
         assertEquals(listOf(7_000, 8_000), samples(processor.output))
-        assertEquals(10, processor.pcmRingForTest()!!.availableFrames)
-        assertEquals(10L, processor.pcmRingForTest()!!.nextWriteFrame)
+        assertEquals(14, processor.pcmRingForTest()!!.availableFrames)
+        assertEquals(14L, processor.pcmRingForTest()!!.nextWriteFrame)
         assertEquals(7_000L, processor.releaseTailTimestampUs())
         assertEquals(9_000L, processor.diagnosticsSnapshot()["cursorMediaTimeUs"])
         assertEquals(2L, processor.diagnosticsSnapshot()["renderedBlocks"])
