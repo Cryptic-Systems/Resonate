@@ -40,6 +40,16 @@ internal class DjScratchPcmRingBuffer(
     val availableFrames: Int
         get() = (nextWriteFrame - oldestFrame).toInt()
 
+    /** Bounds of the currently retained timestamped history; audio-thread owned. */
+    val oldestMediaTimeUs: Long?
+        get() = mediaTimeUsAtFrame(oldestFrame)
+
+    val newestMediaTimeUs: Long?
+        get() = if (nextWriteFrame > oldestFrame) mediaTimeUsAtFrame(nextWriteFrame - 1L) else null
+
+    val hasMonotonicMediaTimes: Boolean
+        get() = mediaTimesMonotonic
+
     init {
         require(sampleRate > 0) { "sampleRate must be positive" }
         require(channelCount in 1..2) { "only mono/stereo PCM16 is supported" }
