@@ -48,9 +48,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-// Debug builds enable PCM scratch for controlled device validation.
-// Release builds remain fail-closed until the route-bound release handoff is
-// validated on physical devices and explicitly promoted to production.
+// Build variants opt into the PCM scratch path for controlled device validation.
+// Production promotion remains separate from enabling a release-candidate build.
 private val ENABLE_DJ_SCRATCH_AUDIO = BuildConfig.ENABLE_DJ_SCRATCH_TESTING
 
 /**
@@ -678,6 +677,14 @@ class Media3PlaybackService : MediaSessionService() {
         if (deck != null) {
             DspEngineSinkHook.abortReleaseTailCapture(deck)
             djScratchMailboxes[deck]?.clear()
+        } else {
+            // Live PCM scratching can run without a release-tail capture (for
+            // example, on the single-deck console). Cancellation must still
+            // retire any active platter mailbox or the audio thread can keep
+            // rendering an orphaned scratch cursor.
+            djScratchMailboxes.values.forEach { mailbox ->
+                if (mailbox.snapshot()?.active == true) mailbox.clear()
+            }
         }
         djScratchReleaseDeckId = null
         djScratchReleaseMediaId = null
@@ -1081,9 +1088,11 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     /**
-     * Explicit readiness handshake for Flutter. This reports true only when the
-     * production PCM renderer gate is open and the requested physical deck has
-     * a live, identity-matched PCM route. It never changes playback state.
+     * Live-scratch readiness is based on the configured Media3 PCM processor,
+     * not the optional AudioTrack release-tail handoff. That handoff is needed
+     * only for gapless release; it must not block audible platter control in a
+     * single-deck console session or on a route that cannot be independently
+     * reopened by AudioTrack.
      */
     fun isDjScratchControlReady(deckId: String, expectedMediaId: String): Boolean {
         if (!ENABLE_DJ_SCRATCH_AUDIO ||
@@ -1096,14 +1105,12 @@ class Media3PlaybackService : MediaSessionService() {
         if (player.mediaItemCount == 0 || player.currentMediaItem?.mediaId != expectedMediaId ||
             !player.isPlaying
         ) return false
-        val mailbox = djScratchMailboxes[deckId] ?: return false
-        val route = scratchActualOutputRoute(deckId) ?: return false
-        val contract = scratchOutputContract(deckId) ?: return false
-        return route.audioSessionId == player.audioSessionId &&
-            contract.audioSessionId == route.audioSessionId &&
-            contract.routeDeviceId == route.routeDeviceId &&
-            contract.sampleRate == route.sampleRate &&
-            contract.channelCount == route.channelCount
+        if (djScratchMailboxes[deckId] == null) return false
+        // A configured ring is not enough: the audible sink clock must resolve
+        // inside warmed, monotonic timestamped PCM history before Flutter starts
+        // the platter gesture. This prevents a false-ready seek fallback.
+        val audibleAnchorUs = scratchAudibleMediaPositionUs(deckId) ?: return false
+        return DspEngineSinkHook.isLiveScratchReady(deckId, audibleAnchorUs)
     }
 
     /** Read the exact timestamped PCM cursor while the current media occurrence owns it. */
@@ -1113,9 +1120,16 @@ class Media3PlaybackService : MediaSessionService() {
         ) return null
         val player = playerForPhysicalDeck(deckId) ?: return null
         if (player.currentMediaItem?.mediaId != expectedMediaId) return null
-        val snapshot = djScratchMailboxes[deckId]?.snapshot() ?: return null
-        if (snapshot.mediaId != expectedMediaId) return null
-        return DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)
+        val snapshot = djScratchMailboxes[deckId]?.snapshot()
+        if (snapshot?.active == true) {
+            if (snapshot.mediaId != expectedMediaId) return null
+            // Prefer the live PCM cursor once rendering has established it.
+            // Before the first scratch block, anchor to Media3's audible sink
+            // clock rather than the Flutter/player polling position.
+            DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)?.let { return it }
+        }
+        if (snapshot != null && snapshot.mediaId != expectedMediaId) return null
+        return timestampedSinksByDeck[deckId]?.audibleMediaPositionUs()
     }
 
     /** The native tail drain must finish before a cursor release is requested. */
@@ -1153,6 +1167,9 @@ class Media3PlaybackService : MediaSessionService() {
             !player.isPlaying || anchorMediaTimeUs < 0L
         ) return false
         val mailbox = djScratchMailboxes[deckId] ?: return false
+        if (active && !DspEngineSinkHook.isLiveScratchReady(deckId, anchorMediaTimeUs)) {
+            return false
+        }
         // This processor runs before Media3's Sonic/AudioTrack speed stage.
         // Compensate the cursor rate so downstream playback speed does not
         // multiply the operator's requested audible platter rate a second time.

@@ -49,6 +49,27 @@ class DjScratchPcmRingBufferTest {
     }
 
     @Test
+    fun protectedScratchFrameCannotBeEvictedByDecoderAheadAppend() {
+        val ring = DjScratchPcmRingBuffer(1_000, 1, 4)
+        assertEquals(4, ring.append(pcm16(1, 2, 3, 4), 0L))
+
+        // This append would move oldestFrame beyond the active cursor.
+        assertEquals(0, ring.append(pcm16(5, 6), 4_000L, protectedFrame = 1L))
+        assertEquals(4L, ring.nextWriteFrame)
+        assertEquals(0L, ring.oldestFrame)
+
+        val sample = ShortArray(1)
+        assertTrue(ring.readFrame(1L, sample))
+        assertEquals(2, sample[0].toInt())
+
+        // Once the cursor advances, the decoder can append again safely.
+        assertEquals(2, ring.append(pcm16(5, 6), 4_000L, protectedFrame = 2L))
+        assertEquals(2L, ring.oldestFrame)
+        assertTrue(ring.readFrame(2L, sample))
+        assertEquals(3, sample[0].toInt())
+    }
+
+    @Test
     fun storesMediaTimePerFrameAcrossDiscontinuousBlocks() {
         val ring = DjScratchPcmRingBuffer(48_000, 1, 16)
         ring.append(pcm16(1, 2, 3), 1_000_000L)

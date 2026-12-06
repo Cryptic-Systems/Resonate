@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:resonate/dj_engine/core/dj_policy.dart';
 import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/dj_engine/intelligence/dj_autopilot_planner.dart';
+import 'package:resonate/dj_engine/intelligence/dj_transition_brain.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
@@ -28,6 +29,32 @@ void main() {
       policy: DjPolicy.balanced, preferredKind: DjTransitionKind.safeCrossfade);
     expect(selected.kind, DjTransitionKind.safeCrossfade);
     expect(selected.outgoingStartMs, greaterThanOrEqualTo(210000));
+  });
+
+  test('does not apply transition-kind policy bias twice during learned ranking', () async {
+    final outgoing = track('a', outgoing: true);
+    final incoming = track('b');
+    const policy = DjPolicy.balanced;
+    final candidates = const DjTransitionBrain().generate(
+      outgoing: outgoing,
+      incoming: incoming,
+      outgoingPositionMs: 210000,
+      preferredDurationMs: 6500,
+      maxDurationMs: 6500,
+      policy: policy,
+    );
+    final expected = [...candidates]
+      ..sort((a, b) => b.score.compareTo(a.score));
+    final selected = await DjAutopilotPlanner().choose(
+      outgoing: outgoing,
+      incoming: incoming,
+      outgoingPositionMs: 210000,
+      preferredDurationMs: 6500,
+      maxDurationMs: 6500,
+      policy: policy,
+    );
+
+    expect(selected.kind, expected.first.kind);
   });
 
   test('uses autonomous ranking when the preferred strategy is unavailable', () async {

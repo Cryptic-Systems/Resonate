@@ -40,6 +40,16 @@ internal class DjScratchPcmRingBuffer(
     val availableFrames: Int
         get() = (nextWriteFrame - oldestFrame).toInt()
 
+    /** Bounds of the currently retained timestamped history; audio-thread owned. */
+    val oldestMediaTimeUs: Long?
+        get() = mediaTimeUsAtFrame(oldestFrame)
+
+    val newestMediaTimeUs: Long?
+        get() = if (nextWriteFrame > oldestFrame) mediaTimeUsAtFrame(nextWriteFrame - 1L) else null
+
+    val hasMonotonicMediaTimes: Boolean
+        get() = mediaTimesMonotonic
+
     init {
         require(sampleRate > 0) { "sampleRate must be positive" }
         require(channelCount in 1..2) { "only mono/stereo PCM16 is supported" }
@@ -57,13 +67,28 @@ internal class DjScratchPcmRingBuffer(
      * If a block exceeds capacity, only its newest frames are retained.
      * Returns the number of frames appended, or zero for malformed/empty data.
      */
-    fun append(input: ByteBuffer, presentationTimeUs: Long): Int {
+    fun append(
+        input: ByteBuffer,
+        presentationTimeUs: Long,
+        protectedFrame: Long? = null,
+    ): Int {
         if (presentationTimeUs < 0L || !input.hasRemaining()) return 0
         val bytesPerFrame = channelCount * Short.SIZE_BYTES
         val byteCount = input.remaining()
         if (byteCount % bytesPerFrame != 0) return 0
 
         val totalFrames = byteCount / bytesPerFrame
+        if (protectedFrame != null) {
+            // Do not evict the active platter cursor. If the decoder has moved
+            // more than one ring-capacity ahead during a long reverse gesture,
+            // stop accepting new history until the cursor catches up.
+            if (protectedFrame !in oldestFrame until nextWriteFrame) return 0
+            val projectedOldest = maxOf(
+                oldestFrame,
+                (nextWriteFrame + totalFrames.toLong() - capacityFrames).coerceAtLeast(0L),
+            )
+            if (projectedOldest > kotlin.math.floor(protectedFrame.toDouble()).toLong()) return 0
+        }
         val skippedFrames = (totalFrames - capacityFrames).coerceAtLeast(0)
         val framesToCopy = totalFrames - skippedFrames
         val source = input.duplicate().order(ByteOrder.LITTLE_ENDIAN)
