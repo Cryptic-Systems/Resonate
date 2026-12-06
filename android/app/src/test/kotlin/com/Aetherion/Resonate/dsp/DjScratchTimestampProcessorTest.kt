@@ -57,21 +57,38 @@ class DjScratchTimestampProcessorTest {
     }
 
     @Test
-    fun liveScratchReadinessRequiresEnabledConfiguredPcm16History() {
+    fun liveScratchReadinessRequiresWarmTimestampedHistoryContainingAudibleAnchor() {
+        val ledger = DjScratchTimestampLedger()
+        ledger.configure(sampleRate = 1_000, channelCount = 2, encoderDelayFrames = 0)
         val enabled = DjScratchTimestampProcessor(
-            DjScratchTimestampLedger(),
+            ledger,
             enableScratchRendering = true,
         )
-        assertEquals(false, enabled.isLiveScratchReady())
-        enabled.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        enabled.configure(AudioProcessor.AudioFormat(1_000, 2, C.ENCODING_PCM_16BIT))
         enabled.flush()
+        assertEquals(false, enabled.isLiveScratchReady())
+
+        val history = ByteBuffer.allocateDirect(100 * 2 * Short.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN).apply {
+                repeat(100) { frame ->
+                    putShort((frame + 1).toShort())
+                    putShort((frame + 2).toShort())
+                }
+                flip()
+            }
+        ledger.record(history, 1_000_000L)
+        enabled.queueInput(history)
+
         assertEquals(true, enabled.isLiveScratchReady())
+        assertEquals(true, enabled.isLiveScratchReady(1_050_000L))
+        assertEquals(false, enabled.isLiveScratchReady(900_000L))
+        assertEquals(false, enabled.isLiveScratchReady(1_200_000L))
 
         val disabled = DjScratchTimestampProcessor(
             DjScratchTimestampLedger(),
             enableScratchRendering = false,
         )
-        disabled.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
+        disabled.configure(AudioProcessor.AudioFormat(1_000, 2, C.ENCODING_PCM_16BIT))
         disabled.flush()
         assertEquals(false, disabled.isLiveScratchReady())
 
