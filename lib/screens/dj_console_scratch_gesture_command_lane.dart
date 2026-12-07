@@ -144,10 +144,27 @@ class DjScratchGestureCommandLane {
     }
     // Release commands are still valid after _active becomes false.
     if (!command.active && command.generation == _generation) {
-      await _send(command);
+      try {
+        await _send(command);
+      } catch (_) {
+        // A failed native write makes the rest of this gesture untrustworthy.
+        // Drop any queued release/movement snapshots so they cannot race the
+        // caller's abort + single-seek recovery path.
+        invalidate();
+        rethrow;
+      }
       return;
     }
-    if (_active) await _send(command);
+    if (_active) {
+      try {
+        await _send(command);
+      } catch (_) {
+        // Do not send a queued pointer-up after a failed movement command:
+        // the capture may already have been aborted by the error handler.
+        invalidate();
+        rethrow;
+      }
+    }
   }
 
   void dispose() {

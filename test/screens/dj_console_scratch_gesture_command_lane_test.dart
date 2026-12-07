@@ -145,6 +145,48 @@ void main() {
       expect(sent, hasLength(1));
       lane.dispose();
     });
+    test('drops queued release after a movement command fails', () async {
+      final movementStarted = Completer<void>();
+      final failMovement = Completer<void>();
+      final sent = <DjScratchGestureCommand>[];
+      final errors = <Object>[];
+      final lane = DjScratchGestureCommandLane(
+        send: (command) async {
+          sent.add(command);
+          if (command.active) {
+            movementStarted.complete();
+            await failMovement.future;
+            throw StateError('movement rejected');
+          }
+        },
+        onError: (error, _) => errors.add(error),
+      );
+      final generation = lane.begin(deckId: 'A', expectedMediaId: 'track');
+      lane.update(
+        generation: generation,
+        deckId: 'A',
+        expectedMediaId: 'track',
+        velocity: -1.0,
+        anchor: const Duration(seconds: 2),
+      );
+      await movementStarted.future;
+      lane.release(
+        generation: generation,
+        deckId: 'A',
+        expectedMediaId: 'track',
+        anchor: const Duration(seconds: 3),
+        releaseCaptureStarted: true,
+      );
+      failMovement.complete();
+      await lane.waitUntilIdle();
+
+      expect(sent, hasLength(1));
+      expect(sent.single.active, isTrue);
+      expect(errors, hasLength(1));
+      expect(lane.isActive, isFalse);
+      lane.dispose();
+    });
+
     test('reports a failed release while allowing the idle barrier to settle', () async {
       final sent = <DjScratchGestureCommand>[];
       final errors = <Object>[];
