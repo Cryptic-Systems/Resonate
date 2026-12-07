@@ -108,7 +108,7 @@ void main() {
       expect(sample.anchor.inMicroseconds, 10057296);
     });
 
-    test('rejects out-of-order timestamps and implausible spikes', () {
+    test('rejects out-of-order timestamps but bounds fast platter movement', () {
       final gesture = DjConsoleScratchGesture();
       gesture.begin(
         angleRadians: 0,
@@ -124,14 +124,14 @@ void main() {
         ),
         isNull,
       );
-      expect(
-        gesture.update(
-          angleRadians: 1.0,
-          timestamp: const Duration(milliseconds: 110),
-        ),
-        isNull,
+      final fast = gesture.update(
+        angleRadians: 1.0,
+        timestamp: const Duration(milliseconds: 110),
       );
-      expect(gesture.cursor, const Duration(seconds: 10));
+      expect(fast, isNotNull);
+      expect(fast!.velocity, closeTo(4.0, 0.000001));
+      expect(fast.deltaRadians, lessThan(1.0));
+      expect(gesture.cursor, const Duration(milliseconds: 10040));
     });
 
     test('clamps cursor to track boundaries and cancellation clears state', () {

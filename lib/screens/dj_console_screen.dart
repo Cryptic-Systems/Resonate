@@ -1119,6 +1119,11 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     );
     if (sample == null) return;
     _latestScratchSample = sample;
+    // While touched, the platter artwork follows the signed finger rotation
+    // instead of remaining frozen at the motor's touch-down angle.
+    final nextPlatterPhase =
+        _platterRotation.value + sample.deltaRadians / (math.pi * 2);
+    _platterRotation.value = nextPlatterPhase - nextPlatterPhase.floorToDouble();
     final generation = _scratchGeneration;
     if (_scratchNativeReady && generation != null) {
       _scratchCommandLane.update(

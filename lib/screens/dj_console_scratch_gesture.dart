@@ -100,17 +100,29 @@ class DjConsoleScratchGesture {
     _lastAngle = angle;
     _lastTimestamp = timestamp;
 
+    // A fast finger movement must not leave the native renderer stuck at the
+    // previous zero-velocity hold. Limit the represented platter rate instead
+    // of dropping the whole sample; the visual platter and audio cursor then
+    // advance by the same bounded angular distance.
+    final elapsedSeconds =
+        elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    final maximumDeltaRadians =
+        math.pi * 2 * _maximumVelocity * elapsedSeconds / 1.8;
+    final appliedDelta = delta.clamp(
+      -maximumDeltaRadians,
+      maximumDeltaRadians,
+    ).toDouble();
     final velocity = DjConsoleJogSeekPolicy.scratchVelocity(
-      deltaRadians: delta,
+      deltaRadians: appliedDelta,
       elapsed: elapsed,
     );
-    if (velocity == null || velocity.abs() > _maximumVelocity) return null;
+    if (velocity == null) return null;
 
-    _accumulatedRadians += delta;
+    _accumulatedRadians += appliedDelta;
     return DjConsoleScratchSample(
       anchor: cursor,
       velocity: velocity,
-      deltaRadians: delta,
+      deltaRadians: appliedDelta,
       elapsed: elapsed,
     );
   }

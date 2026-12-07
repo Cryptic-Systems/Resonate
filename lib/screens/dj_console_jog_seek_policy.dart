@@ -43,10 +43,8 @@ class DjConsoleJogSeekPolicy {
     final velocity = revolutions *
         (scratchMillisecondsPerRevolution / 1000.0) /
         elapsedSeconds;
-    if (!velocity.isFinite || velocity.abs() > maximumScratchVelocity) {
-      return null;
-    }
-    return velocity;
+    if (!velocity.isFinite) return null;
+    return velocity.clamp(-maximumScratchVelocity, maximumScratchVelocity).toDouble();
   }
 
   static double normalizedAngleDelta(double radians) {
