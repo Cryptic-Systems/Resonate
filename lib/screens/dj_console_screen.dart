@@ -567,10 +567,10 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                 onFilterChanged: (type, cutoffHz) => music.setDjDeckFilter(
                   deckId: id, type: type, cutoffHz: cutoffHz,
                 ),
-                onJogSeek: (target) => music.seekDjDeck(
+                onJogSeek: (target, mediaId) => music.seekDjDeck(
                   deckId: id,
                   position: target,
-                  expectedMediaId: deck!.mediaId!,
+                  expectedMediaId: mediaId,
                 ),
                 onScratchReady: (mediaId) => music.isDjScratchControlReady(
                   deckId: id, expectedMediaId: mediaId,
@@ -820,7 +820,7 @@ class _ConsoleDeck extends StatefulWidget {
   final int filterType;
   final double filterCutoffHz;
   final Future<void> Function(int type, double cutoffHz) onFilterChanged;
-  final Future<void> Function(Duration position) onJogSeek;
+  final Future<void> Function(Duration position, String expectedMediaId) onJogSeek;
   final Future<bool> Function(String expectedMediaId) onScratchReady;
   final Future<Duration?> Function(String expectedMediaId) onScratchAnchor;
   final Future<void> Function(String expectedMediaId) onScratchBeginCapture;
@@ -1212,7 +1212,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         _scratchGeneration = null;
       } else {
         await _invalidateNativeScratchAndWait();
-        await widget.onJogSeek(target);
+        await widget.onJogSeek(target, expectedMediaId);
       }
     } catch (error) {
       // Await native cancellation before seeking. The native abort clears the
