@@ -16,8 +16,8 @@ import java.util.concurrent.atomic.AtomicLong
  * captures bounded per-deck PCM history, and applies scratch rendering only
  * while a valid deck control is active. Normal playback remains byte-for-byte
  * pass-through. Before a scratch cursor is established, an invalid anchor keeps
- * the original input; after scratch is active, a render failure outputs silence
- * rather than leaking decoder-ahead PCM into the audible scratch timeline.
+ * the original input; after scratch is active, a render failure performs a
+ * short recovery crossfade back to Media3 decoder PCM instead of silencing the deck.
  */
 internal class DjScratchTimestampProcessor(
     private val ledger: DjScratchTimestampLedger,
@@ -80,10 +80,12 @@ internal class DjScratchTimestampProcessor(
     @Volatile private var configuredSampleRate = 0
     @Volatile private var ringAvailableFrames = 0
     @Volatile private var cursorMediaTimeUs: Long? = null
-    // Once an established scratch cursor loses valid PCM, keep output silent
-    // until the control mailbox generation is explicitly retired. A one-block
-    // fallback is insufficient: the next decoder block may still be ahead.
+    // Once an established scratch cursor loses valid PCM, stop attempting to
+    // render that gesture until its generation is retired. Recover audio by
+    // crossfading once to Media3's advancing decoder output; never latch silence.
     @Volatile private var scratchRenderFaulted = false
+    private val lastRenderedSamples = ShortArray(2)
+    private var hasLastRenderedSamples = false
     private val renderPolicy = DjScratchRenderPolicy()
     private val pcmBlocks = AtomicLong()
     private val timestampMatches = AtomicLong()
@@ -117,6 +119,7 @@ internal class DjScratchTimestampProcessor(
             "historyWarm" to isLiveScratchReady(),
             "cursorMediaTimeUs" to cursorMediaTimeUs,
             "scratchRenderFaulted" to scratchRenderFaulted,
+            "scratchRecoveryMode" to if (scratchRenderFaulted) "decoder_passthrough" else "scratch_or_normal",
             "lastControlActive" to (control?.active == true),
             "lastControlVelocity" to control?.velocity,
             "lastControlAnchorMediaTimeUs" to control?.anchorMediaTimeUs,
@@ -188,6 +191,7 @@ internal class DjScratchTimestampProcessor(
             renderPolicy.reset()
             latestControlSnapshot = null
             scratchRenderFaulted = false
+            hasLastRenderedSamples = false
             lastMailboxGeneration = mailboxState.generation
             historyGenerationResets.incrementAndGet()
         }
@@ -248,14 +252,14 @@ internal class DjScratchTimestampProcessor(
         }
         val output = replaceOutputBuffer(inputBuffer.remaining())
         if (scratchRenderFaulted) {
-            // Keep silencing every subsequent block after a previously
-            // established cursor fails. Only an explicit mailbox generation
-            // reset may return this deck to ordinary pass-through playback.
+            // The failed scratch generation is retired logically, but keep the
+            // deck audible while the control plane processes pointer-up/abort.
+            // The first failed block was already faded back to decoder PCM.
             activeRenderFallbacks.incrementAndGet()
-            lastOutputMediaTimeUs = cursorMediaTimeUs ?: lastOutputMediaTimeUs
-            cursorMediaTimeUs = lastOutputMediaTimeUs
+            lastOutputMediaTimeUs = timestamp?.presentationTimeUs ?: lastOutputMediaTimeUs
+            cursorMediaTimeUs = null
             output.clear()
-            repeat(inputBuffer.remaining()) { output.put(0) }
+            output.put(inputBuffer.duplicate())
             output.flip()
             inputBuffer.position(inputBuffer.limit())
             return
@@ -278,20 +282,21 @@ internal class DjScratchTimestampProcessor(
             lastOutputMediaTimeUs = scratchBlockStartMediaTimeUs
             cursorMediaTimeUs = ring?.let(renderPolicy::cursorMediaTimeUs)
             renderedBlocks.incrementAndGet()
+            // Retain the last audible scratch sample for a bounded recovery
+            // crossfade if the next block cannot be rendered.
+            captureLastRenderedSamples(output)
             // AudioProcessor.queueInput must consume its input even when the
             // renderer reads from a duplicate for zero-copy-safe history access.
             inputBuffer.position(inputBuffer.limit())
         } else if (scratchWasActive) {
-            // Never leak decoder-ahead PCM after an established scratch timeline
-            // loses its history/anchor. Latch the fault until mailbox generation
-            // retirement so subsequent blocks cannot fall back to decoder PCM.
+            // A stale scratch cursor must not keep the deck silent. Fade the
+            // last valid scratch sample into the advancing Media3 decoder block,
+            // then remain on ordinary playback until this gesture is retired.
             scratchRenderFaulted = true
             activeRenderFallbacks.incrementAndGet()
-            lastOutputMediaTimeUs = scratchBlockStartMediaTimeUs
-            cursorMediaTimeUs = scratchBlockStartMediaTimeUs
-            output.clear()
-            repeat(inputBuffer.remaining()) { output.put(0) }
-            output.flip()
+            lastOutputMediaTimeUs = timestamp?.presentationTimeUs ?: scratchBlockStartMediaTimeUs
+            cursorMediaTimeUs = null
+            writeRecoveryPassThrough(inputBuffer, output)
             inputBuffer.position(inputBuffer.limit())
         } else {
             if (latestControlSnapshot?.active == true) activeRenderFallbacks.incrementAndGet()
@@ -305,6 +310,59 @@ internal class DjScratchTimestampProcessor(
         }
     }
 
+
+    /** Save the final rendered PCM16 frame without allocating on the audio thread. */
+    private fun captureLastRenderedSamples(output: ByteBuffer) {
+        val channels = inputAudioFormat.channelCount
+        if (channels !in 1..2 || output.limit() < channels * Short.SIZE_BYTES) {
+            hasLastRenderedSamples = false
+            return
+        }
+        val view = output.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        view.position(view.limit() - channels * Short.SIZE_BYTES)
+        for (channel in 0 until channels) {
+            lastRenderedSamples[channel] = view.short
+        }
+        hasLastRenderedSamples = true
+    }
+
+    /** Recover once into decoder PCM with a bounded 5ms crossfade. */
+    private fun writeRecoveryPassThrough(input: ByteBuffer, output: ByteBuffer) {
+        output.clear()
+        val source = input.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val channels = inputAudioFormat.channelCount
+        val bytesPerFrame = channels * Short.SIZE_BYTES
+        if (channels !in 1..2 || bytesPerFrame <= 0 ||
+            source.remaining() % bytesPerFrame != 0 || !hasLastRenderedSamples
+        ) {
+            output.put(source)
+            output.flip()
+            hasLastRenderedSamples = false
+            return
+        }
+        val frames = source.remaining() / bytesPerFrame
+        val fadeFrames = (inputAudioFormat.sampleRate / 200).coerceAtLeast(1).coerceAtMost(frames)
+        for (frame in 0 until frames) {
+            val blend = if (frame < fadeFrames) {
+                (frame + 1).toFloat() / fadeFrames.toFloat()
+            } else {
+                1f
+            }
+            for (channel in 0 until channels) {
+                val decoderSample = source.short.toInt()
+                val recovered = if (frame < fadeFrames) {
+                    (lastRenderedSamples[channel] +
+                        (decoderSample - lastRenderedSamples[channel]) * blend).toInt()
+                } else {
+                    decoderSample
+                }
+                output.putShort(recovered.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+            }
+        }
+        output.flip()
+        hasLastRenderedSamples = false
+    }
+
     override fun onFlush() {
         lastConsumedTimestamp = null
         lastOutputMediaTimeUs = null
@@ -312,7 +370,10 @@ internal class DjScratchTimestampProcessor(
         // A release flush follows the service's muted, cursor-derived seek.
         // Resume pass-through only after platter control has been released;
         // an unrelated flush during active scratching must remain fail-closed.
-        if (controlMailbox.snapshot()?.active != true) scratchRenderFaulted = false
+        if (controlMailbox.snapshot()?.active != true) {
+            scratchRenderFaulted = false
+            hasLastRenderedSamples = false
+        }
         latestControlSnapshot = null
         pcmRing?.clear()
         ringAvailableFrames = 0
@@ -336,6 +397,7 @@ internal class DjScratchTimestampProcessor(
         publishedHistoryWindow = null
         cursorMediaTimeUs = null
         scratchRenderFaulted = false
+        hasLastRenderedSamples = false
         configured = false
         lastMailboxGeneration = controlMailbox.state().generation
         renderPolicy.reset()
