@@ -54,6 +54,12 @@ internal class DjScratchTrackWindowRenderPolicy {
         } else {
             if (!scratchActive) return false
             if (snapshot.sequence != lastSequence) {
+                // Pointer-up is the final, authoritative platter position. High-rate
+                // movement commands are coalesced, so the audio-thread cursor may
+                // lag behind the last UI sample when this release snapshot arrives.
+                // Align the captured release tail to the exact same anchor that the
+                // service will use for its cursor-derived Media3 seek.
+                cursorMediaTimeUs = snapshot.anchorMediaTimeUs.toDouble()
                 lastSequence = snapshot.sequence
                 velocity = 1.0
                 releaseHold = true

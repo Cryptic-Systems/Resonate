@@ -122,11 +122,17 @@ class DjScratchTrackWindowRenderPolicyTest {
         ))
         assertEquals(listOf(2_000, 1_999), read(output))
 
-        assertTrue(policy.render(
-            pcm16(0, 0), output, source, 1_000, 1,
-            command(2L, false, 1.0, 1_998_000L),
-        ))
-        assertEquals(listOf(1_998, 1_999), read(output))
+        // The final pointer-up anchor may be ahead of the last coalesced audio
+        // command. Release must use it, not the renderer's older local cursor.
+        val release = command(2L, false, 1.0, 2_500_000L)
+        assertTrue(policy.render(pcm16(0, 0), output, source, 1_000, 1, release))
+        assertEquals(listOf(2_500, 2_501), read(output))
+        assertEquals(2_502_000L, policy.cursorMediaTimeUs())
+
+        // Subsequent release blocks continue monotonically at normal speed.
+        assertTrue(policy.render(pcm16(0, 0), output, source, 1_000, 1, release))
+        assertEquals(listOf(2_502, 2_503), read(output))
+        assertEquals(2_504_000L, policy.cursorMediaTimeUs())
         source.close()
     }
 }
