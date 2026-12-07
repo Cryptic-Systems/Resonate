@@ -1087,8 +1087,10 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** Seek only the named physical deck, with duration and identity checked natively. */
     fun seekDjDeck(deckId: String, positionMs: Long, expectedMediaId: String): Boolean {
-        if (!djDualDeckMode || deckId !in setOf("A", "B") || positionMs < 0L ||
-            expectedMediaId.isBlank() || crossfadeStatus in setOf("starting", "fading")
+        if (deckId !in setOf("A", "B") ||
+            (!djDualDeckMode && deckId != activeDeckId) ||
+            positionMs < 0L || expectedMediaId.isBlank() ||
+            crossfadeStatus in setOf("starting", "fading")
         ) return false
         val player = playerForPhysicalDeck(deckId) ?: return false
         if (player.currentMediaItem?.mediaId != expectedMediaId ||
