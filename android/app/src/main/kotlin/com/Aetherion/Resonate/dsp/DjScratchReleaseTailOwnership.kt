@@ -165,6 +165,19 @@ internal class DjScratchReleaseTailOwnership {
         return true
     }
 
+    /**
+     * The catch-up seek may begin as soon as every tail frame has been queued
+     * to the verified AudioTrack. Hardware drain proceeds concurrently; waiting
+     * for DRAINED before seeking deadlocks the release protocol because the
+     * lifecycle needs the seek/PCM alignment while the drain worker is active.
+     */
+    @Synchronized
+    fun canRequestRelease(generation: Long, mediaId: String): Boolean =
+        matches(generation) &&
+            state.mediaId == mediaId &&
+            state.remainingFrames == 0 &&
+            state.phase in setOf(Phase.QUEUED, Phase.DRAINED)
+
     /** Retire a tail after route, transport, media or output ownership changes. */
     @Synchronized
     fun abort(nextGeneration: Long): Boolean {
