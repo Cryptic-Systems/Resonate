@@ -92,6 +92,7 @@ internal class DjScratchTimestampProcessor(
     private val renderedBlocks = AtomicLong()
     private val activeRenderFallbacks = AtomicLong()
     private val historyGenerationResets = AtomicLong()
+    private val protectedAppendRejections = AtomicLong()
 
     internal fun diagnosticsSnapshot(): Map<String, Any?> {
         val control = latestControlSnapshot
@@ -107,6 +108,7 @@ internal class DjScratchTimestampProcessor(
             "renderedBlocks" to renderedBlocks.get(),
             "activeRenderFallbacks" to activeRenderFallbacks.get(),
             "historyGenerationResets" to historyGenerationResets.get(),
+            "protectedAppendRejections" to protectedAppendRejections.get(),
             "ringCapacityFrames" to ringCapacityFrames,
             "ringAvailableFrames" to ringAvailableFrames,
             "historyOldestMediaTimeUs" to publishedHistoryWindow?.oldestMediaTimeUs,
@@ -219,11 +221,14 @@ internal class DjScratchTimestampProcessor(
                         ?.let { kotlin.math.floor(it).toLong() }
                 else -> null
             }
-            ring?.append(
+            val appendedFrames = ring?.append(
                 inputBuffer,
                 timestamp.presentationTimeUs,
                 protectedFrame = protectedFrame,
-            )
+            ) ?: 0
+            if (protectedFrame != null && appendedFrames == 0) {
+                protectedAppendRejections.incrementAndGet()
+            }
             if (ring != null) {
                 val oldest = ring.oldestMediaTimeUs
                 val newest = ring.newestMediaTimeUs
