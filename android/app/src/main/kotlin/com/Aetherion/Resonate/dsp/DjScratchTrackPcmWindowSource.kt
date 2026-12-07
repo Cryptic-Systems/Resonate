@@ -43,11 +43,15 @@ internal class DjScratchTrackPcmWindowSource(
             require(frameCount <= MAX_WINDOW_FRAMES)
         }
 
-        internal fun readInterpolated(mediaTimeUs: Long, output: FloatArray): Boolean {
-            if (output.size < channelCount || mediaTimeUs < startMediaTimeUs ||
-                mediaTimeUs > endMediaTimeUs
+        internal fun readInterpolated(mediaTimeUs: Long, output: FloatArray): Boolean =
+            readInterpolated(mediaTimeUs.toDouble(), output)
+
+        internal fun readInterpolated(mediaTimeUs: Double, output: FloatArray): Boolean {
+            if (output.size < channelCount || !mediaTimeUs.isFinite() ||
+                mediaTimeUs < startMediaTimeUs.toDouble() ||
+                mediaTimeUs > endMediaTimeUs.toDouble()
             ) return false
-            val framePosition = (mediaTimeUs - startMediaTimeUs).toDouble() *
+            val framePosition = (mediaTimeUs - startMediaTimeUs.toDouble()) *
                 sampleRate.toDouble() / 1_000_000.0
             val first = floor(framePosition).toInt()
             val fraction = framePosition - first
@@ -92,6 +96,27 @@ internal class DjScratchTrackPcmWindowSource(
         ) return true
         request(mediaTimeUs)
         return false
+    }
+
+    /** Immutable cache snapshot covering an entire render block, or a non-blocking miss. */
+    fun windowForRange(startMediaTimeUs: Double, endMediaTimeUs: Double): Window? {
+        if (closed.get() || !startMediaTimeUs.isFinite() || !endMediaTimeUs.isFinite()) return null
+        val active = track.get() ?: return null
+        val window = published.get()
+        if (window != null && window.trackKey == active.key &&
+            startMediaTimeUs >= window.startMediaTimeUs.toDouble() &&
+            endMediaTimeUs <= window.endMediaTimeUs.toDouble()
+        ) return window
+        request(((startMediaTimeUs + endMediaTimeUs) * 0.5).toLong().coerceAtLeast(0L))
+        return null
+    }
+
+    fun isReadyAt(mediaTimeUs: Long): Boolean {
+        if (closed.get() || mediaTimeUs < 0L) return false
+        val active = track.get() ?: return false
+        val window = published.get() ?: return false
+        return window.trackKey == active.key &&
+            mediaTimeUs in window.startMediaTimeUs..window.endMediaTimeUs
     }
 
     /** Can be called from the control plane to warm a platter anchor in advance. */

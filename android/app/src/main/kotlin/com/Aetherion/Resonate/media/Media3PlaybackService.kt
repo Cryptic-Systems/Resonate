@@ -166,13 +166,15 @@ class Media3PlaybackService : MediaSessionService() {
     private val scratchWindowUris = ConcurrentHashMap<String, Uri>()
     private val scratchWindowSources by lazy {
         listOf("A", "B").associateWith {
-            DjScratchTrackPcmWindowSource(
+            val source = DjScratchTrackPcmWindowSource(
                 worker = scratchWindowExecutor,
                 decoder = DjScratchTrackPcmWindowSource.Decoder { trackKey, centerUs, durationUs ->
                     val uri = scratchWindowUris[trackKey] ?: return@Decoder null
                     scratchWindowDecoder.decode(uri, trackKey, centerUs, durationUs)
                 },
             )
+            DspEngineSinkHook.setScratchWindowSource(it, source)
+            it to source
         }
     }
     private val scratchWindowTrackKeys = ConcurrentHashMap<String, String>()
@@ -892,7 +894,7 @@ class Media3PlaybackService : MediaSessionService() {
             invalidateScratchPcmWindow(deckId)
             return
         }
-        val trackKey = "$mediaId|$uri"
+        val trackKey = "$deckId|$mediaId|$uri"
         if (scratchWindowTrackKeys.put(deckId, trackKey) != trackKey) {
             scratchWindowUris[trackKey] = uri
             scratchWindowSources[deckId]?.setTrack(trackKey)

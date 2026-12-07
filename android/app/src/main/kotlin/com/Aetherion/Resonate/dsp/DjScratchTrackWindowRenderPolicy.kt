@@ -1,0 +1,115 @@
+package com.Aetherion.Resonate.dsp
+
+import com.aetherion.resonate.dsp.DjScratchControlMailbox
+import com.aetherion.resonate.dsp.DjScratchTrackPcmWindowSource
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.roundToInt
+import kotlin.math.min
+import kotlin.math.max
+
+/**
+ * Audio-thread renderer for immutable, asynchronously decoded track windows.
+ * It snapshots one window per PCM block; no decoder, locks, or allocations run
+ * in the render loop. A cache miss is recoverable and leaves decoder PCM audible.
+ */
+internal class DjScratchTrackWindowRenderPolicy {
+    private val interpolated = FloatArray(2)
+    private var cursorMediaTimeUs = 0.0
+    private var velocity = 1.0
+    private var lastSequence = Long.MIN_VALUE
+    private var scratchActive = false
+    private var releaseHold = false
+
+    fun isScratchActive(): Boolean = scratchActive
+    fun cursorMediaTimeUs(): Long? =
+        if (scratchActive && cursorMediaTimeUs.isFinite()) cursorMediaTimeUs.toLong() else null
+
+    fun render(
+        input: ByteBuffer,
+        output: ByteBuffer,
+        source: DjScratchTrackPcmWindowSource,
+        outputSampleRate: Int,
+        outputChannelCount: Int,
+        snapshot: DjScratchControlMailbox.Snapshot?,
+    ): Boolean {
+        val bytesPerFrame = outputChannelCount * Short.SIZE_BYTES
+        val inputBytes = input.remaining()
+        if (snapshot == null || inputBytes <= 0 || outputSampleRate <= 0 ||
+            outputChannelCount !in 1..2 || inputBytes % bytesPerFrame != 0 ||
+            output.capacity() < inputBytes
+        ) return false
+
+        if (snapshot.active) {
+            if (!snapshot.velocity.isFinite() || kotlin.math.abs(snapshot.velocity) > MAX_ABS_VELOCITY) {
+                reset()
+                return false
+            }
+            if (snapshot.sequence != lastSequence) {
+                cursorMediaTimeUs = snapshot.anchorMediaTimeUs.toDouble()
+                velocity = snapshot.velocity
+                lastSequence = snapshot.sequence
+            }
+            releaseHold = false
+        } else {
+            if (!scratchActive) return false
+            if (snapshot.sequence != lastSequence) {
+                lastSequence = snapshot.sequence
+                velocity = 1.0
+                releaseHold = true
+            }
+            if (!releaseHold) return false
+        }
+
+        val frames = inputBytes / bytesPerFrame
+        val stepUs = velocity * 1_000_000.0 / outputSampleRate.toDouble()
+        val finalTimeUs = cursorMediaTimeUs + (frames - 1).coerceAtLeast(0) * stepUs
+        val window = source.windowForRange(
+            min(cursorMediaTimeUs, finalTimeUs),
+            max(cursorMediaTimeUs, finalTimeUs),
+        ) ?: return false
+
+        output.clear()
+        output.order(ByteOrder.LITTLE_ENDIAN)
+        for (frame in 0 until frames) {
+            if (!window.readInterpolated(cursorMediaTimeUs, interpolated)) {
+                output.clear()
+                return false
+            }
+            when {
+                outputChannelCount == window.channelCount -> {
+                    for (channel in 0 until outputChannelCount) {
+                        output.putShort(toPcm16(interpolated[channel]))
+                    }
+                }
+                outputChannelCount == 2 && window.channelCount == 1 -> {
+                    val sample = toPcm16(interpolated[0])
+                    output.putShort(sample)
+                    output.putShort(sample)
+                }
+                outputChannelCount == 1 && window.channelCount == 2 -> {
+                    output.putShort(toPcm16((interpolated[0] + interpolated[1]) * 0.5f))
+                }
+            }
+            cursorMediaTimeUs += stepUs
+        }
+        scratchActive = true
+        output.flip()
+        return true
+    }
+
+    fun reset() {
+        cursorMediaTimeUs = 0.0
+        velocity = 1.0
+        lastSequence = Long.MIN_VALUE
+        scratchActive = false
+        releaseHold = false
+    }
+
+    private fun toPcm16(sample: Float): Short =
+        sample.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).roundToInt().toShort()
+
+    private companion object {
+        const val MAX_ABS_VELOCITY = 4.0
+    }
+}

@@ -91,6 +91,7 @@ internal class DjScratchTimestampProcessor(
     private val lastRenderedSamples = ShortArray(2)
     private var hasLastRenderedSamples = false
     private val renderPolicy = DjScratchRenderPolicy()
+    private val trackWindowRenderPolicy = DjScratchTrackWindowRenderPolicy()
     private val pcmBlocks = AtomicLong()
     private val timestampMatches = AtomicLong()
     private val timestampMisses = AtomicLong()
@@ -197,6 +198,7 @@ internal class DjScratchTimestampProcessor(
             ringAvailableFrames = 0
             publishedHistoryWindow = null
             renderPolicy.reset()
+            trackWindowRenderPolicy.reset()
             latestControlSnapshot = null
             scratchRenderFaulted = false
             hasLastRenderedSamples = false
@@ -279,15 +281,53 @@ internal class DjScratchTimestampProcessor(
             return
         }
         val ring = pcmRing
+        val windowSource = DspEngineSinkHook.scratchWindowSource(deckId)
+        val windowWasActive = trackWindowRenderPolicy.isScratchActive()
+        val windowBlockStartUs = trackWindowRenderPolicy.cursorMediaTimeUs()
+        val windowRendered = enableScratchRendering && timestamp != null &&
+            windowSource != null && latestControlSnapshot != null &&
+            trackWindowRenderPolicy.render(
+                inputBuffer, output, windowSource, inputAudioFormat.sampleRate,
+                inputAudioFormat.channelCount, latestControlSnapshot,
+            )
+        if (windowRendered) {
+            lastOutputMediaTimeUs = windowBlockStartUs
+            cursorMediaTimeUs = trackWindowRenderPolicy.cursorMediaTimeUs()
+            renderedBlocks.incrementAndGet()
+            captureLastRenderedSamples(output)
+            inputBuffer.position(inputBuffer.limit())
+            return
+        }
+        // A live track-window miss is not a fatal render fault: keep Media3
+        // decoder PCM audible while the worker decodes around the latest cursor.
+        // A release miss is different because the sealed-tail handoff cannot
+        // safely claim continuity from a decoder-ahead position.
+        if (windowWasActive && latestControlSnapshot?.active == true) {
+            activeRenderFallbacks.incrementAndGet()
+            lastOutputMediaTimeUs = timestamp?.presentationTimeUs ?: windowBlockStartUs
+            cursorMediaTimeUs = trackWindowRenderPolicy.cursorMediaTimeUs()
+            output.clear()
+            output.put(inputBuffer.duplicate())
+            output.flip()
+            inputBuffer.position(inputBuffer.limit())
+            return
+        }
+        if (windowWasActive && latestControlSnapshot?.active != true) {
+            scratchRenderFaulted = true
+            activeRenderFallbacks.incrementAndGet()
+            lastOutputMediaTimeUs = timestamp?.presentationTimeUs ?: windowBlockStartUs
+            cursorMediaTimeUs = null
+            writeRecoveryPassThrough(inputBuffer, output)
+            inputBuffer.position(inputBuffer.limit())
+            return
+        }
         val scratchBlockStartMediaTimeUs = if (ring != null) {
             if (latestControlSnapshot?.active == true) {
                 renderPolicy.cursorMediaTimeUs(ring) ?: latestControlSnapshot?.anchorMediaTimeUs
             } else {
                 renderPolicy.cursorMediaTimeUs(ring)
             }
-        } else {
-            null
-        }
+        } else null
         val scratchWasActive = renderPolicy.isScratchActiveForTest()
         val rendered = enableScratchRendering && timestamp != null && ring != null &&
             renderPolicy.render(inputBuffer, output, ring, latestControlSnapshot)
@@ -296,11 +336,7 @@ internal class DjScratchTimestampProcessor(
             lastOutputMediaTimeUs = scratchBlockStartMediaTimeUs
             cursorMediaTimeUs = ring?.let(renderPolicy::cursorMediaTimeUs)
             renderedBlocks.incrementAndGet()
-            // Retain the last audible scratch sample for a bounded recovery
-            // crossfade if the next block cannot be rendered.
             captureLastRenderedSamples(output)
-            // AudioProcessor.queueInput must consume its input even when the
-            // renderer reads from a duplicate for zero-copy-safe history access.
             inputBuffer.position(inputBuffer.limit())
         } else if (scratchWasActive) {
             // A stale scratch cursor must not keep the deck silent. Fade the
@@ -395,6 +431,7 @@ internal class DjScratchTimestampProcessor(
         cursorMediaTimeUs = null
         lastMailboxGeneration = controlMailbox.state().generation
         renderPolicy.reset()
+        trackWindowRenderPolicy.reset()
     }
 
     override fun onReset() {
@@ -415,6 +452,7 @@ internal class DjScratchTimestampProcessor(
         configured = false
         lastMailboxGeneration = controlMailbox.state().generation
         renderPolicy.reset()
+        trackWindowRenderPolicy.reset()
         ledger.clear()
     }
 }

@@ -26,6 +26,8 @@ object DspEngineSinkHook {
     private val processorsByDeck = ConcurrentHashMap<String, CopyOnWriteArraySet<DspEngineAudioProcessor>>()
     private val scratchProcessorsByDeck =
         ConcurrentHashMap<String, CopyOnWriteArraySet<DjScratchTimestampProcessor>>()
+    private val scratchWindowSourcesByDeck =
+        ConcurrentHashMap<String, DjScratchTrackPcmWindowSource>()
     private val releaseTailProcessorsByDeck =
         ConcurrentHashMap<String, CopyOnWriteArraySet<DjScratchReleaseTailCaptureProcessor>>()
     private val automaticFxProcessorsByDeck =
@@ -169,11 +171,27 @@ object DspEngineSinkHook {
         releaseTailProcessorsByDeck[deckId]?.forEach { it.abortCapture() }
     }
 
-    /** True only when timestamped PCM history is warm around the audible cursor. */
+    /** Bind the service-owned immutable PCM window source to one physical deck. */
     @JvmStatic
-    internal fun isLiveScratchReady(deckId: String, anchorMediaTimeUs: Long? = null): Boolean =
-        scratchProcessorsByDeck[deckId]?.lastOrNull()
+    internal fun setScratchWindowSource(deckId: String, source: DjScratchTrackPcmWindowSource?) {
+        if (source == null) scratchWindowSourcesByDeck.remove(deckId)
+        else scratchWindowSourcesByDeck[deckId] = source
+    }
+
+    @JvmStatic
+    internal fun scratchWindowSource(deckId: String): DjScratchTrackPcmWindowSource? =
+        scratchWindowSourcesByDeck[deckId]
+
+    /** True when either rolling history or a decoded track window covers the requested anchor. */
+    @JvmStatic
+    internal fun isLiveScratchReady(deckId: String, anchorMediaTimeUs: Long? = null): Boolean {
+        val rollingReady = scratchProcessorsByDeck[deckId]?.lastOrNull()
             ?.isLiveScratchReady(anchorMediaTimeUs) == true
+        val windowReady = anchorMediaTimeUs?.let {
+            scratchWindowSourcesByDeck[deckId]?.isReadyAt(it) == true
+        } ?: false
+        return rollingReady || windowReady
+    }
 
     /** Latest scratch pipeline counters; no PCM data is exposed or retained here. */
     @JvmStatic
@@ -212,6 +230,7 @@ object DspEngineSinkHook {
     fun forgetDeck(deckId: String) {
         processorsByDeck.remove(deckId)
         scratchProcessorsByDeck.remove(deckId)
+        scratchWindowSourcesByDeck.remove(deckId)
         releaseTailProcessorsByDeck.remove(deckId)
         automaticFxProcessorsByDeck.remove(deckId)
     }
