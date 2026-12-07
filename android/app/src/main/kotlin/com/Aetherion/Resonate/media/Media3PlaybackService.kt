@@ -515,6 +515,14 @@ class Media3PlaybackService : MediaSessionService() {
      * transfer, which establishes the Media3 silence barrier.
      */
     internal fun requestDjScratchRelease(deckId: String, expectedMediaId: String, cursorMediaTimeUs: Long): DjScratchReleaseLifecycle.Result {
+        // A render fault means audible playback has already recovered to the live Media3
+        // decoder. Never seek back to the stale platter cursor that caused the fault.
+        val safeReleaseCursorMediaTimeUs = if (DspEngineSinkHook.isScratchRenderFaulted(deckId)) {
+            timestampedSinksByDeck[deckId]?.audibleMediaPositionUs()
+                ?: return DjScratchReleaseLifecycle.Result.ABORTED
+        } else {
+            cursorMediaTimeUs
+        }
         if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
             !djScratchReleaseOwnership.snapshot().let {
                 it.mediaId == expectedMediaId &&
@@ -528,7 +536,7 @@ class Media3PlaybackService : MediaSessionService() {
                 return DjScratchReleaseLifecycle.Result.ABORTED
             }
         djScratchReleaseSeekTimestampSequence = observation.sequence
-        val result = djScratchReleaseLifecycle.requestRelease(djScratchReleaseHost, cursorMediaTimeUs)
+        val result = djScratchReleaseLifecycle.requestRelease(djScratchReleaseHost, safeReleaseCursorMediaTimeUs)
         if (result == DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT) {
             scratchReleaseRequestTimeoutRunnable?.let(mainHandler::removeCallbacks)
             scratchReleaseRequestTimeoutRunnable = null

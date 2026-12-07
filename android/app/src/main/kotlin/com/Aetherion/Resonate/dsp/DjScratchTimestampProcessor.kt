@@ -150,6 +150,8 @@ internal class DjScratchTimestampProcessor(
     /** Current scratch cursor, if a rendered scratch block has established one. */
     internal fun scratchCursorMediaTimeUs(): Long? = cursorMediaTimeUs
 
+    internal fun isScratchRenderFaulted(): Boolean = scratchRenderFaulted
+
     internal fun pcmRingForTest(): DjScratchPcmRingBuffer? = pcmRing
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {

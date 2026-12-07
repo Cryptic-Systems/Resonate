@@ -143,6 +143,11 @@ object DspEngineSinkHook {
     internal fun scratchCursorMediaTimeUs(deckId: String): Long? =
         scratchProcessorsByDeck[deckId]?.lastOrNull()?.scratchCursorMediaTimeUs()
 
+    /** True when this gesture has fallen back to decoder PCM after a render fault. */
+    @JvmStatic
+    internal fun isScratchRenderFaulted(deckId: String): Boolean =
+        scratchProcessorsByDeck[deckId]?.lastOrNull()?.isScratchRenderFaulted() == true
+
     /** Start a bounded post-DSP PCM capture on the selected physical deck. */
     @JvmStatic
     internal fun beginReleaseTailCapture(deckId: String): Boolean =
