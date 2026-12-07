@@ -143,10 +143,12 @@ class DjScratchPcmRingBufferTest {
         ring.append(pcm16(0, 1_000, 2_000), 10_000L)
         ring.append(pcm16(3_000, 4_000), 90_000L)
 
-        assertFalse(ring.hasMonotonicMediaTimes)
+        // Forward gaps do not invalidate later history. The gap itself is not
+        // interpolatable, while exact anchors in the new contiguous segment work.
+        assertTrue(ring.hasMonotonicMediaTimes)
         assertNull(ring.framePositionAtMediaTimeUs(50_000L))
-        // Exact lookup at the first post-gap frame must not bypass validation.
-        assertNull(ring.framePositionAtMediaTimeUs(90_000L))
+        assertEquals(3.0, ring.framePositionAtMediaTimeUs(90_000L)!!, 0.0)
+        assertEquals(3.5, ring.framePositionAtMediaTimeUs(90_500L)!!, 0.0)
     }
 
     @Test
@@ -156,8 +158,10 @@ class DjScratchPcmRingBufferTest {
 
         assertEquals(0, ring.append(pcm16(5, 6), 4_000L, protectedFrame = 1L))
         assertEquals(2, ring.append(pcm16(7, 8), 6_000L, protectedFrame = 2L))
-        assertFalse(ring.hasMonotonicMediaTimes)
-        assertNull(ring.framePositionAtMediaTimeUs(6_000L))
+        assertTrue(ring.hasMonotonicMediaTimes)
+        assertEquals(4.0, ring.framePositionAtMediaTimeUs(6_000L)!!, 0.0)
+        // The rejected append created a hole; don't interpolate through it.
+        assertNull(ring.mediaTimeUsAtFramePosition(3.5))
 
         ring.clear()
         assertEquals(2, ring.append(pcm16(9, 10), 8_000L))
