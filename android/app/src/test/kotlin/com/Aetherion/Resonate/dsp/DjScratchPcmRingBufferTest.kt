@@ -143,8 +143,26 @@ class DjScratchPcmRingBufferTest {
         ring.append(pcm16(0, 1_000, 2_000), 10_000L)
         ring.append(pcm16(3_000, 4_000), 90_000L)
 
+        assertFalse(ring.hasMonotonicMediaTimes)
         assertNull(ring.framePositionAtMediaTimeUs(50_000L))
-        assertEquals(3.0, ring.framePositionAtMediaTimeUs(90_000L)!!, 0.0)
+        // Exact lookup at the first post-gap frame must not bypass validation.
+        assertNull(ring.framePositionAtMediaTimeUs(90_000L))
+    }
+
+    @Test
+    fun rejectedProtectedAppendMakesNextAcceptedBlockDiscontinuous() {
+        val ring = DjScratchPcmRingBuffer(1_000, 1, 4)
+        ring.append(pcm16(1, 2, 3, 4), 0L)
+
+        assertEquals(0, ring.append(pcm16(5, 6), 4_000L, protectedFrame = 1L))
+        assertEquals(2, ring.append(pcm16(7, 8), 6_000L, protectedFrame = 2L))
+        assertFalse(ring.hasMonotonicMediaTimes)
+        assertNull(ring.framePositionAtMediaTimeUs(6_000L))
+
+        ring.clear()
+        assertEquals(2, ring.append(pcm16(9, 10), 8_000L))
+        assertTrue(ring.hasMonotonicMediaTimes)
+        assertEquals(8_000L, ring.oldestMediaTimeUs)
     }
 
     @Test
