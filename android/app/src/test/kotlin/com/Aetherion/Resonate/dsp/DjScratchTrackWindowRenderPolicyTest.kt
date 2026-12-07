@@ -1,0 +1,124 @@
+package com.Aetherion.Resonate.dsp
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Executor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DjScratchTrackWindowRenderPolicyTest {
+    private class ManualExecutor : Executor {
+        private val tasks = ArrayDeque<Runnable>()
+        override fun execute(command: Runnable) { tasks.addLast(command) }
+        fun runNext() { tasks.removeFirst().run() }
+    }
+
+    private fun pcm16(vararg samples: Int): ByteBuffer =
+        ByteBuffer.allocate(samples.size * Short.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .apply { samples.forEach { putShort(it.toShort()) }; flip() }
+
+    private fun read(buffer: ByteBuffer): List<Int> {
+        val view = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        val values = mutableListOf<Int>()
+        while (view.remaining() >= Short.SIZE_BYTES) values += view.short.toInt()
+        return values
+    }
+
+    private fun command(sequence: Long, active: Boolean, velocity: Double, anchorUs: Long) =
+        DjScratchControlMailbox.Snapshot(
+            sequence = sequence,
+            generation = 0L,
+            mediaId = "track",
+            active = active,
+            velocity = velocity,
+            anchorMediaTimeUs = anchorUs,
+        )
+
+    private fun source(worker: ManualExecutor): DjScratchTrackPcmWindowSource =
+        DjScratchTrackPcmWindowSource(
+            worker = worker,
+            windowDurationUs = 4_000_000L,
+            decoder = DjScratchTrackPcmWindowSource.Decoder { key, center, _ ->
+                val start = (center - 2_000_000L).coerceAtLeast(0L)
+                val samples = ShortArray(4_001) { index -> index.toShort() }
+                DjScratchTrackPcmWindowSource.Window(key, start, 1_000, 1, samples)
+            },
+        ).also {
+            it.setTrack("deck-A|track")
+            it.request(2_000_000L)
+            worker.runNext()
+        }
+
+    @Test
+    fun rendersTrackWindowWithSignedPlatterMovement() {
+        val worker = ManualExecutor()
+        val source = source(worker)
+        val output = ByteBuffer.allocate(4)
+        val policy = DjScratchTrackWindowRenderPolicy()
+
+        assertTrue(policy.render(
+            pcm16(9_000, 9_000), output, source, 1_000, 1,
+            command(1L, true, 1.0, 1_000_000L),
+        ))
+        assertEquals(listOf(1_000, 1_001), read(output))
+        assertEquals(1_002_000L, policy.cursorMediaTimeUs())
+
+        assertTrue(policy.render(
+            pcm16(9_000, 9_000), output, source, 1_000, 1,
+            command(2L, true, -1.0, 1_003_000L),
+        ))
+        assertEquals(listOf(1_003, 1_002), read(output))
+        source.close()
+    }
+
+    @Test
+    fun cacheMissKeepsCursorRecoverableAndRequestsAWindowAcrossBoundary() {
+        val worker = ManualExecutor()
+        val source = source(worker)
+        val policy = DjScratchTrackWindowRenderPolicy()
+        val output = ByteBuffer.allocate(4)
+
+        assertTrue(policy.render(
+            pcm16(0, 0), output, source, 1_000, 1,
+            command(1L, true, 1.0, 3_999_000L),
+        ))
+        assertEquals(listOf(3_999, 4_000), read(output))
+
+        assertFalse(policy.render(
+            pcm16(0, 0), output, source, 1_000, 1,
+            command(2L, true, 1.0, 4_000_000L),
+        ))
+        assertTrue(policy.isScratchActive())
+        worker.runNext()
+        assertTrue(policy.render(
+            pcm16(0, 0), output, source, 1_000, 1,
+            command(2L, true, 1.0, 4_000_000L),
+        ))
+        assertEquals(listOf(2_000, 2_001), read(output))
+        source.close()
+    }
+
+    @Test
+    fun releaseContinuesFromTheScratchCursorAtNormalSpeed() {
+        val worker = ManualExecutor()
+        val source = source(worker)
+        val policy = DjScratchTrackWindowRenderPolicy()
+        val output = ByteBuffer.allocate(4)
+
+        assertTrue(policy.render(
+            pcm16(0, 0), output, source, 1_000, 1,
+            command(1L, true, -1.0, 2_000_000L),
+        ))
+        assertEquals(listOf(2_000, 1_999), read(output))
+
+        assertTrue(policy.render(
+            pcm16(0, 0), output, source, 1_000, 1,
+            command(2L, false, 1.0, 1_998_000L),
+        ))
+        assertEquals(listOf(1_998, 1_999), read(output))
+        source.close()
+    }
+}

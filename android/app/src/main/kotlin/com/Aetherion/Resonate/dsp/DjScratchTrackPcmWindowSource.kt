@@ -107,8 +107,14 @@ internal class DjScratchTrackPcmWindowSource(
             startMediaTimeUs >= window.startMediaTimeUs.toDouble() &&
             endMediaTimeUs <= window.endMediaTimeUs.toDouble()
         ) return window
-        request(((startMediaTimeUs + endMediaTimeUs) * 0.5).toLong().coerceAtLeast(0L))
+        requestWindow(((startMediaTimeUs + endMediaTimeUs) * 0.5).toLong().coerceAtLeast(0L))
         return null
+    }
+
+    private fun requestWindow(mediaTimeUs: Long) {
+        if (closed.get() || mediaTimeUs < 0L || track.get() == null) return
+        requestedCenterUs.set(mediaTimeUs)
+        scheduleWorker()
     }
 
     fun isReadyAt(mediaTimeUs: Long): Boolean {

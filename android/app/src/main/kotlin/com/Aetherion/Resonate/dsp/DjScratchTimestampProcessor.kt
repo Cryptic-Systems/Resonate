@@ -3,6 +3,7 @@ package com.aetherion.resonate.dsp
 import com.aetherion.resonate.dsp.DjScratchPcmRingBuffer
 import com.aetherion.resonate.dsp.DjScratchControlMailbox
 import com.Aetherion.Resonate.dsp.DjScratchRenderPolicy
+import com.Aetherion.Resonate.dsp.DjScratchTrackWindowRenderPolicy
 import androidx.media3.common.C
 import com.Aetherion.Resonate.BuildConfig
 import androidx.media3.common.audio.AudioProcessor
