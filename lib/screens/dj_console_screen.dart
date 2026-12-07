@@ -1227,7 +1227,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         if (widget.jogSeekEnabled && widget.isPlaying && widget.active &&
             expectedSongId != null && expectedSongId == widget.expectedSongId &&
             expectedMediaId != null && expectedMediaId == widget.expectedMediaId) {
-          await widget.onJogSeek(target);
+          await widget.onJogSeek(target, expectedMediaId);
         }
       } catch (fallbackError) {
         if (!mounted) return;
@@ -1807,7 +1807,9 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
                                     final target = Duration(
                                       milliseconds: (duration.inMilliseconds * fraction).round(),
                                     );
-                                    unawaited(widget.onJogSeek(target));
+                                    if (widget.expectedMediaId != null) {
+                                       unawaited(widget.onJogSeek(target, widget.expectedMediaId!));
+                                     }
                                   }
                                 : null,
                             child: SizedBox(
