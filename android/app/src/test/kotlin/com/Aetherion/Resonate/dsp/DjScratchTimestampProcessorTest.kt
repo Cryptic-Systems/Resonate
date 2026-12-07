@@ -231,6 +231,85 @@ class DjScratchTimestampProcessorTest {
 
 
     @Test
+    fun activeTrackWindowCacheMissFallsBackToRetainedRollingPcm() {
+        val worker = java.util.concurrent.Executor { task -> task.run() }
+        val source = DjScratchTrackPcmWindowSource(
+            worker = worker,
+            windowDurationUs = 1_000_000L,
+            decoder = DjScratchTrackPcmWindowSource.Decoder { key, center, _ ->
+                if (center > 1_000_000L) return@Decoder null
+                DjScratchTrackPcmWindowSource.Window(
+                    trackKey = key,
+                    startMediaTimeUs = 0L,
+                    sampleRate = 8_000,
+                    channelCount = 1,
+                    samples = ShortArray(8_000) { 7_000 },
+                )
+            },
+        )
+        source.setTrack("deck-A|track-1")
+        source.request(500_000L)
+        DspEngineSinkHook.setScratchWindowSource("A", source)
+        try {
+            val ledger = DjScratchTimestampLedger()
+            ledger.configure(sampleRate = 1_000, channelCount = 1, encoderDelayFrames = 0)
+            val mailbox = DjScratchControlMailbox()
+            val processor = DjScratchTimestampProcessor(
+                ledger = ledger,
+                controlMailbox = mailbox,
+                deckId = "A",
+                enableScratchRendering = true,
+            )
+            processor.configure(AudioProcessor.AudioFormat(1_000, 1, C.ENCODING_PCM_16BIT))
+            processor.flush()
+
+            val initialHistory = ByteBuffer.allocateDirect(8).order(ByteOrder.LITTLE_ENDIAN).apply {
+                listOf(100, 200, 300, 400).forEach { putShort(it.toShort()) }
+                flip()
+            }
+            ledger.record(initialHistory, 500_000L)
+            processor.queueInput(initialHistory)
+
+            val firstScratchBlock = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+                putShort(9_000)
+                putShort(9_100)
+                flip()
+            }
+            ledger.record(firstScratchBlock, 504_000L)
+            assertTrue(mailbox.publish("track-1", true, 1.0, 500_000L))
+            processor.queueInput(firstScratchBlock)
+            assertEquals(listOf(7_000, 7_000), samples(processor.output))
+            assertEquals(1L, processor.diagnosticsSnapshot()["windowRenderedBlocks"])
+
+            // Keep a recent PCM anchor in the rolling ring that is outside the
+            // first decoded window. The next track-window lookup will miss.
+            val retainedAnchor = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+                putShort(1_111)
+                putShort(2_222)
+                flip()
+            }
+            ledger.record(retainedAnchor, 1_490_000L)
+            processor.queueInput(retainedAnchor)
+
+            val decoderAhead = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
+                putShort(9_000)
+                putShort(10_000)
+                flip()
+            }
+            ledger.record(decoderAhead, 1_492_000L)
+            assertTrue(mailbox.publish("track-1", true, 1.0, 1_490_000L))
+            processor.queueInput(decoderAhead)
+
+            assertEquals(listOf(1_111, 2_222), samples(processor.output))
+            assertEquals(1L, processor.diagnosticsSnapshot()["windowCacheMisses"])
+            assertEquals(1L, processor.diagnosticsSnapshot()["ringRenderedBlocks"])
+        } finally {
+            DspEngineSinkHook.setScratchWindowSource("A", null)
+            source.close()
+        }
+    }
+
+    @Test
     fun releaseKeepsRenderingCursorPcmInsteadOfDecoderAheadInput() {
         val ledger = DjScratchTimestampLedger()
         ledger.configure(sampleRate = 1_000, channelCount = 1, encoderDelayFrames = 0)
