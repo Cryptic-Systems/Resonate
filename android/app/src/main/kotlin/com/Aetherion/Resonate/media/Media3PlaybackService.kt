@@ -567,7 +567,15 @@ class Media3PlaybackService : MediaSessionService() {
             startDjScratchReleaseAlignmentPolling()
         } else {
             djScratchReleaseSeekTimestampSequence = null
-            if (result == DjScratchReleaseLifecycle.Result.ABORTED) abortDjScratchReleaseCapture()
+            // A rejected seek after tail transfer must not leave Media3 muted
+            // or the independent renderer holding ownership. Retire only this
+            // exact gesture; a stale command for another deck/track cannot
+            // cancel a newer scratch generation.
+            if (djScratchReleaseDeckId == deckId &&
+                djScratchReleaseMediaId == expectedMediaId
+            ) {
+                abortDjScratchReleaseCapture()
+            }
         }
         return result
     }
