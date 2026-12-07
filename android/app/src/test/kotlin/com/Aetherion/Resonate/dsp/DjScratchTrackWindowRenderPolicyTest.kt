@@ -1,5 +1,7 @@
 package com.Aetherion.Resonate.dsp
 
+import com.aetherion.resonate.dsp.DjScratchControlMailbox
+import com.aetherion.resonate.dsp.DjScratchTrackPcmWindowSource
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executor
