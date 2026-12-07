@@ -111,6 +111,7 @@ internal class DjScratchPcmRingBuffer(
 
         val skippedTimeNumerator = skippedFrames.toLong() * 1_000_000L
         var framePtsUs = presentationTimeUs + skippedTimeNumerator / sampleRate
+        val firstAbsoluteFrame = nextWriteFrame + skippedFrames
         if (totalFrames > 0) {
             if (nextWriteFrame == oldestFrame) {
                 latestContiguousSegmentStartFrame = firstAbsoluteFrame
@@ -134,7 +135,6 @@ internal class DjScratchPcmRingBuffer(
         var ptsRemainder = skippedTimeNumerator % sampleRate
         val ptsStepWholeUs = 1_000_000L / sampleRate
         val ptsStepRemainder = 1_000_000L % sampleRate
-        val firstAbsoluteFrame = nextWriteFrame + skippedFrames
         for (frame in 0 until framesToCopy) {
             val absoluteFrame = firstAbsoluteFrame + frame
             val slot = (absoluteFrame % capacityFrames).toInt()
