@@ -98,7 +98,14 @@ internal class DjScratchPcmRingBuffer(
         var framePtsUs = presentationTimeUs + skippedTimeNumerator / sampleRate
         if (skippedFrames == 0 && totalFrames > 0 && nextWriteFrame > oldestFrame) {
             val previousPts = mediaTimesUs[((nextWriteFrame - 1L) % capacityFrames).toInt()]
-            if (framePtsUs <= previousPts) mediaTimesMonotonic = false
+            val expectedIntervalUs = 1_000_000.0 / sampleRate
+            // A protected append can be rejected while the platter cursor is
+            // holding old PCM. The next accepted decoder block then starts
+            // after a real hole. Mark the retained window unusable for anchor
+            // lookup until clear(), including exact lookups after that hole.
+            if (kotlin.math.abs((framePtsUs - previousPts) - expectedIntervalUs) > 1.5) {
+                mediaTimesMonotonic = false
+            }
         }
         var ptsRemainder = skippedTimeNumerator % sampleRate
         val ptsStepWholeUs = 1_000_000L / sampleRate
