@@ -98,6 +98,9 @@ internal class DjScratchTimestampProcessor(
     private val timestampMisses = AtomicLong()
     private val activeControlBlocks = AtomicLong()
     private val renderedBlocks = AtomicLong()
+    private val windowRenderedBlocks = AtomicLong()
+    private val ringRenderedBlocks = AtomicLong()
+    private val windowCacheMisses = AtomicLong()
     private val activeRenderFallbacks = AtomicLong()
     private val historyGenerationResets = AtomicLong()
     private val protectedAppendRejections = AtomicLong()
@@ -114,6 +117,9 @@ internal class DjScratchTimestampProcessor(
             "timestampMisses" to timestampMisses.get(),
             "activeControlBlocks" to activeControlBlocks.get(),
             "renderedBlocks" to renderedBlocks.get(),
+            "windowRenderedBlocks" to windowRenderedBlocks.get(),
+            "ringRenderedBlocks" to ringRenderedBlocks.get(),
+            "windowCacheMisses" to windowCacheMisses.get(),
             "activeRenderFallbacks" to activeRenderFallbacks.get(),
             "historyGenerationResets" to historyGenerationResets.get(),
             "protectedAppendRejections" to protectedAppendRejections.get(),
@@ -295,24 +301,18 @@ internal class DjScratchTimestampProcessor(
             lastOutputMediaTimeUs = windowBlockStartUs
             cursorMediaTimeUs = trackWindowRenderPolicy.cursorMediaTimeUs()
             renderedBlocks.incrementAndGet()
+            windowRenderedBlocks.incrementAndGet()
             captureLastRenderedSamples(output)
             inputBuffer.position(inputBuffer.limit())
             return
         }
-        // A live track-window miss is not a fatal render fault: keep Media3
-        // decoder PCM audible while the worker decodes around the latest cursor.
-        // A release miss is different because the sealed-tail handoff cannot
-        // safely claim continuity from a decoder-ahead position.
-        if (windowWasActive && latestControlSnapshot?.active == true) {
-            activeRenderFallbacks.incrementAndGet()
-            lastOutputMediaTimeUs = timestamp?.presentationTimeUs ?: windowBlockStartUs
-            cursorMediaTimeUs = trackWindowRenderPolicy.cursorMediaTimeUs()
-            output.clear()
-            output.put(inputBuffer.duplicate())
-            output.flip()
-            inputBuffer.position(inputBuffer.limit())
-            return
-        }
+        // A cache miss during an active gesture must not bypass the rolling
+        // timestamped PCM history. The track-wide decoder may be warming the
+        // next window; if the ring still covers this anchor, keep scratching
+        // from that real PCM instead of abruptly reverting to decoder-ahead
+        // audio. Pointer-up remains stricter: a release miss cannot claim a
+        // continuous sealed-tail splice, so it recovers to Media3 below.
+        if (windowWasActive && !windowRendered) windowCacheMisses.incrementAndGet()
         if (windowWasActive && latestControlSnapshot?.active != true) {
             scratchRenderFaulted = true
             activeRenderFallbacks.incrementAndGet()
@@ -337,6 +337,7 @@ internal class DjScratchTimestampProcessor(
             lastOutputMediaTimeUs = scratchBlockStartMediaTimeUs
             cursorMediaTimeUs = ring?.let(renderPolicy::cursorMediaTimeUs)
             renderedBlocks.incrementAndGet()
+            ringRenderedBlocks.incrementAndGet()
             captureLastRenderedSamples(output)
             inputBuffer.position(inputBuffer.limit())
         } else if (scratchWasActive) {
