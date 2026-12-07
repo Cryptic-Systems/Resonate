@@ -45,8 +45,11 @@ class DjScratchTrackWindowRenderPolicyTest {
             windowDurationUs = 4_000_000L,
             decoder = DjScratchTrackPcmWindowSource.Decoder { key, center, _ ->
                 val start = (center - 2_000_000L).coerceAtLeast(0L)
-                val samples = ShortArray(4_001) { index -> index.toShort() }
-                DjScratchTrackPcmWindowSource.Window(key, start, 1_000, 1, samples)
+                // Window enforces Android decoder-supported PCM rates (8 kHz+).
+                // Keep the assertions in millisecond units by repeating each
+                // millisecond value across its eight 8-kHz samples.
+                val samples = ShortArray(32_001) { index -> (index / 8).toShort() }
+                DjScratchTrackPcmWindowSource.Window(key, start, 8_000, 1, samples)
             },
         ).also {
             it.setTrack("deck-A|track")
