@@ -990,7 +990,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     if (mounted) setState(() => _waveformFuture = next);
   }
 
-  void _beginJog(Offset localPosition, Offset center) {
+  void _beginJog(Offset globalPosition, Offset globalCenter) {
     final mediaId = widget.expectedMediaId?.trim();
     if (!widget.jogSeekEnabled || !widget.isPlaying || !widget.active ||
         widget.expectedSongId == null || mediaId == null || mediaId.isEmpty ||
@@ -998,8 +998,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       return;
     }
     final angle = math.atan2(
-      localPosition.dy - center.dy,
-      localPosition.dx - center.dx,
+      globalPosition.dy - globalCenter.dy,
+      globalPosition.dx - globalCenter.dx,
     );
     _jogClock
       ..reset()
@@ -1102,15 +1102,15 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     }
   }
 
-  void _updateJog(Offset localPosition, Offset center) {
+  void _updateJog(Offset globalPosition, Offset globalCenter) {
     final start = _jogStartPosition;
     if (start == null || _jogSongId != widget.expectedSongId ||
         _jogMediaId != widget.expectedMediaId || !_scratchGesture.isActive) {
       return;
     }
     final angle = math.atan2(
-      localPosition.dy - center.dy,
-      localPosition.dx - center.dx,
+      globalPosition.dy - globalCenter.dy,
+      globalPosition.dx - globalCenter.dx,
     );
     _jogLatestAngle = angle;
     final sample = _scratchGesture.update(
@@ -1882,30 +1882,36 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
                     Center(
                       child: SizedBox.square(
                         dimension: diameter,
-                        child: AnimatedBuilder(
-                          animation: _platterRotation,
-                          builder: (context, child) => Transform.rotate(
-                            angle: _platterRotation.value * math.pi * 2,
-                            child: child,
-                          ),
-                          child: LayoutBuilder(
-                            builder: (context, platterConstraints) {
-                              final center = Offset(
-                                platterConstraints.maxWidth / 2,
-                                platterConstraints.maxHeight / 2,
-                              );
-                              return GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onPanStart: widget.jogSeekEnabled
-                                    ? (details) => _beginJog(details.localPosition, center)
-                                    : null,
-                                onPanUpdate: widget.jogSeekEnabled
-                                    ? (details) => _updateJog(details.localPosition, center)
-                                    : null,
-                                onPanEnd: widget.jogSeekEnabled
-                                    ? (_) => _finishJog()
-                                    : null,
-                                onPanCancel: _cancelJog,
+                        child: LayoutBuilder(
+                          builder: (context, platterConstraints) {
+                            final center = Offset(
+                              platterConstraints.maxWidth / 2,
+                              platterConstraints.maxHeight / 2,
+                            );
+                            // This LayoutBuilder and its GestureDetector stay
+                            // outside the rotating artwork. Resolve the platter
+                            // center in screen coordinates once per layout so
+                            // every pointer sample is measured in a fixed frame.
+                            final renderBox = context.findRenderObject() as RenderBox;
+                            final globalCenter = renderBox.localToGlobal(center);
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanStart: widget.jogSeekEnabled
+                                  ? (details) => _beginJog(details.globalPosition, globalCenter)
+                                  : null,
+                              onPanUpdate: widget.jogSeekEnabled
+                                  ? (details) => _updateJog(details.globalPosition, globalCenter)
+                                  : null,
+                              onPanEnd: widget.jogSeekEnabled
+                                  ? (_) => _finishJog()
+                                  : null,
+                              onPanCancel: _cancelJog,
+                              child: AnimatedBuilder(
+                                animation: _platterRotation,
+                                builder: (context, child) => Transform.rotate(
+                                  angle: _platterRotation.value * math.pi * 2,
+                                  child: child,
+                                ),
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: [
@@ -1970,9 +1976,9 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
                                     ),
                                   ],
                                 ),
-                              );
-                            },
-                          ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/screens/dj_console_scratch_gesture.dart';
+import 'package:resonate/screens/dj_console_jog_seek_policy.dart';
 
 void main() {
   group('DJ console platter motor speed', () {
@@ -26,6 +27,39 @@ void main() {
           const Duration(milliseconds: 1800));
       expect(djConsolePlatterPeriodForSpeed(100),
           const Duration(milliseconds: 450));
+    });
+  });
+
+  group('global platter coordinate frame', () {
+    test('keeps forward and reverse angle deltas independent of artwork rotation', () {
+      const centerX = 300.0;
+      const centerY = 240.0;
+      const radius = 90.0;
+      double angleAt(double radians) => math.atan2(
+            centerY + math.sin(radians) * radius - centerY,
+            centerX + math.cos(radians) * radius - centerX,
+          );
+
+      final forwardStart = angleAt(0);
+      final forwardHalfTurn = angleAt(math.pi);
+      final forwardFullTurn = angleAt(math.pi * 2);
+      expect(
+        DjConsoleJogSeekPolicy.normalizedAngleDelta(
+          forwardHalfTurn - forwardStart,
+        ).abs(),
+        closeTo(math.pi, 0.000001),
+      );
+      expect(
+        DjConsoleJogSeekPolicy.normalizedAngleDelta(
+          forwardFullTurn - angleAt(math.pi * 1.75),
+        ),
+        greaterThan(0),
+      );
+
+      final reverseDelta = DjConsoleJogSeekPolicy.normalizedAngleDelta(
+        angleAt(-math.pi / 2) - angleAt(0),
+      );
+      expect(reverseDelta, lessThan(0));
     });
   });
 
