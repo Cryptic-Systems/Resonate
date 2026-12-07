@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.aetherion.resonate.dsp.DspEngineSinkHook
 import com.aetherion.resonate.dsp.DjScratchTimestampLedger
 import com.aetherion.resonate.dsp.DjScratchControlMailbox
+import com.aetherion.resonate.dsp.DjScratchTrackPcmWindowSource
 import com.aetherion.resonate.dsp.DjScratchSpeedMapping
 import com.aetherion.resonate.dsp.DjScratchOutputRouteGeneration
 import com.aetherion.resonate.dsp.DjScratchReleaseTailOwnership
@@ -155,6 +156,26 @@ class Media3PlaybackService : MediaSessionService() {
     private val scratchReleaseExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ResonateScratchRelease").apply { isDaemon = true }
     }
+
+    // Random-access scratch PCM is decoded away from Media3's audio callback.
+    // This is a prefetch layer only; renderer consumption remains separately guarded.
+    private val scratchWindowExecutor: ExecutorService = Executors.newFixedThreadPool(2) { task ->
+        Thread(task, "ResonateScratchWindow").apply { isDaemon = true }
+    }
+    private val scratchWindowDecoder by lazy { DjScratchMediaExtractorWindowDecoder(this) }
+    private val scratchWindowUris = ConcurrentHashMap<String, Uri>()
+    private val scratchWindowSources by lazy {
+        listOf("A", "B").associateWith {
+            DjScratchTrackPcmWindowSource(
+                worker = scratchWindowExecutor,
+                decoder = DjScratchTrackPcmWindowSource.Decoder { trackKey, centerUs, durationUs ->
+                    val uri = scratchWindowUris[trackKey] ?: return@Decoder null
+                    scratchWindowDecoder.decode(uri, trackKey, centerUs, durationUs)
+                },
+            )
+        }
+    }
+    private val scratchWindowTrackKeys = ConcurrentHashMap<String, String>()
     @Volatile private var scratchReleaseTransferInFlight = false
     @Volatile private var scratchReleaseTransferThread: Thread? = null
     @Volatile private var scratchReleaseDrainThread: Thread? = null
@@ -856,6 +877,34 @@ class Media3PlaybackService : MediaSessionService() {
         return true
     }
 
+    /**
+     * Updates the off-thread decoder identity and coalesces a PCM window request.
+     * Live rendering remains on validated rolling history until cache-backed
+     * rendering has its own miss/recovery semantics.
+     */
+    private fun prefetchScratchPcmWindow(deckId: String, mediaItem: MediaItem?, centerUs: Long) {
+        if (deckId !in setOf("A", "B") || centerUs < 0L) return
+        val uri = mediaItem?.localConfiguration?.uri
+        val mediaId = mediaItem?.mediaId
+        if (uri == null || mediaId.isNullOrBlank() ||
+            uri.scheme !in setOf("content", "file", "android.resource")
+        ) {
+            invalidateScratchPcmWindow(deckId)
+            return
+        }
+        val trackKey = "$mediaId|$uri"
+        if (scratchWindowTrackKeys.put(deckId, trackKey) != trackKey) {
+            scratchWindowUris[trackKey] = uri
+            scratchWindowSources[deckId]?.setTrack(trackKey)
+        }
+        scratchWindowSources[deckId]?.request(centerUs)
+    }
+
+    private fun invalidateScratchPcmWindow(deckId: String) {
+        scratchWindowTrackKeys.remove(deckId)?.let(scratchWindowUris::remove)
+        scratchWindowSources[deckId]?.setTrack(null)
+    }
+
     private fun playerForPhysicalDeck(deckId: String): ExoPlayer? = when {
         deckId == activeDeckId -> activePlayer
         deckId == standbyDeckId() -> standbyPlayer
@@ -1191,12 +1240,16 @@ class Media3PlaybackService : MediaSessionService() {
         } else {
             1.0
         }
-        return mailbox.publish(
+        val published = mailbox.publish(
             mediaId = expectedMediaId,
             active = active,
             velocity = cursorVelocity,
             anchorMediaTimeUs = anchorMediaTimeUs,
         )
+        if (published && active) {
+            prefetchScratchPcmWindow(deckId, player.currentMediaItem, anchorMediaTimeUs)
+        }
+        return published
     }
 
     /** Activate a native A/B loop on the selected physical deck. */
@@ -1978,6 +2031,14 @@ class Media3PlaybackService : MediaSessionService() {
                 lastMediaTransitionReason = reason
                 lastMediaTransitionElapsedRealtimeMs = android.os.SystemClock.elapsedRealtime()
                 if (physicalDeckId != null) {
+                    invalidateScratchPcmWindow(physicalDeckId)
+                    if (mediaItem != null) {
+                        prefetchScratchPcmWindow(
+                            physicalDeckId,
+                            mediaItem,
+                            deck.currentPosition.coerceAtLeast(0L) * 1_000L,
+                        )
+                    }
                     if (djScratchReleaseDeckId == physicalDeckId) abortDjScratchReleaseCapture()
                     // A MediaItem transition retires platter ownership even when
                     // the next queue occurrence has the same mediaId (Repeat One,
@@ -2916,6 +2977,10 @@ class Media3PlaybackService : MediaSessionService() {
             audioManager.unregisterAudioDeviceCallback(scratchAudioDeviceCallback)
         }
         timestampedSinksByDeck.clear()
+        scratchWindowSources.values.forEach { it.close() }
+        scratchWindowUris.clear()
+        scratchWindowTrackKeys.clear()
+        scratchWindowExecutor.shutdownNow()
         mediaSession?.release()
         mediaSession = null
         DspEngineSinkHook.suspendDeck("A")
