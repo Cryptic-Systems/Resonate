@@ -549,11 +549,10 @@ class Media3PlaybackService : MediaSessionService() {
             cursorMediaTimeUs
         }
         if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
-            !djScratchReleaseOwnership.snapshot().let {
-                it.mediaId == expectedMediaId &&
-                    it.generation == djScratchReleaseGeneration &&
-                    it.phase == DjScratchReleaseTailOwnership.Phase.DRAINED
-            }
+            !djScratchReleaseOwnership.canRequestRelease(
+                djScratchReleaseGeneration,
+                expectedMediaId,
+            )
         ) return DjScratchReleaseLifecycle.Result.REJECTED
         val observation = DspEngineSinkHook.scratchSourceTimestampObservation(deckId)
             ?: run {
@@ -1195,7 +1194,7 @@ class Media3PlaybackService : MediaSessionService() {
         return timestampedSinksByDeck[deckId]?.audibleMediaPositionUs()
     }
 
-    /** The native tail drain must finish before a cursor release is requested. */
+    /** The catch-up seek starts after the tail is queued; hardware drain runs concurrently. */
     fun isDjScratchReleaseDrained(deckId: String, expectedMediaId: String): Boolean {
         if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
         return djScratchReleaseDeckId == deckId &&
