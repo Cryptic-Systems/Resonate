@@ -161,6 +161,7 @@ class DjScratchPcmRingBufferTest {
         ring.append(pcm16(3_000, 4_000), 90_000L)
         assertEquals(90_000L, ring.latestContiguousSegmentStartMediaTimeUs)
         assertEquals(91_000L, ring.latestContiguousSegmentEndMediaTimeUs)
+        assertEquals(2, ring.latestContiguousSegmentAvailableFrames)
         assertNull(ring.framePositionAtMediaTimeUs(50_000L))
         assertEquals(3.0, ring.framePositionAtMediaTimeUs(90_000L)!!, 0.0)
 
