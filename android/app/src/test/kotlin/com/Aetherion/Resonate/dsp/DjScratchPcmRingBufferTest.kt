@@ -152,6 +152,25 @@ class DjScratchPcmRingBufferTest {
     }
 
     @Test
+    fun exposesOnlyNewestContiguousTimestampSegmentForReadiness() {
+        val ring = DjScratchPcmRingBuffer(1_000, 1, 8)
+        ring.append(pcm16(0, 1_000, 2_000), 10_000L)
+        assertEquals(10_000L, ring.latestContiguousSegmentStartMediaTimeUs)
+        assertEquals(12_000L, ring.latestContiguousSegmentEndMediaTimeUs)
+
+        ring.append(pcm16(3_000, 4_000), 90_000L)
+        assertEquals(90_000L, ring.latestContiguousSegmentStartMediaTimeUs)
+        assertEquals(91_000L, ring.latestContiguousSegmentEndMediaTimeUs)
+        assertNull(ring.framePositionAtMediaTimeUs(50_000L))
+        assertEquals(3.0, ring.framePositionAtMediaTimeUs(90_000L)!!, 0.0)
+
+        ring.clear()
+        assertNull(ring.latestContiguousSegmentStartMediaTimeUs)
+        ring.append(pcm16(5_000), 120_000L)
+        assertEquals(120_000L, ring.latestContiguousSegmentStartMediaTimeUs)
+    }
+
+    @Test
     fun rejectedProtectedAppendMakesNextAcceptedBlockDiscontinuous() {
         val ring = DjScratchPcmRingBuffer(1_000, 1, 4)
         ring.append(pcm16(1, 2, 3, 4), 0L)
