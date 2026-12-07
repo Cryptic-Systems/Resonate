@@ -4,6 +4,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/screens/dj_console_scratch_gesture.dart';
 
 void main() {
+  group('DJ console platter motor speed', () {
+    test('uses 1.8 seconds per revolution at 1x', () {
+      expect(djConsolePlatterPeriodForSpeed(1.0),
+          const Duration(milliseconds: 1800));
+    });
+
+    test('tracks faster and slower deck playback', () {
+      expect(djConsolePlatterPeriodForSpeed(2.0),
+          const Duration(milliseconds: 900));
+      expect(djConsolePlatterPeriodForSpeed(0.5),
+          const Duration(milliseconds: 3600));
+    });
+
+    test('falls back for invalid speed and bounds extreme speed', () {
+      expect(djConsolePlatterPeriodForSpeed(double.nan),
+          const Duration(milliseconds: 1800));
+      expect(djConsolePlatterPeriodForSpeed(0),
+          const Duration(milliseconds: 1800));
+      expect(djConsolePlatterPeriodForSpeed(double.infinity),
+          const Duration(milliseconds: 1800));
+      expect(djConsolePlatterPeriodForSpeed(100),
+          const Duration(milliseconds: 450));
+    });
+  });
+
   group('DjConsoleScratchGesture', () {
     test('maps forward motion to signed velocity and media cursor', () {
       final gesture = DjConsoleScratchGesture();
