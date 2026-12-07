@@ -24,8 +24,8 @@ class DjScratchTrackPcmWindowSourceTest {
             decoder = DjScratchTrackPcmWindowSource.Decoder { key, center, _ ->
                 DjScratchTrackPcmWindowSource.Window(
                     trackKey = key,
-                    startMediaTimeUs = center - 1_000L,
-                    sampleRate = 1_000,
+                    startMediaTimeUs = center - 125L,
+                    sampleRate = 8_000,
                     channelCount = 1,
                     samples = shortArrayOf(100, 200, 300),
                 )
@@ -50,7 +50,7 @@ class DjScratchTrackPcmWindowSourceTest {
             worker = worker,
             decoder = DjScratchTrackPcmWindowSource.Decoder { key, center, _ ->
                 DjScratchTrackPcmWindowSource.Window(
-                    key, center, 1_000, 1, shortArrayOf(123, 456),
+                    key, center, 8_000, 1, shortArrayOf(123, 456),
                 )
             },
         )
@@ -80,7 +80,7 @@ class DjScratchTrackPcmWindowSourceTest {
                     release.await(2, TimeUnit.SECONDS)
                 }
                 DjScratchTrackPcmWindowSource.Window(
-                    key, center, 1_000, 1, shortArrayOf(777, 888),
+                    key, center, 8_000, 1, shortArrayOf(777, 888),
                 )
             },
         )
