@@ -58,6 +58,7 @@ internal class DjScratchTimestampProcessor(
         val availableFrames: Int,
         val monotonic: Boolean,
         val latestContiguousStartMediaTimeUs: Long,
+        val latestContiguousAvailableFrames: Int,
     )
 
     // Read by the control thread without touching the audio-thread-owned ring.
@@ -69,7 +70,9 @@ internal class DjScratchTimestampProcessor(
         if (!enableScratchRendering || !configured || ringCapacityFrames <= 0) return false
         val window = publishedHistoryWindow ?: return false
         val minimumWarmFrames = (configuredSampleRate / 20).coerceAtLeast(1)
-        if (!window.monotonic || window.availableFrames < minimumWarmFrames) return false
+        if (!window.monotonic ||
+            window.latestContiguousAvailableFrames < minimumWarmFrames
+        ) return false
         return anchorMediaTimeUs == null ||
             anchorMediaTimeUs in window.latestContiguousStartMediaTimeUs..window.newestMediaTimeUs
     }
@@ -249,6 +252,8 @@ internal class DjScratchTimestampProcessor(
                         availableFrames = ring.availableFrames,
                         monotonic = ring.hasMonotonicMediaTimes,
                         latestContiguousStartMediaTimeUs = latestSegmentStart,
+                        latestContiguousAvailableFrames =
+                            ring.latestContiguousSegmentAvailableFrames,
                     )
                 } else {
                     null
