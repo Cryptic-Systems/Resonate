@@ -8,9 +8,24 @@ import android.media.MediaFormat
 import android.net.Uri
 import com.aetherion.resonate.dsp.DjScratchTrackPcmWindowSource
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+
+/**
+ * MediaCodec output buffers are concatenated into one time-addressed PCM window.
+ * Reject a chunk whose PTS would make that concatenation lie about source time.
+ * A two-microsecond tolerance covers integer-microsecond PTS rounding at the
+ * supported sample rates without bridging a real timestamp discontinuity.
+ */
+internal fun isDjScratchPcmChunkContiguous(
+    expectedNextSampleTimeUs: Double,
+    actualChunkStartTimeUs: Long,
+): Boolean =
+    expectedNextSampleTimeUs.isFinite() &&
+        actualChunkStartTimeUs >= 0L &&
+        abs(actualChunkStartTimeUs.toDouble() - expectedNextSampleTimeUs) <= 2.0
 
 /**
  * Bounded, off-audio-thread decoder for a random-access scratch PCM window.
@@ -151,9 +166,26 @@ internal class DjScratchMediaExtractorWindowDecoder(
                                         pcm.size - writtenSamples,
                                     )
                                     if (availableSamples > 0) {
-                                        if (firstSampleTimeUs == null) firstSampleTimeUs = startUs
-                                        repeat(availableSamples) {
-                                            pcm[writtenSamples++] = output.order(java.nio.ByteOrder.LITTLE_ENDIAN).short
+                                        val firstTimeUs = firstSampleTimeUs
+                                        val expectedNextTimeUs = if (firstTimeUs == null) {
+                                            null
+                                        } else {
+                                            firstTimeUs.toDouble() +
+                                                (writtenSamples / channels).toDouble() *
+                                                1_000_000.0 / sampleRate.toDouble()
+                                        }
+                                        if (expectedNextTimeUs != null &&
+                                            !isDjScratchPcmChunkContiguous(expectedNextTimeUs, startUs)
+                                        ) {
+                                            // Never concatenate samples across a PTS hole: the
+                                            // resulting window would map unrelated PCM to a
+                                            // continuous media-time range and scratch audibly jumps.
+                                            outputEos = true
+                                        } else {
+                                            if (firstTimeUs == null) firstSampleTimeUs = startUs
+                                            repeat(availableSamples) {
+                                                pcm[writtenSamples++] = output.order(java.nio.ByteOrder.LITTLE_ENDIAN).short
+                                            }
                                         }
                                     }
                                 }
