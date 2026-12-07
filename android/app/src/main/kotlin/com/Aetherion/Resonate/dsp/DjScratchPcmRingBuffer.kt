@@ -29,6 +29,20 @@ internal class DjScratchPcmRingBuffer(
     // Binary media-time lookup is safe while retained timestamps are strictly increasing.
     // Forward gaps are allowed; interpolation checks each local frame interval.
     private var mediaTimesMonotonic = true
+    // First frame in the newest contiguous timestamp segment. Older segments
+    // remain readable, but readiness only advertises this segment to avoid
+    // accepting an anchor in a timestamp hole after a protected append stall.
+    private var latestContiguousSegmentStartFrame = 0L
+
+    val latestContiguousSegmentStartMediaTimeUs: Long?
+        get() {
+            if (nextWriteFrame <= oldestFrame) return null
+            val start = maxOf(oldestFrame, latestContiguousSegmentStartFrame)
+            return mediaTimeUsAtFrame(start)
+        }
+
+    val latestContiguousSegmentEndMediaTimeUs: Long?
+        get() = newestMediaTimeUs
 
     /** Absolute index assigned to the next appended frame. */
     var nextWriteFrame: Long = 0L
@@ -97,17 +111,24 @@ internal class DjScratchPcmRingBuffer(
 
         val skippedTimeNumerator = skippedFrames.toLong() * 1_000_000L
         var framePtsUs = presentationTimeUs + skippedTimeNumerator / sampleRate
-        if (skippedFrames == 0 && totalFrames > 0 && nextWriteFrame > oldestFrame) {
-            val previousPts = mediaTimesUs[((nextWriteFrame - 1L) % capacityFrames).toInt()]
-            val expectedIntervalUs = 1_000_000.0 / sampleRate
-            // A protected append can be rejected while the platter cursor is
-            // holding old PCM. The next accepted block may therefore start
-            // after a forward timestamp gap. A gap must reject interpolation
-            // across that boundary, but it must not poison later contiguous
-            // frames: exact anchors and interpolation within the new segment
-            // remain valid. Only non-increasing timestamps break binary lookup.
-            if (framePtsUs <= previousPts) {
-                mediaTimesMonotonic = false
+        if (totalFrames > 0) {
+            if (nextWriteFrame == oldestFrame) {
+                latestContiguousSegmentStartFrame = firstAbsoluteFrame
+            } else if (skippedFrames == 0) {
+                val previousPts = mediaTimesUs[((nextWriteFrame - 1L) % capacityFrames).toInt()]
+                val expectedIntervalUs = 1_000_000.0 / sampleRate
+                // A protected append can be rejected while the platter cursor
+                // is holding old PCM. Mark the new contiguous segment explicitly
+                // so control-thread readiness cannot mistake a timestamp hole
+                // between retained segments for a valid scratch anchor.
+                val deltaUs = framePtsUs - previousPts
+                if (deltaUs <= 0L) {
+                    mediaTimesMonotonic = false
+                } else if (kotlin.math.abs(deltaUs - expectedIntervalUs) > 1.5) {
+                    latestContiguousSegmentStartFrame = firstAbsoluteFrame
+                }
+            } else {
+                latestContiguousSegmentStartFrame = firstAbsoluteFrame
             }
         }
         var ptsRemainder = skippedTimeNumerator % sampleRate
@@ -262,6 +283,7 @@ internal class DjScratchPcmRingBuffer(
     fun clear() {
         oldestFrame = nextWriteFrame
         mediaTimesMonotonic = true
+        latestContiguousSegmentStartFrame = nextWriteFrame
     }
 }
 
