@@ -25,6 +25,26 @@ void main() {
       expect(gesture.cursor, sample.anchor);
     });
 
+    test('touching without moving produces a zero-velocity hold sample', () {
+      final gesture = DjConsoleScratchGesture();
+      gesture.begin(
+        angleRadians: math.pi / 3,
+        timestamp: Duration.zero,
+        position: const Duration(seconds: 42),
+        duration: const Duration(minutes: 2),
+      );
+
+      final sample = gesture.update(
+        angleRadians: math.pi / 3,
+        timestamp: const Duration(milliseconds: 250),
+      );
+
+      expect(sample, isNotNull);
+      expect(sample!.velocity, 0.0);
+      expect(sample.anchor, const Duration(seconds: 42));
+      expect(gesture.cursor, const Duration(seconds: 42));
+    });
+
     test('reverse movement produces negative velocity and rewinds cursor', () {
       final gesture = DjConsoleScratchGesture();
       gesture.begin(
