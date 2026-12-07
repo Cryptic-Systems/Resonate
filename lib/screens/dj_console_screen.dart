@@ -515,6 +515,7 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                 ),
                 compact: compact,
                 isPlaying: isPlaying,
+                platterSpeed: deck?.speed ?? 1.0,
                 waveformRevision: djMode.waveformRevision,
                 onEnsureWaveform: song == null
                     ? null
@@ -761,6 +762,7 @@ class _ConsoleDeck extends StatefulWidget {
     required this.deck, required this.active, required this.selected, required this.onAir,
     required this.compact,
     required this.isPlaying,
+    required this.platterSpeed,
     required this.onEnsureWaveform,
     required this.waveformRevision,
     required this.canPlay,
@@ -801,6 +803,7 @@ class _ConsoleDeck extends StatefulWidget {
 
   final String deck, status, title, artist;
   final bool active, selected, onAir, compact, isPlaying, canPlay, jogSeekEnabled;
+  final double platterSpeed;
   final VoidCallback? onEnsureWaveform;
   final int waveformRevision;
   final Future<void> Function() onPlayPause;
@@ -887,11 +890,11 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         unawaited(widget.onScratchAbort());
       },
     );
-    // A 1.8-second revolution approximates a 33⅓ RPM record. Rotation is
-    // decorative during playback; touch-drag is a separate one-shot seek.
+    // One revolution is 1.8 seconds at 1x and follows the deck's effective
+    // playback speed so the visible platter motor tracks the audio transport.
     _platterRotation = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: djConsolePlatterPeriodForSpeed(widget.platterSpeed),
     );
     _channelGain = widget.channelGain.clamp(0.0, 1.0).toDouble();
     _filterType = widget.filterType;
@@ -908,6 +911,10 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   @override
   void didUpdateWidget(covariant _ConsoleDeck oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.platterSpeed != widget.platterSpeed) {
+      _platterRotation.duration =
+          djConsolePlatterPeriodForSpeed(widget.platterSpeed);
+    }
     if (oldWidget.filterType != widget.filterType && !_filterDragging) _filterType = widget.filterType;
     if (oldWidget.filterCutoffHz != widget.filterCutoffHz && !_filterDragging) _filterCutoffHz = widget.filterCutoffHz;
     if (oldWidget.eqGains != widget.eqGains &&
@@ -1536,9 +1543,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
 
   void _syncPlatterMotion() {
     // Eligibility includes the no-transition guard. If a transition starts
-    // during a drag, didUpdateWidget clears the gesture and this stops the
-    // decorative platter; it resumes automatically when the active deck is
-    // eligible again.
+    // during a drag, didUpdateWidget clears the gesture and stops the motor;
+    // it resumes at the current effective deck speed when eligible again.
     if (widget.jogSeekEnabled && widget.isPlaying && widget.active) {
       _platterRotation.repeat();
     } else {
