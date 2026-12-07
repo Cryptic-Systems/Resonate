@@ -20,6 +20,10 @@ internal class DjScratchTrackWindowRenderPolicy {
     private var lastSequence = Long.MIN_VALUE
     private var scratchActive = false
     private var releaseHold = false
+    // If a requested track window is missing, keep decoder passthrough until
+    // the platter publishes a newer position. Re-entering at the old anchor
+    // after the decoder has advanced would create an audible backwards jump.
+    private var cacheMissSequence: Long? = null
 
     fun isScratchActive(): Boolean = scratchActive
     fun cursorMediaTimeUs(): Long? =
@@ -45,7 +49,13 @@ internal class DjScratchTrackWindowRenderPolicy {
                 reset()
                 return false
             }
+            if (cacheMissSequence == snapshot.sequence) {
+                // No new platter position has arrived since the miss. Do not
+                // jump back to the stale cached cursor when its decode finishes.
+                return false
+            }
             if (snapshot.sequence != lastSequence) {
+                cacheMissSequence = null
                 cursorMediaTimeUs = snapshot.anchorMediaTimeUs.toDouble()
                 velocity = snapshot.velocity
                 lastSequence = snapshot.sequence
@@ -73,7 +83,10 @@ internal class DjScratchTrackWindowRenderPolicy {
         val window = source.windowForRange(
             min(cursorMediaTimeUs, finalTimeUs),
             max(cursorMediaTimeUs, finalTimeUs),
-        ) ?: return false
+        ) ?: run {
+            if (snapshot.active) cacheMissSequence = snapshot.sequence
+            return false
+        }
 
         val blockStartCursor = cursorMediaTimeUs
         output.clear()
@@ -112,6 +125,7 @@ internal class DjScratchTrackWindowRenderPolicy {
         lastSequence = Long.MIN_VALUE
         scratchActive = false
         releaseHold = false
+        cacheMissSequence = null
     }
 
     private fun toPcm16(sample: Float): Short =

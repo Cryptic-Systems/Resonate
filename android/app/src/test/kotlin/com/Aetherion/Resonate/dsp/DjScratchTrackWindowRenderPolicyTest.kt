@@ -98,14 +98,18 @@ class DjScratchTrackWindowRenderPolicyTest {
         ))
         assertTrue(policy.isScratchActive())
         worker.runNext()
-        assertTrue(policy.render(
+        // A completed decode must not revive the same stale anchor: the
+        // decoder passthrough may have advanced while the cache was missing.
+        assertFalse(policy.render(
             pcm16(0, 0), output, source, 1_000, 1,
             command(2L, true, 1.0, 4_000_000L),
         ))
-        // The boundary request is centered half a millisecond into the next window.
-        // The synthetic decoder emits one value per millisecond, so interpolation
-        // begins at 1,999 ms relative to that window and advances to 2,000 ms.
-        assertEquals(listOf(1_999, 2_000), read(output))
+        // A fresh platter position is safe to resume from once the window is ready.
+        assertTrue(policy.render(
+            pcm16(0, 0), output, source, 1_000, 1,
+            command(3L, true, 1.0, 4_001_000L),
+        ))
+        assertEquals(listOf(2_000, 2_001), read(output))
         source.close()
     }
 
