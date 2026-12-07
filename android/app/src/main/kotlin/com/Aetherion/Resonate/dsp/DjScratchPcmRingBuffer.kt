@@ -44,6 +44,11 @@ internal class DjScratchPcmRingBuffer(
     val latestContiguousSegmentEndMediaTimeUs: Long?
         get() = newestMediaTimeUs
 
+    val latestContiguousSegmentAvailableFrames: Int
+        get() = if (nextWriteFrame <= oldestFrame) 0 else
+            (nextWriteFrame - maxOf(oldestFrame, latestContiguousSegmentStartFrame))
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
     /** Absolute index assigned to the next appended frame. */
     var nextWriteFrame: Long = 0L
         private set
