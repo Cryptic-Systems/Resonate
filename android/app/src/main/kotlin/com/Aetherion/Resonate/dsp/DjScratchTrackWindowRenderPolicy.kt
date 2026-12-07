@@ -69,10 +69,12 @@ internal class DjScratchTrackWindowRenderPolicy {
             max(cursorMediaTimeUs, finalTimeUs),
         ) ?: return false
 
+        val blockStartCursor = cursorMediaTimeUs
         output.clear()
         output.order(ByteOrder.LITTLE_ENDIAN)
         for (frame in 0 until frames) {
             if (!window.readInterpolated(cursorMediaTimeUs, interpolated)) {
+                cursorMediaTimeUs = blockStartCursor
                 output.clear()
                 return false
             }
