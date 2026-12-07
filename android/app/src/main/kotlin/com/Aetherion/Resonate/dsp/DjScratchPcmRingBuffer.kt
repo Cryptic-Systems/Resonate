@@ -26,7 +26,8 @@ internal class DjScratchPcmRingBuffer(
 
     private val samples: ShortArray
     private val mediaTimesUs: LongArray
-    // Media-time lookup is safe only while retained frame timestamps are monotonic.
+    // Binary media-time lookup is safe while retained timestamps are strictly increasing.
+    // Forward gaps are allowed; interpolation checks each local frame interval.
     private var mediaTimesMonotonic = true
 
     /** Absolute index assigned to the next appended frame. */
@@ -100,10 +101,12 @@ internal class DjScratchPcmRingBuffer(
             val previousPts = mediaTimesUs[((nextWriteFrame - 1L) % capacityFrames).toInt()]
             val expectedIntervalUs = 1_000_000.0 / sampleRate
             // A protected append can be rejected while the platter cursor is
-            // holding old PCM. The next accepted decoder block then starts
-            // after a real hole. Mark the retained window unusable for anchor
-            // lookup until clear(), including exact lookups after that hole.
-            if (kotlin.math.abs((framePtsUs - previousPts) - expectedIntervalUs) > 1.5) {
+            // holding old PCM. The next accepted block may therefore start
+            // after a forward timestamp gap. A gap must reject interpolation
+            // across that boundary, but it must not poison later contiguous
+            // frames: exact anchors and interpolation within the new segment
+            // remain valid. Only non-increasing timestamps break binary lookup.
+            if (framePtsUs <= previousPts) {
                 mediaTimesMonotonic = false
             }
         }
