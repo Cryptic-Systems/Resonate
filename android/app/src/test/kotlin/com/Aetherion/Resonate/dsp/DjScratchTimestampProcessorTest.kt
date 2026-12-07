@@ -272,12 +272,13 @@ class DjScratchTimestampProcessorTest {
         }
         ledger.record(afterHistoryLoss, 14_000L)
         processor.queueInput(afterHistoryLoss)
-        assertEquals(listOf(0, 0), samples(processor.output))
+        assertEquals(listOf(19_000, 31_000), samples(processor.output))
         assertEquals(1L, processor.diagnosticsSnapshot()["activeRenderFallbacks"])
+        assertEquals("decoder_passthrough", processor.diagnosticsSnapshot()["scratchRecoveryMode"])
     }
 
     @Test
-    fun scratchRenderFaultRemainsSilentUntilMailboxGenerationReset() {
+    fun scratchRenderFaultCrossfadesToDecoderAndRemainsAudibleUntilGenerationReset() {
         val ledger = DjScratchTimestampLedger()
         ledger.configure(sampleRate = 1_000, channelCount = 1, encoderDelayFrames = 0)
         val mailbox = DjScratchControlMailbox()
@@ -315,10 +316,10 @@ class DjScratchTimestampProcessorTest {
         }
         ledger.record(failed, 17_000L)
         processor.queueInput(failed)
-        assertEquals(listOf(0, 0), samples(processor.output))
+        assertEquals(listOf(11_500, 21_000), samples(processor.output))
         assertEquals(true, processor.diagnosticsSnapshot()["scratchRenderFaulted"])
 
-        // Pointer-up must not allow decoder-ahead PCM to leak on the next block.
+        // Once recovered, subsequent blocks stay audible on the decoder path.
         assertTrue(mailbox.publish("track-1", false, 1.0, 17_000L))
         val releasing = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
             putShort(22_000)
@@ -327,11 +328,11 @@ class DjScratchTimestampProcessorTest {
         }
         ledger.record(releasing, 19_000L)
         processor.queueInput(releasing)
-        assertEquals(listOf(0, 0), samples(processor.output))
+        assertEquals(listOf(22_000, 23_000), samples(processor.output))
 
-        // The release coordinator's cursor-derived seek flushes Media3 only
-        // after silencing the canonical output. With the platter released, that
-        // flush is the safe boundary for returning to aligned decoder PCM.
+        // The release coordinator's cursor-derived seek flushes Media3 at the
+        // aligned boundary. With the platter released, a flush retires the
+        // degraded scratch generation and restores normal scratch eligibility.
         processor.flush()
         val recovered = ByteBuffer.allocateDirect(2).order(ByteOrder.LITTLE_ENDIAN).apply {
             putShort(24_000)
