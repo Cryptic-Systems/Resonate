@@ -1148,6 +1148,10 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   }
 
   void _invalidateNativeScratch() {
+    unawaited(_invalidateNativeScratchAndWait());
+  }
+
+  Future<void> _invalidateNativeScratchAndWait() async {
     final shouldAbort = _scratchNativeReady || _scratchGeneration != null ||
         _scratchPreparationPending || _scratchReleaseCaptureStarted;
     _scratchPreparationToken++;
@@ -1157,7 +1161,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     _scratchGeneration = null;
     _latestScratchSample = null;
     _scratchCommandLane.invalidate();
-    if (shouldAbort) unawaited(widget.onScratchAbort());
+    if (shouldAbort) await widget.onScratchAbort();
   }
 
   void _clearJog({bool invalidateNative = true}) {
@@ -1207,13 +1211,18 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         _scratchReleaseCaptureStarted = false;
         _scratchGeneration = null;
       } else {
-        _invalidateNativeScratch();
+        await _invalidateNativeScratchAndWait();
         await widget.onJogSeek(target);
       }
     } catch (error) {
-      _invalidateNativeScratch();
-      // If native release fails, abort its generation first, then recover with
-      // the established single-seek path while this same track is still valid.
+      // Await native cancellation before seeking. The native abort clears the
+      // scratch mailbox and retires any in-flight release-tail transfer; an
+      // unawaited abort here can otherwise race the recovery seek.
+      try {
+        await _invalidateNativeScratchAndWait();
+      } catch (abortError) {
+        debugPrint('Native scratch abort reported an error before seek recovery: $abortError');
+      }
       try {
         if (widget.jogSeekEnabled && widget.isPlaying && widget.active &&
             expectedSongId != null && expectedSongId == widget.expectedSongId &&
