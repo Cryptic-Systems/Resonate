@@ -1055,31 +1055,39 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         _scratchReleaseCaptureStarted = false;
         return;
       }
+      // Rebase the gesture's original touch angle onto the audible sink
+      // clock. Preserve movement made while native readiness was warming so
+      // the first PCM command starts at the actual platter position.
+      final startAngle = _jogStartAngle ?? _jogLatestAngle ?? 0.0;
       _scratchGesture.begin(
-        angleRadians: _jogLatestAngle ?? _jogStartAngle ?? 0.0,
-        timestamp: _jogClock.elapsed,
+        angleRadians: startAngle,
+        timestamp: Duration.zero,
         position: audibleAnchor,
         duration: widget.duration,
       );
       _jogStartPosition = audibleAnchor;
       _jogPreviewPosition = audibleAnchor;
-      _latestScratchSample = null;
       _scratchCommandFailed = false;
       final generation = _scratchCommandLane.begin(
         deckId: widget.deck, expectedMediaId: mediaId,
       );
       _scratchGeneration = generation;
       _scratchNativeReady = true;
-      final sample = _latestScratchSample;
-      if (sample != null) {
-        _scratchCommandLane.update(
-          generation: generation,
-          deckId: widget.deck,
-          expectedMediaId: mediaId,
-          velocity: sample.velocity,
-          anchor: sample.anchor,
-        );
-      }
+      final latestAngle = _jogLatestAngle ?? startAngle;
+      final sample = _scratchGesture.update(
+        angleRadians: latestAngle,
+        timestamp: _jogClock.elapsed,
+      );
+      _latestScratchSample = sample;
+      // Touching without moving must still publish an active zero-velocity
+      // command. Otherwise the platter never holds the audio at its anchor.
+      _scratchCommandLane.update(
+        generation: generation,
+        deckId: widget.deck,
+        expectedMediaId: mediaId,
+        velocity: sample?.velocity ?? 0.0,
+        anchor: sample?.anchor ?? audibleAnchor,
+      );
     } catch (error) {
       debugPrint('Native DJ scratch preparation was rejected: $error');
       _scratchPreparationPending = false;
