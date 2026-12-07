@@ -87,11 +87,14 @@ class DjScratchTimestampProcessorTest {
         // A protected append stall can leave a forward timestamp hole while
         // preserving globally monotonic timestamps. Readiness must not accept
         // an anchor inside that hole or in an older retained segment.
-        val postGap = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN).apply {
-            putShort(300)
-            putShort(400)
-            flip()
-        }
+        val postGap = ByteBuffer.allocateDirect(100 * 2 * Short.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN).apply {
+                repeat(100) { frame ->
+                    putShort((300 + frame).toShort())
+                    putShort((400 + frame).toShort())
+                }
+                flip()
+            }
         ledger.record(postGap, 2_000_000L)
         enabled.queueInput(postGap)
         assertEquals(false, enabled.isLiveScratchReady(1_050_000L))
