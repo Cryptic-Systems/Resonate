@@ -32,7 +32,7 @@ internal class DjScratchTrackPcmWindowSource(
     ) {
         val frameCount: Int get() = samples.size / channelCount
         val endMediaTimeUs: Long
-            get() = startMediaTimeUs + frameCount.toLong() * 1_000_000L / sampleRate
+            get() = startMediaTimeUs + (frameCount - 1L).coerceAtLeast(0L) * 1_000_000L / sampleRate
 
         init {
             require(trackKey.isNotBlank())
