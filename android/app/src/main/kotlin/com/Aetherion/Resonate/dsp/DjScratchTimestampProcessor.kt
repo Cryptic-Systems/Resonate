@@ -57,6 +57,7 @@ internal class DjScratchTimestampProcessor(
         val newestMediaTimeUs: Long,
         val availableFrames: Int,
         val monotonic: Boolean,
+        val latestContiguousStartMediaTimeUs: Long,
     )
 
     // Read by the control thread without touching the audio-thread-owned ring.
@@ -70,7 +71,7 @@ internal class DjScratchTimestampProcessor(
         val minimumWarmFrames = (configuredSampleRate / 20).coerceAtLeast(1)
         if (!window.monotonic || window.availableFrames < minimumWarmFrames) return false
         return anchorMediaTimeUs == null ||
-            anchorMediaTimeUs in window.oldestMediaTimeUs..window.newestMediaTimeUs
+            anchorMediaTimeUs in window.latestContiguousStartMediaTimeUs..window.newestMediaTimeUs
     }
 
     // One bounded PCM history and render cursor per physical deck.
@@ -115,6 +116,8 @@ internal class DjScratchTimestampProcessor(
             "ringAvailableFrames" to ringAvailableFrames,
             "historyOldestMediaTimeUs" to publishedHistoryWindow?.oldestMediaTimeUs,
             "historyNewestMediaTimeUs" to publishedHistoryWindow?.newestMediaTimeUs,
+            "historyLatestContiguousStartMediaTimeUs" to
+                publishedHistoryWindow?.latestContiguousStartMediaTimeUs,
             "historyMonotonic" to publishedHistoryWindow?.monotonic,
             "historyWarm" to isLiveScratchReady(),
             "cursorMediaTimeUs" to cursorMediaTimeUs,
@@ -236,12 +239,16 @@ internal class DjScratchTimestampProcessor(
             if (ring != null) {
                 val oldest = ring.oldestMediaTimeUs
                 val newest = ring.newestMediaTimeUs
-                publishedHistoryWindow = if (oldest != null && newest != null) {
+                val latestSegmentStart = ring.latestContiguousSegmentStartMediaTimeUs
+                publishedHistoryWindow = if (
+                    oldest != null && newest != null && latestSegmentStart != null
+                ) {
                     PublishedHistoryWindow(
                         oldestMediaTimeUs = oldest,
                         newestMediaTimeUs = newest,
                         availableFrames = ring.availableFrames,
                         monotonic = ring.hasMonotonicMediaTimes,
+                        latestContiguousStartMediaTimeUs = latestSegmentStart,
                     )
                 } else {
                     null
