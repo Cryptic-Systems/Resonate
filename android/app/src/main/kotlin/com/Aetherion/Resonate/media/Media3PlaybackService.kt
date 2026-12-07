@@ -1230,9 +1230,18 @@ class Media3PlaybackService : MediaSessionService() {
             !player.isPlaying || anchorMediaTimeUs < 0L
         ) return false
         val mailbox = djScratchMailboxes[deckId] ?: return false
-        if (active && !DspEngineSinkHook.isLiveScratchReady(deckId, anchorMediaTimeUs)) {
-            return false
-        }
+        val currentControl = mailbox.snapshot()
+        // The first touch must start on warmed PCM. Once this same track already
+        // owns an active scratch generation, however, allow the platter cursor to
+        // move beyond the currently cached window. Publishing that newer anchor
+        // is what requests the next track-wide PCM window; rejecting it here
+        // creates a deadlock where the renderer needs a window it cannot request.
+        val continuingSameTrackScratch = active &&
+            currentControl?.active == true &&
+            currentControl.mediaId == expectedMediaId
+        if (active && !continuingSameTrackScratch &&
+            !DspEngineSinkHook.isLiveScratchReady(deckId, anchorMediaTimeUs)
+        ) return false
         // This processor runs before Media3's Sonic/AudioTrack speed stage.
         // Compensate the cursor rate so downstream playback speed does not
         // multiply the operator's requested audible platter rate a second time.
