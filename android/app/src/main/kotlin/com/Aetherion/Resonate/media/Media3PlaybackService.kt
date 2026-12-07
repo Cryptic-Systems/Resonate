@@ -518,8 +518,10 @@ class Media3PlaybackService : MediaSessionService() {
         // A render fault means audible playback has already recovered to the live Media3
         // decoder. Never seek back to the stale platter cursor that caused the fault.
         val safeReleaseCursorMediaTimeUs = if (DspEngineSinkHook.isScratchRenderFaulted(deckId)) {
-            timestampedSinksByDeck[deckId]?.audibleMediaPositionUs()
-                ?: return DjScratchReleaseLifecycle.Result.ABORTED
+            timestampedSinksByDeck[deckId]?.audibleMediaPositionUs() ?: run {
+                abortDjScratchReleaseCapture()
+                return DjScratchReleaseLifecycle.Result.ABORTED
+            }
         } else {
             cursorMediaTimeUs
         }
