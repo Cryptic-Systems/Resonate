@@ -19,7 +19,7 @@ class DjTransitionBrain {
     // for the active policy floor. Playback continues through the safe path.
     final floor = policy.analysisFloor;
     if (outgoing.analysisConfidence < floor && incoming.analysisConfidence < floor) {
-      return _fallback(incoming, preferredDurationMs, outgoing: outgoing, outgoingPositionMs: outgoingPositionMs, allowReviewedLateCue: allowReviewedLateCue);
+      return _fallback(incoming, preferredDurationMs, outgoing: outgoing, outgoingPositionMs: outgoingPositionMs, maxDurationMs: maxDurationMs, allowReviewedLateCue: allowReviewedLateCue);
     }
 
     final candidates = generate(
@@ -725,10 +725,11 @@ class DjTransitionBrain {
     int duration, {
     required DjTrackProfile outgoing,
     required int outgoingPositionMs,
+    required int maxDurationMs,
     bool allowReviewedLateCue = false,
   }) {
     final incomingStart = _bestIncomingAnchor(b, allowReviewedLateCue: allowReviewedLateCue);
-    var boundedDuration = duration.clamp(2000, 16000).toInt();
+    var boundedDuration = duration.clamp(2000, maxDurationMs < 2000 ? 2000 : maxDurationMs).toInt();
     final outgoingAvailable = outgoing.durationMs == null
         ? null
         : outgoing.durationMs! - outgoingPositionMs;
