@@ -106,7 +106,11 @@ internal class DjScratchTrackPcmWindowSource(
     }
 
     /** Immutable cache snapshot covering an entire render block, or a non-blocking miss. */
-    fun windowForRange(\n        startMediaTimeUs: Double,\n        endMediaTimeUs: Double,\n        prefetchLeadUs: Long = PREFETCH_LEAD_US,\n    ): Window? {
+    fun windowForRange(
+        startMediaTimeUs: Double,
+        endMediaTimeUs: Double,
+        prefetchLeadUs: Long = PREFETCH_LEAD_US,
+    ): Window? {
         if (closed.get() || !startMediaTimeUs.isFinite() || !endMediaTimeUs.isFinite()) return null
         val active = track.get() ?: return null
         val low = min(startMediaTimeUs, endMediaTimeUs)
@@ -125,7 +129,9 @@ internal class DjScratchTrackPcmWindowSource(
         return null
     }
 
-    private fun maybePrefetch(\n        window: Window, lowUs: Double, highUs: Double, prefetchLeadUs: Long,\n    ) {
+    private fun maybePrefetch(
+        window: Window, lowUs: Double, highUs: Double, prefetchLeadUs: Long,
+    ) {
         val leftRemaining = lowUs - window.startMediaTimeUs.toDouble()
         val rightRemaining = window.endMediaTimeUs.toDouble() - highUs
         when {
