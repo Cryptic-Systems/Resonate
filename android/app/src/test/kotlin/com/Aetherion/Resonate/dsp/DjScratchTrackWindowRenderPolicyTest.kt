@@ -109,7 +109,9 @@ class DjScratchTrackWindowRenderPolicyTest {
             pcm16(0, 0), output, source, 1_000, 1,
             command(3L, true, 1.0, 4_001_000L),
         ))
-        assertEquals(listOf(2_000, 2_001), read(output))
+        // The replacement page is centered on the first missing microsecond,
+        // so linear interpolation rounds these samples just above 2,000/2,001.
+        assertEquals(listOf(2_001, 2_002), read(output))
         source.close()
     }
 
