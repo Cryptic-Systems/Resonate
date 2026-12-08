@@ -32,7 +32,7 @@ class DjEngine {
     required DjTrackProfile incoming,
     required int outgoingPositionMs,
     int preferredDurationMs = 8000,
-    int maxDurationMs = 16000,
+    int maxDurationMs = 1 << 30,
     DjPolicy policy = DjPolicy.balanced,
   }) {
     final candidate = brain.choose(
