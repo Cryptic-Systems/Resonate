@@ -20,7 +20,7 @@ The Media3 timestamp processor:
 - renders forward, reverse and held cursor motion from the timestamped PCM history;
 - interpolates fractional frame positions and rejects gaps/discontinuities;
 - passes normal playback through unchanged when scratch is inactive;
-- outputs silence rather than decoder-ahead PCM if an established scratch cursor loses valid history.
+- crossfades once from the last valid scratch sample to the advancing Media3 decoder PCM if an established scratch cursor loses valid history, then remains in decoder pass-through until the gesture generation is retired. This recovery avoids a latched-silence failure; it is not a successful scratch render and may produce a cursor discontinuity.
 
 The scratch renderer runs before the main native DSP stage, so the rendered platter audio continues through Resonate's normal processing chain. Release-tail capture is downstream of DSP and captures the actual processed PCM needed for the handoff.
 
