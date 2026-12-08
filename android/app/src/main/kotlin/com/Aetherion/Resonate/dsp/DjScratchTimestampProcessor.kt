@@ -314,6 +314,25 @@ internal class DjScratchTimestampProcessor(
         // continuous sealed-tail splice, so it recovers to Media3 below.
         if (windowWasActive && !windowRendered) windowCacheMisses.incrementAndGet()
         if (windowWasActive && latestControlSnapshot?.active != true) {
+            // The large decoded window may end exactly where the release block
+            // begins (or miss because a new window is still decoding). Before
+            // abandoning scratch continuity, try the final platter anchor in
+            // the rolling live PCM ring. This is intentionally release-only:
+            // active platter motion still prefers the higher-coverage window.
+            val releaseContinued = ring != null &&
+                renderPolicy.renderReleaseFromAnchor(
+                    inputBuffer, output, ring, latestControlSnapshot,
+                )
+            if (releaseContinued) {
+                lastOutputMediaTimeUs = renderPolicy.cursorMediaTimeUs(ring!!)
+                cursorMediaTimeUs = renderPolicy.cursorMediaTimeUs(ring)
+                renderedBlocks.incrementAndGet()
+                ringRenderedBlocks.incrementAndGet()
+                activeRenderFallbacks.incrementAndGet()
+                captureLastRenderedSamples(output)
+                inputBuffer.position(inputBuffer.limit())
+                return
+            }
             scratchRenderFaulted = true
             activeRenderFallbacks.incrementAndGet()
             lastOutputMediaTimeUs = timestamp?.presentationTimeUs ?: windowBlockStartUs
