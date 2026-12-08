@@ -97,6 +97,9 @@ class DjScratchTrackWindowRenderPolicyTest {
             command(2L, true, 1.0, 4_000_000L),
         ))
         assertTrue(policy.isScratchActive())
+        // The renderer only publishes the missing-page request; the control
+        // plane is responsible for pumping the asynchronous decoder worker.
+        source.request(4_000_000L)
         worker.runNext()
         // A completed decode must not revive the same stale anchor: the
         // decoder passthrough may have advanced while the cache was missing.
