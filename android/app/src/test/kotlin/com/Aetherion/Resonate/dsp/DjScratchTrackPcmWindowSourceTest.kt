@@ -143,6 +143,48 @@ class DjScratchTrackPcmWindowSourceTest {
     }
 
     @Test
+    fun highVelocityRenderRangeRequestsTheMissingForwardAndReversePage() {
+        fun sourceFor(trackKey: String): Pair<DjScratchTrackPcmWindowSource, ManualExecutor> {
+            val worker = ManualExecutor()
+            val source = DjScratchTrackPcmWindowSource(
+                worker = worker,
+                decoder = DjScratchTrackPcmWindowSource.Decoder { key, center, duration ->
+                    val frames = (duration * 8_000L / 1_000_000L).toInt()
+                    DjScratchTrackPcmWindowSource.Window(
+                        key, (center - duration / 2L).coerceAtLeast(0L),
+                        8_000, 1, ShortArray(frames) { 432 },
+                    )
+                },
+            )
+            source.setTrack(trackKey)
+            return source to worker
+        }
+
+        // A fast forward platter step can cross the page before the normal
+        // prefetch lead is reached. The midpoint is still in the old page;
+        // the missing edge itself must trigger the next decode.
+        val (forward, forwardWorker) = sourceFor("fast-forward")
+        forward.request(4_000_000L)
+        forwardWorker.runNext()
+        assertFalse(forward.canReadRange(7_500_000.0, 8_500_000.0))
+        assertFalse(forwardWorker.isEmpty())
+        forwardWorker.runNext()
+        assertTrue(forward.canReadRange(7_500_000.0, 8_500_000.0))
+        forward.close()
+
+        // Reverse motion needs the page before the earliest retained window.
+        // A midpoint-based request can land in a gap or in the wrong page.
+        val (reverse, reverseWorker) = sourceFor("fast-reverse")
+        reverse.request(20_000_000L)
+        reverseWorker.runNext()
+        assertFalse(reverse.canReadRange(11_500_000.0, 12_500_000.0))
+        assertFalse(reverseWorker.isEmpty())
+        reverseWorker.runNext()
+        assertTrue(reverse.canReadRange(11_500_000.0, 12_500_000.0))
+        reverse.close()
+    }
+
+    @Test
     fun aRenderRangeCanCrossAnOverlappingPageBoundaryWithoutMissing() {
         val worker = ManualExecutor()
         val source = DjScratchTrackPcmWindowSource(
