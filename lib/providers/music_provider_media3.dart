@@ -645,6 +645,11 @@ extension MusicProviderMedia3 on MusicProvider {
           }
         }
       }
+      if (!targetOccurrenceIsCurrent() || !preloadMatchesTargetOccurrence()) {
+        throw StateError(
+          'Media3 transition target changed immediately before native fade start.',
+        );
+      }
       await session.crossfade(duration: Duration(milliseconds: durationMs));
       transitionFeedback.accept(transitionGeneration);
       unawaited(ResonateDiagnostics.recordDj(
@@ -1087,6 +1092,20 @@ extension MusicProviderMedia3 on MusicProvider {
         incomingQueueIndex: nextIndex,
       )) {
         await Future<void>.delayed(const Duration(milliseconds: 36));
+        if (!targetOccurrenceIsCurrent()) {
+          throw StateError(
+            'Media3 transition target occurrence changed during native fade.',
+          );
+        }
+        final liveOwnership = _media3ShadowState;
+        if (session.crossfadeStatus != 'completed' &&
+            liveOwnership != null &&
+            (liveOwnership.activeDeckId != outgoingDeckId ||
+                liveOwnership.incomingMediaId != nextSong.id)) {
+          throw StateError(
+            'Media3 physical deck ownership changed during native fade.',
+          );
+        }
         if (session.crossfadeStatus == 'incoming_error') {
           throw StateError('Media3 standby deck failed while starting the DJ transition.');
         }
@@ -1372,6 +1391,23 @@ extension MusicProviderMedia3 on MusicProvider {
           // its queue item, because that would restart an already-playing track.
           // Before promotion, cancel only the standby transition and leave the
           // outgoing active decoder and its current position untouched.
+          final liveOwnership = _media3ShadowState;
+          final nativeDecksStillMatchTarget = incomingAlreadyPromoted ||
+              (liveOwnership != null &&
+                  liveOwnership.activeDeckId == outgoingDeckId &&
+                  liveOwnership.incomingMediaId == nextSong.id);
+          if (!nativeDecksStillMatchTarget) {
+            await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
+              'stage': recoveryStage,
+              'reason': 'native_deck_ownership_changed',
+              'outgoingSongId': outgoingSong.id,
+              'incomingSongId': nextSong.id,
+              'activeDeckId': liveOwnership?.activeDeckId,
+              'incomingMediaId': liveOwnership?.incomingMediaId,
+              'nativeStatus': session.crossfadeStatus,
+            });
+            return;
+          }
           if (!incomingAlreadyPromoted) {
             await bestEffortCleanup(
               'cancel_crossfade',
@@ -1520,14 +1556,31 @@ extension MusicProviderMedia3 on MusicProvider {
                 session.currentSong?.filePath.trim() ==
                     outgoingSong.filePath.trim() &&
                 session.queueIndex == outgoingIndex;
-            _crossfadeRuntime.deferTransition(
-              outgoingSongId: outgoingSong.id,
-              outgoingQueueIndex: outgoingIndex,
-              outgoingPath: outgoingSong.filePath.trim(),
-              incomingSongId: nextSong.id,
-              incomingQueueIndex: nextIndex,
-              incomingPath: nextSong.filePath.trim(),
-            );
+            if (targetOccurrenceIsCurrent()) {
+              _crossfadeRuntime.deferTransition(
+                outgoingSongId: outgoingSong.id,
+                outgoingQueueIndex: outgoingIndex,
+                outgoingPath: outgoingSong.filePath.trim(),
+                incomingSongId: nextSong.id,
+                incomingQueueIndex: nextIndex,
+                incomingPath: nextSong.filePath.trim(),
+              );
+            } else {
+              _crossfadeRuntime.clearDeferredTransition();
+              await ResonateDiagnostics.record(
+                'media3_crossfade_stale_target_not_deferred',
+                {
+                  'outgoingSongId': outgoingSong.id,
+                  'outgoingQueueIndex': outgoingIndex,
+                  'incomingSongId': nextSong.id,
+                  'incomingQueueIndex': nextIndex,
+                  'currentQueueIndex': _queueIndex,
+                  'currentTargetSongId': _crossfadeTargetSong?.id,
+                  'currentTargetIndex': _crossfadeTargetIndex,
+                  'reason': 'queue_occurrence_changed_before_recovery',
+                },
+              );
+            }
             _preloadedNextSongId = null;
             _media3DjTransitionPreparation = null;
             _crossfadeInProgress = false;
