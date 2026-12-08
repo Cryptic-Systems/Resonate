@@ -154,7 +154,25 @@ internal class DjScratchTrackPcmWindowSource(
                 return true
             }
         }
-        requestWindow(((low + high) * 0.5).toLong().coerceAtLeast(0L))
+        // The render block has crossed beyond the currently published PCM.
+        // Request the first missing point, not the block midpoint: at high platter
+        // velocity the midpoint can still lie inside the old page, causing
+        // requestWindow() to incorrectly conclude that no decode is needed.
+        // A one-microsecond step also avoids hasPublishedWindowAt() treating an
+        // inclusive page endpoint as already covering the missing next sample.
+        val missingPointUs = when {
+            first == null -> low
+            coveredUntil < high -> coveredUntil + 1.0
+            else -> (low + high) * 0.5
+        }
+        requestWindow(missingPointUs.toLong().coerceAtLeast(0L))
+
+        // Keep replenishment directional even when the current block cannot yet
+        // render. This is essential for fast reverse motion, where the missing
+        // region is before the earliest retained page, and fast forward motion,
+        // where it is after the latest page.
+        first?.let { maybePrefetch(it, low, low, prefetchLeadUs) }
+        last?.let { maybePrefetch(it, coveredUntil, coveredUntil, prefetchLeadUs) }
         return false
     }
 
