@@ -80,9 +80,17 @@ internal class DjScratchTrackWindowRenderPolicy {
         val frames = inputBytes / bytesPerFrame
         val stepUs = velocity * 1_000_000.0 / outputSampleRate.toDouble()
         val finalTimeUs = cursorMediaTimeUs + (frames - 1).coerceAtLeast(0) * stepUs
+        // At higher platter velocities the next PCM page must be decoded
+        // earlier in media time; scale lookahead so fast reverses/scrubs do not
+        // reach a page boundary before the worker can replenish it.
+        val prefetchLeadUs = (DjScratchTrackPcmWindowSource.PREFETCH_LEAD_US *
+            kotlin.math.abs(velocity)).toLong().coerceAtLeast(
+                DjScratchTrackPcmWindowSource.PREFETCH_LEAD_US,
+            )
         val window = source.windowForRange(
             min(cursorMediaTimeUs, finalTimeUs),
             max(cursorMediaTimeUs, finalTimeUs),
+            prefetchLeadUs,
         ) ?: run {
             if (snapshot.active) cacheMissSequence = snapshot.sequence
             return false
