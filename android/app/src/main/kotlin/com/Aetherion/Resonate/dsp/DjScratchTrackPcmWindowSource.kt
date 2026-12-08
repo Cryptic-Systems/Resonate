@@ -165,14 +165,13 @@ internal class DjScratchTrackPcmWindowSource(
             coveredUntil < high -> coveredUntil + 1.0
             else -> (low + high) * 0.5
         }
-        requestWindow(missingPointUs.toLong().coerceAtLeast(0L))
-
-        // Keep replenishment directional even when the current block cannot yet
-        // render. This is essential for fast reverse motion, where the missing
-        // region is before the earliest retained page, and fast forward motion,
-        // where it is after the latest page.
+        // Queue directional neighbor replenishment first. It may request a
+        // speculative page beyond the retained edge; the exact missing render
+        // point must be the final request so coalescing cannot replace the page
+        // required to resume the current platter position.
         first?.let { maybePrefetch(it, low, low, prefetchLeadUs) }
         last?.let { maybePrefetch(it, coveredUntil, coveredUntil, prefetchLeadUs) }
+        requestWindow(missingPointUs.toLong().coerceAtLeast(0L))
         return false
     }
 
