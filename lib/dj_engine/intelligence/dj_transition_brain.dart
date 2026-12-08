@@ -31,11 +31,11 @@ class DjTransitionBrain {
       policy: policy,
       allowReviewedLateCue: allowReviewedLateCue,
     );
-    if (candidates.isEmpty) return _fallback(incoming, preferredDurationMs, outgoing: outgoing, outgoingPositionMs: outgoingPositionMs, allowReviewedLateCue: allowReviewedLateCue);
+    if (candidates.isEmpty) return _fallback(incoming, preferredDurationMs, outgoing: outgoing, outgoingPositionMs: outgoingPositionMs, maxDurationMs: maxDurationMs, allowReviewedLateCue: allowReviewedLateCue);
     final sorted = [...candidates]..sort((a, b) => b.score.compareTo(a.score));
     final best = sorted.first;
     if (!policy.acceptsCandidate(best)) {
-      return _fallback(incoming, preferredDurationMs, outgoing: outgoing, outgoingPositionMs: outgoingPositionMs, allowReviewedLateCue: allowReviewedLateCue);
+      return _fallback(incoming, preferredDurationMs, outgoing: outgoing, outgoingPositionMs: outgoingPositionMs, maxDurationMs: maxDurationMs, allowReviewedLateCue: allowReviewedLateCue);
     }
     return best;
   }
