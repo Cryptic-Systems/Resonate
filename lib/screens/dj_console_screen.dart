@@ -505,6 +505,7 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
             final position = deck?.position ?? Duration.zero;
             return _ConsoleDeck(
                 deck: 'DECK $id',
+                physicalDeckId: id,
                 active: loaded,
                 selected: state?.activeDeckId == id,
                 onAir: DjConsoleManualControlsPolicy.isDeckOnAir(
@@ -759,7 +760,9 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
 
 class _ConsoleDeck extends StatefulWidget {
   const _ConsoleDeck({
-    required this.deck, required this.active, required this.selected, required this.onAir,
+    required this.deck,
+    required this.physicalDeckId,
+    required this.active, required this.selected, required this.onAir,
     required this.compact,
     required this.isPlaying,
     required this.platterSpeed,
@@ -801,7 +804,7 @@ class _ConsoleDeck extends StatefulWidget {
     required this.waveformLoader,
   });
 
-  final String deck, status, title, artist;
+  final String deck, physicalDeckId, status, title, artist;
   final bool active, selected, onAir, compact, isPlaying, canPlay, jogSeekEnabled;
   final double platterSpeed;
   final VoidCallback? onEnsureWaveform;
@@ -1076,7 +1079,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       _jogPreviewPosition = audibleAnchor;
       _scratchCommandFailed = false;
       final generation = _scratchCommandLane.begin(
-        deckId: widget.deck, expectedMediaId: mediaId,
+        deckId: widget.physicalDeckId, expectedMediaId: mediaId,
       );
       _scratchGeneration = generation;
       _scratchNativeReady = true;
@@ -1090,7 +1093,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       // command. Otherwise the platter never holds the audio at its anchor.
       _scratchCommandLane.update(
         generation: generation,
-        deckId: widget.deck,
+        deckId: widget.physicalDeckId,
         expectedMediaId: mediaId,
         velocity: sample?.velocity ?? 0.0,
         anchor: sample?.anchor ?? audibleAnchor,
@@ -1128,7 +1131,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     if (_scratchNativeReady && generation != null) {
       _scratchCommandLane.update(
         generation: generation,
-        deckId: widget.deck,
+        deckId: widget.physicalDeckId,
         expectedMediaId: _jogMediaId!,
         velocity: sample.velocity,
         anchor: sample.anchor,
@@ -1203,7 +1206,7 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
       if (nativeReady && generation != null && expectedMediaId != null) {
         _scratchCommandLane.release(
           generation: generation,
-          deckId: widget.deck,
+          deckId: widget.physicalDeckId,
           expectedMediaId: expectedMediaId,
           anchor: target,
           releaseCaptureStarted: _scratchReleaseCaptureStarted,
