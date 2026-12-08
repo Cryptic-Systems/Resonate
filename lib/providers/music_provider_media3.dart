@@ -884,7 +884,7 @@ extension MusicProviderMedia3 on MusicProvider {
             if (cleared) {
               automaticFxFeedback?.complete(transitionGeneration);
             } else {
-              automaticFxFeedback?.recover(
+              automaticFxFeedback?.noteRecoveryFailure(
                 transitionGeneration,
                 'effect_window_ended_but_native_clear_failed',
               );
