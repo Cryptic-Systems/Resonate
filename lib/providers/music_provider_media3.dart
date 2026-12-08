@@ -1,5 +1,4 @@
 part of 'music_provider.dart';
-import '../playback/media3_transition_duration_policy.dart';
 
 /// Canonical provider integration for the injected Media3 session.
 /// Every method here reads and writes the same session; just_audio is not a
