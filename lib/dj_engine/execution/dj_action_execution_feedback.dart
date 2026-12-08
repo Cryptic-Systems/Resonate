@@ -8,6 +8,7 @@ enum DjActionExecutionStatus {
   planned,
   accepted,
   active,
+  recoveryRequired,
   completed,
   rejected,
   recovered,
@@ -88,6 +89,18 @@ class DjActionExecutionFeedback {
     }
     _reason = reason;
     _status = DjActionExecutionStatus.recovered;
+    return true;
+  }
+
+  bool noteRecoveryFailure(int generation, String reason) {
+    if (!_matches(generation) ||
+        (_status != DjActionExecutionStatus.accepted &&
+            _status != DjActionExecutionStatus.active &&
+            _status != DjActionExecutionStatus.recoveryRequired)) {
+      return false;
+    }
+    _reason = reason;
+    _status = DjActionExecutionStatus.recoveryRequired;
     return true;
   }
 
