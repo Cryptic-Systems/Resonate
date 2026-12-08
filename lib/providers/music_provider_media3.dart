@@ -1277,10 +1277,22 @@ extension MusicProviderMedia3 on MusicProvider {
       }
     } catch (error) {
       if (transitionFeedback.status == DjActionExecutionStatus.planned) {
-        transitionFeedback.reject(
-          transitionGeneration,
-          'native_crossfade_not_accepted: $error',
-        );
+        // A bridge can throw after the native service has already accepted the
+        // command. Reconcile native ownership before classifying it as rejected.
+        if (CrossfadeRuntime.nativeTransitionOwnsDecks(
+          session.crossfadeStatus,
+        )) {
+          transitionFeedback.accept(transitionGeneration);
+          transitionFeedback.noteRecoveryFailure(
+            transitionGeneration,
+            'native_transition_started_before_bridge_error: $error',
+          );
+        } else {
+          transitionFeedback.reject(
+            transitionGeneration,
+            'native_crossfade_not_accepted: $error',
+          );
+        }
       } else {
         transitionFeedback.noteRecoveryFailure(
           transitionGeneration,
@@ -1334,6 +1346,7 @@ extension MusicProviderMedia3 on MusicProvider {
         var recoveryStage = incomingAlreadyPromoted
             ? 'recover_promoted_deck'
             : 'cancel_unpromoted_transition';
+        var recoveryCleanupFailed = false;
         Future<void> bestEffortCleanup(
           String stage,
           Future<void> Function() action,
@@ -1342,6 +1355,7 @@ extension MusicProviderMedia3 on MusicProvider {
           try {
             await action();
           } catch (cleanupError) {
+            recoveryCleanupFailed = true;
             await ResonateDiagnostics.record('media3_crossfade_cleanup_failed', {
               'stage': stage,
               'outgoingSongId': outgoingSong.id,
@@ -1551,16 +1565,26 @@ extension MusicProviderMedia3 on MusicProvider {
         }
         if (!transitionFeedback.isTerminal &&
             stillOwnsTransition()) {
-          transitionFeedback.recover(
-            transitionGeneration,
-            'transition_reconciled_after_interruption',
-          );
+          if (recoveryCleanupFailed) {
+            transitionFeedback.noteRecoveryFailure(
+              transitionGeneration,
+              'transition_reconciled_with_cleanup_failures',
+            );
+          } else {
+            transitionFeedback.recover(
+              transitionGeneration,
+              'transition_reconciled_after_interruption',
+            );
+          }
           unawaited(ResonateDiagnostics.recordDj(
             stage: 'media3_transition_execution',
             outcome: transitionFeedback.status.name,
             reason: transitionFeedback.reason ?? 'recovered',
             songId: nextSong.id,
-            extra: transitionFeedback.toMap(),
+            extra: {
+              ...transitionFeedback.toMap(),
+              'cleanupFailed': recoveryCleanupFailed,
+            },
           ));
         }
       }
