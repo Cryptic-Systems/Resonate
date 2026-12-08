@@ -524,7 +524,6 @@ class Media3PlaybackClient {
           'timestampMisses': count(current, 'timestampMisses'),
           'ringAvailableFrames': count(current, 'ringAvailableFrames'),
           'ringCapacityFrames': count(current, 'ringCapacityFrames'),
-          'lastControlActive': current['lastControlActive'],
           'lastControlVelocity': current['lastControlVelocity'],
           'lastControlAnchorMediaTimeUs': current['lastControlAnchorMediaTimeUs'],
           'historyOldestMediaTimeUs': current['historyOldestMediaTimeUs'],
