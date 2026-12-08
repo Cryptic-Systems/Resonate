@@ -11,7 +11,7 @@ class DjTransitionBrain {
     required DjTrackProfile incoming,
     required int outgoingPositionMs,
     int preferredDurationMs = 8000,
-    int maxDurationMs = 16000,
+    int maxDurationMs = 1 << 30,
     DjPolicy policy = DjPolicy.balanced,
     bool allowReviewedLateCue = false,
   }) {
@@ -117,7 +117,7 @@ class DjTransitionBrain {
       add(
         DjTransitionKind.beatBlend,
         aligned,
-        baseDuration,
+        _musicalBlendDurationMs(DjTransitionKind.beatBlend, outgoing, incoming, baseDuration, effectiveMaxDurationMs),
         _scorePair(outgoing, incoming, outgoingAnchor, aligned, 0.80, 0.78, policy: policy),
       );
 
@@ -134,7 +134,8 @@ class DjTransitionBrain {
         // delaying the handoff past the intended outro or saved cue.
         final outgoingPhraseIsNearAnchor =
             outgoingPhrase >= outgoingAnchor &&
-            outgoingPhrase - outgoingAnchor <= 8000;
+            outgoingPhrase - outgoingAnchor <=
+                (_trustedPhraseDurationMs(outgoing.beatGrid) ?? 4000) * 2;
         // A phrase blend must land both decks on compatible phrase
         // boundaries. If the outgoing boundary is too far from its selected
         // mix-out cue, keep the beat/safe candidates instead of labelling a
@@ -143,7 +144,7 @@ class DjTransitionBrain {
           add(
             DjTransitionKind.phraseBlend,
             phrase,
-            (baseDuration * 1.15).round().clamp(2000, effectiveMaxDurationMs).toInt(),
+            _musicalBlendDurationMs(DjTransitionKind.phraseBlend, outgoing, incoming, baseDuration, effectiveMaxDurationMs),
             _scorePair(outgoing, incoming, outgoingPhrase, phrase, 0.92, 0.88, policy: policy),
             outMs: outgoingPhrase,
           );
@@ -177,6 +178,54 @@ class DjTransitionBrain {
     );
 
     return result;
+  }
+
+  int? _trustedPhraseDurationMs(DjBeatGrid grid) {
+    final bpm = grid.bpm;
+    if (!grid.usable ||
+        bpm == null ||
+        !bpm.isFinite ||
+        grid.beatsPerPhrase < 4 ||
+        grid.beatsPerPhrase > 64 ||
+        !grid.phraseConfidence.isFinite ||
+        grid.phraseConfidence < 0.60) {
+      return null;
+    }
+    final duration = (60000.0 / bpm) * grid.beatsPerPhrase;
+    if (!duration.isFinite || duration <= 0 || duration > 1 << 30) return null;
+    return duration.round();
+  }
+
+  /// Let the blend occupy complete musical phrases when the grids support it.
+  /// The only upper bound is the caller's explicit limit or playable material
+  /// on either deck; PCM cache page size is deliberately not involved.
+  int _musicalBlendDurationMs(
+    DjTransitionKind kind,
+    DjTrackProfile outgoing,
+    DjTrackProfile incoming,
+    int fallbackMs,
+    int maxDurationMs,
+  ) {
+    final phraseDurations = [
+      _trustedPhraseDurationMs(outgoing.beatGrid),
+      _trustedPhraseDurationMs(incoming.beatGrid),
+    ].whereType<int>().toList(growable: false);
+    if (phraseDurations.isEmpty) {
+      return fallbackMs.clamp(2000, maxDurationMs).toInt();
+    }
+    final phraseMs = phraseDurations.length == 2
+        ? ((phraseDurations[0] + phraseDurations[1]) / 2).round()
+        : phraseDurations.single;
+    final phraseCount = switch (kind) {
+      DjTransitionKind.phraseBlend || DjTransitionKind.energyBridge => 2,
+      DjTransitionKind.beatBlend || DjTransitionKind.outroIntro => 1,
+      DjTransitionKind.breakdownDrop || DjTransitionKind.safeCrossfade => 0,
+    };
+    if (phraseCount == 0) {
+      return fallbackMs.clamp(2000, maxDurationMs).toInt();
+    }
+    final requested = phraseMs * phraseCount;
+    return requested.clamp(2000, maxDurationMs).toInt();
   }
 
   bool _phraseGridTrusted(DjBeatGrid grid) {
