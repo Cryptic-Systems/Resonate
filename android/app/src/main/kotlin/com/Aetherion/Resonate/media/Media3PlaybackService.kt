@@ -159,7 +159,9 @@ class Media3PlaybackService : MediaSessionService() {
 
     // Random-access scratch PCM is decoded away from Media3's audio callback.
     // This is a prefetch layer only; renderer consumption remains separately guarded.
-    private val scratchWindowExecutor: ExecutorService = Executors.newFixedThreadPool(2) { task ->
+    // Keep random-access scratch decoding serialized. Parallel MediaCodec work can
+    // starve the live playback decoder on low-memory/low-core Android devices.
+    private val scratchWindowExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ResonateScratchWindow").apply { isDaemon = true }
     }
     private val scratchWindowDecoder by lazy { DjScratchMediaExtractorWindowDecoder(this) }
@@ -1239,7 +1241,7 @@ class Media3PlaybackService : MediaSessionService() {
         val player = playerForPhysicalDeck(deckId) ?: return false
         if (player.mediaItemCount == 0 ||
             player.currentMediaItem?.mediaId != expectedMediaId ||
-            !player.isPlaying || anchorMediaTimeUs < 0L
+            !canAcceptDjScratchControl(player.playWhenReady, player.playbackState) || anchorMediaTimeUs < 0L
         ) return false
         val mailbox = djScratchMailboxes[deckId] ?: return false
         val currentControl = mailbox.snapshot()
