@@ -16,7 +16,8 @@ import kotlin.math.min
  * its prefetched neighbor. The cache slides with the platter, so an individual
  * decode window is a bounded memory page, not a maximum scratch-performance
  * duration. The render thread only reads snapshots; cache misses enqueue/coalesce
- * decode requests and return immediately.
+ * decode requests and return immediately. The control plane pumps those requests, so
+ * the audio callback never submits work to the executor.
  */
 internal class DjScratchTrackPcmWindowSource(
     private val worker: Executor,
