@@ -107,7 +107,7 @@ class DjTransitionBrain {
       add(
         DjTransitionKind.outroIntro,
         intro,
-        baseDuration,
+        _musicalBlendDurationMs(DjTransitionKind.outroIntro, outgoing, incoming, baseDuration, effectiveMaxDurationMs),
         _scorePair(outgoing, incoming, outgoingAnchor, intro, 0.92, 0.90, policy: policy),
       );
     }
@@ -166,7 +166,7 @@ class DjTransitionBrain {
     add(
       DjTransitionKind.energyBridge,
       intro,
-      baseDuration,
+      _musicalBlendDurationMs(DjTransitionKind.energyBridge, outgoing, incoming, baseDuration, effectiveMaxDurationMs),
       _scorePair(outgoing, incoming, outgoingAnchor, intro, 0.72, 0.72, policy: policy),
     );
 
