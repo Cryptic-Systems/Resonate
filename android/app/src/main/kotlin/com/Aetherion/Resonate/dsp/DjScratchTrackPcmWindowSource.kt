@@ -201,9 +201,7 @@ internal class DjScratchTrackPcmWindowSource(
         for (window in existing) {
             if (window.trackKey != active.key || window === decoded) continue
             // Exact duplicate/near-identical decode pages waste memory; keep the fresher page.
-            val overlaps = window.startMediaTimeUs <= decoded.endMediaTimeUs &&
-                decoded.startMediaTimeUs <= window.endMediaTimeUs
-            if (!overlaps || window.startMediaTimeUs == decoded.startMediaTimeUs) {
+            if (window.startMediaTimeUs != decoded.startMediaTimeUs) {
                 candidates.add(window)
             }
         }
