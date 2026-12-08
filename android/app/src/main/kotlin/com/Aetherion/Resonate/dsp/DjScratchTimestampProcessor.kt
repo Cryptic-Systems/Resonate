@@ -324,8 +324,8 @@ internal class DjScratchTimestampProcessor(
                     inputBuffer, output, ring, latestControlSnapshot,
                 )
             if (releaseContinued) {
-                lastOutputMediaTimeUs = renderPolicy.cursorMediaTimeUs(ring!!)
-                cursorMediaTimeUs = renderPolicy.cursorMediaTimeUs(ring)
+                lastOutputMediaTimeUs = latestControlSnapshot?.anchorMediaTimeUs
+                cursorMediaTimeUs = renderPolicy.cursorMediaTimeUs(ring!!)
                 renderedBlocks.incrementAndGet()
                 ringRenderedBlocks.incrementAndGet()
                 activeRenderFallbacks.incrementAndGet()
