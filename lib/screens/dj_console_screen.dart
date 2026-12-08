@@ -1891,19 +1891,18 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
                               platterConstraints.maxWidth / 2,
                               platterConstraints.maxHeight / 2,
                             );
-                            // This LayoutBuilder and its GestureDetector stay
-                            // outside the rotating artwork. Resolve the platter
-                            // center in screen coordinates once per layout so
-                            // every pointer sample is measured in a fixed frame.
-                            final renderBox = context.findRenderObject() as RenderBox;
-                            final globalCenter = renderBox.localToGlobal(center);
+                            // The GestureDetector remains outside the rotating
+                            // artwork, so its local coordinate space is stable.
+                            // Use that fixed frame directly; resolving localToGlobal
+                            // during LayoutBuilder's build runs before layout and
+                            // can throw RenderBox-not-laid-out on route entry.
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onPanStart: widget.jogSeekEnabled
-                                  ? (details) => _beginJog(details.globalPosition, globalCenter)
+                                  ? (details) => _beginJog(details.localPosition, center)
                                   : null,
                               onPanUpdate: widget.jogSeekEnabled
-                                  ? (details) => _updateJog(details.globalPosition, globalCenter)
+                                  ? (details) => _updateJog(details.localPosition, center)
                                   : null,
                               onPanEnd: widget.jogSeekEnabled
                                   ? (_) => _finishJog()
