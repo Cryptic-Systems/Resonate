@@ -46,7 +46,7 @@ class DjTransitionBrain {
     DjPolicy policy = DjPolicy.balanced,
     required int outgoingPositionMs,
     int preferredDurationMs = 8000,
-    int maxDurationMs = 16000,
+    int maxDurationMs = 1 << 30,
     bool allowReviewedLateCue = false,
   }) {
     final result = <DjTransitionCandidate>[];
@@ -134,8 +134,11 @@ class DjTransitionBrain {
         // delaying the handoff past the intended outro or saved cue.
         final outgoingPhraseIsNearAnchor =
             outgoingPhrase >= outgoingAnchor &&
-            outgoingPhrase - outgoingAnchor <=
-                (_trustedPhraseDurationMs(outgoing.beatGrid) ?? 4000) * 2;
+            // Phrase alignment may refine the selected cue, but must not
+            // postpone a planned mix-out by more than the established
+            // eight-second cue tolerance. This is a cue-deferral guard,
+            // not a limit on the blend's performance duration.
+            outgoingPhrase - outgoingAnchor <= 8000;
         // A phrase blend must land both decks on compatible phrase
         // boundaries. If the outgoing boundary is too far from its selected
         // mix-out cue, keep the beat/safe candidates instead of labelling a
