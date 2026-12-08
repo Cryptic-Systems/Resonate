@@ -56,6 +56,24 @@ void main() {
       expect(recovered.complete(3), isFalse);
     });
 
+    test('cleanup failure stays recoverable until native clear succeeds', () {
+      final feedback = DjActionExecutionFeedback(
+        actionId: 'fx:cleanup-retry',
+        generation: 9,
+      );
+      expect(feedback.accept(9), isTrue);
+      expect(feedback.observeProgress(9, 0.7), isTrue);
+      expect(
+        feedback.noteRecoveryFailure(9, 'native_clear_failed'),
+        isTrue,
+      );
+      expect(feedback.status, DjActionExecutionStatus.recoveryRequired);
+      expect(feedback.isTerminal, isFalse);
+      expect(feedback.recover(9, 'native_clear_succeeded_on_retry'), isTrue);
+      expect(feedback.status, DjActionExecutionStatus.recovered);
+      expect(feedback.isTerminal, isTrue);
+    });
+
     test('cancellation is terminal and serializable', () {
       final feedback = DjActionExecutionFeedback(
         actionId: 'fx:cancelled',
