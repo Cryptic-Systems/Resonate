@@ -79,6 +79,30 @@ void main() {
     expect(phrase.durationMs, 30000);
   });
 
+  test('safe fallback preserves an explicitly requested long duration', () {
+    final weakOutgoing = DjTrackProfile(
+      songId: 'weak-outgoing',
+      durationMs: 300000,
+      analysisConfidence: 0.1,
+    );
+    final weakIncoming = DjTrackProfile(
+      songId: 'weak-incoming',
+      durationMs: 240000,
+      analysisConfidence: 0.1,
+    );
+
+    final fallback = engine.brain.choose(
+      outgoing: weakOutgoing,
+      incoming: weakIncoming,
+      outgoingPositionMs: 210000,
+      preferredDurationMs: 30000,
+      maxDurationMs: 60000,
+    );
+
+    expect(fallback.kind, DjTransitionKind.safeCrossfade);
+    expect(fallback.durationMs, 30000);
+  });
+
   test('trusted near-tail PCM silence becomes the outgoing transition cue', () {
     final outgoing = track(
       id: 'outgoing-tail-silence',
