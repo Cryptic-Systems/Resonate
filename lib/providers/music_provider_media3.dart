@@ -1562,7 +1562,6 @@ extension MusicProviderMedia3 on MusicProvider {
             'recoveryError': recoveryError.toString(),
           });
         }
-        }
         if (!transitionFeedback.isTerminal &&
             stillOwnsTransition()) {
           if (recoveryCleanupFailed) {
