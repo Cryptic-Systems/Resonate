@@ -84,7 +84,8 @@ class DjActionExecutionFeedback {
   bool recover(int generation, String reason) {
     if (!_matches(generation) ||
         (_status != DjActionExecutionStatus.accepted &&
-            _status != DjActionExecutionStatus.active)) {
+            _status != DjActionExecutionStatus.active &&
+            _status != DjActionExecutionStatus.recoveryRequired)) {
       return false;
     }
     _reason = reason;
