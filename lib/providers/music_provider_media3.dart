@@ -1328,6 +1328,7 @@ extension MusicProviderMedia3 on MusicProvider {
         'playing': session.isPlaying,
         'error': error.toString(),
       });
+      var recoveryCleanupFailed = false;
       if (stillOwnsTransition()) {
         final incomingIdentityMatches =
             session.currentSong?.id == nextSong.id &&
@@ -1346,7 +1347,6 @@ extension MusicProviderMedia3 on MusicProvider {
         var recoveryStage = incomingAlreadyPromoted
             ? 'recover_promoted_deck'
             : 'cancel_unpromoted_transition';
-        var recoveryCleanupFailed = false;
         Future<void> bestEffortCleanup(
           String stage,
           Future<void> Function() action,
