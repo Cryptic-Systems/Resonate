@@ -218,6 +218,9 @@ void main() {
       expect(session.scratchCommands, hasLength(3));
       expect(session.scratchCommands[0].$1, isTrue);
       expect(session.scratchCommands[0].$2, -1.65);
+      // The first command must use the audible sink cursor (19.8s), not the
+      // decoder-ahead session.position (20s).
+      expect(session.scratchCommands[0].$3, const Duration(milliseconds: 19800));
       expect(session.scratchCommands[1].$1, isTrue);
       expect(session.scratchCommands[1].$2, 1.45);
       expect(session.scratchCommands[2].$1, isFalse);
