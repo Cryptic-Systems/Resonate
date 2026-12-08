@@ -513,12 +513,26 @@ class Media3PlaybackClient {
           'scratchRenderFaulted': current['scratchRenderFaulted'],
           'lastControlActive': current['lastControlActive'],
           'renderedBlocks': count(current, 'renderedBlocks'),
+          'windowRenderedBlocks': count(current, 'windowRenderedBlocks'),
+          'ringRenderedBlocks': count(current, 'ringRenderedBlocks'),
+          'activeControlBlocks': count(current, 'activeControlBlocks'),
+          'windowCacheMisses': count(current, 'windowCacheMisses'),
           'activeRenderFallbacks': count(current, 'activeRenderFallbacks'),
           'protectedAppendRejections':
               count(current, 'protectedAppendRejections'),
+          'timestampMatches': count(current, 'timestampMatches'),
           'timestampMisses': count(current, 'timestampMisses'),
           'ringAvailableFrames': count(current, 'ringAvailableFrames'),
+          'ringCapacityFrames': count(current, 'ringCapacityFrames'),
+          'lastControlActive': current['lastControlActive'],
+          'lastControlVelocity': current['lastControlVelocity'],
+          'lastControlAnchorMediaTimeUs': current['lastControlAnchorMediaTimeUs'],
+          'historyOldestMediaTimeUs': current['historyOldestMediaTimeUs'],
+          'historyNewestMediaTimeUs': current['historyNewestMediaTimeUs'],
+          'historyLatestContiguousStartMediaTimeUs':
+              current['historyLatestContiguousStartMediaTimeUs'],
           'cursorMediaTimeUs': current['cursorMediaTimeUs'],
+          'scratchRecoveryMode': current['scratchRecoveryMode'],
         }));
       }
 
