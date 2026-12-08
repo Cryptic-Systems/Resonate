@@ -166,9 +166,9 @@ class DjScratchTrackPcmWindowSourceTest {
         // overlapping neighbor. Both sides must be available before rendering.
         assertTrue(source.canReadRange(7_950_000.0, 8_050_000.0))
         val sample = FloatArray(1)
-        assertTrue(source.readFrameCached(7_990_000.0, sample))
+        assertEquals(1, source.readFrameCached(7_990_000.0, sample))
         assertEquals(321f, sample[0], 0f)
-        assertTrue(source.readFrameCached(8_010_000.0, sample))
+        assertEquals(1, source.readFrameCached(8_010_000.0, sample))
         assertEquals(654f, sample[0], 0f)
         source.close()
     }
