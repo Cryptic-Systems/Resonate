@@ -89,7 +89,7 @@ internal class DjScratchTrackPcmWindowSource(
 
     /** Audio-thread-safe, non-blocking sample read. A miss schedules a coalesced background request. */
     fun readFrame(mediaTimeUs: Long, output: FloatArray): Boolean {
-        if (readFrameCached(mediaTimeUs.toDouble(), output)) {
+        if (readFrameCached(mediaTimeUs.toDouble(), output) > 0) {
             val active = track.get() ?: return false
             for (window in published.get()) {
                 if (window.trackKey == active.key &&
@@ -106,17 +106,18 @@ internal class DjScratchTrackPcmWindowSource(
     }
 
     /** Reads from the current immutable snapshot without scheduling work per sample. */
-    fun readFrameCached(mediaTimeUs: Double, output: FloatArray): Boolean {
-        if (closed.get() || !mediaTimeUs.isFinite() || mediaTimeUs < 0.0) return false
-        val active = track.get() ?: return false
+    /** Returns the source channel count, or zero when the requested sample is unavailable. */
+    fun readFrameCached(mediaTimeUs: Double, output: FloatArray): Int {
+        if (closed.get() || !mediaTimeUs.isFinite() || mediaTimeUs < 0.0) return 0
+        val active = track.get() ?: return 0
         for (window in published.get()) {
             if (window.trackKey == active.key &&
                 mediaTimeUs >= window.startMediaTimeUs.toDouble() &&
                 mediaTimeUs <= window.endMediaTimeUs.toDouble() &&
                 window.readInterpolated(mediaTimeUs, output)
-            ) return true
+            ) return window.channelCount
         }
-        return false
+        return 0
     }
 
     /**
