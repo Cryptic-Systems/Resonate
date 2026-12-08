@@ -143,6 +143,37 @@ class DjScratchTrackPcmWindowSourceTest {
     }
 
     @Test
+    fun aRenderRangeCanCrossAnOverlappingPageBoundaryWithoutMissing() {
+        val worker = ManualExecutor()
+        val source = DjScratchTrackPcmWindowSource(
+            worker = worker,
+            decoder = DjScratchTrackPcmWindowSource.Decoder { key, center, duration ->
+                val frames = (duration * 8_000L / 1_000_000L).toInt()
+                val value = if (center < 8_000_000L) 321 else 654
+                DjScratchTrackPcmWindowSource.Window(
+                    key, (center - duration / 2L).coerceAtLeast(0L),
+                    8_000, 1, ShortArray(frames) { value },
+                )
+            },
+        )
+        source.setTrack("boundary-spanning-scratch")
+        source.request(4_000_000L)
+        worker.runNext()
+        assertTrue(source.canReadRange(6_600_000.0, 6_700_000.0))
+        worker.runNext()
+
+        // This block starts in the original page and ends in its prefetched
+        // overlapping neighbor. Both sides must be available before rendering.
+        assertTrue(source.canReadRange(7_950_000.0, 8_050_000.0))
+        val sample = FloatArray(1)
+        assertTrue(source.readFrameCached(7_990_000.0, sample))
+        assertEquals(321f, sample[0], 0f)
+        assertTrue(source.readFrameCached(8_010_000.0, sample))
+        assertEquals(654f, sample[0], 0f)
+        source.close()
+    }
+
+    @Test
     fun reverseScratchPrefetchesOverlappingWindowsAcrossMultiplePages() {
         val worker = ManualExecutor()
         var decodeCount = 0
