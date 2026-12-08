@@ -130,7 +130,7 @@ internal class DjScratchTrackPcmWindowSource(
     }
 
     private fun maybePrefetch(
-        window: Window, lowUs: Double, highUs: Double, prefetchLeadUs: Long,
+        window: Window, lowUs: Double, highUs: Double, prefetchLeadUs: Long = PREFETCH_LEAD_US,
     ) {
         val leftRemaining = lowUs - window.startMediaTimeUs.toDouble()
         val rightRemaining = window.endMediaTimeUs.toDouble() - highUs
