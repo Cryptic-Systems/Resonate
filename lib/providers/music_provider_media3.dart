@@ -1098,10 +1098,13 @@ extension MusicProviderMedia3 on MusicProvider {
           );
         }
         final liveOwnership = _media3ShadowState;
+        final incomingStandbyFailed =
+            session.crossfadeStatus == 'incoming_error';
         if (session.crossfadeStatus != 'completed' &&
             liveOwnership != null &&
             (liveOwnership.activeDeckId != outgoingDeckId ||
-                liveOwnership.incomingMediaId != nextSong.id)) {
+                (!incomingStandbyFailed &&
+                    liveOwnership.incomingMediaId != nextSong.id))) {
           throw StateError(
             'Media3 physical deck ownership changed during native fade.',
           );
@@ -1398,10 +1401,13 @@ extension MusicProviderMedia3 on MusicProvider {
           // generation-bound transition lease and exact queue occurrence
           // checks above remain authoritative. When a snapshot is available,
           // however, it must match before cleanup may touch either deck.
+          final incomingStandbyFailed =
+              session.crossfadeStatus == 'incoming_error';
           final nativeDecksStillMatchTarget = incomingAlreadyPromoted ||
               liveOwnership == null ||
               (liveOwnership.activeDeckId == outgoingDeckId &&
-                  liveOwnership.incomingMediaId == nextSong.id);
+                  (incomingStandbyFailed ||
+                      liveOwnership.incomingMediaId == nextSong.id));
           if (!nativeDecksStillMatchTarget) {
             await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
               'stage': recoveryStage,
