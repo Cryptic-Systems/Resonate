@@ -902,7 +902,12 @@ class Media3PlaybackService : MediaSessionService() {
             return
         }
         val trackKey = "$deckId|$mediaId|$uri"
-        if (scratchWindowTrackKeys.put(deckId, trackKey) != trackKey) {
+        val previousTrackKey = scratchWindowTrackKeys.put(deckId, trackKey)
+        if (previousTrackKey != trackKey) {
+            // Retire the previous URI as well as its decoded window. Without
+            // this removal, every track change leaves another content URI
+            // strongly referenced for the lifetime of the playback service.
+            previousTrackKey?.let(scratchWindowUris::remove)
             scratchWindowUris[trackKey] = uri
             scratchWindowSources[deckId]?.setTrack(trackKey)
         }
