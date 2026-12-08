@@ -89,44 +89,72 @@ internal class DjScratchTrackPcmWindowSource(
 
     /** Audio-thread-safe, non-blocking sample read. A miss schedules a coalesced background request. */
     fun readFrame(mediaTimeUs: Long, output: FloatArray): Boolean {
-        if (closed.get() || mediaTimeUs < 0L) return false
-        val active = track.get() ?: return false
-        val windows = published.get()
-        for (window in windows) {
-            if (window.trackKey == active.key &&
-                mediaTimeUs >= window.startMediaTimeUs && mediaTimeUs <= window.endMediaTimeUs &&
-                window.readInterpolated(mediaTimeUs, output)
-            ) {
-                maybePrefetch(window, mediaTimeUs.toDouble(), mediaTimeUs.toDouble())
-                return true
+        if (readFrameCached(mediaTimeUs.toDouble(), output)) {
+            val active = track.get() ?: return false
+            for (window in published.get()) {
+                if (window.trackKey == active.key &&
+                    mediaTimeUs in window.startMediaTimeUs..window.endMediaTimeUs
+                ) {
+                    maybePrefetch(window, mediaTimeUs.toDouble(), mediaTimeUs.toDouble())
+                    break
+                }
             }
+            return true
         }
         requestWindow(mediaTimeUs)
         return false
     }
 
-    /** Immutable cache snapshot covering an entire render block, or a non-blocking miss. */
-    fun windowForRange(
+    /** Reads from the current immutable snapshot without scheduling work per sample. */
+    fun readFrameCached(mediaTimeUs: Double, output: FloatArray): Boolean {
+        if (closed.get() || !mediaTimeUs.isFinite() || mediaTimeUs < 0.0) return false
+        val active = track.get() ?: return false
+        for (window in published.get()) {
+            if (window.trackKey == active.key &&
+                mediaTimeUs >= window.startMediaTimeUs.toDouble() &&
+                mediaTimeUs <= window.endMediaTimeUs.toDouble() &&
+                window.readInterpolated(mediaTimeUs, output)
+            ) return true
+        }
+        return false
+    }
+
+    /**
+     * Checks whether one or more overlapping pages cover the complete render
+     * block. A block may straddle a page boundary; requiring one page to cover
+     * every frame would create an avoidable audio dropout despite a warm neighbor.
+     */
+    fun canReadRange(
         startMediaTimeUs: Double,
         endMediaTimeUs: Double,
         prefetchLeadUs: Long = PREFETCH_LEAD_US,
-    ): Window? {
-        if (closed.get() || !startMediaTimeUs.isFinite() || !endMediaTimeUs.isFinite()) return null
-        val active = track.get() ?: return null
+    ): Boolean {
+        if (closed.get() || !startMediaTimeUs.isFinite() || !endMediaTimeUs.isFinite()) return false
+        val active = track.get() ?: return false
         val low = min(startMediaTimeUs, endMediaTimeUs)
         val high = maxOf(startMediaTimeUs, endMediaTimeUs)
         val windows = published.get()
+        var coveredUntil = low
+        var first: Window? = null
+        var last: Window? = null
         for (window in windows) {
-            if (window.trackKey == active.key &&
-                low >= window.startMediaTimeUs.toDouble() &&
-                high <= window.endMediaTimeUs.toDouble()
-            ) {
-                maybePrefetch(window, low, high, prefetchLeadUs)
-                return window
+            if (window.trackKey != active.key) continue
+            val start = window.startMediaTimeUs.toDouble()
+            val end = window.endMediaTimeUs.toDouble()
+            if (end < coveredUntil || start > coveredUntil) continue
+            if (first == null) first = window
+            if (end > coveredUntil) {
+                coveredUntil = end
+                last = window
+            }
+            if (coveredUntil >= high) {
+                maybePrefetch(first, low, low, prefetchLeadUs)
+                maybePrefetch(last ?: first, high, high, prefetchLeadUs)
+                return true
             }
         }
         requestWindow(((low + high) * 0.5).toLong().coerceAtLeast(0L))
-        return null
+        return false
     }
 
     private fun maybePrefetch(
