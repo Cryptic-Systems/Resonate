@@ -1392,9 +1392,15 @@ extension MusicProviderMedia3 on MusicProvider {
           // Before promotion, cancel only the standby transition and leave the
           // outgoing active decoder and its current position untouched.
           final liveOwnership = _media3ShadowState;
+          // Some session implementations do not publish a shadow-deck
+          // snapshot (notably while reporting a standby decode failure).
+          // A missing snapshot is not evidence of changed ownership: the
+          // generation-bound transition lease and exact queue occurrence
+          // checks above remain authoritative. When a snapshot is available,
+          // however, it must match before cleanup may touch either deck.
           final nativeDecksStillMatchTarget = incomingAlreadyPromoted ||
-              (liveOwnership != null &&
-                  liveOwnership.activeDeckId == outgoingDeckId &&
+              liveOwnership == null ||
+              (liveOwnership.activeDeckId == outgoingDeckId &&
                   liveOwnership.incomingMediaId == nextSong.id);
           if (!nativeDecksStillMatchTarget) {
             await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
