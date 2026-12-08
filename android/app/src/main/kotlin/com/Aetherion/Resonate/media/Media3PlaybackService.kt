@@ -2347,7 +2347,7 @@ class Media3PlaybackService : MediaSessionService() {
      * dip of a linear crossfade. Calls are main-thread serialized by the bridge.
      */
     fun startCrossfade(durationMs: Long): Boolean {
-        if (durationMs !in 250L..15000L) return false
+        if (durationMs !in 250L..Int.MAX_VALUE.toLong()) return false
         val standby = standbyPlayer ?: run {
             crossfadeStatus = "incoming_not_ready"
             return false
@@ -2380,7 +2380,7 @@ class Media3PlaybackService : MediaSessionService() {
     /** Start the native equal-power ramp only after standby is actually ready. */
     private fun beginCrossfade(durationMs: Long): Boolean {
         val standby = standbyPlayer ?: return false
-        if (durationMs !in 250L..15000L || !activePlayer.isPlaying ||
+        if (durationMs !in 250L..Int.MAX_VALUE.toLong() || !activePlayer.isPlaying ||
             standby.mediaItemCount == 0 ||
             standby.playbackState != Player.STATE_READY
         ) return false
