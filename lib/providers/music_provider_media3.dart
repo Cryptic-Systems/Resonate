@@ -252,17 +252,6 @@ extension MusicProviderMedia3 on MusicProvider {
     final generation = _authority.beginAutomatic('media3_automatic_crossfade');
     transitionGeneration = ++_automaticTransitionGeneration;
     final transportEpoch = _userTransportEpoch;
-    final transitionFeedback = DjActionExecutionFeedback(
-      actionId: 'transition:${outgoingSong.id}:${nextSong.id}:$transitionGeneration',
-      generation: transitionGeneration,
-    );
-    unawaited(ResonateDiagnostics.recordDj(
-      stage: 'media3_transition_execution',
-      outcome: 'planned',
-      reason: repeatSelfHandoff ? 'repeat_one_handoff' : 'automatic_crossfade',
-      songId: nextSong.id,
-      extra: transitionFeedback.toMap(),
-    ));
     final outgoingDeckId = _media3ShadowState?.activeDeckId ?? 'A';
     bool stillOwnsTransition() =>
         controlLease.isCurrent &&
@@ -288,6 +277,17 @@ extension MusicProviderMedia3 on MusicProvider {
     final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
         outgoingSong.id == nextSong.id &&
         outgoingIndex == nextIndex;
+    final transitionFeedback = DjActionExecutionFeedback(
+      actionId: 'transition:${outgoingSong.id}:${nextSong.id}:$transitionGeneration',
+      generation: transitionGeneration,
+    );
+    unawaited(ResonateDiagnostics.recordDj(
+      stage: 'media3_transition_execution',
+      outcome: 'planned',
+      reason: repeatSelfHandoff ? 'repeat_one_handoff' : 'automatic_crossfade',
+      songId: nextSong.id,
+      extra: transitionFeedback.toMap(),
+    ));
     bool preloadMatchesTargetOccurrence() =>
         _preloadedNextSongId == nextSong.id &&
         _preloadedNextQueueIndex == nextIndex &&
