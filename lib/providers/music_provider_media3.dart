@@ -804,6 +804,21 @@ extension MusicProviderMedia3 on MusicProvider {
         incoming: preparation?.incomingProfile,
         enabled: djActive && !repeatSelfHandoff,
       );
+      final automaticFxFeedback = automaticFxPlan == null
+          ? null
+          : DjActionExecutionFeedback(
+              actionId: 'automatic_fx:${outgoingSong.id}:${nextSong.id}:$transitionGeneration',
+              generation: transitionGeneration,
+            );
+      if (automaticFxFeedback != null) {
+        unawaited(ResonateDiagnostics.recordDj(
+          stage: 'media3_automatic_dj_action',
+          outcome: 'planned',
+          reason: automaticFxPlan!.reason,
+          songId: nextSong.id,
+          extra: automaticFxFeedback.toMap(),
+        ));
+      }
       final automaticFxSession = session is PlaybackDjDeckSession
           ? session as PlaybackDjDeckSession
           : null;
@@ -817,22 +832,33 @@ extension MusicProviderMedia3 on MusicProvider {
       var automaticFxFailed = false;
       var automaticFxFinished = false;
 
-      Future<void> clearAutomaticFx() async {
+      Future<bool> clearAutomaticFx({bool recovered = false}) async {
         if (automaticFxPlan == null || !automaticFxApplied ||
-            automaticFxSession == null) return;
+            automaticFxSession == null) return false;
         try {
           await automaticFxSession.clearAutomaticDjFx(
             deckId: automaticFxDeckId,
             expectedMediaId: automaticFxMediaId,
           );
           automaticFxApplied = false;
+          if (recovered) {
+            automaticFxFeedback?.recover(
+              transitionGeneration,
+              'transition_ownership_or_lifecycle_changed',
+            );
+          }
           unawaited(ResonateDiagnostics.recordDj(
             stage: 'media3_automatic_dj_fx',
-            outcome: 'cleared',
+            outcome: recovered ? 'recovered_and_cleared' : 'cleared',
             reason: automaticFxPlan.reason,
             songId: nextSong.id,
-            extra: {'deckId': automaticFxDeckId, 'mode': automaticFxPlan.mode},
+            extra: {
+              'deckId': automaticFxDeckId,
+              'mode': automaticFxPlan.mode,
+              if (automaticFxFeedback != null) ...automaticFxFeedback.toMap(),
+            },
           ));
+          return true;
         } catch (error) {
           unawaited(ResonateDiagnostics.recordDj(
             stage: 'media3_automatic_dj_fx',
@@ -841,6 +867,7 @@ extension MusicProviderMedia3 on MusicProvider {
             songId: nextSong.id,
             extra: {'deckId': automaticFxDeckId, 'mode': automaticFxPlan.mode},
           ));
+          return false;
         }
       }
 
@@ -852,10 +879,44 @@ extension MusicProviderMedia3 on MusicProvider {
           // Close the window permanently even if clearing needs a retry; do
           // not re-arm the effect on the next polling tick near fade completion.
           automaticFxFinished = true;
-          if (automaticFxApplied) await clearAutomaticFx();
+          if (automaticFxApplied) {
+            final cleared = await clearAutomaticFx();
+            if (cleared) {
+              automaticFxFeedback?.complete(transitionGeneration);
+            } else {
+              automaticFxFeedback?.recover(
+                transitionGeneration,
+                'effect_window_ended_but_native_clear_failed',
+              );
+            }
+          } else {
+            automaticFxFeedback?.cancel(
+              transitionGeneration,
+              'effect_window_passed_before_native_deck_was_ready',
+            );
+          }
+          if (automaticFxFeedback != null) {
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_dj_action',
+              outcome: automaticFxFeedback.status.name,
+              reason: automaticFxFeedback.reason ?? plan.reason,
+              songId: nextSong.id,
+              extra: automaticFxFeedback.toMap(),
+            ));
+          }
           return;
         }
-        if (automaticFxApplied || progress < plan.startProgress ||
+        if (automaticFxApplied) {
+          if (progress >= plan.startProgress && progress < plan.endProgress) {
+            automaticFxFeedback?.observeProgress(transitionGeneration,
+                ((progress - plan.startProgress) /
+                    (plan.endProgress - plan.startProgress))
+                    .clamp(0.0, 1.0)
+                    .toDouble());
+          }
+          return;
+        }
+        if (progress < plan.startProgress ||
             session.crossfadeStatus != 'fading') return;
         final live = _media3ShadowState;
         if (live == null ||
@@ -879,8 +940,16 @@ extension MusicProviderMedia3 on MusicProvider {
           // Mark immediately after native acceptance so a revoked lease still
           // runs the identity-checked cleanup instead of leaving FX latched.
           automaticFxApplied = true;
+          automaticFxFeedback?.accept(transitionGeneration);
+          automaticFxFeedback?.observeProgress(
+            transitionGeneration,
+            ((progress - plan.startProgress) /
+                (plan.endProgress - plan.startProgress))
+                .clamp(0.0, 1.0)
+                .toDouble(),
+          );
           if (!stillOwnsTransition()) {
-            await clearAutomaticFx();
+            await clearAutomaticFx(recovered: true);
             return;
           }
           unawaited(ResonateDiagnostics.recordDj(
@@ -901,6 +970,7 @@ extension MusicProviderMedia3 on MusicProvider {
           ));
         } catch (error) {
           automaticFxFailed = true;
+          automaticFxFeedback?.reject(transitionGeneration, error.toString());
           unawaited(ResonateDiagnostics.recordDj(
             stage: 'media3_automatic_dj_fx',
             outcome: 'skipped',
@@ -967,7 +1037,23 @@ extension MusicProviderMedia3 on MusicProvider {
       }
       Future<void> clearAutomaticTransitionEffects() async {
         await clearAutomaticEqBlend();
-        await clearAutomaticFx();
+        final cleared = await clearAutomaticFx(recovered: true);
+        if (cleared && automaticFxFeedback != null) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_action',
+            outcome: automaticFxFeedback.status.name,
+            reason: automaticFxFeedback.reason ?? 'transition_cleanup',
+            songId: nextSong.id,
+            extra: automaticFxFeedback.toMap(),
+          ));
+        } else if (automaticFxFeedback != null &&
+            !automaticFxFeedback.isTerminal &&
+            !automaticFxApplied) {
+          automaticFxFeedback.cancel(
+            transitionGeneration,
+            'transition_ended_before_effect_window',
+          );
+        }
       }
 
       while (!_crossfadeRuntime.acknowledgesNativePromotion(
