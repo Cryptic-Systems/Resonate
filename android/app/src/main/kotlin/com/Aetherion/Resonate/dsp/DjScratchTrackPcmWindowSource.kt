@@ -77,6 +77,7 @@ internal class DjScratchTrackPcmWindowSource(
     private val published = AtomicReference<Array<Window>>(emptyArray())
     private val requestedCenterUs = AtomicLong(NO_REQUEST)
     private val workerScheduled = AtomicBoolean(false)
+    private val publicationVersion = AtomicLong(0L)
     private val closed = AtomicBoolean(false)
 
     /** Replaces the active source and invalidates every old-track window/request. */
@@ -85,7 +86,11 @@ internal class DjScratchTrackPcmWindowSource(
         track.set(if (trackKey.isNullOrBlank()) null else Track(trackKey, nextGeneration))
         published.set(emptyArray())
         requestedCenterUs.set(NO_REQUEST)
+        publicationVersion.incrementAndGet()
     }
+
+    /** Changes whenever a new immutable PCM page becomes visible to the render thread. */
+    fun publicationGeneration(): Long = publicationVersion.get()
 
     /** Audio-thread-safe, non-blocking sample read. A miss schedules a coalesced background request. */
     fun readFrame(mediaTimeUs: Long, output: FloatArray): Boolean {
@@ -192,8 +197,9 @@ internal class DjScratchTrackPcmWindowSource(
         if (closed.get() || mediaTimeUs < 0L || track.get() == null ||
             hasPublishedWindowAt(mediaTimeUs)
         ) return
+        // Audio callback only publishes a request; executor submission is deferred
+        // to request(), which is called by the service control plane.
         requestedCenterUs.set(mediaTimeUs)
-        scheduleWorker()
     }
 
     private fun hasPublishedWindowAt(mediaTimeUs: Long): Boolean {
@@ -209,7 +215,9 @@ internal class DjScratchTrackPcmWindowSource(
     /** Can be called from the control plane to warm a platter anchor in advance. */
     fun request(mediaTimeUs: Long) {
         if (closed.get() || mediaTimeUs < 0L || track.get() == null) return
-        requestWindow(mediaTimeUs)
+        // Preserve a precise missing-page request published by canReadRange().
+        requestedCenterUs.compareAndSet(NO_REQUEST, mediaTimeUs)
+        scheduleWorker()
     }
 
     fun isReadyAt(mediaTimeUs: Long): Boolean =
@@ -260,6 +268,7 @@ internal class DjScratchTrackPcmWindowSource(
         candidates.sortBy { kotlin.math.abs(windowCenterUs(it) - targetUs.toDouble()) }
         val retained = candidates.take(MAX_CACHED_WINDOWS).sortedBy { it.startMediaTimeUs }.toTypedArray()
         published.set(retained)
+        publicationVersion.incrementAndGet()
     }
 
     private fun windowCenterUs(window: Window): Double =
@@ -274,6 +283,7 @@ internal class DjScratchTrackPcmWindowSource(
             track.set(null)
             published.set(emptyArray())
             requestedCenterUs.set(NO_REQUEST)
+            publicationVersion.incrementAndGet()
         }
     }
 

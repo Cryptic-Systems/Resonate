@@ -36,6 +36,8 @@ class DjScratchTrackPcmWindowSourceTest {
         val sample = FloatArray(1)
 
         assertFalse(source.readFrame(1_000L, sample))
+        assertTrue(worker.isEmpty())
+        source.request(1_000L)
         assertFalse(worker.isEmpty())
         worker.runNext()
         assertTrue(source.readFrame(1_000L, sample))
@@ -57,12 +59,14 @@ class DjScratchTrackPcmWindowSourceTest {
         val sample = FloatArray(1)
         source.setTrack("old")
         assertFalse(source.readFrame(2_000L, sample))
+        source.request(2_000L)
         worker.runNext()
         assertTrue(source.readFrame(2_000L, sample))
         assertEquals(123f, sample[0], 0f)
 
         source.setTrack("new")
         assertFalse(source.readFrame(2_000L, sample))
+        source.request(2_000L)
         assertEquals(123f, sample[0], 0f) // miss never exposes stale PCM
         source.close()
     }
@@ -87,6 +91,7 @@ class DjScratchTrackPcmWindowSourceTest {
         val sample = FloatArray(1)
         source.setTrack("old")
         assertFalse(source.readFrame(3_000L, sample))
+        source.request(3_000L)
         val thread = Thread { worker.runNext() }
         thread.start()
         assertTrue(entered.await(2, TimeUnit.SECONDS))
@@ -129,6 +134,7 @@ class DjScratchTrackPcmWindowSourceTest {
 
         // Approaching the first page's forward edge schedules its neighbor early.
         assertTrue(source.canReadRange(6_600_000.0, 6_700_000.0))
+        source.request(6_600_000L)
         assertFalse(worker.isEmpty())
         worker.runNext()
         assertTrue(source.canReadRange(9_000_000.0, 9_100_000.0))
@@ -136,6 +142,7 @@ class DjScratchTrackPcmWindowSourceTest {
         // The next page is prefetched before its edge too; the performance has
         // crossed the original eight-second decode window without a cache gap.
         assertTrue(source.canReadRange(12_600_000.0, 12_700_000.0))
+        source.request(12_600_000L)
         worker.runNext()
         assertTrue(source.canReadRange(17_000_000.0, 17_100_000.0))
         assertEquals(3, decodeCount)
@@ -167,7 +174,8 @@ class DjScratchTrackPcmWindowSourceTest {
         forward.request(4_000_000L)
         forwardWorker.runNext()
         assertFalse(forward.canReadRange(7_500_000.0, 8_500_000.0))
-        assertFalse(forwardWorker.isEmpty())
+        assertTrue(forwardWorker.isEmpty())
+        forward.request(7_500_000L)
         forwardWorker.runNext()
         assertTrue(forward.canReadRange(7_500_000.0, 8_500_000.0))
         forward.close()
@@ -178,7 +186,8 @@ class DjScratchTrackPcmWindowSourceTest {
         reverse.request(20_000_000L)
         reverseWorker.runNext()
         assertFalse(reverse.canReadRange(11_500_000.0, 12_500_000.0))
-        assertFalse(reverseWorker.isEmpty())
+        assertTrue(reverseWorker.isEmpty())
+        reverse.request(11_500_000L)
         reverseWorker.runNext()
         assertTrue(reverse.canReadRange(11_500_000.0, 12_500_000.0))
         reverse.close()
@@ -202,6 +211,7 @@ class DjScratchTrackPcmWindowSourceTest {
         source.request(4_000_000L)
         worker.runNext()
         assertTrue(source.canReadRange(6_600_000.0, 6_700_000.0))
+        source.request(6_600_000L)
         worker.runNext()
 
         // This block starts in the original page and ends in its prefetched
@@ -235,10 +245,12 @@ class DjScratchTrackPcmWindowSourceTest {
         worker.runNext()
 
         assertTrue(source.canReadRange(17_300_000.0, 17_400_000.0))
+        source.request(17_300_000L)
         worker.runNext()
         assertTrue(source.canReadRange(12_000_000.0, 12_100_000.0))
 
         assertTrue(source.canReadRange(11_300_000.0, 11_400_000.0))
+        source.request(11_300_000L)
         worker.runNext()
         assertTrue(source.canReadRange(6_000_000.0, 6_100_000.0))
         assertEquals(3, decodeCount)

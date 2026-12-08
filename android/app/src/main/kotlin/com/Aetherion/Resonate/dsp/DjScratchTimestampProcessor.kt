@@ -89,6 +89,7 @@ internal class DjScratchTimestampProcessor(
     // render that gesture until its generation is retired. Recover audio by
     // crossfading once to Media3's advancing decoder output; never latch silence.
     @Volatile private var scratchRenderFaulted = false
+    @Volatile private var scratchFaultControlSequence: Long? = null
     private val lastRenderedSamples = ShortArray(2)
     private var hasLastRenderedSamples = false
     private val renderPolicy = DjScratchRenderPolicy()
@@ -133,6 +134,7 @@ internal class DjScratchTimestampProcessor(
             "historyWarm" to isLiveScratchReady(),
             "cursorMediaTimeUs" to cursorMediaTimeUs,
             "scratchRenderFaulted" to scratchRenderFaulted,
+            "scratchFaultControlSequence" to scratchFaultControlSequence,
             "scratchRecoveryMode" to if (scratchRenderFaulted) "decoder_passthrough" else "scratch_or_normal",
             "lastControlActive" to (control?.active == true),
             "lastControlVelocity" to control?.velocity,
@@ -208,6 +210,7 @@ internal class DjScratchTimestampProcessor(
             trackWindowRenderPolicy.reset()
             latestControlSnapshot = null
             scratchRenderFaulted = false
+            scratchFaultControlSequence = null
             hasLastRenderedSamples = false
             lastMailboxGeneration = mailboxState.generation
             historyGenerationResets.incrementAndGet()
@@ -274,6 +277,22 @@ internal class DjScratchTimestampProcessor(
             timestampMisses.incrementAndGet()
         }
         val output = replaceOutputBuffer(inputBuffer.remaining())
+        if (scratchRenderFaulted && timestamp != null) {
+            val control = latestControlSnapshot
+            val windowSource = DspEngineSinkHook.scratchWindowSource(deckId)
+            val anchorReady = control?.active == true &&
+                (windowSource?.isReadyAt(control.anchorMediaTimeUs) == true ||
+                    pcmRing?.framePositionAtMediaTimeUs(control.anchorMediaTimeUs) != null)
+            // Re-arm only after valid timestamped PCM returns and a newer platter
+            // sequence supplies a warm anchor. Never resume on a stale cursor.
+            if (anchorReady && control?.sequence != scratchFaultControlSequence) {
+                scratchRenderFaulted = false
+                scratchFaultControlSequence = null
+                renderPolicy.reset()
+                trackWindowRenderPolicy.reset()
+                hasLastRenderedSamples = false
+            }
+        }
         if (scratchRenderFaulted) {
             // The failed scratch generation is retired logically, but keep the
             // deck audible while the control plane processes pointer-up/abort.
@@ -334,6 +353,7 @@ internal class DjScratchTimestampProcessor(
                 return
             }
             scratchRenderFaulted = true
+            scratchFaultControlSequence = latestControlSnapshot?.sequence
             activeRenderFallbacks.incrementAndGet()
             lastOutputMediaTimeUs = timestamp?.presentationTimeUs ?: windowBlockStartUs
             cursorMediaTimeUs = null
@@ -364,6 +384,7 @@ internal class DjScratchTimestampProcessor(
             // last valid scratch sample into the advancing Media3 decoder block,
             // then remain on ordinary playback until this gesture is retired.
             scratchRenderFaulted = true
+            scratchFaultControlSequence = latestControlSnapshot?.sequence
             activeRenderFallbacks.incrementAndGet()
             lastOutputMediaTimeUs = timestamp?.presentationTimeUs ?: scratchBlockStartMediaTimeUs
             cursorMediaTimeUs = null
@@ -443,6 +464,7 @@ internal class DjScratchTimestampProcessor(
         // an unrelated flush during active scratching must remain fail-closed.
         if (controlMailbox.snapshot()?.active != true) {
             scratchRenderFaulted = false
+            scratchFaultControlSequence = null
             hasLastRenderedSamples = false
         }
         latestControlSnapshot = null
@@ -469,6 +491,7 @@ internal class DjScratchTimestampProcessor(
         publishedHistoryWindow = null
         cursorMediaTimeUs = null
         scratchRenderFaulted = false
+        scratchFaultControlSequence = null
         hasLastRenderedSamples = false
         configured = false
         lastMailboxGeneration = controlMailbox.state().generation

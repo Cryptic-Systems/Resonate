@@ -24,6 +24,7 @@ internal class DjScratchTrackWindowRenderPolicy {
     // the platter publishes a newer position. Re-entering at the old anchor
     // after the decoder has advanced would create an audible backwards jump.
     private var cacheMissSequence: Long? = null
+    private var cacheMissPublicationGeneration: Long? = null
 
     fun isScratchActive(): Boolean = scratchActive
     fun cursorMediaTimeUs(): Long? =
@@ -50,12 +51,18 @@ internal class DjScratchTrackWindowRenderPolicy {
                 return false
             }
             if (cacheMissSequence == snapshot.sequence) {
-                // No new platter position has arrived since the miss. Do not
-                // jump back to the stale cached cursor when its decode finishes.
-                return false
+                val missedAt = cacheMissPublicationGeneration ?: source.publicationGeneration()
+                val pageWasPublished = source.publicationGeneration() != missedAt
+                // Only a stationary platter can safely retry its exact anchor after
+                // a cache publication. During motion, wait for a fresh platter sample
+                // so the renderer cannot jump back behind decoder playback.
+                if (!pageWasPublished || kotlin.math.abs(snapshot.velocity) > 0.001) return false
+                cacheMissSequence = null
+                cacheMissPublicationGeneration = null
             }
             if (snapshot.sequence != lastSequence) {
                 cacheMissSequence = null
+                cacheMissPublicationGeneration = null
                 cursorMediaTimeUs = snapshot.anchorMediaTimeUs.toDouble()
                 velocity = snapshot.velocity
                 lastSequence = snapshot.sequence
@@ -93,7 +100,10 @@ internal class DjScratchTrackWindowRenderPolicy {
                 prefetchLeadUs,
             )
         ) {
-            if (snapshot.active) cacheMissSequence = snapshot.sequence
+            if (snapshot.active) {
+                cacheMissSequence = snapshot.sequence
+                cacheMissPublicationGeneration = source.publicationGeneration()
+            }
             return false
         }
 
@@ -136,6 +146,7 @@ internal class DjScratchTrackWindowRenderPolicy {
         scratchActive = false
         releaseHold = false
         cacheMissSequence = null
+        cacheMissPublicationGeneration = null
     }
 
     private fun toPcm16(sample: Float): Short =
