@@ -101,23 +101,24 @@ internal class DjScratchTrackWindowRenderPolicy {
         output.clear()
         output.order(ByteOrder.LITTLE_ENDIAN)
         for (frame in 0 until frames) {
-            if (!source.readFrameCached(cursorMediaTimeUs, interpolated)) {
+            val sourceChannelCount = source.readFrameCached(cursorMediaTimeUs, interpolated)
+            if (sourceChannelCount == 0) {
                 cursorMediaTimeUs = blockStartCursor
                 output.clear()
                 return false
             }
             when {
-                outputChannelCount == window.channelCount -> {
+                outputChannelCount == sourceChannelCount -> {
                     for (channel in 0 until outputChannelCount) {
                         output.putShort(toPcm16(interpolated[channel]))
                     }
                 }
-                outputChannelCount == 2 && window.channelCount == 1 -> {
+                outputChannelCount == 2 && sourceChannelCount == 1 -> {
                     val sample = toPcm16(interpolated[0])
                     output.putShort(sample)
                     output.putShort(sample)
                 }
-                outputChannelCount == 1 && window.channelCount == 2 -> {
+                outputChannelCount == 1 && sourceChannelCount == 2 -> {
                     output.putShort(toPcm16((interpolated[0] + interpolated[1]) * 0.5f))
                 }
             }
