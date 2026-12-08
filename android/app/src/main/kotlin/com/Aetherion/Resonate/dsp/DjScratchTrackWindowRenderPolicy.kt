@@ -87,11 +87,12 @@ internal class DjScratchTrackWindowRenderPolicy {
             kotlin.math.abs(velocity)).toLong().coerceAtLeast(
                 DjScratchTrackPcmWindowSource.PREFETCH_LEAD_US,
             )
-        val window = source.windowForRange(
-            min(cursorMediaTimeUs, finalTimeUs),
-            max(cursorMediaTimeUs, finalTimeUs),
-            prefetchLeadUs,
-        ) ?: run {
+        if (!source.canReadRange(
+                min(cursorMediaTimeUs, finalTimeUs),
+                max(cursorMediaTimeUs, finalTimeUs),
+                prefetchLeadUs,
+            )
+        ) {
             if (snapshot.active) cacheMissSequence = snapshot.sequence
             return false
         }
@@ -100,7 +101,7 @@ internal class DjScratchTrackWindowRenderPolicy {
         output.clear()
         output.order(ByteOrder.LITTLE_ENDIAN)
         for (frame in 0 until frames) {
-            if (!window.readInterpolated(cursorMediaTimeUs, interpolated)) {
+            if (!source.readFrameCached(cursorMediaTimeUs, interpolated)) {
                 cursorMediaTimeUs = blockStartCursor
                 output.clear()
                 return false
