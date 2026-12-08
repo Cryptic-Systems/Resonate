@@ -106,7 +106,7 @@ internal class DjScratchTrackPcmWindowSource(
     }
 
     /** Immutable cache snapshot covering an entire render block, or a non-blocking miss. */
-    fun windowForRange(startMediaTimeUs: Double, endMediaTimeUs: Double): Window? {
+    fun windowForRange(\n        startMediaTimeUs: Double,\n        endMediaTimeUs: Double,\n        prefetchLeadUs: Long = PREFETCH_LEAD_US,\n    ): Window? {
         if (closed.get() || !startMediaTimeUs.isFinite() || !endMediaTimeUs.isFinite()) return null
         val active = track.get() ?: return null
         val low = min(startMediaTimeUs, endMediaTimeUs)
@@ -117,7 +117,7 @@ internal class DjScratchTrackPcmWindowSource(
                 low >= window.startMediaTimeUs.toDouble() &&
                 high <= window.endMediaTimeUs.toDouble()
             ) {
-                maybePrefetch(window, low, high)
+                maybePrefetch(window, low, high, prefetchLeadUs)
                 return window
             }
         }
@@ -125,13 +125,13 @@ internal class DjScratchTrackPcmWindowSource(
         return null
     }
 
-    private fun maybePrefetch(window: Window, lowUs: Double, highUs: Double) {
+    private fun maybePrefetch(\n        window: Window, lowUs: Double, highUs: Double, prefetchLeadUs: Long,\n    ) {
         val leftRemaining = lowUs - window.startMediaTimeUs.toDouble()
         val rightRemaining = window.endMediaTimeUs.toDouble() - highUs
         when {
-            leftRemaining in 0.0..PREFETCH_LEAD_US.toDouble() ->
+            leftRemaining in 0.0..prefetchLeadUs.toDouble() ->
                 requestWindow((window.startMediaTimeUs - PREFETCH_OVERLAP_US).coerceAtLeast(0L))
-            rightRemaining in 0.0..PREFETCH_LEAD_US.toDouble() ->
+            rightRemaining in 0.0..prefetchLeadUs.toDouble() ->
                 requestWindow(safeAdd(window.endMediaTimeUs, PREFETCH_OVERLAP_US))
         }
     }
