@@ -106,6 +106,29 @@ internal class DjScratchRenderPolicy {
         return true
     }
 
+    /**
+     * Continue a track-window gesture from its final platter anchor when the
+     * decoded window no longer covers the release block. The rolling PCM ring
+     * is a bounded fallback: it may continue the handoff only if it still owns
+     * the exact release anchor. This avoids falling straight to decoder-ahead
+     * PCM merely because the larger asynchronous window missed its boundary.
+     */
+    fun renderReleaseFromAnchor(
+        input: ByteBuffer,
+        output: ByteBuffer,
+        ring: DjScratchPcmRingBuffer,
+        snapshot: DjScratchControlMailbox.Snapshot?,
+    ): Boolean {
+        if (snapshot == null || snapshot.active || input.remaining() == 0) return false
+        val anchor = ring.framePositionAtMediaTimeUs(snapshot.anchorMediaTimeUs) ?: return false
+        cursorFrame = anchor
+        velocity = 1.0
+        lastSequence = snapshot.sequence
+        scratchActive = true
+        releaseHold = true
+        return render(input, output, ring, snapshot)
+    }
+
     /** Clears per-track/per-flush cursor state without touching the PCM ring. */
     fun reset() {
         cursorFrame = 0.0
