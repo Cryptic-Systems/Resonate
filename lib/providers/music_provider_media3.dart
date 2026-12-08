@@ -1,4 +1,5 @@
 part of 'music_provider.dart';
+import '../playback/media3_transition_duration_policy.dart';
 
 /// Canonical provider integration for the injected Media3 session.
 /// Every method here reads and writes the same session; just_audio is not a
@@ -430,7 +431,7 @@ extension MusicProviderMedia3 on MusicProvider {
       final effectivePlannedDurationMs =
           hasPlannedCue ? plannedDurationMs : null;
       final configuredDurationMs = effectivePlannedDurationMs != null
-          ? effectivePlannedDurationMs.clamp(2000, 15000).toInt()
+          ? Media3TransitionDurationPolicy.planned(effectivePlannedDurationMs)
           : (djActive
                   ? (_crossfadeDurationMs + _lastDjCrossfadeBiasMs).clamp(500, 6500)
                   : _crossfadeDurationMs.clamp(500, 12000))
