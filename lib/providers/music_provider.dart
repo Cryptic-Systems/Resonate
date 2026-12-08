@@ -42,6 +42,7 @@ import '../playback/queue_snapshot_guard.dart';
 import '../playback/resume_position_store.dart';
 import '../playback/audio_focus_settings.dart';
 import '../playback/crossfade_runtime.dart';
+import '../playback/media3_transition_duration_policy.dart';
 import '../playback/crossfade_orchestrator.dart';
 import '../playback/crossfade_frame_volumes.dart';
 import '../playback/crossfade_frame_progress.dart';
