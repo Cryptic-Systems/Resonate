@@ -107,4 +107,69 @@ class DjScratchTrackPcmWindowSourceTest {
         }
         assertTrue(rejected.isFailure)
     }
+
+    @Test
+    fun forwardScratchPrefetchesOverlappingWindowsBeyondOneWindowDuration() {
+        val worker = ManualExecutor()
+        var decodeCount = 0
+        val source = DjScratchTrackPcmWindowSource(
+            worker = worker,
+            decoder = DjScratchTrackPcmWindowSource.Decoder { key, center, duration ->
+                decodeCount += 1
+                val frames = (duration * 8_000L / 1_000_000L).toInt()
+                DjScratchTrackPcmWindowSource.Window(
+                    key, (center - duration / 2L).coerceAtLeast(0L),
+                    8_000, 1, ShortArray(frames) { 321 },
+                )
+            },
+        )
+        source.setTrack("long-forward-scratch")
+        source.request(4_000_000L)
+        worker.runNext()
+
+        // Approaching the first page's forward edge schedules its neighbor early.
+        assertTrue(source.windowForRange(6_600_000.0, 6_700_000.0) != null)
+        assertFalse(worker.isEmpty())
+        worker.runNext()
+        assertTrue(source.windowForRange(9_000_000.0, 9_100_000.0) != null)
+
+        // The next page is prefetched before its edge too; the performance has
+        // crossed the original eight-second decode window without a cache gap.
+        assertTrue(source.windowForRange(12_600_000.0, 12_700_000.0) != null)
+        worker.runNext()
+        assertTrue(source.windowForRange(17_000_000.0, 17_100_000.0) != null)
+        assertEquals(3, decodeCount)
+        source.close()
+    }
+
+    @Test
+    fun reverseScratchPrefetchesOverlappingWindowsAcrossMultiplePages() {
+        val worker = ManualExecutor()
+        var decodeCount = 0
+        val source = DjScratchTrackPcmWindowSource(
+            worker = worker,
+            decoder = DjScratchTrackPcmWindowSource.Decoder { key, center, duration ->
+                decodeCount += 1
+                val frames = (duration * 8_000L / 1_000_000L).toInt()
+                DjScratchTrackPcmWindowSource.Window(
+                    key, (center - duration / 2L).coerceAtLeast(0L),
+                    8_000, 1, ShortArray(frames) { 654 },
+                )
+            },
+        )
+        source.setTrack("long-reverse-scratch")
+        source.request(20_000_000L)
+        worker.runNext()
+
+        assertTrue(source.windowForRange(17_300_000.0, 17_400_000.0) != null)
+        worker.runNext()
+        assertTrue(source.windowForRange(12_000_000.0, 12_100_000.0) != null)
+
+        assertTrue(source.windowForRange(11_300_000.0, 11_400_000.0) != null)
+        worker.runNext()
+        assertTrue(source.windowForRange(6_000_000.0, 6_100_000.0) != null)
+        assertEquals(3, decodeCount)
+        source.close()
+    }
+
 }
