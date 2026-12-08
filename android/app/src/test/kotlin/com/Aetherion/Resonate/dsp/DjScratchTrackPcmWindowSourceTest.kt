@@ -128,16 +128,16 @@ class DjScratchTrackPcmWindowSourceTest {
         worker.runNext()
 
         // Approaching the first page's forward edge schedules its neighbor early.
-        assertTrue(source.windowForRange(6_600_000.0, 6_700_000.0) != null)
+        assertTrue(source.canReadRange(6_600_000.0, 6_700_000.0))
         assertFalse(worker.isEmpty())
         worker.runNext()
-        assertTrue(source.windowForRange(9_000_000.0, 9_100_000.0) != null)
+        assertTrue(source.canReadRange(9_000_000.0, 9_100_000.0))
 
         // The next page is prefetched before its edge too; the performance has
         // crossed the original eight-second decode window without a cache gap.
-        assertTrue(source.windowForRange(12_600_000.0, 12_700_000.0) != null)
+        assertTrue(source.canReadRange(12_600_000.0, 12_700_000.0))
         worker.runNext()
-        assertTrue(source.windowForRange(17_000_000.0, 17_100_000.0) != null)
+        assertTrue(source.canReadRange(17_000_000.0, 17_100_000.0))
         assertEquals(3, decodeCount)
         source.close()
     }
@@ -152,7 +152,7 @@ class DjScratchTrackPcmWindowSourceTest {
                 val value = if (center < 8_000_000L) 321 else 654
                 DjScratchTrackPcmWindowSource.Window(
                     key, (center - duration / 2L).coerceAtLeast(0L),
-                    8_000, 1, ShortArray(frames) { value },
+                    8_000, 1, ShortArray(frames) { value.toShort() },
                 )
             },
         )
@@ -192,13 +192,13 @@ class DjScratchTrackPcmWindowSourceTest {
         source.request(20_000_000L)
         worker.runNext()
 
-        assertTrue(source.windowForRange(17_300_000.0, 17_400_000.0) != null)
+        assertTrue(source.canReadRange(17_300_000.0, 17_400_000.0))
         worker.runNext()
-        assertTrue(source.windowForRange(12_000_000.0, 12_100_000.0) != null)
+        assertTrue(source.canReadRange(12_000_000.0, 12_100_000.0))
 
-        assertTrue(source.windowForRange(11_300_000.0, 11_400_000.0) != null)
+        assertTrue(source.canReadRange(11_300_000.0, 11_400_000.0))
         worker.runNext()
-        assertTrue(source.windowForRange(6_000_000.0, 6_100_000.0) != null)
+        assertTrue(source.canReadRange(6_000_000.0, 6_100_000.0))
         assertEquals(3, decodeCount)
         source.close()
     }
