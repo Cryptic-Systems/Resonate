@@ -1448,7 +1448,7 @@ extension MusicProviderDjHandoff on MusicProvider {
           incoming: profileB,
           outgoingPositionMs: outgoing.position.inMilliseconds,
           preferredDurationMs: presetUsable ? pairPreset!.durationMs : _crossfadeDurationMs,
-          maxDurationMs: presetUsable ? 15000 : 6500,
+          maxDurationMs: 1 << 30,
           policy: _djPolicy,
           preferredKind: presetUsable ? pairPreset?.preferredKind : null,
         );
@@ -1854,7 +1854,7 @@ extension MusicProviderDjHandoff on MusicProvider {
                 incoming: profileB,
                 outgoingPositionMs: outgoingPositionMs,
                 preferredDurationMs: presetUsable ? pairPreset!.durationMs : _crossfadeDurationMs,
-                maxDurationMs: presetUsable ? 15000 : 6500,
+                maxDurationMs: 1 << 30,
                 policy: _djPolicy,
                 preferredKind: presetUsable ? pairPreset?.preferredKind : null,
                 allowReviewedLateCue: presetUsable,
