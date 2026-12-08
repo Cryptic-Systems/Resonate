@@ -47,6 +47,38 @@ void main() {
     );
   }
 
+  test('sizes phrase blends from the measured musical phrase rather than an eight-second default', () {
+    DjTrackProfile profile(String id, {required double bpm, required int durationMs}) {
+      return DjTrackProfile(
+        songId: id,
+        durationMs: durationMs,
+        beatGrid: DjBeatGrid(
+          bpm: bpm,
+          confidence: 0.95,
+          firstBeatMs: 0,
+          beatMs: const [0, 938, 1875, 2813, 3750, 4688, 5625, 6563],
+          barConfidence: 0.95,
+          phraseConfidence: 0.95,
+          beatsPerPhrase: 16,
+        ),
+        transitions: const DjTransitionMarkers(bestIntroMs: 0, bestOutroMs: 220000),
+        analysisConfidence: 0.95,
+      );
+    }
+
+    final candidates = engine.brain.generate(
+      outgoing: profile('slow-out', bpm: 64, durationMs: 300000),
+      incoming: profile('slow-in', bpm: 64, durationMs: 240000),
+      outgoingPositionMs: 210000,
+    );
+    final phrase = candidates.firstWhere(
+      (candidate) => candidate.kind == DjTransitionKind.phraseBlend,
+    );
+
+    // At 64 BPM, a 16-beat phrase is 15 seconds. A two-phrase blend is 30s.
+    expect(phrase.durationMs, 30000);
+  });
+
   test('trusted near-tail PCM silence becomes the outgoing transition cue', () {
     final outgoing = track(
       id: 'outgoing-tail-silence',
