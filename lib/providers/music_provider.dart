@@ -2105,9 +2105,10 @@ class MusicProvider extends ChangeNotifier {
   /// Completes when the native auxiliary player reports playback has ended.
   Future<void> playVoiceCue(Uri assetUri) async {
     final session = await _ensureMedia3ProviderSessionActive();
-    if (session is! PlaybackVoiceCueBackend) {
+    if (session == null || session is! PlaybackVoiceCueBackend) {
       throw UnsupportedError('The active playback session has no isolated voice-cue capability.');
     }
+    final voiceCueBackend = session as PlaybackVoiceCueBackend;
     final finished = Completer<void>();
     var started = false;
     final subscription = session.stateStream.listen((state) {
@@ -2118,11 +2119,11 @@ class MusicProvider extends ChangeNotifier {
       }
     });
     try {
-      await session.playVoiceCueSound(assetUri, volume: 1.0);
+      await voiceCueBackend.playVoiceCueSound(assetUri, volume: 1.0);
       await finished.future.timeout(const Duration(seconds: 25));
     } on TimeoutException {
       try {
-        await session.stopVoiceCueSound();
+        await voiceCueBackend.stopVoiceCueSound();
       } catch (_) {}
       rethrow;
     } finally {
@@ -2133,8 +2134,9 @@ class MusicProvider extends ChangeNotifier {
   /// Stops only spoken feedback; DJ auxiliary samples remain independent.
   Future<void> stopVoiceCue() async {
     final session = _media3ProviderSession;
-    if (session is PlaybackVoiceCueBackend && _media3ProviderSessionActive) {
-      await session.stopVoiceCueSound();
+    if (session != null && session is PlaybackVoiceCueBackend &&
+        _media3ProviderSessionActive) {
+      await (session as PlaybackVoiceCueBackend).stopVoiceCueSound();
     }
   }
 
