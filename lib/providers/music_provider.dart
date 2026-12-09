@@ -4561,12 +4561,13 @@ class MusicProvider extends ChangeNotifier {
   }
 
   /// Duration observations come from the canonical playback session when it
-  /// is available. The snapshot fallback keeps pre-session UI construction
-  /// safe without reaching into a concrete player implementation.
+  /// is available. The legacy fallback remains live as well: returning a
+  /// one-shot snapshot here would leave duration-dependent UI stale whenever
+  /// a track changes before a Media3 session is attached.
   Stream<Duration?> get durationStream {
     final session = _media3ProviderSession;
     if (session != null) return session.durationStream;
-    return Stream<Duration?>.value(currentDuration);
+    return audioPlayer.durationStream;
   }
   @override
   void dispose() {
