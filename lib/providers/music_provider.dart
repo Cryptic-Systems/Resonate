@@ -2104,7 +2104,11 @@ class MusicProvider extends ChangeNotifier {
   /// Plays a bundled voice cue through Media3's isolated auxiliary player.
   /// Completes when the native auxiliary player reports playback has ended.
   Future<void> playVoiceCue(Uri assetUri) async {
-    final session = await _ensureMedia3ProviderSessionActive();
+    final resolvedSession = await _ensureMedia3ProviderSessionActive();
+    final session = resolvedSession;
+    if (session == null) {
+      throw UnsupportedError('The active playback session has no auxiliary audio capability.');
+    }
     if (session is! PlaybackAuxiliaryEffectsBackend) {
       throw UnsupportedError('The active playback session has no auxiliary audio capability.');
     }
@@ -2134,9 +2138,11 @@ class MusicProvider extends ChangeNotifier {
   /// Stops the isolated Media3 voice-cue player without touching music decks.
   Future<void> stopVoiceCue() async {
     final session = _media3ProviderSession;
-    if (session is PlaybackAuxiliaryEffectsBackend && _media3ProviderSessionActive) {
-      await session.stopAuxiliarySound();
-    }
+    if (session == null || !_media3ProviderSessionActive) return;
+    final auxiliary = session is PlaybackAuxiliaryEffectsBackend
+        ? session as PlaybackAuxiliaryEffectsBackend
+        : null;
+    if (auxiliary != null) await auxiliary.stopAuxiliarySound();
   }
 
   /// Temporarily attenuates music under Resonate voice feedback without
