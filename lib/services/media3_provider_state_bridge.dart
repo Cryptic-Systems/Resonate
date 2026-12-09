@@ -51,6 +51,7 @@ class Media3ProviderStateBridge {
       bufferedPosition: snapshot?.bufferedPosition ?? Duration.zero,
       isBuffering: snapshot?.isBuffering ?? false,
       isCompleted: snapshot?.isCompleted ?? false,
+      auxiliarySoundPlaying: snapshot?.auxiliarySoundPlaying ?? false,
       duration: state.duration,
       connected: state.connected,
       isReady: snapshot?.isReady ?? false,
@@ -113,6 +114,7 @@ class Media3ProviderState {
     this.bufferedPosition = Duration.zero,
     this.isBuffering = false,
     this.isCompleted = false,
+    this.auxiliarySoundPlaying = false,
     required this.duration,
     required this.connected,
     required this.isReady,
@@ -161,6 +163,7 @@ class Media3ProviderState {
         bufferedPosition = Duration.zero,
         isBuffering = false,
         isCompleted = false,
+        auxiliarySoundPlaying = false,
         duration = null,
         connected = false,
         isReady = false,
@@ -207,6 +210,7 @@ class Media3ProviderState {
   final Duration bufferedPosition;
   final bool isBuffering;
   final bool isCompleted;
+  final bool auxiliarySoundPlaying;
   final Duration? duration;
   final bool connected;
   final bool isReady;
