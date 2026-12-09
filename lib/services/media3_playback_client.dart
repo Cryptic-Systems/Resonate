@@ -864,6 +864,18 @@ class Media3PlaybackClient {
     });
   }
 
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) async {
+    if (!uri.hasScheme || !volume.isFinite || volume < 0.0 || volume > 1.0) {
+      throw ArgumentError('Voice cue requires a supported URI and volume between 0 and 1.');
+    }
+    await _invokeAccepted('playVoiceCueSound', <String, Object>{
+      'uri': uri.toString(),
+      'volume': volume,
+    });
+  }
+
+  Future<void> stopVoiceCueSound() => _command('stopVoiceCueSound');
+
   Future<void> setAuxiliarySoundVolume(double volume) async {
     if (!volume.isFinite || volume < 0.0 || volume > 1.0) {
       throw ArgumentError.value(volume, 'volume', 'Must be finite and between 0 and 1.');
