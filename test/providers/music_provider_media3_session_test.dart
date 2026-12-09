@@ -758,6 +758,37 @@ void main() {
       await session.states.close();
     });
 
+    test('play pause toggle stays on the injected session while native startup is pending', () async {
+      final session = _FakePlaybackSession();
+      final startGate = Completer<void>();
+      session.startGate = startGate;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      final toggling = provider.togglePlayPause();
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('start');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+
+      expect(session.calls, contains('start'),
+          reason: 'The toggle should activate the injected Media3 session.');
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'A pending native start must never probe or construct just_audio players.');
+
+      startGate.complete();
+      await toggling;
+
+      expect(session.calls, contains('play'));
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'Completing the native start must keep Media3 as the sole transport.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
     test('startup settings barrier holds feature activation until restoration completes', () async {
       final session = _PitchCapableFakePlaybackSession();
       final provider = MusicProvider(
