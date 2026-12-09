@@ -575,6 +575,7 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
         bufferedPosition: state.bufferedPosition,
         isBuffering: state.isBuffering,
         isCompleted: state.isCompleted,
+        auxiliarySoundPlaying: state.auxiliarySoundPlaying,
         duration: state.duration,
         mediaId: state.mediaId,
         title: state.title,
