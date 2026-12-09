@@ -4367,7 +4367,11 @@ class MusicProvider extends ChangeNotifier {
     final media3Session = _media3ProviderSessionActive
         ? _media3ProviderSession
         : null;
-    final cleanLegacyEngines = !_media3ProviderSessionActive;
+    // An injected session owns playback from construction, including the
+    // settings-restore/startup window. Do not schedule legacy A/B cleanup just
+    // because native activation has not completed yet.
+    final cleanLegacyEngines =
+        _media3ProviderSession == null && !_media3ProviderSessionActive;
     if (media3Session != null) {
       _preloadedNextSongId = null;
       _media3DjTransitionPreparation = null;
