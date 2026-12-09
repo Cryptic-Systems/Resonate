@@ -219,7 +219,7 @@ void main() {
     expect(plan.steps.last.atMs, 2000);
   });
 
-  test('caps an overlong phrase blend to the native Media3 execution ceiling', () {
+  test('preserves a long musical blend beyond the former fifteen-second ceiling', () {
     const candidate = DjTransitionCandidate(
       kind: DjTransitionKind.safeCrossfade,
       outgoingStartMs: 200000,
@@ -238,10 +238,10 @@ void main() {
     expect(plan.fallback, isFalse);
     expect(plan.reason, 'planned');
     expect(plan.steps.last.action, 'complete_transition');
-    expect(plan.steps.last.atMs, 15000);
+    expect(plan.steps.last.atMs, 24000);
     final sfx = plan.steps.singleWhere((step) => step.action == 'trigger_sfx');
     expect(sfx.atMs, greaterThanOrEqualTo(150));
-    expect(sfx.atMs, lessThan(15000));
+    expect(sfx.atMs, lessThan(24000));
     expect(
       plan.steps.map((step) => step.atMs).toList(),
       orderedEquals(plan.steps.map((step) => step.atMs).toList()..sort()),

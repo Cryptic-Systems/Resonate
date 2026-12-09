@@ -197,6 +197,20 @@ extension MusicProviderDjHandoff on MusicProvider {
     );
   }
 
+  /// Resolve the current audible source-media position from Media3's sink clock.
+  /// Before a scratch cursor exists, this is the only safe anchor for the PCM history.
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    final session = _media3ProviderSession;
+    if (session is! PlaybackDjScratchReleaseSession) return null;
+    return (session as PlaybackDjScratchReleaseSession).getDjScratchCursor(
+      deckId: deckId,
+      expectedMediaId: expectedMediaId,
+    );
+  }
+
   /// Publish signed platter velocity to the native timestamped PCM control path.
   /// The native renderer remains fail-closed until its production gate is enabled.
   Future<void> setDjScratchControl({
@@ -1434,7 +1448,7 @@ extension MusicProviderDjHandoff on MusicProvider {
           incoming: profileB,
           outgoingPositionMs: outgoing.position.inMilliseconds,
           preferredDurationMs: presetUsable ? pairPreset!.durationMs : _crossfadeDurationMs,
-          maxDurationMs: presetUsable ? 15000 : 6500,
+          maxDurationMs: 1 << 30,
           policy: _djPolicy,
           preferredKind: presetUsable ? pairPreset?.preferredKind : null,
         );
@@ -1840,7 +1854,7 @@ extension MusicProviderDjHandoff on MusicProvider {
                 incoming: profileB,
                 outgoingPositionMs: outgoingPositionMs,
                 preferredDurationMs: presetUsable ? pairPreset!.durationMs : _crossfadeDurationMs,
-                maxDurationMs: presetUsable ? 15000 : 6500,
+                maxDurationMs: 1 << 30,
                 policy: _djPolicy,
                 preferredKind: presetUsable ? pairPreset?.preferredKind : null,
                 allowReviewedLateCue: presetUsable,

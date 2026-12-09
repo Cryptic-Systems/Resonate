@@ -893,13 +893,25 @@ class DjSfxRack {
 
       // Capture begins before the first scratch frame so the release splice
       // contains the actual post-DSP platter audio, not a prerecorded sample.
-      final initialAnchor = session.position - const Duration(milliseconds: 55);
       await release.beginDjScratchReleaseCapture(
         deckId: deckId,
         expectedMediaId: mediaId,
       );
       captureStarted = true;
       if (!current()) return;
+
+      // ExoPlayer's session.position can be decoder-ahead of the audible
+      // AudioTrack head. The scratch renderer only accepts anchors covered by
+      // its warmed timestamped PCM history, so starting from session.position
+      // can reject the first command before any scratch PCM is rendered.
+      // Use the exact sink-clock cursor, as the manual platter path does.
+      final initialAnchor = await release.getDjScratchCursor(
+        deckId: deckId,
+        expectedMediaId: mediaId,
+      );
+      if (initialAnchor == null || initialAnchor.isNegative || !current()) {
+        throw StateError('The audible PCM scratch anchor was unavailable.');
+      }
 
       await scratch.setDjScratchControl(
         deckId: deckId,

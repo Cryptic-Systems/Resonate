@@ -8,6 +8,7 @@ void main() {
   DjTrackProfile profile({
     DjSectionType sectionType = DjSectionType.breakdown,
     double confidence = 0.95,
+    double bpm = 120,
     double barConfidence = 0.95,
     List<int> downbeats = const [4000, 6000, 8000, 10000],
     int sectionStart = 3500,
@@ -18,14 +19,14 @@ void main() {
       durationMs: 30000,
       analysisConfidence: confidence,
       beatGrid: DjBeatGrid(
-        bpm: 120,
+        bpm: bpm,
         confidence: confidence,
         barConfidence: barConfidence,
         downbeatConfidence: confidence,
         phraseConfidence: confidence,
         beatsPerBar: 4,
         beatsPerPhrase: 16,
-        beatMs: List<int>.generate(64, (i) => i * 500),
+        beatMs: List<int>.generate(24, (i) => (i * 60000 / bpm).round()),
         downbeatMs: downbeats,
       ),
       sections: [
@@ -53,6 +54,25 @@ void main() {
     expect(result.bars, 2);
     expect(result.durationMs, 4000);
     expect(result.sectionType, DjSectionType.breakdown);
+  });
+
+  test('allows a complete two-bar loop longer than eight seconds at slow tempo', () {
+    final result = planner.plan(
+      profile: profile(
+        bpm: 50,
+        downbeats: const [9600, 19200],
+        sectionStart: 9000,
+        sectionEnd: 25000,
+      ),
+      currentPositionMs: 9000,
+      transitionKind: DjTransitionKind.breakdownDrop,
+    );
+
+    expect(result, isNotNull);
+    expect(result!.bars, 2);
+    expect(result.startMs, 9600);
+    expect(result.endMs, 19200);
+    expect(result.durationMs, 9600);
   });
 
   test('falls back to one bar when two bars exceed the section boundary', () {

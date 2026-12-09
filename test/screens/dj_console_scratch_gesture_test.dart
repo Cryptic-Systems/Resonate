@@ -2,8 +2,67 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/screens/dj_console_scratch_gesture.dart';
+import 'package:resonate/screens/dj_console_jog_seek_policy.dart';
 
 void main() {
+  group('DJ console platter motor speed', () {
+    test('uses 1.8 seconds per revolution at 1x', () {
+      expect(djConsolePlatterPeriodForSpeed(1.0),
+          const Duration(milliseconds: 1800));
+    });
+
+    test('tracks faster and slower deck playback', () {
+      expect(djConsolePlatterPeriodForSpeed(2.0),
+          const Duration(milliseconds: 900));
+      expect(djConsolePlatterPeriodForSpeed(0.5),
+          const Duration(milliseconds: 3600));
+    });
+
+    test('falls back for invalid speed and bounds extreme speed', () {
+      expect(djConsolePlatterPeriodForSpeed(double.nan),
+          const Duration(milliseconds: 1800));
+      expect(djConsolePlatterPeriodForSpeed(0),
+          const Duration(milliseconds: 1800));
+      expect(djConsolePlatterPeriodForSpeed(double.infinity),
+          const Duration(milliseconds: 1800));
+      expect(djConsolePlatterPeriodForSpeed(100),
+          const Duration(milliseconds: 450));
+    });
+  });
+
+  group('global platter coordinate frame', () {
+    test('keeps forward and reverse angle deltas independent of artwork rotation', () {
+      const centerX = 300.0;
+      const centerY = 240.0;
+      const radius = 90.0;
+      double angleAt(double radians) => math.atan2(
+            centerY + math.sin(radians) * radius - centerY,
+            centerX + math.cos(radians) * radius - centerX,
+          );
+
+      final forwardStart = angleAt(0);
+      final forwardHalfTurn = angleAt(math.pi);
+      final forwardFullTurn = angleAt(math.pi * 2);
+      expect(
+        DjConsoleJogSeekPolicy.normalizedAngleDelta(
+          forwardHalfTurn - forwardStart,
+        ).abs(),
+        closeTo(math.pi, 0.000001),
+      );
+      expect(
+        DjConsoleJogSeekPolicy.normalizedAngleDelta(
+          forwardFullTurn - angleAt(math.pi * 1.75),
+        ),
+        greaterThan(0),
+      );
+
+      final reverseDelta = DjConsoleJogSeekPolicy.normalizedAngleDelta(
+        angleAt(-math.pi / 2) - angleAt(0),
+      );
+      expect(reverseDelta, lessThan(0));
+    });
+  });
+
   group('DjConsoleScratchGesture', () {
     test('maps forward motion to signed velocity and media cursor', () {
       final gesture = DjConsoleScratchGesture();
@@ -23,6 +82,26 @@ void main() {
       expect(sample!.velocity, closeTo(1.0, 0.000001));
       expect(sample.anchor, const Duration(milliseconds: 10450));
       expect(gesture.cursor, sample.anchor);
+    });
+
+    test('touching without moving produces a zero-velocity hold sample', () {
+      final gesture = DjConsoleScratchGesture();
+      gesture.begin(
+        angleRadians: math.pi / 3,
+        timestamp: Duration.zero,
+        position: const Duration(seconds: 42),
+        duration: const Duration(minutes: 2),
+      );
+
+      final sample = gesture.update(
+        angleRadians: math.pi / 3,
+        timestamp: const Duration(milliseconds: 250),
+      );
+
+      expect(sample, isNotNull);
+      expect(sample!.velocity, 0.0);
+      expect(sample.anchor, const Duration(seconds: 42));
+      expect(gesture.cursor, const Duration(seconds: 42));
     });
 
     test('reverse movement produces negative velocity and rewinds cursor', () {
@@ -63,7 +142,7 @@ void main() {
       expect(sample.anchor.inMicroseconds, 10057296);
     });
 
-    test('rejects out-of-order timestamps and implausible spikes', () {
+    test('rejects out-of-order timestamps but bounds fast platter movement', () {
       final gesture = DjConsoleScratchGesture();
       gesture.begin(
         angleRadians: 0,
@@ -79,14 +158,14 @@ void main() {
         ),
         isNull,
       );
-      expect(
-        gesture.update(
-          angleRadians: 1.0,
-          timestamp: const Duration(milliseconds: 110),
-        ),
-        isNull,
+      final fast = gesture.update(
+        angleRadians: 1.0,
+        timestamp: const Duration(milliseconds: 110),
       );
-      expect(gesture.cursor, const Duration(seconds: 10));
+      expect(fast, isNotNull);
+      expect(fast!.velocity, closeTo(4.0, 0.000001));
+      expect(fast.deltaRadians, lessThan(1.0));
+      expect(gesture.cursor, const Duration(milliseconds: 10040));
     });
 
     test('clamps cursor to track boundaries and cancellation clears state', () {

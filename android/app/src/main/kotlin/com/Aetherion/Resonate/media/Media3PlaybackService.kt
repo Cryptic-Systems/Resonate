@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.aetherion.resonate.dsp.DspEngineSinkHook
 import com.aetherion.resonate.dsp.DjScratchTimestampLedger
 import com.aetherion.resonate.dsp.DjScratchControlMailbox
+import com.aetherion.resonate.dsp.DjScratchTrackPcmWindowSource
 import com.aetherion.resonate.dsp.DjScratchSpeedMapping
 import com.aetherion.resonate.dsp.DjScratchOutputRouteGeneration
 import com.aetherion.resonate.dsp.DjScratchReleaseTailOwnership
@@ -48,9 +49,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-// Debug builds enable PCM scratch for controlled device validation.
-// Release builds remain fail-closed until the route-bound release handoff is
-// validated on physical devices and explicitly promoted to production.
+// Build variants opt into the PCM scratch path for controlled device validation.
+// Production promotion remains separate from enabling a release-candidate build.
 private val ENABLE_DJ_SCRATCH_AUDIO = BuildConfig.ENABLE_DJ_SCRATCH_TESTING
 
 /**
@@ -156,6 +156,30 @@ class Media3PlaybackService : MediaSessionService() {
     private val scratchReleaseExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ResonateScratchRelease").apply { isDaemon = true }
     }
+
+    // Random-access scratch PCM is decoded away from Media3's audio callback.
+    // This is a prefetch layer only; renderer consumption remains separately guarded.
+    // Keep random-access scratch decoding serialized. Parallel MediaCodec work can
+    // starve the live playback decoder on low-memory/low-core Android devices.
+    private val scratchWindowExecutor: ExecutorService = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ResonateScratchWindow").apply { isDaemon = true }
+    }
+    private val scratchWindowDecoder by lazy { DjScratchMediaExtractorWindowDecoder(this) }
+    private val scratchWindowUris = ConcurrentHashMap<String, Uri>()
+    private val scratchWindowSources by lazy {
+        listOf("A", "B").associate { deckId ->
+            val source = DjScratchTrackPcmWindowSource(
+                worker = scratchWindowExecutor,
+                decoder = DjScratchTrackPcmWindowSource.Decoder { trackKey, centerUs, durationUs ->
+                    val uri = scratchWindowUris[trackKey] ?: return@Decoder null
+                    scratchWindowDecoder.decode(uri, trackKey, centerUs, durationUs)
+                },
+            )
+            DspEngineSinkHook.setScratchWindowSource(deckId, source)
+            deckId to source
+        }
+    }
+    private val scratchWindowTrackKeys = ConcurrentHashMap<String, String>()
     @Volatile private var scratchReleaseTransferInFlight = false
     @Volatile private var scratchReleaseTransferThread: Thread? = null
     @Volatile private var scratchReleaseDrainThread: Thread? = null
@@ -516,12 +540,21 @@ class Media3PlaybackService : MediaSessionService() {
      * transfer, which establishes the Media3 silence barrier.
      */
     internal fun requestDjScratchRelease(deckId: String, expectedMediaId: String, cursorMediaTimeUs: Long): DjScratchReleaseLifecycle.Result {
-        if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
-            !djScratchReleaseOwnership.snapshot().let {
-                it.mediaId == expectedMediaId &&
-                    it.generation == djScratchReleaseGeneration &&
-                    it.phase == DjScratchReleaseTailOwnership.Phase.DRAINED
+        // A render fault means audible playback has already recovered to the live Media3
+        // decoder. Never seek back to the stale platter cursor that caused the fault.
+        val safeReleaseCursorMediaTimeUs = if (DspEngineSinkHook.isScratchRenderFaulted(deckId)) {
+            timestampedSinksByDeck[deckId]?.audibleMediaPositionUs() ?: run {
+                abortDjScratchReleaseCapture()
+                return DjScratchReleaseLifecycle.Result.ABORTED
             }
+        } else {
+            cursorMediaTimeUs
+        }
+        if (djScratchReleaseDeckId != deckId || djScratchReleaseMediaId != expectedMediaId ||
+            !djScratchReleaseOwnership.canRequestRelease(
+                djScratchReleaseGeneration,
+                expectedMediaId,
+            )
         ) return DjScratchReleaseLifecycle.Result.REJECTED
         val observation = DspEngineSinkHook.scratchSourceTimestampObservation(deckId)
             ?: run {
@@ -529,14 +562,22 @@ class Media3PlaybackService : MediaSessionService() {
                 return DjScratchReleaseLifecycle.Result.ABORTED
             }
         djScratchReleaseSeekTimestampSequence = observation.sequence
-        val result = djScratchReleaseLifecycle.requestRelease(djScratchReleaseHost, cursorMediaTimeUs)
+        val result = djScratchReleaseLifecycle.requestRelease(djScratchReleaseHost, safeReleaseCursorMediaTimeUs)
         if (result == DjScratchReleaseLifecycle.Result.WAITING_FOR_PCM_ALIGNMENT) {
             scratchReleaseRequestTimeoutRunnable?.let(mainHandler::removeCallbacks)
             scratchReleaseRequestTimeoutRunnable = null
             startDjScratchReleaseAlignmentPolling()
         } else {
             djScratchReleaseSeekTimestampSequence = null
-            if (result == DjScratchReleaseLifecycle.Result.ABORTED) abortDjScratchReleaseCapture()
+            // A rejected seek after tail transfer must not leave Media3 muted
+            // or the independent renderer holding ownership. Retire only this
+            // exact gesture; a stale command for another deck/track cannot
+            // cancel a newer scratch generation.
+            if (djScratchReleaseDeckId == deckId &&
+                djScratchReleaseMediaId == expectedMediaId
+            ) {
+                abortDjScratchReleaseCapture()
+            }
         }
         return result
     }
@@ -678,6 +719,14 @@ class Media3PlaybackService : MediaSessionService() {
         if (deck != null) {
             DspEngineSinkHook.abortReleaseTailCapture(deck)
             djScratchMailboxes[deck]?.clear()
+        } else {
+            // Live PCM scratching can run without a release-tail capture (for
+            // example, on the single-deck console). Cancellation must still
+            // retire any active platter mailbox or the audio thread can keep
+            // rendering an orphaned scratch cursor.
+            djScratchMailboxes.values.forEach { mailbox ->
+                if (mailbox.snapshot()?.active == true) mailbox.clear()
+            }
         }
         djScratchReleaseDeckId = null
         djScratchReleaseMediaId = null
@@ -837,6 +886,39 @@ class Media3PlaybackService : MediaSessionService() {
         if (deckId == "A") djDeckGainA = gain else djDeckGainB = gain
         applyDeckVolumes()
         return true
+    }
+
+    /**
+     * Updates the off-thread decoder identity and coalesces a PCM window request.
+     * Live rendering remains on validated rolling history until cache-backed
+     * rendering has its own miss/recovery semantics.
+     */
+    private fun prefetchScratchPcmWindow(deckId: String, mediaItem: MediaItem?, centerUs: Long) {
+        if (deckId !in setOf("A", "B") || centerUs < 0L) return
+        val uri = mediaItem?.localConfiguration?.uri
+        val mediaId = mediaItem?.mediaId
+        if (uri == null || mediaId.isNullOrBlank() ||
+            uri.scheme !in setOf("content", "file", "android.resource")
+        ) {
+            invalidateScratchPcmWindow(deckId)
+            return
+        }
+        val trackKey = "$deckId|$mediaId|$uri"
+        val previousTrackKey = scratchWindowTrackKeys.put(deckId, trackKey)
+        if (previousTrackKey != trackKey) {
+            // Retire the previous URI as well as its decoded window. Without
+            // this removal, every track change leaves another content URI
+            // strongly referenced for the lifetime of the playback service.
+            previousTrackKey?.let(scratchWindowUris::remove)
+            scratchWindowUris[trackKey] = uri
+            scratchWindowSources[deckId]?.setTrack(trackKey)
+        }
+        scratchWindowSources[deckId]?.request(centerUs)
+    }
+
+    private fun invalidateScratchPcmWindow(deckId: String) {
+        scratchWindowTrackKeys.remove(deckId)?.let(scratchWindowUris::remove)
+        scratchWindowSources[deckId]?.setTrack(null)
     }
 
     private fun playerForPhysicalDeck(deckId: String): ExoPlayer? = when {
@@ -1019,8 +1101,10 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** Seek only the named physical deck, with duration and identity checked natively. */
     fun seekDjDeck(deckId: String, positionMs: Long, expectedMediaId: String): Boolean {
-        if (!djDualDeckMode || deckId !in setOf("A", "B") || positionMs < 0L ||
-            expectedMediaId.isBlank() || crossfadeStatus in setOf("starting", "fading")
+        if (deckId !in setOf("A", "B") ||
+            (!djDualDeckMode && deckId != activeDeckId) ||
+            positionMs < 0L || expectedMediaId.isBlank() ||
+            crossfadeStatus in setOf("starting", "fading")
         ) return false
         val player = playerForPhysicalDeck(deckId) ?: return false
         if (player.currentMediaItem?.mediaId != expectedMediaId ||
@@ -1081,9 +1165,11 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     /**
-     * Explicit readiness handshake for Flutter. This reports true only when the
-     * production PCM renderer gate is open and the requested physical deck has
-     * a live, identity-matched PCM route. It never changes playback state.
+     * Live-scratch readiness is based on the configured Media3 PCM processor,
+     * not the optional AudioTrack release-tail handoff. That handoff is needed
+     * only for gapless release; it must not block audible platter control in a
+     * single-deck console session or on a route that cannot be independently
+     * reopened by AudioTrack.
      */
     fun isDjScratchControlReady(deckId: String, expectedMediaId: String): Boolean {
         if (!ENABLE_DJ_SCRATCH_AUDIO ||
@@ -1096,14 +1182,12 @@ class Media3PlaybackService : MediaSessionService() {
         if (player.mediaItemCount == 0 || player.currentMediaItem?.mediaId != expectedMediaId ||
             !player.isPlaying
         ) return false
-        val mailbox = djScratchMailboxes[deckId] ?: return false
-        val route = scratchActualOutputRoute(deckId) ?: return false
-        val contract = scratchOutputContract(deckId) ?: return false
-        return route.audioSessionId == player.audioSessionId &&
-            contract.audioSessionId == route.audioSessionId &&
-            contract.routeDeviceId == route.routeDeviceId &&
-            contract.sampleRate == route.sampleRate &&
-            contract.channelCount == route.channelCount
+        if (djScratchMailboxes[deckId] == null) return false
+        // A configured ring is not enough: the audible sink clock must resolve
+        // inside warmed, monotonic timestamped PCM history before Flutter starts
+        // the platter gesture. This prevents a false-ready seek fallback.
+        val audibleAnchorUs = scratchAudibleMediaPositionUs(deckId) ?: return false
+        return DspEngineSinkHook.isLiveScratchReady(deckId, audibleAnchorUs)
     }
 
     /** Read the exact timestamped PCM cursor while the current media occurrence owns it. */
@@ -1113,12 +1197,19 @@ class Media3PlaybackService : MediaSessionService() {
         ) return null
         val player = playerForPhysicalDeck(deckId) ?: return null
         if (player.currentMediaItem?.mediaId != expectedMediaId) return null
-        val snapshot = djScratchMailboxes[deckId]?.snapshot() ?: return null
-        if (snapshot.mediaId != expectedMediaId) return null
-        return DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)
+        val snapshot = djScratchMailboxes[deckId]?.snapshot()
+        if (snapshot?.active == true) {
+            if (snapshot.mediaId != expectedMediaId) return null
+            // Prefer the live PCM cursor once rendering has established it.
+            // Before the first scratch block, anchor to Media3's audible sink
+            // clock rather than the Flutter/player polling position.
+            DspEngineSinkHook.scratchCursorMediaTimeUs(deckId)?.let { return it }
+        }
+        if (snapshot != null && snapshot.mediaId != expectedMediaId) return null
+        return timestampedSinksByDeck[deckId]?.audibleMediaPositionUs()
     }
 
-    /** The native tail drain must finish before a cursor release is requested. */
+    /** The catch-up seek starts after the tail is queued; hardware drain runs concurrently. */
     fun isDjScratchReleaseDrained(deckId: String, expectedMediaId: String): Boolean {
         if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
         return djScratchReleaseDeckId == deckId &&
@@ -1150,9 +1241,21 @@ class Media3PlaybackService : MediaSessionService() {
         val player = playerForPhysicalDeck(deckId) ?: return false
         if (player.mediaItemCount == 0 ||
             player.currentMediaItem?.mediaId != expectedMediaId ||
-            !player.isPlaying || anchorMediaTimeUs < 0L
+            !canAcceptDjScratchControl(player.playWhenReady, player.playbackState) || anchorMediaTimeUs < 0L
         ) return false
         val mailbox = djScratchMailboxes[deckId] ?: return false
+        val currentControl = mailbox.snapshot()
+        // The first touch must start on warmed PCM. Once this same track already
+        // owns an active scratch generation, however, allow the platter cursor to
+        // move beyond the currently cached window. Publishing that newer anchor
+        // is what requests the next track-wide PCM window; rejecting it here
+        // creates a deadlock where the renderer needs a window it cannot request.
+        val continuingSameTrackScratch = active &&
+            currentControl?.active == true &&
+            currentControl.mediaId == expectedMediaId
+        if (active && !continuingSameTrackScratch &&
+            !DspEngineSinkHook.isLiveScratchReady(deckId, anchorMediaTimeUs)
+        ) return false
         // This processor runs before Media3's Sonic/AudioTrack speed stage.
         // Compensate the cursor rate so downstream playback speed does not
         // multiply the operator's requested audible platter rate a second time.
@@ -1164,12 +1267,16 @@ class Media3PlaybackService : MediaSessionService() {
         } else {
             1.0
         }
-        return mailbox.publish(
+        val published = mailbox.publish(
             mediaId = expectedMediaId,
             active = active,
             velocity = cursorVelocity,
             anchorMediaTimeUs = anchorMediaTimeUs,
         )
+        if (published && active) {
+            prefetchScratchPcmWindow(deckId, player.currentMediaItem, anchorMediaTimeUs)
+        }
+        return published
     }
 
     /** Activate a native A/B loop on the selected physical deck. */
@@ -1951,6 +2058,14 @@ class Media3PlaybackService : MediaSessionService() {
                 lastMediaTransitionReason = reason
                 lastMediaTransitionElapsedRealtimeMs = android.os.SystemClock.elapsedRealtime()
                 if (physicalDeckId != null) {
+                    invalidateScratchPcmWindow(physicalDeckId)
+                    if (mediaItem != null) {
+                        prefetchScratchPcmWindow(
+                            physicalDeckId,
+                            mediaItem,
+                            deck.currentPosition.coerceAtLeast(0L) * 1_000L,
+                        )
+                    }
                     if (djScratchReleaseDeckId == physicalDeckId) abortDjScratchReleaseCapture()
                     // A MediaItem transition retires platter ownership even when
                     // the next queue occurrence has the same mediaId (Repeat One,
@@ -2234,7 +2349,7 @@ class Media3PlaybackService : MediaSessionService() {
      * dip of a linear crossfade. Calls are main-thread serialized by the bridge.
      */
     fun startCrossfade(durationMs: Long): Boolean {
-        if (durationMs !in 250L..15000L) return false
+        if (durationMs !in 250L..Int.MAX_VALUE.toLong()) return false
         val standby = standbyPlayer ?: run {
             crossfadeStatus = "incoming_not_ready"
             return false
@@ -2267,7 +2382,7 @@ class Media3PlaybackService : MediaSessionService() {
     /** Start the native equal-power ramp only after standby is actually ready. */
     private fun beginCrossfade(durationMs: Long): Boolean {
         val standby = standbyPlayer ?: return false
-        if (durationMs !in 250L..15000L || !activePlayer.isPlaying ||
+        if (durationMs !in 250L..Int.MAX_VALUE.toLong() || !activePlayer.isPlaying ||
             standby.mediaItemCount == 0 ||
             standby.playbackState != Player.STATE_READY
         ) return false
@@ -2889,6 +3004,10 @@ class Media3PlaybackService : MediaSessionService() {
             audioManager.unregisterAudioDeviceCallback(scratchAudioDeviceCallback)
         }
         timestampedSinksByDeck.clear()
+        scratchWindowSources.values.forEach { it.close() }
+        scratchWindowUris.clear()
+        scratchWindowTrackKeys.clear()
+        scratchWindowExecutor.shutdownNow()
         mediaSession?.release()
         mediaSession = null
         DspEngineSinkHook.suspendDeck("A")

@@ -139,6 +139,28 @@ class DjScratchRenderPolicyTest {
     }
 
     @Test
+    fun releaseCanContinueFromFinalPlatterAnchorWhenTrackWindowMisses() {
+        val ring = DjScratchPcmRingBuffer(1_000, 1, 32)
+        ring.append(pcm16(0, 1_000, 2_000, 3_000, 4_000), 10_000L)
+        val decoderAhead = pcm16(20_000, 21_000, 22_000, 23_000)
+        ring.append(decoderAhead, 15_000L)
+        val output = ByteBuffer.allocate(decoderAhead.remaining())
+        val policy = DjScratchRenderPolicy()
+
+        // Track-window rendering owned the active gesture; the rolling policy
+        // has not yet been used. Release must seed from the exact final anchor.
+        assertTrue(
+            policy.renderReleaseFromAnchor(
+                decoderAhead, output, ring, command(7L, false, 1.0, 12_000L),
+            ),
+        )
+        assertEquals(listOf(2_000, 3_000, 4_000, 20_000), samples(output))
+        assertTrue(policy.isScratchActiveForTest())
+        assertTrue(policy.isReleaseHoldForTest())
+        assertEquals(16_000L, policy.cursorMediaTimeUs(ring))
+    }
+
+    @Test
     fun invalidAnchorAndVelocityFailClosed() {
         val ring = DjScratchPcmRingBuffer(1_000, 1, 8)
         ring.append(pcm16(0, 1_000, 2_000), 10_000L)

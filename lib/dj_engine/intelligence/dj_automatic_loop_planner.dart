@@ -42,7 +42,7 @@ class DjAutomaticLoopPlan {
 }
 
 class DjAutomaticLoopPlanner {
-  static const int defaultMaxLoopDurationMs = 8000;
+  static const int defaultMaxLoopDurationMs = 1 << 30;
   static const int minimumLoopDurationMs = 500;
 
   const DjAutomaticLoopPlanner();

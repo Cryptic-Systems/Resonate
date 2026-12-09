@@ -1194,8 +1194,8 @@ class Media3PlaybackBridge(
                 }
                 "crossfade" -> {
                     val durationMs = call.argument<Number>("durationMs")?.toLong()
-                    if (durationMs == null || durationMs !in 250L..15000L) {
-                        result.error("INVALID_CROSSFADE_DURATION", "Crossfade duration must be 250–15000 ms.", null)
+                    if (durationMs == null || durationMs !in 250L..Int.MAX_VALUE.toLong()) {
+                        result.error("INVALID_CROSSFADE_DURATION", "Crossfade duration must be positive and fit the supported millisecond timeline.", null)
                         return
                     }
                     val accepted = Media3PlaybackService.instance?.startCrossfade(durationMs) == true

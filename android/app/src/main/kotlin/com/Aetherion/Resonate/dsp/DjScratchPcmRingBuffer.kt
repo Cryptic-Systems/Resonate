@@ -26,8 +26,28 @@ internal class DjScratchPcmRingBuffer(
 
     private val samples: ShortArray
     private val mediaTimesUs: LongArray
-    // Media-time lookup is safe only while retained frame timestamps are monotonic.
+    // Binary media-time lookup is safe while retained timestamps are strictly increasing.
+    // Forward gaps are allowed; interpolation checks each local frame interval.
     private var mediaTimesMonotonic = true
+    // First frame in the newest contiguous timestamp segment. Older segments
+    // remain readable, but readiness only advertises this segment to avoid
+    // accepting an anchor in a timestamp hole after a protected append stall.
+    private var latestContiguousSegmentStartFrame = 0L
+
+    val latestContiguousSegmentStartMediaTimeUs: Long?
+        get() {
+            if (nextWriteFrame <= oldestFrame) return null
+            val start = maxOf(oldestFrame, latestContiguousSegmentStartFrame)
+            return mediaTimeUsAtFrame(start)
+        }
+
+    val latestContiguousSegmentEndMediaTimeUs: Long?
+        get() = newestMediaTimeUs
+
+    val latestContiguousSegmentAvailableFrames: Int
+        get() = if (nextWriteFrame <= oldestFrame) 0 else
+            (nextWriteFrame - maxOf(oldestFrame, latestContiguousSegmentStartFrame))
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
     /** Absolute index assigned to the next appended frame. */
     var nextWriteFrame: Long = 0L
@@ -39,6 +59,16 @@ internal class DjScratchPcmRingBuffer(
 
     val availableFrames: Int
         get() = (nextWriteFrame - oldestFrame).toInt()
+
+    /** Bounds of the currently retained timestamped history; audio-thread owned. */
+    val oldestMediaTimeUs: Long?
+        get() = mediaTimeUsAtFrame(oldestFrame)
+
+    val newestMediaTimeUs: Long?
+        get() = if (nextWriteFrame > oldestFrame) mediaTimeUsAtFrame(nextWriteFrame - 1L) else null
+
+    val hasMonotonicMediaTimes: Boolean
+        get() = mediaTimesMonotonic
 
     init {
         require(sampleRate > 0) { "sampleRate must be positive" }
@@ -57,13 +87,28 @@ internal class DjScratchPcmRingBuffer(
      * If a block exceeds capacity, only its newest frames are retained.
      * Returns the number of frames appended, or zero for malformed/empty data.
      */
-    fun append(input: ByteBuffer, presentationTimeUs: Long): Int {
+    fun append(
+        input: ByteBuffer,
+        presentationTimeUs: Long,
+        protectedFrame: Long? = null,
+    ): Int {
         if (presentationTimeUs < 0L || !input.hasRemaining()) return 0
         val bytesPerFrame = channelCount * Short.SIZE_BYTES
         val byteCount = input.remaining()
         if (byteCount % bytesPerFrame != 0) return 0
 
         val totalFrames = byteCount / bytesPerFrame
+        if (protectedFrame != null) {
+            // Do not evict the active platter cursor. If the decoder has moved
+            // more than one ring-capacity ahead during a long reverse gesture,
+            // stop accepting new history until the cursor catches up.
+            if (protectedFrame !in oldestFrame until nextWriteFrame) return 0
+            val projectedOldest = maxOf(
+                oldestFrame,
+                (nextWriteFrame + totalFrames.toLong() - capacityFrames).coerceAtLeast(0L),
+            )
+            if (projectedOldest > kotlin.math.floor(protectedFrame.toDouble()).toLong()) return 0
+        }
         val skippedFrames = (totalFrames - capacityFrames).coerceAtLeast(0)
         val framesToCopy = totalFrames - skippedFrames
         val source = input.duplicate().order(ByteOrder.LITTLE_ENDIAN)
@@ -71,14 +116,30 @@ internal class DjScratchPcmRingBuffer(
 
         val skippedTimeNumerator = skippedFrames.toLong() * 1_000_000L
         var framePtsUs = presentationTimeUs + skippedTimeNumerator / sampleRate
-        if (skippedFrames == 0 && totalFrames > 0 && nextWriteFrame > oldestFrame) {
-            val previousPts = mediaTimesUs[((nextWriteFrame - 1L) % capacityFrames).toInt()]
-            if (framePtsUs <= previousPts) mediaTimesMonotonic = false
+        val firstAbsoluteFrame = nextWriteFrame + skippedFrames
+        if (totalFrames > 0) {
+            if (nextWriteFrame == oldestFrame) {
+                latestContiguousSegmentStartFrame = firstAbsoluteFrame
+            } else if (skippedFrames == 0) {
+                val previousPts = mediaTimesUs[((nextWriteFrame - 1L) % capacityFrames).toInt()]
+                val expectedIntervalUs = 1_000_000.0 / sampleRate
+                // A protected append can be rejected while the platter cursor
+                // is holding old PCM. Mark the new contiguous segment explicitly
+                // so control-thread readiness cannot mistake a timestamp hole
+                // between retained segments for a valid scratch anchor.
+                val deltaUs = framePtsUs - previousPts
+                if (deltaUs <= 0L) {
+                    mediaTimesMonotonic = false
+                } else if (kotlin.math.abs(deltaUs - expectedIntervalUs) > 1.5) {
+                    latestContiguousSegmentStartFrame = firstAbsoluteFrame
+                }
+            } else {
+                latestContiguousSegmentStartFrame = firstAbsoluteFrame
+            }
         }
         var ptsRemainder = skippedTimeNumerator % sampleRate
         val ptsStepWholeUs = 1_000_000L / sampleRate
         val ptsStepRemainder = 1_000_000L % sampleRate
-        val firstAbsoluteFrame = nextWriteFrame + skippedFrames
         for (frame in 0 until framesToCopy) {
             val absoluteFrame = firstAbsoluteFrame + frame
             val slot = (absoluteFrame % capacityFrames).toInt()
@@ -227,6 +288,7 @@ internal class DjScratchPcmRingBuffer(
     fun clear() {
         oldestFrame = nextWriteFrame
         mediaTimesMonotonic = true
+        latestContiguousSegmentStartFrame = nextWriteFrame
     }
 }
 

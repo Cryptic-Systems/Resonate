@@ -108,7 +108,7 @@ void main() {
       );
     });
 
-    test('invalid timing and over-range touch spikes fail closed', () {
+    test('invalid timing fails closed and over-range touch speed is bounded', () {
       expect(
         DjConsoleJogSeekPolicy.scratchVelocity(
           deltaRadians: math.pi,
@@ -121,7 +121,7 @@ void main() {
           deltaRadians: math.pi * 2,
           elapsed: const Duration(milliseconds: 400),
         ),
-        isNull,
+        closeTo(4.0, 0.000001),
       );
       expect(
         DjConsoleJogSeekPolicy.scratchVelocity(

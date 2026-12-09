@@ -2,6 +2,18 @@ import 'dart:math' as math;
 
 import 'dj_console_jog_seek_policy.dart';
 
+/// Nominal 33⅓-RPM platter period scaled by the deck's effective playback
+/// speed. Invalid values fall back to 1x; extreme values are bounded so a
+/// transient provider value cannot create an unusable animation duration.
+Duration djConsolePlatterPeriodForSpeed(double speed) {
+  final safeSpeed = speed.isFinite && speed > 0
+      ? speed.clamp(0.25, 4.0).toDouble()
+      : 1.0;
+  return Duration(
+    microseconds: (1800000 / safeSpeed).round().clamp(1, 1 << 31).toInt(),
+  );
+}
+
 /// One validated sample from a continuous platter gesture.
 class DjConsoleScratchSample {
   const DjConsoleScratchSample({
@@ -88,17 +100,29 @@ class DjConsoleScratchGesture {
     _lastAngle = angle;
     _lastTimestamp = timestamp;
 
+    // A fast finger movement must not leave the native renderer stuck at the
+    // previous zero-velocity hold. Limit the represented platter rate instead
+    // of dropping the whole sample; the visual platter and audio cursor then
+    // advance by the same bounded angular distance.
+    final elapsedSeconds =
+        elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    final maximumDeltaRadians =
+        math.pi * 2 * _maximumVelocity * elapsedSeconds / 1.8;
+    final appliedDelta = delta.clamp(
+      -maximumDeltaRadians,
+      maximumDeltaRadians,
+    ).toDouble();
     final velocity = DjConsoleJogSeekPolicy.scratchVelocity(
-      deltaRadians: delta,
+      deltaRadians: appliedDelta,
       elapsed: elapsed,
     );
-    if (velocity == null || velocity.abs() > _maximumVelocity) return null;
+    if (velocity == null) return null;
 
-    _accumulatedRadians += delta;
+    _accumulatedRadians += appliedDelta;
     return DjConsoleScratchSample(
       anchor: cursor,
       velocity: velocity,
-      deltaRadians: delta,
+      deltaRadians: appliedDelta,
       elapsed: elapsed,
     );
   }

@@ -49,6 +49,25 @@ class DjScratchReleaseTailOwnershipTest {
     }
 
     @Test
+    fun releaseMaySeekOnceTailIsQueuedWhileHardwareDrainContinues() {
+        val ownership = DjScratchReleaseTailOwnership()
+        assertTrue(ownership.beginCapture(1L, "track-a", output))
+        assertTrue(ownership.seal(1L, retainedFrames = 24))
+        assertTrue(ownership.transfer(1L, "renderer", output))
+        assertTrue(ownership.beginDrain(1L, "renderer"))
+
+        assertFalse(ownership.canRequestRelease(1L, "track-a"))
+        assertTrue(ownership.recordDrainedFrames(1L, "renderer", 24))
+        assertEquals(DjScratchReleaseTailOwnership.Phase.QUEUED, ownership.snapshot().phase)
+        assertTrue(ownership.canRequestRelease(1L, "track-a"))
+        assertFalse(ownership.canRequestRelease(1L, "other-track"))
+        assertFalse(ownership.canRequestRelease(2L, "track-a"))
+
+        assertTrue(ownership.markHardwareDrained(1L, "renderer"))
+        assertTrue(ownership.canRequestRelease(1L, "track-a"))
+    }
+
+    @Test
     fun transferRejectsDifferentRouteSessionFormatOrProcessingChain() {
         val ownership = DjScratchReleaseTailOwnership()
         assertTrue(ownership.beginCapture(1L, "track-a", output))

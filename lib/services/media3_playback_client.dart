@@ -470,6 +470,82 @@ class Media3PlaybackClient {
         }));
       }
 
+      void recordScratchDiagnostics(
+        String deckId,
+        Map<String, Object?> current,
+        Map<String, Object?> prior,
+      ) {
+        const statusKeys = <String>[
+          'processorPresent',
+          'scratchRenderingEnabled',
+          'configured',
+          'historyWarm',
+          'historyMonotonic',
+          'scratchRenderFaulted',
+          'lastControlActive',
+        ];
+        int count(Map<String, Object?> values, String key) =>
+            (values[key] as num?)?.toInt() ?? 0;
+        final statusChanged = statusKeys.any((key) => current[key] != prior[key]);
+        final firstRender = count(current, 'renderedBlocks') > 0 &&
+            count(prior, 'renderedBlocks') == 0;
+        final firstFallback = count(current, 'activeRenderFallbacks') > 0 &&
+            count(prior, 'activeRenderFallbacks') == 0;
+        final firstProtectedRejection =
+            count(current, 'protectedAppendRejections') > 0 &&
+                count(prior, 'protectedAppendRejections') == 0;
+        if (!statusChanged &&
+            !firstRender &&
+            !firstFallback &&
+            !firstProtectedRejection) {
+          return;
+        }
+        unawaited(ResonateDiagnostics.record('media3_dj_scratch_audio_state', {
+          'deckId': deckId,
+          'mediaId': state.mediaId,
+          'positionMs': state.position.inMilliseconds,
+          'activeDeckId': state.activeDeckId,
+          'processorPresent': current['processorPresent'],
+          'scratchRenderingEnabled': current['scratchRenderingEnabled'],
+          'configured': current['configured'],
+          'historyWarm': current['historyWarm'],
+          'historyMonotonic': current['historyMonotonic'],
+          'scratchRenderFaulted': current['scratchRenderFaulted'],
+          'lastControlActive': current['lastControlActive'],
+          'renderedBlocks': count(current, 'renderedBlocks'),
+          'windowRenderedBlocks': count(current, 'windowRenderedBlocks'),
+          'ringRenderedBlocks': count(current, 'ringRenderedBlocks'),
+          'activeControlBlocks': count(current, 'activeControlBlocks'),
+          'windowCacheMisses': count(current, 'windowCacheMisses'),
+          'activeRenderFallbacks': count(current, 'activeRenderFallbacks'),
+          'protectedAppendRejections':
+              count(current, 'protectedAppendRejections'),
+          'timestampMatches': count(current, 'timestampMatches'),
+          'timestampMisses': count(current, 'timestampMisses'),
+          'ringAvailableFrames': count(current, 'ringAvailableFrames'),
+          'ringCapacityFrames': count(current, 'ringCapacityFrames'),
+          'lastControlVelocity': current['lastControlVelocity'],
+          'lastControlAnchorMediaTimeUs': current['lastControlAnchorMediaTimeUs'],
+          'historyOldestMediaTimeUs': current['historyOldestMediaTimeUs'],
+          'historyNewestMediaTimeUs': current['historyNewestMediaTimeUs'],
+          'historyLatestContiguousStartMediaTimeUs':
+              current['historyLatestContiguousStartMediaTimeUs'],
+          'cursorMediaTimeUs': current['cursorMediaTimeUs'],
+          'scratchRecoveryMode': current['scratchRecoveryMode'],
+        }));
+      }
+
+      recordScratchDiagnostics(
+        'A',
+        state.scratchDiagnosticsA,
+        previous.scratchDiagnosticsA,
+      );
+      recordScratchDiagnostics(
+        'B',
+        state.scratchDiagnosticsB,
+        previous.scratchDiagnosticsB,
+      );
+
       final newUnderrunsA = state.audioUnderrunCountA - previous.audioUnderrunCountA;
       final newUnderrunsB = state.audioUnderrunCountB - previous.audioUnderrunCountB;
       if (newUnderrunsA > 0 || newUnderrunsB > 0) {
@@ -973,8 +1049,8 @@ class Media3PlaybackClient {
     await _invokeAccepted('abortDjScratchReleaseCapture', const <String, Object>{});
   }
 
-  /// Queries the native continuous-PCM route before a jog gesture can use it.
-  /// Release artifacts remain fail-closed until physical-device validation.
+  /// Queries whether the configured Media3 PCM processor can render live
+  /// platter control. Release-tail transfer is checked separately at gesture start.
   Future<bool> isDjScratchControlReady({
     required String deckId,
     required String expectedMediaId,
@@ -1023,7 +1099,7 @@ class Media3PlaybackClient {
   }
 
   /// Publishes signed platter velocity to the native timestamped PCM renderer.
-  /// This is available in debug test builds; release artifacts remain gated.
+  /// Release candidates may enable this path for physical-device validation.
   Future<void> setDjScratchControl({
     required String deckId,
     required String expectedMediaId,

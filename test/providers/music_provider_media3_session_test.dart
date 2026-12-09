@@ -4789,6 +4789,81 @@ void main() {
       }
     });
 
+
+    test('queue reorder during native fade cancels the retired target without promoting it', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('stale-target-outgoing');
+      final incoming = _song('stale-target-incoming');
+      final replacement = _song('stale-target-replacement');
+      final fadeGate = Completer<void>();
+      session.crossfadeGate = fadeGate;
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(
+            outgoing,
+            queue: <Song>[outgoing, incoming, replacement],
+          ),
+          isTrue,
+        );
+        await provider.setCrossfadeDuration(500);
+
+        session.positionValue = const Duration(seconds: 178);
+        session.states.add(_state(
+          song: outgoing,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+        ));
+        for (var attempt = 0;
+            attempt < 120 &&
+                !session.calls.any((call) => call.startsWith('crossfade:'));
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(session.calls, contains('crossfade:500'));
+        expect(session.currentSongValue?.id, outgoing.id);
+
+        // Move the old target behind a different immediate successor while
+        // the native fade command is still awaiting its completion callback.
+        expect(await provider.reorderQueue(2, 1), isTrue);
+        expect(provider.queue[1].id, replacement.id);
+        for (var attempt = 0;
+            attempt < 80 && !session.calls.contains('cancelCrossfade');
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(
+          session.calls,
+          contains('cancelCrossfade'),
+          reason: 'A queue edit must retire the native fade aimed at the old occurrence.',
+        );
+
+        if (!fadeGate.isCompleted) fadeGate.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        expect(session.currentSongValue?.id, outgoing.id);
+        expect(provider.currentSong?.id, outgoing.id);
+        expect(provider.queueIndex, 0);
+        expect(provider.queue[1].id, replacement.id);
+        expect(session.crossfadeStatus, 'cancelled');
+        expect(
+          session.calls.where((call) => call == 'loadQueue').length,
+          1,
+          reason: 'Stale-target recovery must not reload or promote the retired incoming track.',
+        );
+      } finally {
+        if (!fadeGate.isCompleted) fadeGate.complete();
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
   });
 }
 

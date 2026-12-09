@@ -2,6 +2,8 @@ package com.aetherion.resonate.dsp
 
 import android.media.AudioFormat
 import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,6 +18,8 @@ class DjScratchReleaseTransferCoordinatorTest {
         var opened = false
         var closed = false
         var drainCalls = 0
+        var drainStarted: CountDownLatch? = null
+        var allowDrainToFinish: CountDownLatch? = null
 
         override fun open(
             contract: DjScratchPcmReleaseRenderer.Contract,
@@ -38,7 +42,9 @@ class DjScratchReleaseTransferCoordinatorTest {
 
         override fun awaitDrain(): Boolean {
             drainCalls++
-            return drainAllowed
+            drainStarted?.countDown()
+            allowDrainToFinish?.await(2, TimeUnit.SECONDS)
+            return drainAllowed && !closed
         }
         override fun setGain(gain: Float): Boolean = opened && gain.isFinite() && gain in 0f..1f
         override fun isOpenOnVerifiedRoute(): Boolean = opened && !closed
@@ -203,6 +209,37 @@ class DjScratchReleaseTransferCoordinatorTest {
         assertTrue(f.renderer.closed)
         assertEquals(DjScratchReleaseTailOwnership.Phase.ABORTED, f.ownership.snapshot().phase)
         assertEquals(2L, f.ownership.snapshot().generation)
+    }
+
+    @Test
+    fun transportAbortDoesNotWaitForHardwareDrainMonitor() {
+        val f = fixture()
+        assertEquals(
+            DjScratchReleaseTransferCoordinator.Result.TAIL_HELD,
+            f.coordinator.transferAndHold(
+                1L, "media-1", "release-renderer", f.output, f.rendererContract,
+                f.tail, ByteBuffer.allocateDirect(32), media3OutputSilenced = true,
+            ),
+        )
+        val started = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        f.renderer.drainStarted = started
+        f.renderer.allowDrainToFinish = finish
+        var drainResult = true
+        val worker = Thread { drainResult = f.coordinator.awaitHeldRendererDrain(1L) }
+        worker.start()
+        assertTrue(started.await(1, TimeUnit.SECONDS))
+
+        // This is the same cancellation operation used by route/transport
+        // invalidation on the service looper. It must not queue behind the
+        // worker's blocking AudioTrack playback-head wait.
+        assertTrue(f.coordinator.abort(2L))
+        assertTrue(f.renderer.closed)
+        finish.countDown()
+        worker.join(1_000L)
+        assertFalse(worker.isAlive)
+        assertFalse(drainResult)
+        assertEquals(DjScratchReleaseTailOwnership.Phase.ABORTED, f.ownership.snapshot().phase)
     }
 
     @Test

@@ -73,26 +73,48 @@ internal class DjScratchReleaseTransferCoordinator(
     ): Result = transfer(generation, mediaId, consumerId, output, rendererContract,
         tail, scratchBuffer, media3OutputSilenced, keepRendererOpen = true)
 
-    /** Wait for the retained tail to leave hardware while Media3 seeks in parallel. */
-    @Synchronized
+    /**
+     * Wait for the retained tail to leave hardware while Media3 seeks in parallel.
+     *
+     * Deliberately do not hold the coordinator monitor during the hardware wait:
+     * transport/route invalidation runs on the service looper and must be able
+     * to close the renderer immediately instead of blocking behind this wait.
+     */
     fun awaitHeldRendererDrain(generation: Long): Boolean {
-        if (heldGeneration != generation || ownership.snapshot().generation != generation ||
-            ownership.snapshot().phase != DjScratchReleaseTailOwnership.Phase.QUEUED ||
-            !renderer.isOpenOnVerifiedRoute()
-        ) {
-            renderer.close()
-            heldGeneration = null
-            ownership.abort(generation + 1L)
-            return false
+        val consumerId = synchronized(this) {
+            val state = ownership.snapshot()
+            if (heldGeneration != generation || state.generation != generation ||
+                state.phase != DjScratchReleaseTailOwnership.Phase.QUEUED ||
+                !renderer.isOpenOnVerifiedRoute()
+            ) {
+                renderer.close()
+                if (heldGeneration == generation) heldGeneration = null
+                ownership.abort(generation + 1L)
+                return false
+            }
+            state.consumerId ?: return false
         }
-        val drained = renderer.awaitDrain() && renderer.isOpenOnVerifiedRoute()
-        if (!drained || !ownership.markHardwareDrained(generation, ownership.snapshot().consumerId.orEmpty())) {
-            renderer.close()
-            heldGeneration = null
-            ownership.abort(generation + 1L)
-            return false
+
+        // abort() may close the AudioTrack concurrently. Renderer implementations
+        // treat that as a failed drain; generation checks below prevent stale
+        // completion from marking a cancelled tail as drained.
+        val drained = runCatching { renderer.awaitDrain() }.getOrDefault(false)
+
+        return synchronized(this) {
+            val state = ownership.snapshot()
+            if (heldGeneration != generation || state.generation != generation ||
+                state.phase != DjScratchReleaseTailOwnership.Phase.QUEUED
+            ) return@synchronized false
+            if (!drained || !renderer.isOpenOnVerifiedRoute() ||
+                !ownership.markHardwareDrained(generation, consumerId)
+            ) {
+                renderer.close()
+                heldGeneration = null
+                ownership.abort(generation + 1L)
+                return@synchronized false
+            }
+            true
         }
-        return true
     }
 
     /** Change gain only while the retained renderer and its generation remain valid. */
