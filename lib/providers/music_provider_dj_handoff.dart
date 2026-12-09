@@ -2179,7 +2179,12 @@ extension MusicProviderDjHandoff on MusicProvider {
       try {
         await _restoreDjTransitionSfx();
         if (wasPreempted()) return;
-        await media3.setDeckPlaybackSpeeds(activeSpeed: 1.0, standbySpeed: 1.0);
+        final userPlaybackSpeed =
+            media3.playbackSpeed.clamp(0.5, 2.0).toDouble();
+        await media3.setDeckPlaybackSpeeds(
+          activeSpeed: userPlaybackSpeed,
+          standbySpeed: userPlaybackSpeed,
+        );
         if (wasPreempted()) return;
         await media3.setGainFactors(
           trackLevel: _trackLevelingScale,
