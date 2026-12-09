@@ -44,6 +44,7 @@ Media3ProviderState _state({
   bool playing = false,
   bool buffering = false,
   bool completed = false,
+  bool auxiliarySoundPlaying = false,
   bool playWhenReady = false,
   Duration position = Duration.zero,
   String activeDeckId = 'A',
@@ -57,6 +58,7 @@ Media3ProviderState _state({
       bufferedPosition: position,
       isBuffering: buffering,
       isCompleted: completed,
+      auxiliarySoundPlaying: auxiliarySoundPlaying,
       duration: song.duration,
       connected: true,
       isReady: true,
@@ -71,7 +73,7 @@ Media3ProviderState _state({
       error: null,
     );
 
-class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackDjDeckSession, PlaybackStateRefreshSession, PlaybackNativeQueueSnapshotSession {
+class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackDjDeckSession, PlaybackStateRefreshSession, PlaybackNativeQueueSnapshotSession, PlaybackAuxiliaryEffectsBackend {
   _FakePlaybackSession({bool synchronousStates = false})
       : states = StreamController<Media3ProviderState>.broadcast(
           sync: synchronousStates,
@@ -175,6 +177,26 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
 
   @override
   Stream<Media3ProviderState> get stateStream => states.stream;
+
+  @override
+  Future<void> playAuxiliarySound(
+    Uri uri, {
+    required double volume,
+    Duration startPosition = Duration.zero,
+    Duration? endPosition,
+  }) async {
+    calls.add('auxiliary:play:${uri.toString()}:$volume');
+  }
+
+  @override
+  Future<void> setAuxiliarySoundVolume(double volume) async {
+    calls.add('auxiliary:volume:$volume');
+  }
+
+  @override
+  Future<void> stopAuxiliarySound() async {
+    calls.add('auxiliary:stop');
+  }
 
   @override
   Future<void> start() async {
@@ -768,6 +790,35 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await session.audioSessions.close();
       await session.states.close();
+    });
+
+    test('voice cues play and complete through the Media3 auxiliary backend', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      await provider.prepareMedia3ProviderSession();
+
+      final playback = provider.playVoiceCue(
+        Uri.parse('asset:///flutter_assets/assets/audio/resonate_voice/test.mp3'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(session.calls, contains(startsWith('auxiliary:play:asset:///flutter_assets/')));
+
+      session.states.add(_state(
+        song: _song('voice-cue-test'),
+        queueIndex: 0,
+        auxiliarySoundPlaying: true,
+      ));
+      await Future<void>.delayed(Duration.zero);
+      session.states.add(_state(
+        song: _song('voice-cue-test'),
+        queueIndex: 0,
+        auxiliarySoundPlaying: false,
+      ));
+
+      await expectLater(playback, completes);
+      await provider.dispose();
+      await session.states.close();
+      await session.audioSessions.close();
     });
 
     test('requires an explicitly injected session without eagerly creating legacy players', () async {
