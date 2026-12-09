@@ -50,6 +50,9 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Guard just_audio migration boundary
+        run: python3 scripts/check_just_audio_boundary.py
+
       - name: Patch just_audio DSP sink
         run: python3 scripts/patch_just_audio_dsp_sink.py
 
