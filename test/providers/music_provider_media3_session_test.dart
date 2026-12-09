@@ -2205,6 +2205,11 @@ void main() {
         expect(session.preloadedSong?.id, repeated.id);
         expect(session.preloadedIndex, 0,
             reason: 'Repeat One must preload the same queue occurrence, not advance.');
+        expect(
+          provider.debugLegacyEngineConstructed,
+          isFalse,
+          reason: 'Media3 must prepare the repeat deck without constructing just_audio engines.',
+        );
 
         session.positionValue = const Duration(milliseconds: 178000);
         session.states.add(_state(
@@ -2229,6 +2234,11 @@ void main() {
         expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
         expect(provider.currentSong?.id, repeated.id);
         expect(provider.queueIndex, 0);
+        expect(
+          provider.debugLegacyEngineConstructed,
+          isFalse,
+          reason: 'Native dual-deck Repeat One must remain entirely on Media3.',
+        );
       } finally {
         provider.dispose();
         await Future<void>.delayed(Duration.zero);
