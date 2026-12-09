@@ -369,8 +369,13 @@ class ResonateApp extends StatelessWidget {
               playbackControlArbiter: context.read<PlaybackControlArbiter>(),
               deferMedia3UntilSettingsReady: true,
             );
-            // Voice cues duck the canonical music master without touching user gain settings.
+            // Voice cues use Media3's isolated auxiliary player and duck the
+            // canonical music master without touching user gain settings.
             VoiceCueService.instance.attachMusicDucking(provider.setVoiceCueDucking);
+            VoiceCueService.instance.attachAuxiliaryPlayback(
+              play: provider.playVoiceCue,
+              stop: provider.stopVoiceCue,
+            );
             // Media3 starts after persisted DSP and playback settings are restored.
             return provider;
           },
