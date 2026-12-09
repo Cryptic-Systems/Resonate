@@ -2922,6 +2922,11 @@ class MusicProvider extends ChangeNotifier {
         }
         return;
       }
+      // An injected Media3 session remains authoritative while native startup
+      // is pending. The active-session branch above cannot inspect completion
+      // yet, but falling through here would probe legacy A/B players that are
+      // deliberately unavailable for this provider.
+      if (_media3ProviderSession != null) return;
       // Already moved on (successful crossfade or manual next).
       if (currentSong?.id != expectedSongId || _queueIndex != expectedIndex) return;
 
