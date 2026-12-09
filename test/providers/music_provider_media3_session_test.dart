@@ -816,7 +816,7 @@ void main() {
       ));
 
       await expectLater(playback, completes);
-      await provider.dispose();
+      provider.dispose();
       await session.states.close();
       await session.audioSessions.close();
     });
