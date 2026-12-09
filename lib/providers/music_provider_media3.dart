@@ -91,7 +91,6 @@ extension MusicProviderMedia3 on MusicProvider {
         standbySpeed: preparation.standbySpeed,
       );
       if (!stillOwnsPreload()) return;
-      if (!stillOwnsPreload()) return;
       _media3DjTransitionPreparation = preparation;
       _preloadedNextSongId = next.id;
       if (repeatSelf) {
