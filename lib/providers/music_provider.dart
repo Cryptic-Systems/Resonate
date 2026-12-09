@@ -4507,7 +4507,10 @@ class MusicProvider extends ChangeNotifier {
     unawaited(_restoreDjTransitionSfx());
     // Media3 cancellation above owns the native decks. Do not touch the
     // retired Flutter EnginePair from this watchdog cleanup.
-    if (_media3ProviderSessionActive || _legacyEnginesRetired) return;
+    // The injected session is authoritative from construction, not only
+    // after native startup. A transition watchdog can run during settings
+    // restoration; do not probe lazy legacy getters in that window.
+    if (_media3ProviderSession != null || _legacyEnginesRetired) return;
     unawaited(() async {
       try {
         await inactivePlayer.pause();
