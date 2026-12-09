@@ -502,9 +502,6 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
           !await isEnabled()) {
         _router.release(eventId: eventId, semanticGroup: group);
         reservedGroup = null;
-        try {
-          await _stopAuxiliaryPlayback?.call();
-        } catch (_) {}
         _logBlocked(cueId, 'request became stale before native playback started');
         return false;
       }
