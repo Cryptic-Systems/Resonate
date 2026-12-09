@@ -130,9 +130,9 @@ extension MusicProviderMedia3 on MusicProvider {
         'incomingSongId': next.id,
         'outgoingQueueIndex': outgoingIndex,
         'incomingQueueIndex': nextIndex,
-        'incomingStartMs': preparation.incomingStartPosition.inMilliseconds,
-        'activeSpeed': preparation.activeSpeed,
-        'standbySpeed': preparation.standbySpeed,
+        'incomingStartMs': deckPreparation.incomingStartPosition.inMilliseconds,
+        'activeSpeed': deckPreparation.activeSpeed,
+        'standbySpeed': deckPreparation.standbySpeed,
       });
     } catch (error) {
       if (stillOwnsPreload()) {
