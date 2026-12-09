@@ -716,6 +716,34 @@ void main() {
       }
     });
 
+    test('disabling DJ automation preserves the user playback speed', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      await provider.setPlaybackSpeedForFeatures(1.3);
+      provider.configureDjMode(
+        beatAlignActive: true,
+        tempoMatchActive: true,
+      );
+      provider.configureDjMode(
+        beatAlignActive: false,
+        tempoMatchActive: false,
+      );
+
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('deckSpeeds:1.3:1.3');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(session.deckSpeeds, (1.3, 1.3),
+          reason: 'DJ recovery must remove temporary tempo offsets without erasing the user speed setting.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
     test('saved audio-effect sync does not construct legacy engines for Media3', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
