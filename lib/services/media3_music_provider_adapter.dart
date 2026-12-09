@@ -236,6 +236,13 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
       );
 
   @override
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) =>
+      _client.playVoiceCueSound(uri, volume: volume);
+
+  @override
+  Future<void> stopVoiceCueSound() => _client.stopVoiceCueSound();
+
+  @override
   Future<void> setAuxiliarySoundVolume(double volume) =>
       _client.setAuxiliarySoundVolume(volume);
 
