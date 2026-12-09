@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ALLOWED_IMPORTERS = {
     Path("lib/providers/music_provider.dart"),
     Path("lib/playback/engine_pair.dart"),
+    Path("lib/services/voice_cue_service.dart"),
 }
 IMPORT_RE = re.compile(
     r"""^\s*(?:import|export)\s+['"]package:just_audio/""",
