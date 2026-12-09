@@ -4386,9 +4386,15 @@ class MusicProvider extends ChangeNotifier {
         }
         if (!stillOwnsCancellation()) return;
         try {
+          // Cancellation removes temporary DJ/beat-match offsets, not the
+          // user's playback-rate preference. Restore both physical decks to
+          // the canonical session speed so Pause/Next/Seek cannot silently
+          // reset a deliberate speed selection to normal.
+          final userPlaybackSpeed =
+              media3Session.playbackSpeed.clamp(0.5, 2.0).toDouble();
           await media3Session.setDeckPlaybackSpeeds(
-            activeSpeed: 1.0,
-            standbySpeed: 1.0,
+            activeSpeed: userPlaybackSpeed,
+            standbySpeed: userPlaybackSpeed,
           );
         } catch (error) {
           cleanupErrors.add('reset_deck_speeds: $error');
