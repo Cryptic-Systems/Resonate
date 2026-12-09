@@ -667,8 +667,12 @@ class Media3PlaybackBridge(
                         return
                     }
                     val accepted = Media3PlaybackService.instance?.playAuxiliarySound(uri, volume, startPositionMs, endPositionMs) == true
-                    if (accepted) result.success(true)
-                    else result.error("MEDIA3_AUXILIARY_UNAVAILABLE", "The auxiliary Media3 player is unavailable.", null)
+                    if (accepted) {
+                        publishState()
+                        result.success(true)
+                    } else {
+                        result.error("MEDIA3_AUXILIARY_UNAVAILABLE", "The auxiliary Media3 player is unavailable.", null)
+                    }
                 }
                 "setAuxiliarySoundVolume" -> {
                     val volume = call.argument<Number>("volume")?.toFloat()
@@ -682,8 +686,12 @@ class Media3PlaybackBridge(
                 }
                 "stopAuxiliarySound" -> {
                     val accepted = Media3PlaybackService.instance?.stopAuxiliarySound() == true
-                    if (accepted) result.success(true)
-                    else result.error("MEDIA3_AUXILIARY_UNAVAILABLE", "The auxiliary Media3 player is unavailable.", null)
+                    if (accepted) {
+                        publishState()
+                        result.success(true)
+                    } else {
+                        result.error("MEDIA3_AUXILIARY_UNAVAILABLE", "The auxiliary Media3 player is unavailable.", null)
+                    }
                 }
                 "setAudioFocusHandling" -> {
                     val enabled = call.argument<Boolean>("enabled")
@@ -1370,6 +1378,7 @@ class Media3PlaybackBridge(
         },
         "shuffleModeEnabled" to player.shuffleModeEnabled,
         "volume" to player.volume,
+        "auxiliarySoundPlaying" to (Media3PlaybackService.instance?.isAuxiliarySoundPlaying() == true),
         "audioSessionId" to (Media3PlaybackService.instance?.activeAudioSessionId() ?: 0),
         "standbyAudioSessionId" to (Media3PlaybackService.instance?.standbyAudioSessionId() ?: 0),
         "activeDeckId" to (Media3PlaybackService.instance?.activeDeckId() ?: "A"),
