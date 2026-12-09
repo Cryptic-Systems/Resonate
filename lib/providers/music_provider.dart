@@ -182,7 +182,14 @@ class MusicProvider extends ChangeNotifier {
         (_media3ProviderSession != null)) {
       throw StateError('Legacy just_audio engines are unavailable while Media3 owns or is preparing playback.');
     }
-    return _engines ??= EnginePair();
+    final engines = _engines ??= EnginePair();
+    // Legacy playback is a lazy compatibility path. Attach its observers
+    // when the first legacy engine is actually requested, not merely because
+    // a provider was constructed without a Media3 session.
+    if (!_legacyEngineObserversInitialized && !_disposed) {
+      _initializeLegacyEngineObservers();
+    }
+    return engines;
   }
   late final AudioEffectsController _audioEffectsController =
       AudioEffectsController(
@@ -934,11 +941,8 @@ class MusicProvider extends ChangeNotifier {
        _media3ProviderSession = media3ProviderSession {
     _startupSettingsBarrierInstalled = deferMedia3UntilSettingsReady;
     _startupSettingsReadyComplete = !deferMedia3UntilSettingsReady;
-    // A Media3-backed provider must not construct Flutter audio players at
-    // startup. Initialize legacy decks only when the explicit fallback is used.
-    if (_media3ProviderSession == null) {
-      _initializeLegacyEngineObservers();
-    }
+    // Legacy engines are created lazily on first actual fallback access.
+    // Media3 production providers therefore never allocate a parallel player.
     _playbackSettingsLoad = _loadPlaybackSettings();
     unawaited(_playbackSettingsLoad!);
     _systemVolumePollTimer = Timer.periodic(const Duration(milliseconds: 500), (_) => unawaited(_syncSystemVolume()));
