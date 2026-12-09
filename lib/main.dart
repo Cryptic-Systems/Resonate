@@ -363,6 +363,7 @@ class ResonateApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => WorkspaceTransitionController()),
         ChangeNotifierProvider(create: (_) => AskResonateController()),
         ChangeNotifierProvider(
+          lazy: false,
           create: (context) {
             final provider = MusicProvider(
               media3ProviderSession: Media3ProviderSession(),
