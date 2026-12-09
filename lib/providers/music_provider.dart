@@ -2101,6 +2101,44 @@ class MusicProvider extends ChangeNotifier {
     }
   }
 
+  /// Plays a bundled voice cue through Media3's isolated auxiliary player.
+  /// Completes when the native auxiliary player reports playback has ended.
+  Future<void> playVoiceCue(Uri assetUri) async {
+    final session = await _ensureMedia3ProviderSessionActive();
+    if (session is! PlaybackAuxiliaryEffectsBackend) {
+      throw UnsupportedError('The active playback session has no auxiliary audio capability.');
+    }
+    final auxiliary = session as PlaybackAuxiliaryEffectsBackend;
+    final finished = Completer<void>();
+    var started = false;
+    final subscription = session.stateStream.listen((state) {
+      if (state.auxiliarySoundPlaying) {
+        started = true;
+      } else if (started && !finished.isCompleted) {
+        finished.complete();
+      }
+    });
+    try {
+      await auxiliary.playAuxiliarySound(assetUri, volume: 1.0);
+      await finished.future.timeout(const Duration(seconds: 25));
+    } on TimeoutException {
+      try {
+        await auxiliary.stopAuxiliarySound();
+      } catch (_) {}
+      rethrow;
+    } finally {
+      await subscription.cancel();
+    }
+  }
+
+  /// Stops the isolated Media3 voice-cue player without touching music decks.
+  Future<void> stopVoiceCue() async {
+    final session = _media3ProviderSession;
+    if (session is PlaybackAuxiliaryEffectsBackend && _media3ProviderSessionActive) {
+      await session.stopAuxiliarySound();
+    }
+  }
+
   /// Temporarily attenuates music under Resonate voice feedback without
   /// changing user volume, EQ, track trim, or sleep-timer state.
   Future<void> setVoiceCueDucking(bool active) async {
