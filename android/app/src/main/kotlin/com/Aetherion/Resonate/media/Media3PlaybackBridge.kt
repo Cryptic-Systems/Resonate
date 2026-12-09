@@ -418,6 +418,7 @@ class Media3PlaybackBridge(
                     // deck that may be preparing outside an active fade.
                     Media3PlaybackService.instance?.pauseAllDecks()
                     Media3PlaybackService.instance?.stopAuxiliarySound()
+                    Media3PlaybackService.instance?.stopVoiceCueSound()
                     Media3PlaybackService.instance?.stopTransitionPreview()
                     connected.pause()
                     result.success(true)
@@ -425,6 +426,7 @@ class Media3PlaybackBridge(
                 "stop" -> {
                     Media3PlaybackService.instance?.clearPreload("bridge_stop")
                     Media3PlaybackService.instance?.stopAuxiliarySound()
+                    Media3PlaybackService.instance?.stopVoiceCueSound()
                     Media3PlaybackService.instance?.stopTransitionPreview()
                     connected.stop()
                     result.success(true)
