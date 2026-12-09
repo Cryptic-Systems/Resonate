@@ -2243,7 +2243,11 @@ class MusicProvider extends ChangeNotifier {
       return;
     }
     _isDucked = true;
-    if (_media3ProviderSessionActive) {
+    // An injected Media3 session owns focus/gain policy from construction,
+    // including the settings-restore window before native startup completes.
+    // _applyActiveMasterVolume safely defers the write until that session is
+    // active; never probe the guarded legacy A/B getters in this interval.
+    if (_media3ProviderSession != null) {
       await _applyActiveMasterVolume();
       unawaited(ResonateDiagnostics.record('audio_focus_duck', {
         'level': _audioFocusLevel == 1 ? 0.18 : _duckLevel,
