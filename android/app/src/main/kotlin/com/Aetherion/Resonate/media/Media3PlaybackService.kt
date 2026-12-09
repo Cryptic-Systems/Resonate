@@ -68,6 +68,9 @@ class Media3PlaybackService : MediaSessionService() {
     // and never requests focus, so the canonical queue remains the sole transport owner.
     private var auxiliaryPlayer: ExoPlayer? = null
     private var auxiliaryBaseVolume = 0f
+    // Voice feedback has its own mixer so DJ samples cannot cut off speech
+    // and cue cleanup cannot stop an in-progress DJ one-shot.
+    private var voiceCuePlayer: ExoPlayer? = null
     // Isolated music audition decks with independent native DSP processors.
     private var previewOutgoingPlayer: ExoPlayer? = null
     private var previewIncomingPlayer: ExoPlayer? = null
@@ -1533,6 +1536,46 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** Current auxiliary sample state for Flutter cue-completion tracking. */
     fun isAuxiliarySoundPlaying(): Boolean = auxiliaryPlayer?.isPlaying == true
+
+    /** Plays spoken feedback on an isolated, focus-neutral Media3 player. */
+    fun playVoiceCueSound(uri: Uri, volume: Float): Boolean {
+        if (isDestroyed || !uri.isHierarchical ||
+            uri.scheme !in setOf("asset", "file", "content", "http", "https") ||
+            !volume.isFinite() || volume !in 0f..1f
+        ) return false
+        val player = voiceCuePlayer ?: ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this))
+            .build()
+            .also { created ->
+                created.setAudioAttributes(audioAttributes(), false)
+                voiceCuePlayer = created
+            }
+        return try {
+            player.stop()
+            player.clearMediaItems()
+            player.volume = volume
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+            player.play()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Stops only spoken feedback; DJ samples and canonical decks are untouched. */
+    fun stopVoiceCueSound(): Boolean {
+        val player = voiceCuePlayer ?: return true
+        return try {
+            player.stop()
+            player.clearMediaItems()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun isVoiceCueSoundPlaying(): Boolean = voiceCuePlayer?.isPlaying == true
 
     /** Play an isolated two-track audition; canonical decks and focus remain untouched. */
     fun playTransitionPreview(outgoingUri: Uri, incomingUri: Uri, outgoingStartMs: Long,
@@ -3022,6 +3065,8 @@ class Media3PlaybackService : MediaSessionService() {
         DspEngineSinkHook.forgetDeck("B")
         auxiliaryPlayer?.release()
         auxiliaryPlayer = null
+        voiceCuePlayer?.release()
+        voiceCuePlayer = null
         stopTransitionPreview()
         previewOutgoingPlayer?.release()
         previewIncomingPlayer?.release()
