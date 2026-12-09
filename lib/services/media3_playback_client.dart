@@ -103,6 +103,7 @@ class Media3PlaybackState {
     required this.playbackState,
     this.isBuffering = false,
     this.isCompleted = false,
+    this.auxiliarySoundPlaying = false,
     required this.playWhenReady,
     required this.position,
     this.bufferedPosition = Duration.zero,
@@ -161,6 +162,7 @@ class Media3PlaybackState {
   final int playbackState;
   final bool isBuffering;
   final bool isCompleted;
+  final bool auxiliarySoundPlaying;
   final bool playWhenReady;
   final Duration position;
   final Duration bufferedPosition;
@@ -245,6 +247,7 @@ class Media3PlaybackState {
       playbackState: integerValue(map['playbackState']),
       isBuffering: boolValue(map['isBuffering']),
       isCompleted: boolValue(map['isCompleted']),
+      auxiliarySoundPlaying: boolValue(map['auxiliarySoundPlaying']),
       playWhenReady: boolValue(map['playWhenReady']),
       position: Duration(
         milliseconds: integerValue(map['positionMs']).clamp(0, 0x7fffffff).toInt(),
