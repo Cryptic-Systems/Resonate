@@ -94,6 +94,11 @@ abstract interface class PlaybackTransitionPreviewBackend {
   Future<void> stopTransitionPreview();
 }
 
+abstract interface class PlaybackVoiceCueBackend {
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0});
+  Future<void> stopVoiceCueSound();
+}
+
 abstract interface class PlaybackAuxiliaryEffectsBackend {
   Future<void> playAuxiliarySound(
     Uri uri, {
