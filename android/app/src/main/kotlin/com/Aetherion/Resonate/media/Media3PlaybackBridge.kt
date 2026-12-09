@@ -693,6 +693,33 @@ class Media3PlaybackBridge(
                         result.error("MEDIA3_AUXILIARY_UNAVAILABLE", "The auxiliary Media3 player is unavailable.", null)
                     }
                 }
+                "playVoiceCueSound" -> {
+                    val source = call.argument<String>("uri")
+                    val volume = call.argument<Number>("volume")?.toFloat() ?: 1f
+                    val uri = source?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
+                    if (uri == null || uri.scheme !in setOf("asset", "file", "content", "http", "https") ||
+                        !volume.isFinite() || volume !in 0f..1f
+                    ) {
+                        result.error("INVALID_VOICE_CUE", "A supported URI and volume from 0 to 1 are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.playVoiceCueSound(uri, volume) == true
+                    if (accepted) {
+                        publishState()
+                        result.success(true)
+                    } else {
+                        result.error("MEDIA3_VOICE_CUE_UNAVAILABLE", "The Media3 voice-cue player is unavailable.", null)
+                    }
+                }
+                "stopVoiceCueSound" -> {
+                    val accepted = Media3PlaybackService.instance?.stopVoiceCueSound() == true
+                    if (accepted) {
+                        publishState()
+                        result.success(true)
+                    } else {
+                        result.error("MEDIA3_VOICE_CUE_UNAVAILABLE", "The Media3 voice cue could not be stopped.", null)
+                    }
+                }
                 "setAudioFocusHandling" -> {
                     val enabled = call.argument<Boolean>("enabled")
                     if (enabled == null) {
@@ -1379,6 +1406,7 @@ class Media3PlaybackBridge(
         "shuffleModeEnabled" to player.shuffleModeEnabled,
         "volume" to player.volume,
         "auxiliarySoundPlaying" to (Media3PlaybackService.instance?.isAuxiliarySoundPlaying() == true),
+        "voiceCuePlaying" to (Media3PlaybackService.instance?.isVoiceCueSoundPlaying() == true),
         "audioSessionId" to (Media3PlaybackService.instance?.activeAudioSessionId() ?: 0),
         "standbyAudioSessionId" to (Media3PlaybackService.instance?.standbyAudioSessionId() ?: 0),
         "activeDeckId" to (Media3PlaybackService.instance?.activeDeckId() ?: "A"),
