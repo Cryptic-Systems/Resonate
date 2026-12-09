@@ -60,6 +60,7 @@ class PlaybackSnapshot {
     this.bufferedPosition = Duration.zero,
     this.isBuffering = false,
     this.isCompleted = false,
+    this.auxiliarySoundPlaying = false,
     required this.duration,
     required this.mediaId,
     required this.title,
@@ -109,6 +110,7 @@ class PlaybackSnapshot {
   final Duration bufferedPosition;
   final bool isBuffering;
   final bool isCompleted;
+  final bool auxiliarySoundPlaying;
   final Duration? duration;
   final String? mediaId;
   final String? title;
