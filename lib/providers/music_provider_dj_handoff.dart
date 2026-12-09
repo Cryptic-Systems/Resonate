@@ -2172,8 +2172,14 @@ extension MusicProviderDjHandoff on MusicProvider {
     // provider cutover. Never recover through the retired EnginePair or
     // reactivate the legacy AudioSession: doing so can interrupt or duck the
     // canonical Media3 output when the DJ master toggle is changed.
-    final media3 = _media3ProviderSessionActive ? _media3ProviderSession : null;
-    if (media3 != null) {
+    final injectedSession = _media3ProviderSession;
+    if (injectedSession != null) {
+      // An injected Media3 session remains authoritative while it is being
+      // prepared. There is no legacy recovery fallback during that window:
+      // attempting to inspect A/B players would cross the migration boundary
+      // and only produce a guarded StateError before the handoff completes.
+      if (!_media3ProviderSessionActive) return;
+      final media3 = injectedSession;
       final recoveryTransportEpoch = _userTransportEpoch;
       bool wasPreempted() => recoveryTransportEpoch != _userTransportEpoch;
       try {
