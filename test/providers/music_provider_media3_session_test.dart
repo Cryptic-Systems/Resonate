@@ -1753,6 +1753,19 @@ void main() {
       ), isTrue);
       expect(session.calls, contains('play'));
       expect(provider.media3ProviderSessionActive, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      // The player control must read and command the canonical Media3 state;
+      // it must not touch either lazy just_audio deck while the session owns
+      // playback, including on repeated Play/Pause toggles.
+      await provider.togglePlayPause();
+      expect(session.calls, contains('pause'));
+      expect(session.playingValue, isFalse);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      await provider.togglePlayPause();
+      expect(session.calls.where((call) => call == 'play').length, 2);
+      expect(session.playingValue, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
 
       await provider.pause();
       expect(session.calls, contains('pause'));
