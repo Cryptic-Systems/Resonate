@@ -2176,6 +2176,7 @@ class Media3PlaybackService : MediaSessionService() {
                     )
                 ) {
                     stopAuxiliarySound()
+                    stopVoiceCueSound()
                 }
                 // MediaSession commands (notification, headset, Android Auto)
                 // bypass the Flutter bridge. A canonical pause must silence the
