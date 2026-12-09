@@ -2104,30 +2104,25 @@ class MusicProvider extends ChangeNotifier {
   /// Plays a bundled voice cue through Media3's isolated auxiliary player.
   /// Completes when the native auxiliary player reports playback has ended.
   Future<void> playVoiceCue(Uri assetUri) async {
-    final resolvedSession = await _ensureMedia3ProviderSessionActive();
-    final session = resolvedSession;
-    if (session == null) {
-      throw UnsupportedError('The active playback session has no auxiliary audio capability.');
+    final session = await _ensureMedia3ProviderSessionActive();
+    if (session is! PlaybackVoiceCueBackend) {
+      throw UnsupportedError('The active playback session has no isolated voice-cue capability.');
     }
-    if (session is! PlaybackAuxiliaryEffectsBackend) {
-      throw UnsupportedError('The active playback session has no auxiliary audio capability.');
-    }
-    final auxiliary = session as PlaybackAuxiliaryEffectsBackend;
     final finished = Completer<void>();
     var started = false;
     final subscription = session.stateStream.listen((state) {
-      if (state.auxiliarySoundPlaying) {
+      if (state.voiceCuePlaying) {
         started = true;
       } else if (started && !finished.isCompleted) {
         finished.complete();
       }
     });
     try {
-      await auxiliary.playAuxiliarySound(assetUri, volume: 1.0);
+      await session.playVoiceCueSound(assetUri, volume: 1.0);
       await finished.future.timeout(const Duration(seconds: 25));
     } on TimeoutException {
       try {
-        await auxiliary.stopAuxiliarySound();
+        await session.stopVoiceCueSound();
       } catch (_) {}
       rethrow;
     } finally {
@@ -2135,14 +2130,12 @@ class MusicProvider extends ChangeNotifier {
     }
   }
 
-  /// Stops the isolated Media3 voice-cue player without touching music decks.
+  /// Stops only spoken feedback; DJ auxiliary samples remain independent.
   Future<void> stopVoiceCue() async {
     final session = _media3ProviderSession;
-    if (session == null || !_media3ProviderSessionActive) return;
-    final auxiliary = session is PlaybackAuxiliaryEffectsBackend
-        ? session as PlaybackAuxiliaryEffectsBackend
-        : null;
-    if (auxiliary != null) await auxiliary.stopAuxiliarySound();
+    if (session is PlaybackVoiceCueBackend && _media3ProviderSessionActive) {
+      await session.stopVoiceCueSound();
+    }
   }
 
   /// Temporarily attenuates music under Resonate voice feedback without
