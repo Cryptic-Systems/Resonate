@@ -3105,6 +3105,7 @@ void main() {
         await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
         isTrue,
       );
+      await provider.setPlaybackSpeedForFeatures(1.15);
       await provider.setCrossfadeDuration(500);
       session.crossfadeGate = Completer<void>();
 
@@ -3141,7 +3142,8 @@ void main() {
       expect(session.playingValue, isFalse);
       expect(session.crossfadeStatus, 'cancelled');
       expect(session.calls, contains('clearDeckEqOverlay:standby'));
-      expect(session.calls, contains('deckSpeeds:1.0:1.0'));
+      expect(session.calls, contains('deckSpeeds:1.15:1.15'),
+          reason: 'Cancelling a fade must preserve the user-selected playback rate.');
       expect(
         session.calls.where((call) => call == 'play').length,
         playCallsBeforePause,
