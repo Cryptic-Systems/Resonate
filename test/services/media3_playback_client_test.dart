@@ -10,6 +10,7 @@ void main() {
         'connected': true,
         'isPlaying': true,
         'playbackState': 3,
+        'auxiliarySoundPlaying': true,
         'playWhenReady': true,
         'positionMs': 1250,
         'durationMs': 9000,
@@ -37,6 +38,7 @@ void main() {
 
       expect(state.connected, isTrue);
       expect(state.isPlaying, isTrue);
+      expect(state.auxiliarySoundPlaying, isTrue);
       expect(state.playbackState, 3);
       expect(state.position, const Duration(milliseconds: 1250));
       expect(state.duration, const Duration(milliseconds: 9000));
