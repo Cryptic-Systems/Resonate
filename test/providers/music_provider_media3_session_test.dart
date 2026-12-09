@@ -770,11 +770,21 @@ void main() {
       await session.states.close();
     });
 
-    test('requires an explicitly injected session', () async {
+    test('requires an explicitly injected session without eagerly creating legacy players', () async {
       final provider = MusicProvider();
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'Constructing a provider for policy/state work must not allocate two legacy players.',
+      );
       await expectLater(
         provider.prepareMedia3ProviderSession(),
         throwsStateError,
+      );
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'A missing Media3 session must not silently construct the legacy engine.',
       );
       provider.dispose();
     });
