@@ -3103,6 +3103,10 @@ class MusicProvider extends ChangeNotifier {
 
   Future<void> _advanceAfterCompletionInternal(String completedSongId, int intentToken) async {
     if (_djDualDeckSessionActive) return;
+    // Completion callbacks from the legacy observer must never fall through
+    // to just_audio while an injected Media3 session is still preparing.
+    // Active Media3 completion is handled by its canonical state listener.
+    if (_media3ProviderSession != null && !_media3ProviderSessionActive) return;
     bool ownsCompletionAdvance() =>
         !_disposed &&
         _playbackIntentGate.isCurrent(intentToken);
