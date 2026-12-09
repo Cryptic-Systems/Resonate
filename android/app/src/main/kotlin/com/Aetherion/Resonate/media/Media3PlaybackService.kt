@@ -1531,6 +1531,9 @@ class Media3PlaybackService : MediaSessionService() {
         }
     }
 
+    /** Current auxiliary sample state for Flutter cue-completion tracking. */
+    fun isAuxiliarySoundPlaying(): Boolean = auxiliaryPlayer?.isPlaying == true
+
     /** Play an isolated two-track audition; canonical decks and focus remain untouched. */
     fun playTransitionPreview(outgoingUri: Uri, incomingUri: Uri, outgoingStartMs: Long,
         incomingStartMs: Long, durationMs: Long): Boolean {
