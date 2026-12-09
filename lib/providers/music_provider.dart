@@ -4517,9 +4517,12 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Duration observations come from the canonical playback session when it
+  /// is available. The snapshot fallback keeps pre-session UI construction
+  /// safe without reaching into a concrete player implementation.
   Stream<Duration?> get durationStream {
-    if (_media3ProviderSession != null) return _media3ProviderSession!.durationStream;
-    if (_engines != null && !_legacyEnginesRetired) return _engines!.active.durationStream;
+    final session = _media3ProviderSession;
+    if (session != null) return session.durationStream;
     return Stream<Duration?>.value(currentDuration);
   }
   @override
