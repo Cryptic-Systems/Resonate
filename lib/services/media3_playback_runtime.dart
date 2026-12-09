@@ -1179,6 +1179,25 @@ class Media3PlaybackRuntime {
         );
       });
 
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) => _run(() async {
+        if (!uri.hasScheme || !volume.isFinite || volume < 0.0 || volume > 1.0) {
+          throw ArgumentError('Voice cue requires a supported URI and volume between 0 and 1.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackVoiceCueBackend) {
+          throw UnsupportedError('The playback backend has no isolated voice-cue capability.');
+        }
+        await (backend as PlaybackVoiceCueBackend).playVoiceCueSound(uri, volume: volume);
+      });
+
+  Future<void> stopVoiceCueSound() => _run(() async {
+        final backend = _backend;
+        if (backend is! PlaybackVoiceCueBackend) {
+          throw UnsupportedError('The playback backend has no isolated voice-cue capability.');
+        }
+        await (backend as PlaybackVoiceCueBackend).stopVoiceCueSound();
+      });
+
   Future<void> setAuxiliarySoundVolume(double volume) => _run(() async {
         if (!volume.isFinite || volume < 0.0 || volume > 1.0) {
           throw ArgumentError.value(volume, 'volume', 'Must be finite and between 0 and 1.');
