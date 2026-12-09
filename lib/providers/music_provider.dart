@@ -1635,14 +1635,8 @@ class MusicProvider extends ChangeNotifier {
         _media3ProviderSession != null) return;
     if (_media3ProviderSessionActive) {
       final session = _media3ProviderSession!;
-      // Reapply both queue policies at a mode boundary. Repeat commands have
-      // their own generation-ordered lane, but this reconciliation is ordered
-      // after the boundary itself and uses the latest provider intent.
-      await session.setRepeatMode(switch (_repeatMode) {
-        PlaybackRepeatMode.one => PlaybackQueueRepeatMode.one,
-        PlaybackRepeatMode.all => PlaybackQueueRepeatMode.all,
-        PlaybackRepeatMode.off => PlaybackQueueRepeatMode.off,
-      });
+      // Repeat mode has its own generation-ordered command queue. Do not
+      // issue a second snapshot write here: it could race a newer user tap.
       await session.setShuffleMode(effectiveShuffleEnabled);
       return;
     }
