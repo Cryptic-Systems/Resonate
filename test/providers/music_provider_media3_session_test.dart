@@ -1389,6 +1389,51 @@ void main() {
       await session.states.close();
     });
 
+    test('Media3 preload preserves the user playback speed when DJ tempo matching is inactive', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final first = _song('preload-speed-outgoing');
+      final second = _song('preload-speed-incoming');
+
+      await provider.prepareMedia3ProviderSession();
+      await provider.setPlaybackSpeedForFeatures(1.3);
+      expect(session.playbackSpeedValue, 1.3);
+      expect(await provider.playSong(
+        first,
+        queue: <Song>[first, second],
+      ), isTrue);
+      await provider.setCrossfadeDuration(500);
+
+      session.positionValue = const Duration(milliseconds: 170000);
+      session.states.add(_state(
+        song: first,
+        queueIndex: 0,
+        playing: true,
+        playWhenReady: true,
+        position: session.positionValue,
+      ));
+      for (var attempt = 0;
+          attempt < 100 &&
+              !session.calls.any((call) =>
+                  call.startsWith('preloadNext:preload-speed-incoming:'));
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(
+        session.deckSpeeds,
+        (1.3, 1.3),
+        reason: 'A normal preload must not reset the active or standby deck to the DJ planner default rate.',
+      );
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
     test('removing the prepared incoming track invalidates a blocked Media3 preload', () async {
       final session = _FakePlaybackSession()
         ..preloadNextGate = Completer<void>();
