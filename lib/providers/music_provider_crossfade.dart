@@ -255,7 +255,7 @@ Future<void> _runAutomaticCrossfade() async {
             unawaited(() async {
               try {
                 await audioPlayer.setLoopMode(
-                  _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+                  _legacyLoopModeForRepeat(),
                 );
               } catch (_) {}
               try { await inactivePlayer.stop(); } catch (_) {}
@@ -287,7 +287,7 @@ Future<void> _runAutomaticCrossfade() async {
             !_authority.isStale(generation)) {
           try {
             await audioPlayer.setLoopMode(
-              _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+              _legacyLoopModeForRepeat(),
             );
           } catch (_) {}
           try { await inactivePlayer.stop(); } catch (_) {}
@@ -357,7 +357,7 @@ Future<void> _runAutomaticCrossfade() async {
         try { await inactivePlayer.stop(); } catch (_) {}
         try {
           await audioPlayer.setLoopMode(
-            _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+            _legacyLoopModeForRepeat(),
           );
         } catch (_) {}
         return;
@@ -1064,7 +1064,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         // later standby preload fails; the idle deck remains non-looping.
         try {
           await incoming.setLoopMode(
-            _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+            _legacyLoopModeForRepeat(),
           );
         } catch (_) {}
         try { await outgoing.setLoopMode(LoopMode.off); } catch (_) {}
@@ -1178,7 +1178,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         try { await outgoing.setSpeed(outgoingPlaybackSpeed); } catch (_) {}
         try {
           await outgoing.setLoopMode(
-            _repeatMode == PlaybackRepeatMode.one ? LoopMode.one : LoopMode.off,
+            _legacyLoopModeForRepeat(),
           );
         } catch (_) {}
         try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
