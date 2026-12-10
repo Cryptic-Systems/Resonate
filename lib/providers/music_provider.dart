@@ -166,6 +166,8 @@ class MusicProvider extends ChangeNotifier {
       hasPreparedManualDjDeck ? _manualDjPreparedDeck : null;
   @visibleForTesting
   bool get debugLegacyEngineConstructed => _engines != null;
+  @visibleForTesting
+  bool get debugActiveEngineIsA => _activeIsA;
   /// The exact session that owns canonical playback after provider handoff.
   /// Consumers such as DSP/effects must observe this session rather than the
   /// retired legacy EnginePair audio-session IDs.
@@ -206,9 +208,14 @@ class MusicProvider extends ChangeNotifier {
   AndroidLoudnessEnhancer get _loudnessB => _legacyEngines.loudnessB;
   bool get _activeIsA => _media3ProviderSession != null
       ? (_media3ShadowState?.activeDeckId ?? 'A') != 'B'
-      : _legacyEngines.activeIsA;
+      // EnginePair starts on A. Reading the active side is observational and
+      // must not allocate two AudioPlayers merely to discover that default.
+      : (_engines?.activeIsA ?? true);
   set _activeIsA(bool value) {
     if (_media3ProviderSession == null && !_legacyEnginesRetired) {
+      // Preserve the unallocated A default; only a real switch to B requires
+      // materializing the legacy pair.
+      if (_engines == null && value) return;
       _legacyEngines.activeIsA = value;
     }
   }
