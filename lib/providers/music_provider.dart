@@ -196,6 +196,38 @@ class MusicProvider extends ChangeNotifier {
     return player.playing;
   }
 
+  /// Preserve the main legacy source-load startup strategy at the
+  /// provider boundary. Its retry cadence and recovery reseeks are distinct
+  /// from the shorter resume and single-track loading loops.
+  Future<bool> _startLegacyPlayerWithRecoveryPolling(
+    AudioPlayer player, {
+    required Future<void> Function(int attempt) onReseek,
+  }) async {
+    var started = false;
+    for (var attempt = 0; attempt < 16; attempt++) {
+      if (attempt == 0 || attempt == 4 || attempt == 8) {
+        try {
+          // ignore: unawaited_futures
+          player.play();
+        } catch (error) {
+          debugPrint('play() fire attempt $attempt failed: $error');
+        }
+      }
+      if (player.playing) {
+        started = true;
+        break;
+      }
+      if (attempt == 6 || attempt == 12) {
+        await onReseek(attempt);
+        try {
+          player.play();
+        } catch (_) {}
+      }
+      await Future<void>.delayed(Duration(milliseconds: 40 + attempt * 25));
+    }
+    return started || player.playing;
+  }
+
   /// Resume a legacy deck while preserving transport-intent cancellation.
   /// Returns the number of polling intervals used.
   Future<int> _resumeLegacyPlayerWithPolling(
@@ -3842,30 +3874,14 @@ class MusicProvider extends ChangeNotifier {
       // Phase 6: on this OEM, await play() often never completes even when audio
       // is already running (diagnostics showed TimeoutException + playing:true).
       // Fire play without awaiting the Future; poll player.playing instead.
-      var started = false;
-      for (var attempt = 0; attempt < 16; attempt++) {
-        if (attempt == 0 || attempt == 4 || attempt == 8) {
-          try {
-            // ignore: unawaited_futures
-            target.play();
-          } catch (e) {
-            debugPrint('play() fire attempt $attempt failed: $e');
-          }
-        }
-        if (target.playing) {
-          started = true;
-          break;
-        }
-        if (attempt == 6 || attempt == 12) {
+      final started = await _startLegacyPlayerWithRecoveryPolling(
+        target,
+        onReseek: (attempt) async {
           await timed('reseek_$attempt', target.seek(Duration.zero), ms: 1500);
-          try {
-            target.play();
-          } catch (_) {}
-        }
-        await Future<void>.delayed(Duration(milliseconds: 40 + attempt * 25));
-      }
+        },
+      );
 
-      isPlaying = started || target.playing;
+      isPlaying = started;
       _userWantsPlaying = true;
       await step('play_loop_end', {
         'started': started,
