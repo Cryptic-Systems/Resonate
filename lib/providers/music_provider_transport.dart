@@ -569,7 +569,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           // If we are sitting on a completed source, seek to zero first.
           if (_activePlaybackCompleted) {
             try {
-              await audioPlayer.seek(Duration.zero);
+              await _seekLegacyActive(Duration.zero);
             } catch (_) {}
           }
           if (!stillOwnsResume()) return;
@@ -689,7 +689,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
     final local = _gaplessWindow.songIds.indexOf(song.id);
     if (local < 0) return false;
     try {
-      await audioPlayer.seek(Duration.zero, index: local);
+      await _seekLegacyActive(Duration.zero, index: local);
       _queueIndex = queueIndex;
       currentSong = song;
       unawaited(_refreshTrackLevelingFor(currentSong));
