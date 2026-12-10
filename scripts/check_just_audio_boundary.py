@@ -2,8 +2,8 @@
 """Keep the remaining just_audio dependency inside the explicit legacy seam.
 
 This is a temporary migration guard, not an endorsement of the legacy engine.
-Once MusicProvider and EnginePair have been migrated to PlaybackEngineSession,
-change the allowlist to an empty set and remove the dependency and DSP patch.
+As the remaining legacy playback path is migrated out of MusicProvider,
+remove its import from the allowlist, then remove the dependency and DSP patch.
 """
 
 from pathlib import Path
@@ -13,7 +13,6 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED_IMPORTERS = {
     Path("lib/providers/music_provider.dart"),
-    Path("lib/playback/engine_pair.dart"),
 }
 IMPORT_RE = re.compile(
     r"""^\s*(?:import|export)\s+['"]package:just_audio/""",
@@ -52,8 +51,8 @@ def main() -> int:
         return 1
 
     print(
-        "just_audio imports remain confined to the two explicitly tracked "
-        "legacy playback files."
+        "just_audio imports remain confined to the explicitly tracked "
+        "legacy playback file."
     )
     return 0
 
