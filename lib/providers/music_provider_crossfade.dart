@@ -489,7 +489,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
           } catch (_) {}
           if (wasPlaying) {
             try {
-              outgoing.play();
+              _requestLegacyPlaybackStart(outgoing);
             } catch (_) {}
           }
           unawaited(ResonateDiagnostics.record('crossfade_gapless_flattened', {
@@ -622,7 +622,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
 
       // Fire-and-poll play on B — await play() can hang and block auto-next forever.
       try {
-        incoming.play();
+        _requestLegacyPlaybackStart(incoming);
       } catch (_) {}
       var incomingStarted = incoming.playing;
       for (var i = 0; i < 25 && !incomingStarted; i++) {
@@ -646,7 +646,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         if (i == 5 || i == 12 || i == 18) {
           try { await incoming.seek(Duration.zero); } catch (_) {}
           if (!transitionWasPreempted()) {
-            try { incoming.play(); } catch (_) {}
+            try { _requestLegacyPlaybackStart(incoming); } catch (_) {}
           }
         }
         await Future<void>.delayed(Duration(milliseconds: 40 + i * 15));
@@ -673,7 +673,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         });
         return false;
       }
-      try { if (!incoming.playing) incoming.play(); } catch (_) {}
+      try { if (!incoming.playing) _requestLegacyPlaybackStart(incoming); } catch (_) {}
       if (transitionWasPreempted()) {
         await ResonateDiagnostics.record('crossfade_cancelled', {
           'stage': 'incoming_start_settle_play',
@@ -871,7 +871,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
               });
               if (transitionWasPreempted()) return false;
               if (incomingRecoveryAttempts <= 2) {
-                incoming.play();
+                _requestLegacyPlaybackStart(incoming);
               } else {
                 throw StateError('DJ incoming engine stalled during transition');
               }
@@ -946,7 +946,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
                 });
                 if (transitionWasPreempted()) return false;
                 if (incomingRecoveryAttempts <= 2) {
-                  incoming.play();
+                  _requestLegacyPlaybackStart(incoming);
                   lastIncomingProgressAt = DateTime.now();
                 } else {
                   throw StateError('DJ incoming position stalled during transition');
@@ -1044,7 +1044,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
         if (transitionWasPreempted()) return false;
         if (!incoming.playing) {
-          try { incoming.play(); } catch (_) {}
+          try { _requestLegacyPlaybackStart(incoming); } catch (_) {}
         }
         await ResonateDiagnostics.record('crossfade_commit_volume', {
           'volume': incoming.volume,
@@ -1089,13 +1089,13 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         if (transitionWasPreempted()) return false;
         if (_userWantsPlaying && !incoming.playing) {
           try {
-            incoming.play();
+            _requestLegacyPlaybackStart(incoming);
           } catch (_) {}
           for (var i = 0; i < 10 && !incoming.playing && _userWantsPlaying; i++) {
             await Future<void>.delayed(Duration(milliseconds: 35 + i * 20));
             if (transitionWasPreempted()) return false;
             try {
-              incoming.play();
+              _requestLegacyPlaybackStart(incoming);
             } catch (_) {}
           }
         }
