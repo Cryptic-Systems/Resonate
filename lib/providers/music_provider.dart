@@ -165,7 +165,7 @@ class MusicProvider extends ChangeNotifier {
   ManualDjPreparedDeck? get manualDjPreparedDeck =>
       hasPreparedManualDjDeck ? _manualDjPreparedDeck : null;
   @visibleForTesting
-  bool get debugLegacyEngineConstructed => _engines != null;
+  bool get debugLegacyEngineConstructed => _legacyPlayerA != null;
   @visibleForTesting
   bool get debugActiveEngineIsA => _activeIsA;
   /// The exact session that owns canonical playback after provider handoff.
@@ -177,39 +177,95 @@ class MusicProvider extends ChangeNotifier {
   ModeProvider? _modes;
   Object? _lastObservedMode;
   final LibraryVisibilityStore _visibility = LibraryVisibilityStore.instance;
-  EnginePair? _engines;
-  // Legacy deck selection is provider state, not a responsibility of the
-  // resource-owning EnginePair. This also preserves the A default before
-  // either AudioPlayer has been allocated.
+  AudioPlayer? _legacyPlayerA;
+  AudioPlayer? _legacyPlayerB;
+  AndroidEqualizer? _legacyEqualizerA;
+  AndroidEqualizer? _legacyEqualizerB;
+  AndroidLoudnessEnhancer? _legacyLoudnessA;
+  AndroidLoudnessEnhancer? _legacyLoudnessB;
+  bool _legacyPlayersDisposed = false;
+  // Legacy deck selection remains provider state and defaults to deck A
+  // without allocating either concrete player.
   bool _legacyActiveIsA = true;
   bool _legacyEngineObserversInitialized = false;
   late final AudioEffectsController _audioEffectsController =
       AudioEffectsController(
-    equalizerA: _legacyEngines.equalizerA,
-    equalizerB: _legacyEngines.equalizerB,
-    loudnessA: _legacyEngines.loudnessA,
-    loudnessB: _legacyEngines.loudnessB,
+    equalizerA: _equalizerA,
+    equalizerB: _equalizerB,
+    loudnessA: _loudnessA,
+    loudnessB: _loudnessB,
   );
-  EnginePair get _legacyEngines {
-    if (_legacyEnginesRetired || _media3ProviderSessionActive ||
-        (_media3ProviderSession != null)) {
-      throw StateError('Legacy just_audio engines are unavailable while Media3 owns or is preparing playback.');
+
+  void _ensureLegacyPlayers() {
+    if (_legacyEnginesRetired || _legacyPlayersDisposed ||
+        _media3ProviderSessionActive || _media3ProviderSession != null) {
+      throw StateError(
+        'Legacy just_audio players are unavailable while Media3 owns or is preparing playback.',
+      );
     }
-    final engines = _engines ??= EnginePair();
-    // Legacy playback is a lazy compatibility path. Attach its observers
-    // when the first legacy engine is actually requested, not merely because
-    // a provider was constructed without a Media3 session.
+    if (_legacyPlayerA == null) {
+      final equalizerA = AndroidEqualizer();
+      final equalizerB = AndroidEqualizer();
+      final loudnessA = AndroidLoudnessEnhancer();
+      final loudnessB = AndroidLoudnessEnhancer();
+      _legacyEqualizerA = equalizerA;
+      _legacyEqualizerB = equalizerB;
+      _legacyLoudnessA = loudnessA;
+      _legacyLoudnessB = loudnessB;
+      _legacyPlayerA = AudioPlayer(
+        audioPipeline: AudioPipeline(
+          androidAudioEffects: [equalizerA, loudnessA],
+        ),
+      );
+      _legacyPlayerB = AudioPlayer(
+        audioPipeline: AudioPipeline(
+          androidAudioEffects: [equalizerB, loudnessB],
+        ),
+      );
+    }
+    // Attach observers only after the first legacy player has been created.
     if (!_legacyEngineObserversInitialized && !_disposed) {
       _initializeLegacyEngineObservers();
     }
-    return engines;
   }
-  AudioPlayer get _playerA => _legacyEngines.playerA;
-  AudioPlayer get _playerB => _legacyEngines.playerB;
-  AndroidEqualizer get _equalizerA => _legacyEngines.equalizerA;
-  AndroidEqualizer get _equalizerB => _legacyEngines.equalizerB;
-  AndroidLoudnessEnhancer get _loudnessA => _legacyEngines.loudnessA;
-  AndroidLoudnessEnhancer get _loudnessB => _legacyEngines.loudnessB;
+
+  Future<void> _disposeLegacyPlayers() async {
+    if (_legacyPlayersDisposed) return;
+    _legacyPlayersDisposed = true;
+    final playerA = _legacyPlayerA;
+    final playerB = _legacyPlayerB;
+    _legacyPlayerA = null;
+    _legacyPlayerB = null;
+    try { await playerA?.stop(); } catch (_) {}
+    try { await playerB?.stop(); } catch (_) {}
+    try { await playerA?.dispose(); } catch (_) {}
+    try { await playerB?.dispose(); } catch (_) {}
+  }
+
+  AudioPlayer get _playerA {
+    _ensureLegacyPlayers();
+    return _legacyPlayerA!;
+  }
+  AudioPlayer get _playerB {
+    _ensureLegacyPlayers();
+    return _legacyPlayerB!;
+  }
+  AndroidEqualizer get _equalizerA {
+    _ensureLegacyPlayers();
+    return _legacyEqualizerA!;
+  }
+  AndroidEqualizer get _equalizerB {
+    _ensureLegacyPlayers();
+    return _legacyEqualizerB!;
+  }
+  AndroidLoudnessEnhancer get _loudnessA {
+    _ensureLegacyPlayers();
+    return _legacyLoudnessA!;
+  }
+  AndroidLoudnessEnhancer get _loudnessB {
+    _ensureLegacyPlayers();
+    return _legacyLoudnessB!;
+  }
   bool get _activeIsA => _media3ProviderSession != null
       ? (_media3ShadowState?.activeDeckId ?? 'A') != 'B'
       : _legacyActiveIsA;
@@ -1165,11 +1221,12 @@ class MusicProvider extends ChangeNotifier {
     // repeat/shuffle/volume policy, and both observation subscriptions.
     // Media3 becomes the sole transport and recovery owner from this point.
     await session.setAudioFocusHandling(true);
-    final legacyEngines = _engines;
-    if (legacyEngines != null) {
-      try { await legacyEngines.playerA.stop(); } catch (_) {}
-      try { await legacyEngines.playerB.stop(); } catch (_) {}
-      if (legacyEngines.playerA.playing || legacyEngines.playerB.playing) {
+    final legacyPlayerA = _legacyPlayerA;
+    final legacyPlayerB = _legacyPlayerB;
+    if (legacyPlayerA != null && legacyPlayerB != null) {
+      try { await legacyPlayerA.stop(); } catch (_) {}
+      try { await legacyPlayerB.stop(); } catch (_) {}
+      if (legacyPlayerA.playing || legacyPlayerB.playing) {
         await session.setAudioFocusHandling(false);
         throw StateError(
           'Cannot hand off to Media3 while a legacy playback deck is still active.',
@@ -1205,7 +1262,7 @@ class MusicProvider extends ChangeNotifier {
     _sessionASub = null;
     await _sessionBSub?.cancel();
     _sessionBSub = null;
-    if (legacyEngines != null) await legacyEngines.dispose();
+    await _disposeLegacyPlayers();
     await ResonateDiagnostics.record('legacy_just_audio_engines_retired', {
       'disposed': true,
       'reason': 'media3_handoff',
@@ -2768,7 +2825,7 @@ class MusicProvider extends ChangeNotifier {
           'positionMs': position.inMilliseconds,
           'metadataDurationMs': currentDuration?.inMilliseconds,
           'engine': _activeIsA ? 'A' : 'B',
-          'playing': media3Session?.isPlaying ?? (_activeIsA ? (_engines?.playerA.playing ?? false) : (_engines?.playerB.playing ?? false)),
+          'playing': media3Session?.isPlaying ?? (_activeIsA ? (_legacyPlayerA?.playing ?? false) : (_legacyPlayerB?.playing ?? false)),
           'reason': 'active_engine_duration_unavailable',
         }));
       }
@@ -4663,8 +4720,7 @@ class MusicProvider extends ChangeNotifier {
         }
       }
     }());
-    final legacyEngines = _engines;
-    if (legacyEngines != null) unawaited(legacyEngines.dispose());
+    unawaited(_disposeLegacyPlayers());
     super.dispose();
   }
 }
