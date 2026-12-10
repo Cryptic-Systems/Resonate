@@ -33,8 +33,11 @@ def main() -> int:
 
     unexpected = sorted(importers - ALLOWED_IMPORTERS)
     missing = sorted(ALLOWED_IMPORTERS - importers)
+    provider_path = ROOT / "lib/providers/music_provider.dart"
+    provider_source = provider_path.read_text(encoding="utf-8")
+    legacy_effects = LEGACY_EFFECT_RE.findall(provider_source)
 
-    if unexpected or missing:
+    if unexpected or missing or legacy_effects:
         if unexpected:
             print("Unexpected just_audio imports:", file=sys.stderr)
             for path in unexpected:
@@ -43,6 +46,12 @@ def main() -> int:
             print("Expected legacy import boundary changed:", file=sys.stderr)
             for path in missing:
                 print(f"  {path}", file=sys.stderr)
+        if legacy_effects:
+            print(
+                "Legacy decks must not construct a parallel Android EQ pipeline; "
+                f"found: {sorted(set(legacy_effects))}",
+                file=sys.stderr,
+            )
         print(
             "Update the allowlist only when the corresponding legacy playback "
             "path has been migrated and tested.",
@@ -51,8 +60,8 @@ def main() -> int:
         return 1
 
     print(
-        "just_audio imports remain confined to the explicitly tracked "
-        "legacy playback file."
+        "just_audio remains confined to MusicProvider; legacy decks do not "
+        "construct a parallel Android EQ pipeline."
     )
     return 0
 
