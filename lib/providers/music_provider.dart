@@ -35,7 +35,6 @@ import '../services/playback_engine_session.dart';
 import '../services/media3_provider_state_bridge.dart';
 import '../services/media3_music_provider_adapter.dart';
 import '../services/playback_backend.dart';
-import '../services/audio_effects_controller.dart';
 import '../services/loudness_service.dart';
 import '../services/playback_coordinator.dart';
 import '../playback/queue_store.dart';
@@ -191,13 +190,6 @@ class MusicProvider extends ChangeNotifier {
     }
     return engines;
   }
-  late final AudioEffectsController _audioEffectsController =
-      AudioEffectsController(
-    equalizerA: _legacyEngines.equalizerA,
-    equalizerB: _legacyEngines.equalizerB,
-    loudnessA: _legacyEngines.loudnessA,
-    loudnessB: _legacyEngines.loudnessB,
-  );
   AudioPlayer get _playerA => _legacyEngines.playerA;
   AudioPlayer get _playerB => _legacyEngines.playerB;
   AndroidEqualizer get _equalizerA => _legacyEngines.equalizerA;
