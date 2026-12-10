@@ -18,7 +18,7 @@ IMPORT_RE = re.compile(
     r"""^\s*(?:import|export)\s+['"]package:just_audio/""",
     re.MULTILINE,
 )
-LEGACY_EFFECT_RE = re.compile(r"\\bAndroidEqualizer\\b")
+LEGACY_EFFECT_RE = re.compile(r"\bAndroidEqualizer\b")
 
 
 def main() -> int:
@@ -62,7 +62,7 @@ def main() -> int:
 
     print(
         "just_audio remains confined to MusicProvider; legacy decks do not "
-        "construct a parallel Android EQ pipeline."
+        "construct a parallel Android EQ effect."
     )
     return 0
 
