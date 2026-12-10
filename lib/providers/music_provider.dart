@@ -30,6 +30,7 @@ import '../services/playback_intent_gate.dart';
 import '../services/resonate_diagnostics.dart';
 import '../services/library_visibility_store.dart';
 import '../services/audio_effects_bridge.dart';
+import '../services/audio_effects_controller.dart';
 import '../services/dj_sfx_rack.dart';
 import '../services/playback_engine_session.dart';
 import '../services/media3_provider_state_bridge.dart';
@@ -176,6 +177,13 @@ class MusicProvider extends ChangeNotifier {
   final LibraryVisibilityStore _visibility = LibraryVisibilityStore.instance;
   EnginePair? _engines;
   bool _legacyEngineObserversInitialized = false;
+  late final AudioEffectsController _audioEffectsController =
+      AudioEffectsController(
+    equalizerA: _legacyEngines.equalizerA,
+    equalizerB: _legacyEngines.equalizerB,
+    loudnessA: _legacyEngines.loudnessA,
+    loudnessB: _legacyEngines.loudnessB,
+  );
   EnginePair get _legacyEngines {
     if (_legacyEnginesRetired || _media3ProviderSessionActive ||
         (_media3ProviderSession != null)) {
