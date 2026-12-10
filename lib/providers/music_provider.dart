@@ -169,7 +169,7 @@ class MusicProvider extends ChangeNotifier {
   bool get debugActiveEngineIsA => _activeIsA;
   /// The exact session that owns canonical playback after provider handoff.
   /// Consumers such as DSP/effects must observe this session rather than the
-  /// retired legacy EnginePair audio-session IDs.
+  /// retired legacy player audio-session IDs.
   PlaybackEngineSession? get media3PlaybackSession => _media3ProviderSession;
   final PodcastSessionBridge _podcastSession = PodcastSessionBridge();
   final AudiobookSessionBridge _audiobookSession = AudiobookSessionBridge();
@@ -1212,7 +1212,7 @@ class MusicProvider extends ChangeNotifier {
       debugPrint('Media3 provider state stream error: $error');
     });
     // Release legacy DJ automation and any Media3 auxiliary sample before
-    // disposing EnginePair. The DJ rack no longer creates independent audio
+    // disposing the legacy players. The DJ rack no longer creates independent audio
     // players, but its queued session effects still need an explicit teardown.
     await _restoreDjTransitionSfx();
 
@@ -1248,7 +1248,7 @@ class MusicProvider extends ChangeNotifier {
     _media3ProviderSessionPrepared = true;
     _media3ProviderSessionActive = true;
 
-    // The legacy EnginePair is no longer a fallback after this point. Stop
+    // The legacy players are no longer a fallback after this point. Stop
     // every listener first, then dispose both just_audio players so no delayed
     // stream-recovery future can keep an independent audio engine alive.
     _legacyEnginesRetired = true;
@@ -1581,7 +1581,7 @@ class MusicProvider extends ChangeNotifier {
   void _maybeRecoverSilentPlayback() {
     // An injected session is authoritative even before its handoff completes.
     // Never fall through to audioPlayer here: that getter can construct the
-    // retired just_audio EnginePair while Media3 is still preparing.
+    // retired just_audio players while Media3 is still preparing.
     if (_media3ProviderSession != null) {
       if (_media3ProviderSessionActive) {
         this._recoverMedia3ProviderPlayback();
@@ -2792,7 +2792,7 @@ class MusicProvider extends ChangeNotifier {
     // just_audio getter while waiting for the Media3 handoff to complete.
     if (_media3ProviderSession != null && !_media3ProviderSessionActive) return;
     // The injected Media3 session is authoritative during the prepared
-    // handoff window too. Legacy EnginePair getters are unavailable as soon
+    // handoff window too. Legacy player getters are unavailable as soon
     // as Media3 owns or prepares playback.
     final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
     final activePlaying = media3Session?.isPlaying ?? audioPlayer.playing;
@@ -4583,7 +4583,7 @@ class MusicProvider extends ChangeNotifier {
     _transitionArmedAt = null;
     unawaited(_restoreDjTransitionSfx());
     // Media3 cancellation above owns the native decks. Do not touch the
-    // retired Flutter EnginePair from this watchdog cleanup.
+    // retired Flutter players from this watchdog cleanup.
     // The injected session is authoritative from construction, not only
     // after native startup. A transition watchdog can run during settings
     // restoration; do not probe lazy legacy getters in that window.
