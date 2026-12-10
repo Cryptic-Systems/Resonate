@@ -578,7 +578,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           // Start quiet then fade in (skip only during a real ramp).
           if (!midTransition && _audioFocusSettings.pauseResumeFadeEnabled) {
             try {
-              await audioPlayer.setVolume(0.0);
+              await _setLegacyPlayerVolume(audioPlayer, 0.0);
             } catch (_) {}
           }
           if (!stillOwnsResume()) return;
@@ -597,7 +597,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
               steps: 6,
             );
           } else if (!midTransitionAfterStart) {
-            await audioPlayer.setVolume(target);
+            await _setLegacyPlayerVolume(audioPlayer, target);
           }
           if (!stillOwnsResume()) return;
           isPlaying = audioPlayer.playing || _userWantsPlaying;
