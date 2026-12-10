@@ -163,6 +163,15 @@ class MusicProvider extends ChangeNotifier {
   /// Returns the prepared operator deck only while its interactive lease is current.
   ManualDjPreparedDeck? get manualDjPreparedDeck =>
       hasPreparedManualDjDeck ? _manualDjPreparedDeck : null;
+  /// Completion state from the engine that currently owns canonical playback.
+  /// Keep just_audio's ProcessingState interpretation at this compatibility seam;
+  /// Media3 consumers use the engine-neutral session contract instead.
+  bool get _activePlaybackCompleted {
+    final session = _media3ProviderSession;
+    if (session != null) return session.isCompleted;
+    final activeLegacyPlayer = _activeIsA ? _legacyPlayerA : _legacyPlayerB;
+    return activeLegacyPlayer?.processingState == ProcessingState.completed;
+  }
   @visibleForTesting
   bool get debugLegacyEngineConstructed => _legacyPlayerA != null;
   @visibleForTesting
@@ -1605,7 +1614,7 @@ class MusicProvider extends ChangeNotifier {
       final dur = active.duration ?? currentDuration;
       final pos = active.position;
       // Near end or completed: let completion / soft-loop own the next action.
-      if (active.processingState == ProcessingState.completed) return;
+      if (_activePlaybackCompleted) return;
       if (dur != null &&
           dur > Duration.zero &&
           pos >= dur - const Duration(seconds: 3)) {
@@ -3036,7 +3045,7 @@ class MusicProvider extends ChangeNotifier {
 
       final atEnd = !isPlaying ||
           currentPosition >= duration - const Duration(milliseconds: 400) ||
-          audioPlayer.processingState == ProcessingState.completed;
+          _activePlaybackCompleted;
       final canAdvance = _queueIndex < _queue.length - 1 ||
           _repeatMode != PlaybackRepeatMode.off;
       final shouldRecoverCompletion = CompletionRecoveryPolicy.shouldAdvance(
