@@ -173,7 +173,10 @@ class MusicProvider extends ChangeNotifier {
   }
 
   /// Stop a legacy deck through the provider-owned compatibility boundary.
-  Future<void> _stopLegacyPlayer(AudioPlayer player) => player.stop();
+  Future<void> _stopLegacyPlayer(AudioPlayer? player) async {
+    if (player == null) return;
+    await player.stop();
+  }
 
   /// Set gain on a legacy deck through the provider-owned compatibility boundary.
   Future<void> _setLegacyPlayerVolume(AudioPlayer player, double volume) =>
@@ -404,8 +407,8 @@ class MusicProvider extends ChangeNotifier {
     final playerB = _legacyPlayerB;
     _legacyPlayerA = null;
     _legacyPlayerB = null;
-    try { await _stopLegacyPlayer(playerA!); } catch (_) {}
-    try { await _stopLegacyPlayer(playerB!); } catch (_) {}
+    try { await _stopLegacyPlayer(playerA); } catch (_) {}
+    try { await _stopLegacyPlayer(playerB); } catch (_) {}
     try { await playerA?.dispose(); } catch (_) {}
     try { await playerB?.dispose(); } catch (_) {}
   }
@@ -1907,7 +1910,7 @@ class MusicProvider extends ChangeNotifier {
     if (!ownsBoundary()) return;
     try { await _applyLegacyRepeatPolicy(idle, allowRepeatOne: false); } catch (_) {}
     if (!ownsBoundary()) return;
-    try { await active.setLoopMode(activeLoop); } catch (_) {}
+    try { await _applyLegacyRepeatPolicy(active, allowRepeatOne: activeLoop == LoopMode.one); } catch (_) {}
     if (!ownsBoundary()) return;
     if (!_isDucked) {
       try { await _setLegacyPlayerVolume(active, _effectiveCrossfadeMaster.clamp(0.0, 1.0)); } catch (_) {}
@@ -3551,7 +3554,16 @@ class MusicProvider extends ChangeNotifier {
   /// Jump to any index in the current queue and start playback.
   Uri _audioUri(String value) { final path = value.trim(); if (path.startsWith('content://') || path.startsWith('http://') || path.startsWith('https://') || path.startsWith('file://')) return Uri.parse(path); return Uri.file(path); }
 
-  Future<void> _stopBoth() async { try { await _playerA.stop(); } catch (_) {} try { await _playerB.stop(); } catch (_) {} try { await _playerA.setLoopMode(LoopMode.off); } catch (_) {} try { await _playerB.setLoopMode(LoopMode.off); } catch (_) {} try { await _playerA.setVolume(1.0); } catch (_) {} try { await _playerB.setVolume(1.0); } catch (_) {} }
+  Future<void> _stopBoth() async {
+    final playerA = _playerA;
+    final playerB = _playerB;
+    try { await _stopLegacyPlayer(playerA); } catch (_) {}
+    try { await _stopLegacyPlayer(playerB); } catch (_) {}
+    try { await _applyLegacyRepeatPolicy(playerA, allowRepeatOne: false); } catch (_) {}
+    try { await _applyLegacyRepeatPolicy(playerB, allowRepeatOne: false); } catch (_) {}
+    try { await _setLegacyPlayerVolume(playerA, 1.0); } catch (_) {}
+    try { await _setLegacyPlayerVolume(playerB, 1.0); } catch (_) {}
+  }
 
   Future<T> _serializePlayback<T>(
     Future<T> Function() operation, {
