@@ -86,7 +86,7 @@ Future<void> _preloadNextForCrossfade() async {
       }
       if (!stillOwnsPreload()) return;
       try {
-        await _pauseLegacyPlayer(incoming));
+        await _pauseLegacyPlayer(incoming);
       } catch (_) {}
       if (!stillOwnsPreload()) return;
       try {
@@ -408,7 +408,7 @@ Future<void> _softFadeOutActive({int milliseconds = 500}) async {
     } catch (_) {}
     if (start <= 0.02) {
       try {
-        await _pauseLegacyPlayer(player));
+        await _pauseLegacyPlayer(player);
       } catch (_) {}
       return;
     }
@@ -424,7 +424,7 @@ Future<void> _softFadeOutActive({int milliseconds = 500}) async {
       await player.setVolume(0.0);
     } catch (_) {}
     try {
-      await _pauseLegacyPlayer(player));
+      await _pauseLegacyPlayer(player);
     } catch (_) {}
   }
 
@@ -1023,7 +1023,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         return false;
       }
       // Pause only after volume is already 0 so pause cannot audibly chop the tail.
-      try { await _pauseLegacyPlayer(outgoing)); } catch (_) {}
+      try { await _pauseLegacyPlayer(outgoing); } catch (_) {}
       if (transitionWasPreempted()) return false;
       try { await _setLegacyLoopMode(incoming, LoopMode.off); } catch (_) {}
       if (transitionWasPreempted()) return false;
