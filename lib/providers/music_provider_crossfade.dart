@@ -52,8 +52,6 @@ Future<void> _preloadNextForCrossfade() async {
 
     try {
       final incoming = inactivePlayer;
-      final incomingEq = inactiveEqualizer;
-      final incomingLoud = inactiveLoudnessEnhancer;
 
       await _applyLegacyRepeatPolicy(incoming, allowRepeatOne: false);
       if (!stillOwnsPreload()) return;
@@ -66,7 +64,6 @@ Future<void> _preloadNextForCrossfade() async {
       await _setLegacyAudioSource(incoming, _legacyAudioSourceForSong(next));
       if (!stillOwnsPreload()) return;
 
-      unawaited(_enableEffects(incoming, incomingEq, incomingLoud));
       await _setLegacyPlayerVolume(incoming, 0.0);
       if (!stillOwnsPreload()) return;
 
@@ -426,7 +423,6 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
     final intentToken = playbackIntentToken ?? _playbackIntentGate.currentToken;
     final transitionGeneration = ++_automaticTransitionGeneration;
     final transportEpoch = _userTransportEpoch;
-    final bassDuckOriginal = <int, double>{};
     if (!_playbackIntentGate.isCurrent(intentToken)) return false;
     if (!canCrossfadeNext || currentSong == null || !_legacyActiveIsPlaying) return false;
     final nextIndex = _crossfadeTargetIndex;
@@ -438,8 +434,6 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
     final outgoing = audioPlayer;
     final outgoingSong = currentSong;
     final incoming = inactivePlayer;
-    final incomingEq = inactiveEqualizer;
-    final incomingLoud = inactiveLoudnessEnhancer;
     final master = _effectiveCrossfadeMaster.clamp(0.05, 1.0).toDouble();
     final outgoingPlaybackSpeed =
         outgoing.speed.clamp(0.5, 2.0).toDouble();
@@ -468,13 +462,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         final holdPos = outgoing.position;
         final wasPlaying = outgoing.playing;
         try {
-          await _loadSingle(
-            outgoing,
-            equalizer,
-            loudnessEnhancer,
-            outgoingSong,
-            start: false,
-          );
+          await _loadSingle(outgoing, outgoingSong, start: false);
           try {
             await _seekLegacyPlayer(outgoing, holdPos);
           } catch (_) {}
@@ -502,7 +490,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         try {
           await _stopLegacyPlayer(incoming);
         } catch (_) {}
-        await _loadSingle(incoming, incomingEq, incomingLoud, nextSong, start: false);
+        await _loadSingle(incoming, nextSong, start: false);
       } else {
         await ResonateDiagnostics.record('crossfade_using_preload', {
           'songId': nextSong.id,
@@ -549,21 +537,6 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         try { await _stopLegacyPlayer(incoming); } catch (_) {}
         await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
         return false;
-      }
-      if (bassDuckNeeded) {
-        final capturedBassDuck = await _audioEffectsController.duckBassForTransition(
-          equalizer: incomingEq,
-          attenuationDb: 4.0,
-        );
-        bassDuckOriginal
-          ..clear()
-          ..addAll(capturedBassDuck);
-        unawaited(ResonateDiagnostics.record('dj_bass_duck', {
-          'action': 'engage',
-          'attenuationDb': 4.0,
-          'bands': bassDuckOriginal.keys.toList(),
-          'songId': nextSong.id,
-        }));
       }
       final sfxStep = djExecution == null ? null : djExecution.steps.cast<DjExecutionStep?>().firstWhere(
         (step) => step?.action == 'trigger_sfx',
@@ -1250,33 +1223,6 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         _djBeatCorrectionAttempts = 0;
         _djRuntimeCorrectionBaseSpeed = 1.0;
         _djRuntimeCorrectionUntil = null;
-      } else if (!_crossfadeInProgress && bassDuckOriginal.isNotEmpty) {
-        // No newer transition took ownership, so the cancelled transition
-        // still needs to restore its own captured EQ state.
-        try {
-          await _audioEffectsController.restoreBassAfterTransition(
-            equalizer: incomingEq,
-            original: bassDuckOriginal,
-          );
-          await ResonateDiagnostics.record('dj_bass_duck', {
-            'action': 'restore_stale',
-            'bands': bassDuckOriginal.keys.toList(),
-            'songId': nextSong.id,
-          });
-        } catch (_) {}
-      }
-      if (ownsTransition && bassDuckOriginal.isNotEmpty) {
-        try {
-          await _audioEffectsController.restoreBassAfterTransition(
-            equalizer: incomingEq,
-            original: bassDuckOriginal,
-          );
-          await ResonateDiagnostics.record('dj_bass_duck', {
-            'action': 'restore',
-            'bands': bassDuckOriginal.keys.toList(),
-            'songId': nextSong.id,
-          });
-        } catch (_) {}
       }
       // A stale transition must never "unstick" the current active engine:
       // it may now belong to a manual track selection with intentional gain.
