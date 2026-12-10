@@ -1699,6 +1699,17 @@ class MusicProvider extends ChangeNotifier {
     }
   }
 
+  /// Translate the engine-neutral repeat policy only at the legacy adapter
+  /// boundary. Media3 receives PlaybackRepeatMode directly through its session.
+  LoopMode _legacyLoopModeForRepeat({bool allowRepeatOne = true}) {
+    if (allowRepeatOne && _repeatMode == PlaybackRepeatMode.one) {
+      return LoopMode.one;
+    }
+    // Repeat-all advances the app queue; native LoopMode.all on a single
+    // source would repeat the current track instead of advancing.
+    return LoopMode.off;
+  }
+
   /// Reconcile native loop state and stream ownership when Modes changes the
   /// playback policy. AudioPlayer loop mode persists across Mode boundaries;
   /// without this, Audiobook's LoopMode.one can leak into Normal mode.
@@ -1731,13 +1742,7 @@ class MusicProvider extends ChangeNotifier {
     // Repeat One without crossfade remains a native single-deck loop. When
     // crossfade is enabled, the standby deck is prepared with the same track
     // and promoted through the normal A/B handoff path.
-    final activeLoop = switch (_repeatMode) {
-      PlaybackRepeatMode.one => LoopMode.one,
-      // Repeat-all advances the app queue; native LoopMode.all on a single
-      // source would repeat the current track instead of advancing.
-      PlaybackRepeatMode.all => LoopMode.off,
-      PlaybackRepeatMode.off => LoopMode.off,
-    };
+    final activeLoop = _legacyLoopModeForRepeat();
     try { await idle.pause(); } catch (_) {}
     if (!ownsBoundary()) return;
     try { await idle.setVolume(0.0); } catch (_) {}
@@ -3643,15 +3648,9 @@ class MusicProvider extends ChangeNotifier {
       notifyListeners();
 
 
-      final loopMode = (!effectiveCrossfadeEnabled)
-          ? switch (_repeatMode) {
-              PlaybackRepeatMode.one => LoopMode.one,
-              // Repeat-all advances the app queue; native LoopMode.all on a single
-            // source would repeat the current track instead of advancing.
-            PlaybackRepeatMode.all => LoopMode.off,
-              PlaybackRepeatMode.off => LoopMode.off,
-            }
-          : LoopMode.off;
+      final loopMode = _legacyLoopModeForRepeat(
+        allowRepeatOne: !effectiveCrossfadeEnabled,
+      );
       await timed('setLoopMode', target.setLoopMode(loopMode), ms: 2000);
       await step('set_source_start', {'path': selectedSong.filePath});
 
