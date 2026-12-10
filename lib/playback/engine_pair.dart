@@ -2,9 +2,9 @@ import 'package:just_audio/just_audio.dart';
 
 /// Dual just_audio engines (A primary, B crossfade/preload).
 ///
-/// Owns construction of players + Android EQ/loudness effects and which side
-/// is currently active. Stream binding, session callbacks, and crossfade
-/// orchestration stay on [MusicProvider].
+/// Owns construction and disposal of the two legacy players and their
+/// attached Android EQ/loudness effects. Deck selection, stream binding,
+/// session callbacks, and crossfade orchestration stay on [MusicProvider].
 class EnginePair {
   bool _disposed = false;
 
