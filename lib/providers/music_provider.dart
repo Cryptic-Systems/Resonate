@@ -196,6 +196,28 @@ class MusicProvider extends ChangeNotifier {
     return player.playing;
   }
 
+  /// Resume a legacy deck while preserving transport-intent cancellation.
+  /// Returns the number of polling intervals used.
+  Future<int> _resumeLegacyPlayerWithPolling(
+    AudioPlayer player, {
+    required bool Function() shouldContinue,
+  }) async {
+    var attempts = 0;
+    while (attempts < 12) {
+      if (!shouldContinue()) return attempts;
+      if (attempts == 0 || attempts == 3 || attempts == 6) {
+        try {
+          // ignore: unawaited_futures
+          player.play();
+        } catch (_) {}
+      }
+      attempts++;
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      if (!shouldContinue() || player.playing) break;
+    }
+    return attempts;
+  }
+
   /// Legacy-only transport primitives. Keep concrete player operations here
   /// so transport policy can remain engine-neutral and Media3 never recreates
   /// compatibility players after ownership has moved.
