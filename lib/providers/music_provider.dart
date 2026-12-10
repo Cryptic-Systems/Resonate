@@ -33,6 +33,7 @@ import '../services/audio_effects_bridge.dart';
 import '../services/dj_sfx_rack.dart';
 import '../services/playback_engine_session.dart';
 import '../services/legacy_audio_deck_pair.dart';
+import '../services/legacy_audio_transport.dart';
 import '../services/media3_provider_state_bridge.dart';
 import '../services/media3_music_provider_adapter.dart';
 import '../services/playback_backend.dart';
@@ -162,141 +163,76 @@ class MusicProvider extends ChangeNotifier {
   /// Returns the prepared operator deck only while its interactive lease is current.
   ManualDjPreparedDeck? get manualDjPreparedDeck =>
       hasPreparedManualDjDeck ? _manualDjPreparedDeck : null;
-  /// Issue a non-blocking play request through the legacy compatibility
-  /// boundary. Callers retain responsibility for ownership checks and polling.
-  void _requestLegacyPlaybackStart(AudioPlayer player) {
-    try {
-      // ignore: unawaited_futures
-      player.play();
-    } catch (_) {}
-  }
+  /// Keep legacy player calls behind a narrow transport adapter. The
+  /// provider still owns policy, sequencing, and Media3 authority decisions.
+  void _requestLegacyPlaybackStart(AudioPlayer player) =>
+      _legacyTransport.requestPlaybackStart(player);
 
-  /// Stop a legacy deck through the provider-owned compatibility boundary.
-  Future<void> _stopLegacyPlayer(AudioPlayer? player) async {
-    if (player == null) return;
-    await player.stop();
-  }
+  Future<void> _stopLegacyPlayer(AudioPlayer? player) =>
+      _legacyTransport.stop(player);
 
-  /// Await a legacy deck start when the caller explicitly owns that wait.
-  Future<void> _playLegacyPlayer(AudioPlayer player) => player.play();
+  Future<void> _playLegacyPlayer(AudioPlayer player) =>
+      _legacyTransport.play(player);
 
-  /// Set gain on a legacy deck through the provider-owned compatibility boundary.
   Future<void> _setLegacyPlayerVolume(AudioPlayer player, double volume) =>
-      player.setVolume(volume);
+      _legacyTransport.setVolume(player, volume);
 
-  /// Pause a legacy deck through the provider-owned compatibility boundary.
-  Future<void> _pauseLegacyPlayer(AudioPlayer player) => player.pause();
+  Future<void> _pauseLegacyPlayer(AudioPlayer player) =>
+      _legacyTransport.pause(player);
 
-  /// Seek a specific legacy deck without exposing player operations to callers.
   Future<void> _seekLegacyPlayer(
     AudioPlayer player,
     Duration position, {
     int? index,
-  }) => player.seek(position, index: index);
+  }) => _legacyTransport.seek(player, position, index: index);
 
-  /// Apply the app repeat policy to a legacy deck at the engine boundary.
   Future<void> _applyLegacyRepeatPolicy(
     AudioPlayer player, {
     bool allowRepeatOne = true,
-  }) =>
-      player.setLoopMode(
-        _legacyLoopModeForRepeat(allowRepeatOne: allowRepeatOne),
-      );
+  }) => _legacyTransport.setRepeatMode(
+    player,
+    _legacyLoopModeForRepeat(allowRepeatOne: allowRepeatOne),
+  );
 
-  /// Apply playback rate to a legacy deck through the compatibility boundary.
   Future<void> _setLegacySpeed(AudioPlayer player, double speed) =>
-      player.setSpeed(speed);
+      _legacyTransport.setSpeed(player, speed);
 
-  /// Apply pitch to a legacy deck through the compatibility boundary.
   Future<void> _setLegacyPitch(AudioPlayer player, double pitch) =>
-      player.setPitch(pitch);
+      _legacyTransport.setPitch(player, pitch);
 
-  /// Construct a legacy source from a library song at the compatibility
-  /// boundary. Media3 receives the Song model through its session contract.
   AudioSource _legacyAudioSourceForSong(Song song) =>
-      AudioSource.uri(_audioUri(song.filePath), tag: song);
+      _legacyTransport.sourceForSong(song);
 
   Future<Duration?> _setLegacyAudioSource(
     AudioPlayer player,
     AudioSource source, {
     int? initialIndex,
     Duration initialPosition = Duration.zero,
-  }) => player.setAudioSource(
+  }) => _legacyTransport.setSource(
+    player,
     source,
     initialIndex: initialIndex,
     initialPosition: initialPosition,
   );
 
-  /// Start a legacy player without awaiting just_audio's play Future.
-  /// Some OEM implementations leave that Future pending after audio starts, so
-  /// observe [AudioPlayer.playing] and periodically re-issue the request.
-  Future<bool> _startLegacyPlayerWithPolling(AudioPlayer player) async {
-    for (var attempt = 0; attempt < 12; attempt++) {
-      if (player.playing) return true;
-      if (attempt == 0 || attempt % 3 == 0) {
-        try {
-          // ignore: unawaited_futures
-          player.play();
-        } catch (_) {}
-      }
-      await Future<void>.delayed(Duration(milliseconds: 40 + attempt * 20));
-    }
-    return player.playing;
-  }
+  Future<bool> _startLegacyPlayerWithPolling(AudioPlayer player) =>
+      _legacyTransport.startWithPolling(player);
 
-  /// Preserve the main legacy source-load startup strategy at the
-  /// provider boundary. Its retry cadence and recovery reseeks are distinct
-  /// from the shorter resume and single-track loading loops.
   Future<bool> _startLegacyPlayerWithRecoveryPolling(
     AudioPlayer player, {
     required Future<void> Function(int attempt) onReseek,
-  }) async {
-    var started = false;
-    for (var attempt = 0; attempt < 16; attempt++) {
-      if (attempt == 0 || attempt == 4 || attempt == 8) {
-        try {
-          // ignore: unawaited_futures
-          player.play();
-        } catch (error) {
-          debugPrint('play() fire attempt $attempt failed: $error');
-        }
-      }
-      if (player.playing) {
-        started = true;
-        break;
-      }
-      if (attempt == 6 || attempt == 12) {
-        await onReseek(attempt);
-        try {
-          player.play();
-        } catch (_) {}
-      }
-      await Future<void>.delayed(Duration(milliseconds: 40 + attempt * 25));
-    }
-    return started || player.playing;
-  }
+  }) => _legacyTransport.startWithRecoveryPolling(
+    player,
+    onReseek: onReseek,
+  );
 
-  /// Resume a legacy deck while preserving transport-intent cancellation.
-  /// Returns the number of polling intervals used.
   Future<int> _resumeLegacyPlayerWithPolling(
     AudioPlayer player, {
     required bool Function() shouldContinue,
-  }) async {
-    var attempts = 0;
-    while (attempts < 12) {
-      if (!shouldContinue()) return attempts;
-      if (attempts == 0 || attempts == 3 || attempts == 6) {
-        try {
-          // ignore: unawaited_futures
-          player.play();
-        } catch (_) {}
-      }
-      attempts++;
-      await Future<void>.delayed(const Duration(milliseconds: 90));
-      if (!shouldContinue() || player.playing) break;
-    }
-    return attempts;
-  }
+  }) => _legacyTransport.resumeWithPolling(
+    player,
+    shouldContinue: shouldContinue,
+  );
 
   /// Legacy-only transport observations. Keep concrete player state reads at
   /// the provider boundary so transport policy can be migrated independently
@@ -359,6 +295,7 @@ class MusicProvider extends ChangeNotifier {
   Object? _lastObservedMode;
   final LibraryVisibilityStore _visibility = LibraryVisibilityStore.instance;
   final LegacyAudioDeckPair _legacyDecks = LegacyAudioDeckPair();
+  final LegacyAudioTransport _legacyTransport = LegacyAudioTransport();
   // Legacy deck selection remains provider state and defaults to deck A
   // without allocating either concrete player.
   bool _legacyActiveIsA = true;
