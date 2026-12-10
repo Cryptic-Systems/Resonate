@@ -163,6 +163,15 @@ class MusicProvider extends ChangeNotifier {
   /// Returns the prepared operator deck only while its interactive lease is current.
   ManualDjPreparedDeck? get manualDjPreparedDeck =>
       hasPreparedManualDjDeck ? _manualDjPreparedDeck : null;
+  /// Issue a non-blocking play request through the legacy compatibility
+  /// boundary. Callers retain responsibility for ownership checks and polling.
+  void _requestLegacyPlaybackStart(AudioPlayer player) {
+    try {
+      // ignore: unawaited_futures
+      player.play();
+    } catch (_) {}
+  }
+
   /// Construct a legacy source from a library song at the compatibility
   /// boundary. Media3 receives the Song model through its session contract.
   AudioSource _legacyAudioSourceForSong(Song song) =>
@@ -1759,9 +1768,7 @@ class MusicProvider extends ChangeNotifier {
             ? 'silent_watchdog'
             : 'silent_watchdog_not_playing');
         if (_userWantsPlaying && !audioPlayer.playing) {
-          try {
-            await audioPlayer.play();
-          } catch (_) {}
+          _requestLegacyPlaybackStart(audioPlayer);
         }
         try {
           await ResonateDiagnostics.record('playback_volume_unstick', {
@@ -2588,8 +2595,7 @@ class MusicProvider extends ChangeNotifier {
         await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
         if (!audioPlayer.playing) {
           try {
-            audioPlayer.play();
-          } catch (_) {}
+            _requestLegacyPlaybackStart(audioPlayer);
         }
       } catch (_) {}
     }
@@ -3201,9 +3207,7 @@ class MusicProvider extends ChangeNotifier {
           await audioPlayer.setVolume(vol);
         }
         if (_userWantsPlaying && !audioPlayer.playing) {
-          try {
-            audioPlayer.play();
-          } catch (_) {}
+          _requestLegacyPlaybackStart(audioPlayer);
         }
         isPlaying = _userWantsPlaying && audioPlayer.playing;
 
@@ -3237,9 +3241,7 @@ class MusicProvider extends ChangeNotifier {
         for (var i = 0; i < 12 && !audioPlayer.playing; i++) {
           await Future<void>.delayed(Duration(milliseconds: 40 + i * 20));
           if (i % 3 == 0) {
-            try {
-              audioPlayer.play();
-            } catch (_) {}
+            _requestLegacyPlaybackStart(audioPlayer);
           }
         }
         if (audioPlayer.playing) {
@@ -3365,7 +3367,7 @@ class MusicProvider extends ChangeNotifier {
           if (!ownsCompletionAdvance()) return;
           await audioPlayer.seek(Duration.zero);
           if (!ownsCompletionAdvance()) return;
-          try { audioPlayer.play(); } catch (_) {}
+          _requestLegacyPlaybackStart(audioPlayer);
           isPlaying = true;
         }
         if (!ownsCompletionAdvance()) return;
@@ -3446,7 +3448,7 @@ class MusicProvider extends ChangeNotifier {
                 return;
               }
               try { await audioPlayer.seek(Duration.zero); } catch (_) {}
-              try { audioPlayer.play(); } catch (_) {}
+              _requestLegacyPlaybackStart(audioPlayer);
               isPlaying = audioPlayer.playing || _userWantsPlaying;
             }
 
@@ -3907,9 +3909,7 @@ class MusicProvider extends ChangeNotifier {
           try {
             await target.seek(Duration.zero);
           } catch (_) {}
-          try {
-            target.play();
-          } catch (_) {}
+          _requestLegacyPlaybackStart(target);
           await Future<void>.delayed(const Duration(milliseconds: 200));
           if (target.playing) {
             isPlaying = true;
