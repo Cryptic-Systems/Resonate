@@ -2768,7 +2768,7 @@ class MusicProvider extends ChangeNotifier {
           'positionMs': position.inMilliseconds,
           'metadataDurationMs': currentDuration?.inMilliseconds,
           'engine': _activeIsA ? 'A' : 'B',
-          'playing': media3Session?.isPlaying ?? (_engines?.active.playing ?? false),
+          'playing': media3Session?.isPlaying ?? (_activeIsA ? (_engines?.playerA.playing ?? false) : (_engines?.playerB.playing ?? false)),
           'reason': 'active_engine_duration_unavailable',
         }));
       }
