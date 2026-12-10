@@ -3722,7 +3722,8 @@ class MusicProvider extends ChangeNotifier {
           if (children.length > 1) {
             durationFromSource = await timedValue<Duration?>(
               'setAudioSource_gapless',
-              target.setAudioSource(
+              _setLegacyAudioSource(
+                target,
                 ConcatenatingAudioSource(children: children, useLazyPreparation: true),
                 initialIndex: safeLocal,
                 initialPosition: Duration.zero,
