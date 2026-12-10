@@ -1590,7 +1590,7 @@ extension MusicProviderDjHandoff on MusicProvider {
               target = Duration.zero;
             }
           }
-          await incoming.seek(target);
+          await _seekLegacyPlayer(incoming, target);
           beatApplied = true;
           await ResonateDiagnostics.record('dj_beat_align_applied', {
             'outgoingSongId': outgoingSong.id,
@@ -1608,9 +1608,9 @@ extension MusicProviderDjHandoff on MusicProvider {
       if (stretch != null) {
         try {
           if ((stretch.speedOutgoing - 1.0).abs() > 0.001) {
-            await outgoing.setSpeed(stretch.speedOutgoing);
+            await _setLegacySpeed(outgoing, stretch.speedOutgoing);
           }
-          await incoming.setSpeed(stretch.speedIncoming);
+          await _setLegacySpeed(incoming, stretch.speedIncoming);
           _djStretchSpeedOut = stretch.speedOutgoing;
           _djStretchSpeedIn = stretch.speedIncoming;
           tempoApplied = true;
@@ -1709,7 +1709,7 @@ extension MusicProviderDjHandoff on MusicProvider {
     final seekMs = candidate.incomingStartMs
         .clamp(0, incomingDuration.inMilliseconds)
         .toInt();
-    await incoming.seek(Duration(milliseconds: seekMs));
+    await _seekLegacyPlayer(incoming, Duration(milliseconds: seekMs));
 
     await ResonateDiagnostics.recordDj(
       stage: 'v2_execution',
@@ -1743,8 +1743,8 @@ extension MusicProviderDjHandoff on MusicProvider {
         maxStretchPercent: _djMaxStretchPercent,
       );
       if (stretch != null) {
-        await outgoing.setSpeed(stretch.speedOutgoing);
-        await incoming.setSpeed(stretch.speedIncoming);
+        await _setLegacySpeed(outgoing, stretch.speedOutgoing);
+        await _setLegacySpeed(incoming, stretch.speedIncoming);
         _djStretchSpeedOut = stretch.speedOutgoing;
         _djStretchSpeedIn = stretch.speedIncoming;
         tempoApplied = true;
@@ -2235,21 +2235,21 @@ extension MusicProviderDjHandoff on MusicProvider {
       final inactive = inactivePlayer;
       final vol = _eqPreampScale.clamp(0.05, 1.0);
       try {
-        await active.setSpeed(1.0);
+        await _setLegacySpeed(active, 1.0);
       } catch (_) {}
       if (wasPreempted()) return;
       try {
-        await inactive.setSpeed(1.0);
+        await in_setLegacySpeed(active, 1.0);
       } catch (_) {}
       if (wasPreempted()) return;
       try {
         if ((_userWantsPlaying || active.playing) && active.volume < vol * 0.85) {
-          await active.setVolume(vol);
+          await _setLegacyPlayerVolume(active, vol);
         }
       } catch (_) {}
       if (wasPreempted()) return;
       try {
-        await inactive.setVolume(0.0);
+        await in_setLegacyPlayerVolume(active, 0.0);
       } catch (_) {}
       if (wasPreempted()) return;
       try {
