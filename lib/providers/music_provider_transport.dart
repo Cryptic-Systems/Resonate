@@ -689,9 +689,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
       currentPosition = Duration.zero;
       isPlaying = true;
       _userWantsPlaying = true;
-      try {
-        audioPlayer.play();
-      } catch (_) {}
+      _requestLegacyPlaybackStart(audioPlayer);
 
       notifyListeners();
       await ResonateDiagnostics.record('playback_gapless_seek', {
