@@ -299,10 +299,15 @@ class MusicProvider extends ChangeNotifier {
     return attempts;
   }
 
-  /// Legacy-only transport primitives. Keep concrete player operations here
-  /// so transport policy can remain engine-neutral and Media3 never recreates
-  /// compatibility players after ownership has moved.
+  /// Legacy-only transport observations. Keep concrete player state reads at
+  /// the provider boundary so transport policy can be migrated independently
+  /// from the legacy engine implementation.
   Duration? get _legacyActiveDuration => audioPlayer.duration;
+  Duration get _legacyActivePosition => audioPlayer.position;
+  bool get _legacyActiveIsPlaying => audioPlayer.playing;
+  bool get _legacyActiveHasSource => audioPlayer.audioSource != null;
+  double get _legacyActiveVolume => audioPlayer.volume;
+  bool get _legacyAnyDeckPlaying => _playerA.playing || _playerB.playing;
 
   Future<void> _pauseLegacyTransportDecks({
     required bool restoreVolumes,
