@@ -55,7 +55,7 @@ Future<void> _preloadNextForCrossfade() async {
       final incomingEq = inactiveEqualizer;
       final incomingLoud = inactiveLoudnessEnhancer;
 
-      await incoming.setLoopMode(LoopMode.off);
+      await _setLegacyLoopMode(incoming, LoopMode.off);
       if (!stillOwnsPreload()) return;
       try {
         await _stopLegacyPlayer(incoming);
@@ -250,7 +250,7 @@ Future<void> _runAutomaticCrossfade() async {
             _repeatSelfTargetSongId = null;
             unawaited(() async {
               try {
-                await audioPlayer.setLoopMode(
+                await _setLegacyLoopMode(audioPlayer, 
                   _legacyLoopModeForRepeat(),
                 );
               } catch (_) {}
@@ -282,7 +282,7 @@ Future<void> _runAutomaticCrossfade() async {
             ) &&
             !_authority.isStale(generation)) {
           try {
-            await audioPlayer.setLoopMode(
+            await _setLegacyLoopMode(audioPlayer, 
               _legacyLoopModeForRepeat(),
             );
           } catch (_) {}
@@ -352,7 +352,7 @@ Future<void> _runAutomaticCrossfade() async {
           !_authority.isStale(generation)) {
         try { await _stopLegacyPlayer(inactivePlayer); } catch (_) {}
         try {
-          await audioPlayer.setLoopMode(
+          await _setLegacyLoopMode(audioPlayer, 
             _legacyLoopModeForRepeat(),
           );
         } catch (_) {}
@@ -463,10 +463,10 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       if (repeatSelfHandoff) {
         // Stretch cleanup resets both reusable engines to 1x. Repeat One is
         // not a tempo-matched DJ handoff, so preserve the user's chosen rate.
-        await outgoing.setSpeed(outgoingPlaybackSpeed);
-        await incoming.setSpeed(outgoingPlaybackSpeed);
+        await _setLegacySpeed(outgoing, outgoingPlaybackSpeed);
+        await _setLegacySpeed(incoming, outgoingPlaybackSpeed);
       }
-      await outgoing.setLoopMode(LoopMode.off);
+      await _setLegacyLoopMode(outgoing, LoopMode.off);
 
       // Gapless concatenating source fights dual-engine crossfade (index jumps,
       // double-completion). Flatten outgoing to a single URI at current position.
@@ -882,7 +882,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
               // lets the incoming engine converge toward the detected beat grid.
               final now = DateTime.now();
               if (_djRuntimeCorrectionUntil != null && now.isAfter(_djRuntimeCorrectionUntil!)) {
-                try { await incoming.setSpeed(_djRuntimeCorrectionBaseSpeed); } catch (_) {}
+                try { await _setLegacySpeed(incoming, _djRuntimeCorrectionBaseSpeed); } catch (_) {}
                 if (transitionWasPreempted()) return false;
                 _djRuntimeCorrectionUntil = null;
               }
@@ -911,7 +911,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
                 if (decision != null) {
                   _djBeatCorrectionAttempts++;
                   try {
-                    await incoming.setSpeed(decision.speed);
+                    await _setLegacySpeed(incoming, decision.speed);
                     if (transitionWasPreempted()) return false;
                     _djRuntimeCorrectionUntil = now.add(Duration(milliseconds: decision.holdMs));
                     await ResonateDiagnostics.record('dj_runtime_monitor', {
@@ -1025,7 +1025,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       // Pause only after volume is already 0 so pause cannot audibly chop the tail.
       try { await outgoing.pause(); } catch (_) {}
       if (transitionWasPreempted()) return false;
-      try { await incoming.setLoopMode(LoopMode.off); } catch (_) {}
+      try { await _setLegacyLoopMode(incoming, LoopMode.off); } catch (_) {}
       if (transitionWasPreempted()) return false;
       try { await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
       if (transitionWasPreempted()) return false;
@@ -1037,7 +1037,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       if (transitionWasPreempted()) return false;
       // Hard guarantee: incoming must be audible before we flip active engine.
       try {
-        await incoming.setSpeed(
+        await _setLegacySpeed(incoming, 
           repeatSelfHandoff ? outgoingPlaybackSpeed : 1.0,
         );
         if (transitionWasPreempted()) return false;
@@ -1059,11 +1059,11 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         // The newly active copy must retain Repeat One as a safety net if a
         // later standby preload fails; the idle deck remains non-looping.
         try {
-          await incoming.setLoopMode(
+          await _setLegacyLoopMode(incoming, 
             _legacyLoopModeForRepeat(),
           );
         } catch (_) {}
-        try { await outgoing.setLoopMode(LoopMode.off); } catch (_) {}
+        try { await _setLegacyLoopMode(outgoing, LoopMode.off); } catch (_) {}
       }
       _queueIndex = nextIndex;
       currentSong = nextSong;
@@ -1081,7 +1081,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       }
       // Audible guarantee: UI must not show B playing while engine is silent.
       try {
-        await incoming.setSpeed(
+        await _setLegacySpeed(incoming, 
           repeatSelfHandoff ? outgoingPlaybackSpeed : 1.0,
         );
         if (transitionWasPreempted()) return false;
@@ -1171,9 +1171,9 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
       if (repeatSelfHandoff) {
         try { await _stopLegacyPlayer(incoming); } catch (_) {}
-        try { await outgoing.setSpeed(outgoingPlaybackSpeed); } catch (_) {}
+        try { await _setLegacySpeed(outgoing, outgoingPlaybackSpeed); } catch (_) {}
         try {
-          await outgoing.setLoopMode(
+          await _setLegacyLoopMode(outgoing, 
             _legacyLoopModeForRepeat(),
           );
         } catch (_) {}
@@ -1183,8 +1183,8 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       }
       debugPrint('True crossfade failed: $e'); debugPrint('$stack');
       try { await _stopLegacyPlayer(incoming); } catch (_) {}
-      try { await outgoing.setSpeed(1.0); } catch (_) {}
-      try { await incoming.setSpeed(1.0); } catch (_) {}
+      try { await _setLegacySpeed(outgoing, 1.0); } catch (_) {}
+      try { await _setLegacySpeed(incoming, 1.0); } catch (_) {}
       try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
       try {
         if (outgoing.playing && outgoing.volume < 0.02) {
@@ -1247,8 +1247,8 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         try {
           await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
           if (repeatSelfHandoff) {
-            await audioPlayer.setSpeed(outgoingPlaybackSpeed);
-            await inactivePlayer.setSpeed(1.0);
+            await _setLegacySpeed(audioPlayer, outgoingPlaybackSpeed);
+            await _setLegacySpeed(inactivePlayer, 1.0);
           }
         } catch (_) {}
         try {
@@ -1295,7 +1295,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
           final active = audioPlayer;
           final vol = _effectiveCrossfadeMaster.clamp(0.05, 1.0).toDouble();
           if ((_userWantsPlaying || active.playing) && active.volume < 0.05) {
-            await active.setSpeed(1.0);
+            await _setLegacySpeed(active, 1.0);
             await active.setVolume(vol);
             await ResonateDiagnostics.record('playback_volume_unstick', {
               'reason': 'crossfade_finally',
