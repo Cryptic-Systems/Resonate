@@ -307,6 +307,7 @@ class MusicProvider extends ChangeNotifier {
   bool get _legacyActiveIsPlaying => audioPlayer.playing;
   bool get _legacyActiveHasSource => audioPlayer.audioSource != null;
   double get _legacyActiveVolume => audioPlayer.volume;
+  Stream<Duration?> get _legacyActiveDurationStream => _legacyActiveDurationStream;
   bool get _legacyAnyDeckPlaying => _playerA.playing || _playerB.playing;
 
   Future<void> _pauseLegacyTransportDecks({
@@ -1812,14 +1813,14 @@ class MusicProvider extends ChangeNotifier {
         await _recoverDjEngineState(reason: mutedWhilePlaying
             ? 'silent_watchdog'
             : 'silent_watchdog_not_playing');
-        if (_userWantsPlaying && !audioPlayer.playing) {
+        if (_userWantsPlaying && !_legacyActiveIsPlaying) {
           _requestLegacyPlaybackStart(audioPlayer);
         }
         try {
           await ResonateDiagnostics.record('playback_volume_unstick', {
             'reason': mutedWhilePlaying ? 'muted' : 'not_playing',
-            'volume': audioPlayer.volume,
-            'playing': audioPlayer.playing,
+            'volume': _legacyActiveVolume,
+            'playing': _legacyActiveIsPlaying,
             'songId': currentSong?.id,
           });
         } catch (_) {}
@@ -2000,11 +2001,11 @@ class MusicProvider extends ChangeNotifier {
       }
 
       final vol = (_eqPreampScale * _sleepFadeScale).clamp(0.05, 1.0);
-      if (audioPlayer.volume < vol * 0.85) {
+      if (_legacyActiveVolume < vol * 0.85) {
         await _setLegacyPlayerVolume(audioPlayer, vol);
       }
       if (!stillOwnsAudibleRecovery()) return;
-      if (!audioPlayer.playing) _requestLegacyPlaybackStart(audioPlayer);
+      if (!_legacyActiveIsPlaying) _requestLegacyPlaybackStart(audioPlayer);
     } catch (e) {
       debugPrint('ensureAudiblePlayback: $e');
     }
@@ -2311,8 +2312,8 @@ class MusicProvider extends ChangeNotifier {
     if (!stillOwnsRouteRecovery()) return;
     try {
       await ResonateDiagnostics.record('audio_route_recover_done', {
-        'playing': audioPlayer.playing,
-        'volume': audioPlayer.volume,
+        'playing': _legacyActiveIsPlaying,
+        'volume': _legacyActiveVolume,
         'songId': currentSong?.id,
       });
     } catch (_) {}
@@ -2555,7 +2556,7 @@ class MusicProvider extends ChangeNotifier {
       }
       return;
     }
-    if (!_isDucked && audioPlayer.volume >= _effectiveCrossfadeMaster * 0.9) {
+    if (!_isDucked && _legacyActiveVolume >= _effectiveCrossfadeMaster * 0.9) {
       _unduckPendingAfterCrossfade = false;
       return;
     }
@@ -2575,7 +2576,7 @@ class MusicProvider extends ChangeNotifier {
       sleepFadeScale: _sleepFadeScale,
     );
     try {
-      final from = audioPlayer.volume;
+      final from = _legacyActiveVolume;
       await _fadePlayerVolume(audioPlayer, from, restored);
 
       // A new focus event wins over this stale completion. A user seek/skip
@@ -2592,7 +2593,7 @@ class MusicProvider extends ChangeNotifier {
         return;
       }
       final fadeDidNotReachTarget =
-          (audioPlayer.volume - restored).abs() > 0.05;
+          (_legacyActiveVolume - restored).abs() > 0.05;
       await _setLegacyPlayerVolume(audioPlayer, restored);
       try {
         await _setLegacyPlayerVolume(inactivePlayer, 0.0);
@@ -2638,7 +2639,7 @@ class MusicProvider extends ChangeNotifier {
     if (generation == _focusResumeGeneration && _userWantsPlaying && !_crossfadeInProgress) {
       try {
         await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.0, 1.0));
-        if (!audioPlayer.playing) {
+        if (!_legacyActiveIsPlaying) {
           _requestLegacyPlaybackStart(audioPlayer);
         }
       } catch (_) {}
@@ -2974,7 +2975,7 @@ class MusicProvider extends ChangeNotifier {
     // handoff window too. Legacy player getters are unavailable as soon
     // as Media3 owns or prepares playback.
     final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
-    final activePlaying = media3Session?.isPlaying ?? audioPlayer.playing;
+    final activePlaying = media3Session?.isPlaying ?? _legacyActiveIsPlaying;
     if (!effectiveCrossfadeEnabled || !activePlaying) return;
     if (_userTransportPending) return;
     // Never arm auto-crossfade while the user is driving transport or loading.
@@ -2993,7 +2994,7 @@ class MusicProvider extends ChangeNotifier {
     // against stale duration/position data.
     final duration = media3Session != null
         ? media3Session.duration
-        : audioPlayer.duration;
+        : _legacyActiveDuration;
     if (duration == null || duration <= Duration.zero) {
       final songId = currentSong?.id;
       if (songId != null && _lastCrossfadeDurationUnavailableSongId != songId) {
@@ -3245,13 +3246,13 @@ class MusicProvider extends ChangeNotifier {
       _completionObservedDuringCrossfade = false;
       try {
         final vol = _effectiveCrossfadeMaster.clamp(0.05, 1.0);
-        if (audioPlayer.volume < vol * 0.85) {
+        if (_legacyActiveVolume < vol * 0.85) {
           await _setLegacyPlayerVolume(audioPlayer, vol);
         }
-        if (_userWantsPlaying && !audioPlayer.playing) {
+        if (_userWantsPlaying && !_legacyActiveIsPlaying) {
           _requestLegacyPlaybackStart(audioPlayer);
         }
-        isPlaying = _userWantsPlaying && audioPlayer.playing;
+        isPlaying = _userWantsPlaying && _legacyActiveIsPlaying;
 
         notifyListeners();
       } catch (_) {}
@@ -3269,22 +3270,22 @@ class MusicProvider extends ChangeNotifier {
 
     try {
       _userWantsPlaying = true;
-      if (audioPlayer.playing) {
+      if (_legacyActiveIsPlaying) {
         isPlaying = true;
 
         notifyListeners();
         return;
       }
       // Incoming may have a source but silent play() Future — fire-and-poll.
-      if (audioPlayer.audioSource != null) {
+      if (_legacyActiveHasSource) {
         _requestLegacyPlaybackStart(audioPlayer);
-        for (var i = 0; i < 12 && !audioPlayer.playing; i++) {
+        for (var i = 0; i < 12 && !_legacyActiveIsPlaying; i++) {
           await Future<void>.delayed(Duration(milliseconds: 40 + i * 20));
           if (i % 3 == 0) {
             _requestLegacyPlaybackStart(audioPlayer);
           }
         }
-        if (audioPlayer.playing) {
+        if (_legacyActiveIsPlaying) {
           await _applyActiveMasterVolume();
           isPlaying = true;
 
@@ -3470,7 +3471,7 @@ class MusicProvider extends ChangeNotifier {
           // Guarantee an audible start after auto-advance (no user gesture).
           final sessionPlaying = _media3ProviderSessionActive
               ? (_media3ProviderSession?.isPlaying ?? false)
-              : audioPlayer.playing;
+              : _legacyActiveIsPlaying;
           if (!sessionPlaying && _userWantsPlaying) {
             if (_media3ProviderSessionActive) {
               if (!ownsCompletionAdvance()) return;
@@ -3489,7 +3490,7 @@ class MusicProvider extends ChangeNotifier {
               }
               try { await _seekLegacyPlayer(audioPlayer, Duration.zero); } catch (_) {}
               _requestLegacyPlaybackStart(audioPlayer);
-              isPlaying = audioPlayer.playing || _userWantsPlaying;
+              isPlaying = _legacyActiveIsPlaying || _userWantsPlaying;
             }
 
             notifyListeners();
@@ -3507,7 +3508,7 @@ class MusicProvider extends ChangeNotifier {
             'failedTrackCount': skippedFailedTracks,
             'playing': _media3ProviderSessionActive
                 ? _media3ProviderSession!.isPlaying
-                : audioPlayer.playing,
+                : _legacyActiveIsPlaying,
           });
           return;
         }
@@ -4333,7 +4334,7 @@ class MusicProvider extends ChangeNotifier {
     try {
       posMs = _media3ProviderSessionActive
           ? (_media3ProviderSession?.position.inMilliseconds ?? currentPosition.inMilliseconds)
-          : audioPlayer.position.inMilliseconds;
+          : _legacyActivePosition.inMilliseconds;
     } catch (_) {}
     var best = ideal;
     var bestDist = 1 << 30;
@@ -4804,7 +4805,7 @@ class MusicProvider extends ChangeNotifier {
   Stream<Duration?> get durationStream {
     final session = _media3ProviderSession;
     if (session != null) return session.durationStream;
-    return audioPlayer.durationStream;
+    return _legacyActiveDurationStream;
   }
   @override
   void dispose() {
