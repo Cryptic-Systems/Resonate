@@ -178,6 +178,9 @@ class MusicProvider extends ChangeNotifier {
     await player.stop();
   }
 
+  /// Await a legacy deck start when the caller explicitly owns that wait.
+  Future<void> _playLegacyPlayer(AudioPlayer player) => player.play();
+
   /// Set gain on a legacy deck through the provider-owned compatibility boundary.
   Future<void> _setLegacyPlayerVolume(AudioPlayer player, double volume) =>
       player.setVolume(volume);
@@ -1395,8 +1398,8 @@ class MusicProvider extends ChangeNotifier {
     final legacyPlayerA = _legacyPlayerA;
     final legacyPlayerB = _legacyPlayerB;
     if (legacyPlayerA != null && legacyPlayerB != null) {
-      try { await legacyPlayerA.stop(); } catch (_) {}
-      try { await legacyPlayerB.stop(); } catch (_) {}
+      try { await _stopLegacyPlayer(legacyPlayerA); } catch (_) {}
+      try { await _stopLegacyPlayer(legacyPlayerB); } catch (_) {}
       if (legacyPlayerA.playing || legacyPlayerB.playing) {
         await session.setAudioFocusHandling(false);
         throw StateError(
@@ -2296,7 +2299,7 @@ class MusicProvider extends ChangeNotifier {
         await _setLegacyPlayerVolume(active, vol);
         if (!stillOwnsRouteRecovery()) return;
         if (!active.playing) {
-          await active.play();
+          await _playLegacyPlayer(active);
         }
       } catch (_) {}
     }
