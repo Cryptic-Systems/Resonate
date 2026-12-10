@@ -3253,6 +3253,11 @@ void main() {
         1,
         reason: 'Cleanup failure must not restart playback.',
       );
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'A failed native crossfade must recover through Media3, never the legacy just_audio pair.',
+      );
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -3430,6 +3435,11 @@ void main() {
         session.calls.where((call) => call == 'play').length,
         playCallsBeforePause,
         reason: 'A failed crossfade fallback must not restart after Pause.',
+      );
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'A failed native crossfade must not fall back to just_audio, even when Pause preempts recovery.',
       );
 
       provider.dispose();
