@@ -199,6 +199,10 @@ class MusicProvider extends ChangeNotifier {
   Future<void> _setLegacySpeed(AudioPlayer player, double speed) =>
       player.setSpeed(speed);
 
+  /// Apply pitch to a legacy deck through the compatibility boundary.
+  Future<void> _setLegacyPitch(AudioPlayer player, double pitch) =>
+      player.setPitch(pitch);
+
   /// Construct a legacy source from a library song at the compatibility
   /// boundary. Media3 receives the Song model through its session contract.
   AudioSource _legacyAudioSourceForSong(Song song) =>
@@ -306,10 +310,10 @@ class MusicProvider extends ChangeNotifier {
     }
     if (!restoreVolumes) return;
     try {
-      await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
+      await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.0, 1.0));
     } catch (_) {}
     try {
-      await inactivePlayer.setVolume(0.0);
+      await _setLegacyPlayerVolume(inactivePlayer, 0.0);
     } catch (_) {}
   }
 
@@ -1029,7 +1033,7 @@ class MusicProvider extends ChangeNotifier {
       await activeSession.setPlaybackSpeed(value);
       return;
     }
-    await audioPlayer.setSpeed(value);
+    await _setLegacySpeed(audioPlayer, value);
   }
 
   Future<void> setPlaybackPitchForFeatures(double value) async {
@@ -1045,7 +1049,7 @@ class MusicProvider extends ChangeNotifier {
       }
       return;
     }
-    await audioPlayer.setPitch(value);
+    await _setLegacyPitch(audioPlayer, value);
   }
 
   Future<void> setNormalizationForFeatures({
@@ -1983,7 +1987,7 @@ class MusicProvider extends ChangeNotifier {
 
       final vol = (_eqPreampScale * _sleepFadeScale).clamp(0.05, 1.0);
       if (audioPlayer.volume < vol * 0.85) {
-        await audioPlayer.setVolume(vol);
+        await _setLegacyPlayerVolume(audioPlayer, vol);
       }
       if (!stillOwnsAudibleRecovery()) return;
       if (!audioPlayer.playing) _requestLegacyPlaybackStart(audioPlayer);
@@ -2420,7 +2424,7 @@ class MusicProvider extends ChangeNotifier {
       return;
     }
     try {
-      await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
+      await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.0, 1.0));
     } catch (_) {}
   }
 
@@ -2430,7 +2434,7 @@ class MusicProvider extends ChangeNotifier {
         _media3ProviderSession != null) return;
     if (_media3ProviderSessionActive) return;
     try {
-      await inactivePlayer.setVolume(0.0);
+      await _setLegacyPlayerVolume(inactivePlayer, 0.0);
     } catch (_) {}
   }
 
@@ -2507,7 +2511,7 @@ class MusicProvider extends ChangeNotifier {
       }));
     } catch (_) {
       try {
-        await audioPlayer.setVolume(target);
+        await _setLegacyPlayerVolume(audioPlayer, target);
       } catch (_) {}
     }
   }
@@ -2575,9 +2579,9 @@ class MusicProvider extends ChangeNotifier {
       }
       final fadeDidNotReachTarget =
           (audioPlayer.volume - restored).abs() > 0.05;
-      await audioPlayer.setVolume(restored);
+      await _setLegacyPlayerVolume(audioPlayer, restored);
       try {
-        await inactivePlayer.setVolume(0.0);
+        await _setLegacyPlayerVolume(inactivePlayer, 0.0);
       } catch (_) {}
       _isDucked = false;
       unawaited(ResonateDiagnostics.record('audio_focus_unduck', {
@@ -2589,7 +2593,7 @@ class MusicProvider extends ChangeNotifier {
       if (!_focusInterruption.ownsFocusEventGeneration(focusGeneration)) return;
       _isDucked = false;
       try {
-        await audioPlayer.setVolume(restored);
+        await _setLegacyPlayerVolume(audioPlayer, restored);
       } catch (_) {}
     }
   }
@@ -2612,14 +2616,14 @@ class MusicProvider extends ChangeNotifier {
     }
     _isDucked = false;
     try {
-      await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
+      await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.0, 1.0));
     } catch (_) {}
     await this.resumePlayback(source: 'system');
     // Nudge volume again only if no newer focus event superseded this recovery.
     await Future<void>.delayed(const Duration(milliseconds: 200));
     if (generation == _focusResumeGeneration && _userWantsPlaying && !_crossfadeInProgress) {
       try {
-        await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
+        await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.0, 1.0));
         if (!audioPlayer.playing) {
           _requestLegacyPlaybackStart(audioPlayer);
         }
@@ -3187,10 +3191,10 @@ class MusicProvider extends ChangeNotifier {
             await inactivePlayer.pause();
           } catch (_) {}
           try {
-            await inactivePlayer.setVolume(0.0);
+            await _setLegacyPlayerVolume(inactivePlayer, 0.0);
           } catch (_) {}
           try {
-            await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
+            await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.05, 1.0));
           } catch (_) {}
         }());
       }
@@ -3228,7 +3232,7 @@ class MusicProvider extends ChangeNotifier {
       try {
         final vol = _effectiveCrossfadeMaster.clamp(0.05, 1.0);
         if (audioPlayer.volume < vol * 0.85) {
-          await audioPlayer.setVolume(vol);
+          await _setLegacyPlayerVolume(audioPlayer, vol);
         }
         if (_userWantsPlaying && !audioPlayer.playing) {
           _requestLegacyPlaybackStart(audioPlayer);
@@ -3384,10 +3388,10 @@ class MusicProvider extends ChangeNotifier {
           isPlaying = session.isPlaying;
         } else {
           try {
-            await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
+            await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.05, 1.0));
           } catch (_) {}
           if (!ownsCompletionAdvance()) return;
-          await audioPlayer.seek(Duration.zero);
+          await _seekLegacyPlayer(audioPlayer, Duration.zero);
           if (!ownsCompletionAdvance()) return;
           _requestLegacyPlaybackStart(audioPlayer);
           isPlaying = true;
@@ -3469,7 +3473,7 @@ class MusicProvider extends ChangeNotifier {
                 _userWantsPlaying = false;
                 return;
               }
-              try { await audioPlayer.seek(Duration.zero); } catch (_) {}
+              try { await _seekLegacyPlayer(audioPlayer, Duration.zero); } catch (_) {}
               _requestLegacyPlaybackStart(audioPlayer);
               isPlaying = audioPlayer.playing || _userWantsPlaying;
             }
@@ -4254,13 +4258,13 @@ class MusicProvider extends ChangeNotifier {
   }
 
   Future<void> _loadSingle(AudioPlayer player, AndroidEqualizer eq, AndroidLoudnessEnhancer loud, Song song, {bool start = true}) async {
-    await player.setLoopMode(LoopMode.off);
+    await _applyLegacyRepeatPolicy(player, allowRepeatOne: false);
     try {
-      await player.setSpeed(1.0);
+      await _setLegacySpeed(player, 1.0);
     } catch (_) {}
     await _setLegacyAudioSource(player, _legacyAudioSourceForSong(song));
     unawaited(_enableEffects(player, eq, loud));
-    await player.setVolume(start ? _eqPreampScale.clamp(0.05, 1.0) : 0.0);
+    await _setLegacyPlayerVolume(player, start ? _eqPreampScale.clamp(0.05, 1.0) : 0.0);
     if (start) {
       await _startLegacyPlayerWithPolling(player);
     }
@@ -4275,10 +4279,10 @@ class MusicProvider extends ChangeNotifier {
     _djStretchSpeedOut = null;
     _djStretchSpeedIn = null;
     try {
-      if (outgoing != null) await outgoing.setSpeed(1.0);
+      if (outgoing != null) await _setLegacySpeed(outgoing, 1.0);
     } catch (_) {}
     try {
-      if (incoming != null) await incoming.setSpeed(1.0);
+      if (incoming != null) await _setLegacySpeed(incoming, 1.0);
     } catch (_) {}
   }
 
@@ -4712,7 +4716,7 @@ class MusicProvider extends ChangeNotifier {
         await inactivePlayer.pause();
       } catch (_) {}
       try {
-        await inactivePlayer.setVolume(0.0);
+        await _setLegacyPlayerVolume(inactivePlayer, 0.0);
       } catch (_) {}
       try {
         await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
