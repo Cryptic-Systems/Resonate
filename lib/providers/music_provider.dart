@@ -186,9 +186,14 @@ class MusicProvider extends ChangeNotifier {
   Future<void> _seekLegacyPlayer(AudioPlayer player, Duration position) =>
       player.seek(position);
 
-  /// Apply loop policy to a legacy deck through the compatibility boundary.
-  Future<void> _setLegacyLoopMode(AudioPlayer player, LoopMode mode) =>
-      player.setLoopMode(mode);
+  /// Apply the app repeat policy to a legacy deck at the engine boundary.
+  Future<void> _applyLegacyRepeatPolicy(
+    AudioPlayer player, {
+    bool allowRepeatOne = true,
+  }) =>
+      player.setLoopMode(
+        _legacyLoopModeForRepeat(allowRepeatOne: allowRepeatOne),
+      );
 
   /// Apply playback rate to a legacy deck through the compatibility boundary.
   Future<void> _setLegacySpeed(AudioPlayer player, double speed) =>
