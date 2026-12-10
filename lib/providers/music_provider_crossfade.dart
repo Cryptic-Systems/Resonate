@@ -63,7 +63,7 @@ Future<void> _preloadNextForCrossfade() async {
       if (!stillOwnsPreload()) return;
       await incoming.setVolume(0.0);
       if (!stillOwnsPreload()) return;
-      await incoming.setAudioSource(AudioSource.uri(_audioUri(next.filePath), tag: next));
+      await _setLegacyAudioSource(incoming, _legacyAudioSourceForSong(next));
       if (!stillOwnsPreload()) return;
 
       unawaited(_enableEffects(incoming, incomingEq, incomingLoud));
@@ -72,9 +72,7 @@ Future<void> _preloadNextForCrossfade() async {
 
       // Decode/warm muted. Re-check ownership after every delay before
       // issuing more commands to the shared player.
-      try {
-        incoming.play();
-      } catch (_) {}
+      _requestLegacyPlaybackStart(incoming);
       for (var i = 0; i < 6 && !incoming.playing; i++) {
         await Future<void>.delayed(Duration(milliseconds: 30 + i * 15));
         if (!stillOwnsPreload()) return;
@@ -83,9 +81,7 @@ Future<void> _preloadNextForCrossfade() async {
         } catch (_) {}
         if (!stillOwnsPreload()) return;
         if (i % 2 == 0) {
-          try {
-            incoming.play();
-          } catch (_) {}
+          _requestLegacyPlaybackStart(incoming);
         }
       }
       if (!stillOwnsPreload()) return;
