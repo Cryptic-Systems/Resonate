@@ -163,6 +163,36 @@ class MusicProvider extends ChangeNotifier {
   /// Returns the prepared operator deck only while its interactive lease is current.
   ManualDjPreparedDeck? get manualDjPreparedDeck =>
       hasPreparedManualDjDeck ? _manualDjPreparedDeck : null;
+  /// Legacy-only transport primitives. Keep concrete player operations here
+  /// so transport policy can remain engine-neutral and Media3 never recreates
+  /// compatibility players after ownership has moved.
+  Duration? get _legacyActiveDuration => audioPlayer.duration;
+
+  Future<void> _pauseLegacyTransportDecks({
+    required bool restoreVolumes,
+  }) async {
+    for (final player in <AudioPlayer>[
+      audioPlayer,
+      inactivePlayer,
+      _playerA,
+      _playerB,
+    ]) {
+      try {
+        await player.pause();
+      } catch (_) {}
+    }
+    if (!restoreVolumes) return;
+    try {
+      await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
+    } catch (_) {}
+    try {
+      await inactivePlayer.setVolume(0.0);
+    } catch (_) {}
+  }
+
+  Future<void> _seekLegacyActive(Duration position) =>
+      audioPlayer.seek(position);
+
   /// Completion state from the engine that currently owns canonical playback.
   /// Keep just_audio's ProcessingState interpretation at this compatibility seam;
   /// Media3 consumers use the engine-neutral session contract instead.
