@@ -565,7 +565,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
         if (!stillOwnsResume()) return;
         _userWantsPlaying = true;
         _isDucked = false;
-        if (audioPlayer.audioSource != null) {
+        if (_legacyActiveHasSource) {
           // If we are sitting on a completed source, seek to zero first.
           if (_activePlaybackCompleted) {
             try {
@@ -588,7 +588,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           );
           if (!stillOwnsResume()) return;
           final midTransitionAfterStart = _transitionLive;
-          if (!midTransitionAfterStart && audioPlayer.playing && _audioFocusSettings.pauseResumeFadeEnabled) {
+          if (!midTransitionAfterStart && _legacyActiveIsPlaying && _audioFocusSettings.pauseResumeFadeEnabled) {
             await _fadePlayerVolume(
               audioPlayer,
               0.0,
@@ -600,11 +600,11 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
             await _setLegacyPlayerVolume(audioPlayer, target);
           }
           if (!stillOwnsResume()) return;
-          isPlaying = audioPlayer.playing || _userWantsPlaying;
+          isPlaying = _legacyActiveIsPlaying || _userWantsPlaying;
 
           await ResonateDiagnostics.record('resume_playback', {
             'source': source,
-            'playing': audioPlayer.playing,
+            'playing': _legacyActiveIsPlaying,
             'attempts': attempts,
           });
           notifyListeners();
@@ -631,7 +631,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
     // player can recover playback instead of repeatedly issuing pause.
     final nativePlaybackActive = _media3ProviderSession != null
         ? _media3ProviderSession!.isPlaying
-        : (_playerA.playing || _playerB.playing);
+        : _legacyAnyDeckPlaying;
     if (nativePlaybackActive) {
       return this.pause(source: source);
     }
