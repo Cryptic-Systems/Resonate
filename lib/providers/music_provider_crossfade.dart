@@ -55,7 +55,7 @@ Future<void> _preloadNextForCrossfade() async {
       final incomingEq = inactiveEqualizer;
       final incomingLoud = inactiveLoudnessEnhancer;
 
-      await _setLegacyLoopMode(incoming, LoopMode.off);
+      await _applyLegacyRepeatPolicy(incoming, allowRepeatOne: false);
       if (!stillOwnsPreload()) return;
       try {
         await _stopLegacyPlayer(incoming);
@@ -250,9 +250,7 @@ Future<void> _runAutomaticCrossfade() async {
             _repeatSelfTargetSongId = null;
             unawaited(() async {
               try {
-                await _setLegacyLoopMode(audioPlayer, 
-                  _legacyLoopModeForRepeat(),
-                );
+                await _applyLegacyRepeatPolicy(audioPlayer);
               } catch (_) {}
               try { await _stopLegacyPlayer(inactivePlayer); } catch (_) {}
               unawaited(_synchronizeModePlaybackBoundary());
@@ -282,9 +280,7 @@ Future<void> _runAutomaticCrossfade() async {
             ) &&
             !_authority.isStale(generation)) {
           try {
-            await _setLegacyLoopMode(audioPlayer, 
-              _legacyLoopModeForRepeat(),
-            );
+            await _applyLegacyRepeatPolicy(audioPlayer);
           } catch (_) {}
           try { await _stopLegacyPlayer(inactivePlayer); } catch (_) {}
         }
@@ -352,9 +348,7 @@ Future<void> _runAutomaticCrossfade() async {
           !_authority.isStale(generation)) {
         try { await _stopLegacyPlayer(inactivePlayer); } catch (_) {}
         try {
-          await _setLegacyLoopMode(audioPlayer, 
-            _legacyLoopModeForRepeat(),
-          );
+          await _applyLegacyRepeatPolicy(audioPlayer);
         } catch (_) {}
         return;
       }
@@ -466,7 +460,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         await _setLegacySpeed(outgoing, outgoingPlaybackSpeed);
         await _setLegacySpeed(incoming, outgoingPlaybackSpeed);
       }
-      await _setLegacyLoopMode(outgoing, LoopMode.off);
+      await _applyLegacyRepeatPolicy(outgoing, allowRepeatOne: false);
 
       // Gapless concatenating source fights dual-engine crossfade (index jumps,
       // double-completion). Flatten outgoing to a single URI at current position.
@@ -1025,7 +1019,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       // Pause only after volume is already 0 so pause cannot audibly chop the tail.
       try { await _pauseLegacyPlayer(outgoing); } catch (_) {}
       if (transitionWasPreempted()) return false;
-      try { await _setLegacyLoopMode(incoming, LoopMode.off); } catch (_) {}
+      try { await _applyLegacyRepeatPolicy(incoming, allowRepeatOne: false); } catch (_) {}
       if (transitionWasPreempted()) return false;
       try { await _setLegacyPlayerVolume(incoming, _effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
       if (transitionWasPreempted()) return false;
@@ -1059,11 +1053,9 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         // The newly active copy must retain Repeat One as a safety net if a
         // later standby preload fails; the idle deck remains non-looping.
         try {
-          await _setLegacyLoopMode(incoming, 
-            _legacyLoopModeForRepeat(),
-          );
+          await _applyLegacyRepeatPolicy(incoming);
         } catch (_) {}
-        try { await _setLegacyLoopMode(outgoing, LoopMode.off); } catch (_) {}
+        try { await _applyLegacyRepeatPolicy(outgoing, allowRepeatOne: false); } catch (_) {}
       }
       _queueIndex = nextIndex;
       currentSong = nextSong;
@@ -1173,9 +1165,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         try { await _stopLegacyPlayer(incoming); } catch (_) {}
         try { await _setLegacySpeed(outgoing, outgoingPlaybackSpeed); } catch (_) {}
         try {
-          await _setLegacyLoopMode(outgoing, 
-            _legacyLoopModeForRepeat(),
-          );
+          await _applyLegacyRepeatPolicy(outgoing);
         } catch (_) {}
         try { await _setLegacyPlayerVolume(outgoing, _effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
         debugPrint('Repeat One crossfade failed; preserving the active single-deck loop: $e');
