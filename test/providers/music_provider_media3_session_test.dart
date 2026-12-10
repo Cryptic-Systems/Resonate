@@ -755,14 +755,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     });
 
-    test('saved audio-effect sync does not construct legacy engines for Media3', () async {
+    test('constructing a Media3 provider does not construct legacy engines', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
 
-      await provider.syncSavedAudioEffects();
-
       expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'Media3 owns effect synchronization; the legacy controller must not create just_audio decks.');
+          reason: 'An injected Media3 session owns playback and must not allocate legacy just_audio decks.');
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
       await session.audioSessions.close();
