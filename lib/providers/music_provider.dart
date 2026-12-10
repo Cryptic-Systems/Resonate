@@ -163,6 +163,22 @@ class MusicProvider extends ChangeNotifier {
   /// Returns the prepared operator deck only while its interactive lease is current.
   ManualDjPreparedDeck? get manualDjPreparedDeck =>
       hasPreparedManualDjDeck ? _manualDjPreparedDeck : null;
+  /// Construct a legacy source from a library song at the compatibility
+  /// boundary. Media3 receives the Song model through its session contract.
+  AudioSource _legacyAudioSourceForSong(Song song) =>
+      AudioSource.uri(_audioUri(song.filePath), tag: song);
+
+  Future<Duration?> _setLegacyAudioSource(
+    AudioPlayer player,
+    AudioSource source, {
+    int? initialIndex,
+    Duration initialPosition = Duration.zero,
+  }) => player.setAudioSource(
+    source,
+    initialIndex: initialIndex,
+    initialPosition: initialPosition,
+  );
+
   /// Legacy-only transport primitives. Keep concrete player operations here
   /// so transport policy can remain engine-neutral and Media3 never recreates
   /// compatibility players after ownership has moved.
@@ -3699,7 +3715,7 @@ class MusicProvider extends ChangeNotifier {
               .where((s) => s.filePath.trim().isNotEmpty)
               .toList();
           final children = window
-              .map((s) => AudioSource.uri(_audioUri(s.filePath), tag: s))
+              .map(_legacyAudioSourceForSong)
               .toList();
           final localIndex = window.indexWhere((s) => s.id == selectedSong.id);
           final safeLocal = localIndex >= 0 ? localIndex : 0;
@@ -3734,9 +3750,7 @@ class MusicProvider extends ChangeNotifier {
       if (durationFromSource == null) {
         durationFromSource = await timedValue<Duration?>(
           'setAudioSource',
-          target.setAudioSource(
-            AudioSource.uri(_audioUri(selectedSong.filePath), tag: selectedSong),
-          ),
+          _setLegacyAudioSource(target, _legacyAudioSourceForSong(selectedSong)),
           ms: 15000,
         );
       }
@@ -4166,7 +4180,7 @@ class MusicProvider extends ChangeNotifier {
     try {
       await player.setSpeed(1.0);
     } catch (_) {}
-    await player.setAudioSource(AudioSource.uri(_audioUri(song.filePath), tag: song));
+    await _setLegacyAudioSource(player, _legacyAudioSourceForSong(song));
     unawaited(_enableEffects(player, eq, loud));
     await player.setVolume(start ? _eqPreampScale.clamp(0.05, 1.0) : 0.0);
     if (start) {
