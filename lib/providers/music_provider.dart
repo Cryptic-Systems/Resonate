@@ -183,8 +183,11 @@ class MusicProvider extends ChangeNotifier {
   Future<void> _pauseLegacyPlayer(AudioPlayer player) => player.pause();
 
   /// Seek a specific legacy deck without exposing player operations to callers.
-  Future<void> _seekLegacyPlayer(AudioPlayer player, Duration position) =>
-      player.seek(position);
+  Future<void> _seekLegacyPlayer(
+    AudioPlayer player,
+    Duration position, {
+    int? index,
+  }) => player.seek(position, index: index);
 
   /// Apply the app repeat policy to a legacy deck at the engine boundary.
   Future<void> _applyLegacyRepeatPolicy(
@@ -305,7 +308,7 @@ class MusicProvider extends ChangeNotifier {
       _playerB,
     ]) {
       try {
-        await player.pause();
+        await _pauseLegacyPlayer(player);
       } catch (_) {}
     }
     if (!restoreVolumes) return;
@@ -318,7 +321,7 @@ class MusicProvider extends ChangeNotifier {
   }
 
   Future<void> _seekLegacyActive(Duration position, {int? index}) =>
-      audioPlayer.seek(position, index: index);
+      _seekLegacyPlayer(audioPlayer, position, index: index);
 
   /// Completion state from the engine that currently owns canonical playback.
   /// Keep just_audio's ProcessingState interpretation at this compatibility seam;
@@ -401,8 +404,8 @@ class MusicProvider extends ChangeNotifier {
     final playerB = _legacyPlayerB;
     _legacyPlayerA = null;
     _legacyPlayerB = null;
-    try { await playerA?.stop(); } catch (_) {}
-    try { await playerB?.stop(); } catch (_) {}
+    try { await _stopLegacyPlayer(playerA!); } catch (_) {}
+    try { await _stopLegacyPlayer(playerB!); } catch (_) {}
     try { await playerA?.dispose(); } catch (_) {}
     try { await playerB?.dispose(); } catch (_) {}
   }
@@ -1143,16 +1146,16 @@ class MusicProvider extends ChangeNotifier {
     }));
     unawaited(() async {
       try {
-        await _playerB.setSpeed(1.0);
+        await _setLegacySpeed(_playerB, 1.0);
       } catch (_) {}
       try {
-        await _playerA.setSpeed(1.0);
+        await _setLegacySpeed(_playerA, 1.0);
       } catch (_) {}
       try {
-        await _playerB.pause();
+        await _pauseLegacyPlayer(_playerB);
       } catch (_) {}
       try {
-        await _playerB.setVolume(0.0);
+        await _setLegacyPlayerVolume(_playerB, 0.0);
       } catch (_) {}
     }());
   }
@@ -1898,16 +1901,16 @@ class MusicProvider extends ChangeNotifier {
     // crossfade is enabled, the standby deck is prepared with the same track
     // and promoted through the normal A/B handoff path.
     final activeLoop = _legacyLoopModeForRepeat();
-    try { await idle.pause(); } catch (_) {}
+    try { await _pauseLegacyPlayer(idle); } catch (_) {}
     if (!ownsBoundary()) return;
-    try { await idle.setVolume(0.0); } catch (_) {}
+    try { await _setLegacyPlayerVolume(idle, 0.0); } catch (_) {}
     if (!ownsBoundary()) return;
-    try { await idle.setLoopMode(LoopMode.off); } catch (_) {}
+    try { await _applyLegacyRepeatPolicy(idle, allowRepeatOne: false); } catch (_) {}
     if (!ownsBoundary()) return;
     try { await active.setLoopMode(activeLoop); } catch (_) {}
     if (!ownsBoundary()) return;
     if (!_isDucked) {
-      try { await active.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0)); } catch (_) {}
+      try { await _setLegacyPlayerVolume(active, _effectiveCrossfadeMaster.clamp(0.0, 1.0)); } catch (_) {}
     }
     if (!ownsBoundary()) return;
     _bindActivePlayerStreams();
@@ -2287,7 +2290,7 @@ class MusicProvider extends ChangeNotifier {
         final vol = _effectiveCrossfadeMaster.clamp(0.0, 1.0).toDouble();
         // Route recovery must respect the same master envelope as ordinary
         // playback: EQ/leveling, sleep fade, and any active focus duck.
-        await active.setVolume(vol);
+        await _setLegacyPlayerVolume(active, vol);
         if (!stillOwnsRouteRecovery()) return;
         if (!active.playing) {
           await active.play();
@@ -2317,7 +2320,7 @@ class MusicProvider extends ChangeNotifier {
     final end = to.clamp(0.0, 1.0);
     if ((start - end).abs() < 0.01) {
       try {
-        await player.setVolume(end);
+        await _setLegacyPlayerVolume(player, end);
       } catch (_) {}
       return;
     }
@@ -2328,7 +2331,7 @@ class MusicProvider extends ChangeNotifier {
       final t = i / steps;
       final v = start + (end - start) * t;
       try {
-        await player.setVolume(v.clamp(0.0, 1.0));
+        await _setLegacyPlayerVolume(player, v.clamp(0.0, 1.0));
       } catch (_) {}
       await Future<void>.delayed(Duration(milliseconds: stepMs));
     }
@@ -2497,12 +2500,12 @@ class MusicProvider extends ChangeNotifier {
       if (_activeIsA) {
         await _fadePlayerVolume(_playerA, aVol, target);
         try {
-          await _playerB.setVolume(0.0);
+          await _setLegacyPlayerVolume(_playerB, 0.0);
         } catch (_) {}
       } else {
         await _fadePlayerVolume(_playerB, bVol, target);
         try {
-          await _playerA.setVolume(0.0);
+          await _setLegacyPlayerVolume(_playerA, 0.0);
         } catch (_) {}
       }
       unawaited(ResonateDiagnostics.record('audio_focus_duck', {
@@ -2794,7 +2797,7 @@ class MusicProvider extends ChangeNotifier {
             if (!await _claimAudioFocus(reason: 'player_stream_recovery')) return;
             if (!stillOwnsLegacyRecovery()) return;
             try {
-              await player.seek(player.position);
+              await _seekLegacyPlayer(player, player.position);
             } catch (_) {}
             if (!stillOwnsLegacyRecovery()) return;
             _requestLegacyPlaybackStart(player);
@@ -3188,7 +3191,7 @@ class MusicProvider extends ChangeNotifier {
         // after a crossfade commit when B was active → silence / static).
         unawaited(() async {
           try {
-            await inactivePlayer.pause();
+            await _pauseLegacyPlayer(inactivePlayer);
           } catch (_) {}
           try {
             await _setLegacyPlayerVolume(inactivePlayer, 0.0);
@@ -3741,16 +3744,16 @@ class MusicProvider extends ChangeNotifier {
       // User play always owns Engine A. Kill any dying crossfade on B first.
       _ensureEngineA(reason: 'play_song');
       try {
-        await _playerB.pause();
+        await _pauseLegacyPlayer(_playerB);
       } catch (_) {}
       try {
-        await _playerB.setVolume(0.0);
+        await _setLegacyPlayerVolume(_playerB, 0.0);
       } catch (_) {}
       try {
         await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
       } catch (_) {}
       try {
-        if (target.playing) await target.pause();
+        if (target.playing) await _pauseLegacyPlayer(target);
       } catch (_) {}
 
       final requested = queue != null && queue.isNotEmpty ? List<Song>.from(queue) : <Song>[song];
@@ -3796,7 +3799,7 @@ class MusicProvider extends ChangeNotifier {
       final loopMode = _legacyLoopModeForRepeat(
         allowRepeatOne: !effectiveCrossfadeEnabled,
       );
-      await timed('setLoopMode', target.setLoopMode(loopMode), ms: 2000);
+      await timed('setLoopMode', _applyLegacyRepeatPolicy(target, allowRepeatOne: loopMode == LoopMode.one), ms: 2000);
       await step('set_source_start', {'path': selectedSong.filePath});
 
       Duration? durationFromSource;
@@ -3877,14 +3880,14 @@ class MusicProvider extends ChangeNotifier {
       if (resume && _resumeSongId == currentSong!.id && _resumePositionMs > 0) {
         final durationMs = currentDuration?.inMilliseconds ?? _resumePositionMs;
         final safeResume = _resumePositionMs.clamp(0, durationMs).toInt();
-        await timed('seek_resume', target.seek(Duration(milliseconds: safeResume)), ms: 3000);
+        await timed('seek_resume', _seekLegacyPlayer(target, Duration(milliseconds: safeResume)), ms: 3000);
         currentPosition = Duration(milliseconds: safeResume);
       } else {
-        await timed('seek_zero', target.seek(Duration.zero), ms: 3000);
+        await timed('seek_zero', _seekLegacyPlayer(target, Duration.zero), ms: 3000);
       }
 
-      await timed('setVolume', target.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)), ms: 2000);
-      try { await target.setSpeed(1.0); } catch (_) {}
+      await timed('setVolume', _setLegacyPlayerVolume(target, _effectiveCrossfadeMaster.clamp(0.05, 1.0)), ms: 2000);
+      try { await _setLegacySpeed(target, 1.0); } catch (_) {}
 
       // Effects after source is up — never block play on effects failure/slowness.
       unawaited(_enableEffects(target, targetEq, targetLoud));
@@ -3905,7 +3908,7 @@ class MusicProvider extends ChangeNotifier {
       final started = await _startLegacyPlayerWithRecoveryPolling(
         target,
         onReseek: (attempt) async {
-          await timed('reseek_$attempt', target.seek(Duration.zero), ms: 1500);
+          await timed('reseek_$attempt', _seekLegacyPlayer(target, Duration.zero), ms: 1500);
         },
       );
 
@@ -3933,7 +3936,7 @@ class MusicProvider extends ChangeNotifier {
             return;
           }
           try {
-            await target.seek(Duration.zero);
+            await _seekLegacyPlayer(target, Duration.zero);
           } catch (_) {}
           _requestLegacyPlaybackStart(target);
           await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -3953,10 +3956,10 @@ class MusicProvider extends ChangeNotifier {
 
       if (outgoing != null) {
         try {
-          await outgoing.pause();
+          await _pauseLegacyPlayer(outgoing);
         } catch (_) {}
         try {
-          await outgoing.setVolume(0.0);
+          await _setLegacyPlayerVolume(outgoing, 0.0);
         } catch (_) {}
       }
 
@@ -4616,11 +4619,11 @@ class MusicProvider extends ChangeNotifier {
           final idle = inactivePlayer;
           final active = audioPlayer;
           try {
-            await idle.pause();
+            await _pauseLegacyPlayer(idle);
           } catch (_) {}
           if (!stillOwnsCancellation()) return;
           try {
-            await idle.setVolume(0.0);
+            await _setLegacyPlayerVolume(idle, 0.0);
           } catch (_) {}
           if (!stillOwnsCancellation()) return;
           try {
@@ -4629,7 +4632,8 @@ class MusicProvider extends ChangeNotifier {
           if (!stillOwnsCancellation()) return;
           if (identical(active, audioPlayer)) {
             try {
-              await active.setVolume(
+              await _setLegacyPlayerVolume(
+                active,
                 _effectiveCrossfadeMaster.clamp(0.0, 1.0),
               );
             } catch (_) {}
@@ -4713,7 +4717,7 @@ class MusicProvider extends ChangeNotifier {
     if (_media3ProviderSession != null || _legacyEnginesRetired) return;
     unawaited(() async {
       try {
-        await inactivePlayer.pause();
+        await _pauseLegacyPlayer(inactivePlayer);
       } catch (_) {}
       try {
         await _setLegacyPlayerVolume(inactivePlayer, 0.0);
