@@ -3235,9 +3235,7 @@ class MusicProvider extends ChangeNotifier {
       }
       // Incoming may have a source but silent play() Future — fire-and-poll.
       if (audioPlayer.audioSource != null) {
-        try {
-          audioPlayer.play();
-        } catch (_) {}
+        _requestLegacyPlaybackStart(audioPlayer);
         for (var i = 0; i < 12 && !audioPlayer.playing; i++) {
           await Future<void>.delayed(Duration(milliseconds: 40 + i * 20));
           if (i % 3 == 0) {
