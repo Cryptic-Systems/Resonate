@@ -234,16 +234,18 @@ class MusicProvider extends ChangeNotifier {
     shouldContinue: shouldContinue,
   );
 
-  /// Legacy-only transport observations. Keep concrete player state reads at
-  /// the provider boundary so transport policy can be migrated independently
-  /// from the legacy engine implementation.
-  Duration? get _legacyActiveDuration => audioPlayer.duration;
-  Duration get _legacyActivePosition => audioPlayer.position;
-  bool get _legacyActiveIsPlaying => audioPlayer.playing;
-  bool get _legacyActiveHasSource => audioPlayer.audioSource != null;
-  double get _legacyActiveVolume => audioPlayer.volume;
-  Stream<Duration?> get _legacyActiveDurationStream => audioPlayer.durationStream;
-  bool get _legacyAnyDeckPlaying => _playerA.playing || _playerB.playing;
+  /// Legacy-only transport observations. The provider retains policy and
+  /// chooses the active deck; concrete just_audio state reads stay in the
+  /// transport adapter alongside its imperative operations.
+  Duration? get _legacyActiveDuration => _legacyTransport.duration(audioPlayer);
+  Duration get _legacyActivePosition => _legacyTransport.position(audioPlayer);
+  bool get _legacyActiveIsPlaying => _legacyTransport.isPlaying(audioPlayer);
+  bool get _legacyActiveHasSource => _legacyTransport.hasSource(audioPlayer);
+  double get _legacyActiveVolume => _legacyTransport.volume(audioPlayer);
+  Stream<Duration?> get _legacyActiveDurationStream =>
+      _legacyTransport.durationStream(audioPlayer);
+  bool get _legacyAnyDeckPlaying =>
+      _legacyTransport.anyDeckPlaying(_playerA, _playerB);
 
   Future<void> _pauseLegacyTransportDecks({
     required bool restoreVolumes,

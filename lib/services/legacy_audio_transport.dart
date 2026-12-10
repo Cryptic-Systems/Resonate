@@ -13,6 +13,21 @@ class LegacyAudioTransport {
     } catch (_) {}
   }
 
+  Duration? duration(AudioPlayer player) => player.duration;
+
+  Duration position(AudioPlayer player) => player.position;
+
+  bool isPlaying(AudioPlayer player) => player.playing;
+
+  bool hasSource(AudioPlayer player) => player.audioSource != null;
+
+  double volume(AudioPlayer player) => player.volume;
+
+  Stream<Duration?> durationStream(AudioPlayer player) => player.durationStream;
+
+  bool anyDeckPlaying(AudioPlayer deckA, AudioPlayer deckB) =>
+      deckA.playing || deckB.playing;
+
   Future<void> stop(AudioPlayer? player) async {
     if (player == null) return;
     await player.stop();
