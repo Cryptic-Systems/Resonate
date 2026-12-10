@@ -30,7 +30,6 @@ import '../services/playback_intent_gate.dart';
 import '../services/resonate_diagnostics.dart';
 import '../services/library_visibility_store.dart';
 import '../services/audio_effects_bridge.dart';
-import '../services/audio_effects_controller.dart';
 import '../services/dj_sfx_rack.dart';
 import '../services/playback_engine_session.dart';
 import '../services/media3_provider_state_bridge.dart';
@@ -76,7 +75,6 @@ part 'music_provider_crossfade.dart';
 part 'music_provider_transport.dart';
 part 'music_provider_media3.dart';
 part 'music_provider_dj_handoff.dart';
-part 'music_provider_audio_effects_lifecycle.dart';
 
 /// Resonate playback core — public contract (Phase 0)
 ///
@@ -368,14 +366,6 @@ class MusicProvider extends ChangeNotifier {
   // without allocating either concrete player.
   bool _legacyActiveIsA = true;
   bool _legacyEngineObserversInitialized = false;
-  late final AudioEffectsController _audioEffectsController =
-      AudioEffectsController(
-    equalizerA: _equalizerA,
-    equalizerB: _equalizerB,
-    loudnessA: _loudnessA,
-    loudnessB: _loudnessB,
-  );
-
   void _ensureLegacyPlayers() {
     if (_legacyEnginesRetired || _legacyPlayersDisposed ||
         _media3ProviderSessionActive || _media3ProviderSession != null) {
@@ -3911,7 +3901,6 @@ class MusicProvider extends ChangeNotifier {
       try { await _setLegacySpeed(target, 1.0); } catch (_) {}
 
       // Effects after source is up — never block play on effects failure/slowness.
-      unawaited(_enableEffects(target, targetEq, targetLoud));
 
       if (await _isCommunicationActive()) {
         _userWantsPlaying = false;
@@ -4281,13 +4270,12 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _loadSingle(AudioPlayer player, AndroidEqualizer eq, AndroidLoudnessEnhancer loud, Song song, {bool start = true}) async {
+  Future<void> _loadSingle(AudioPlayer player, Song song, {bool start = true}) async {
     await _applyLegacyRepeatPolicy(player, allowRepeatOne: false);
     try {
       await _setLegacySpeed(player, 1.0);
     } catch (_) {}
     await _setLegacyAudioSource(player, _legacyAudioSourceForSong(song));
-    unawaited(_enableEffects(player, eq, loud));
     await _setLegacyPlayerVolume(player, start ? _eqPreampScale.clamp(0.05, 1.0) : 0.0);
     if (start) {
       await _startLegacyPlayerWithPolling(player);
