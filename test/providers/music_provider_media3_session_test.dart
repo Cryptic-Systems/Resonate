@@ -758,6 +758,44 @@ void main() {
       await session.states.close();
     });
 
+    test('mode policy changes during Media3 startup never construct legacy engines', () async {
+      final session = _FakePlaybackSession();
+      final startGate = Completer<void>();
+      session.startGate = startGate;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      final preparing = provider.prepareMedia3ProviderSession();
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('start');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(session.calls, contains('start'));
+      expect(provider.media3ProviderSessionActive, isFalse);
+
+      // A Mode boundary triggers native loop/shuffle reconciliation. While
+      // startup is pending, that reconciliation must defer to the injected
+      // session rather than probing lazy legacy AudioPlayer getters.
+      provider.applyModePlaybackPolicy(
+        crossfadeAllowed: false,
+        shuffleAllowed: false,
+        preciseResume: false,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      startGate.complete();
+      await preparing;
+      expect(provider.media3ProviderSessionActive, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(session.calls, contains('shuffle:false'));
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
     test('play pause toggle stays on the injected session while native startup is pending', () async {
       final session = _FakePlaybackSession();
       final startGate = Completer<void>();
