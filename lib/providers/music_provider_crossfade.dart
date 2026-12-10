@@ -58,7 +58,7 @@ Future<void> _preloadNextForCrossfade() async {
       await incoming.setLoopMode(LoopMode.off);
       if (!stillOwnsPreload()) return;
       try {
-        await incoming.stop();
+        await _stopLegacyPlayer(incoming);
       } catch (_) {}
       if (!stillOwnsPreload()) return;
       await incoming.setVolume(0.0);
@@ -254,7 +254,7 @@ Future<void> _runAutomaticCrossfade() async {
                   _legacyLoopModeForRepeat(),
                 );
               } catch (_) {}
-              try { await inactivePlayer.stop(); } catch (_) {}
+              try { await _stopLegacyPlayer(inactivePlayer); } catch (_) {}
               unawaited(_synchronizeModePlaybackBoundary());
             }());
           }
@@ -286,7 +286,7 @@ Future<void> _runAutomaticCrossfade() async {
               _legacyLoopModeForRepeat(),
             );
           } catch (_) {}
-          try { await inactivePlayer.stop(); } catch (_) {}
+          try { await _stopLegacyPlayer(inactivePlayer); } catch (_) {}
         }
         return;
       }
@@ -305,7 +305,7 @@ Future<void> _runAutomaticCrossfade() async {
           'nowIndex': _queueIndex,
         });
         try {
-          await inactivePlayer.stop();
+          await _stopLegacyPlayer(inactivePlayer);
         } catch (_) {}
         return;
       }
@@ -314,7 +314,7 @@ Future<void> _runAutomaticCrossfade() async {
         'queueIndex': fromIndex,
       });
       try {
-        await inactivePlayer.stop();
+        await _stopLegacyPlayer(inactivePlayer);
       } catch (_) {}
       await this._softFadeOutActive(milliseconds: 500);
       if (!transitionGuard.matches(
@@ -350,7 +350,7 @@ Future<void> _runAutomaticCrossfade() async {
             queueIndex: _queueIndex,
           ) &&
           !_authority.isStale(generation)) {
-        try { await inactivePlayer.stop(); } catch (_) {}
+        try { await _stopLegacyPlayer(inactivePlayer); } catch (_) {}
         try {
           await audioPlayer.setLoopMode(
             _legacyLoopModeForRepeat(),
@@ -366,7 +366,7 @@ Future<void> _runAutomaticCrossfade() async {
           ) &&
           !_authority.isStale(generation)) {
         try {
-          await inactivePlayer.stop();
+          await _stopLegacyPlayer(inactivePlayer);
         } catch (_) {}
         try {
           await this._softFadeOutActive(milliseconds: 400);
@@ -506,7 +506,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       final alreadyPreloaded = _preloadedNextSongId == nextSong.id;
       if (!alreadyPreloaded) {
         try {
-          await incoming.stop();
+          await _stopLegacyPlayer(incoming);
         } catch (_) {}
         await _loadSingle(incoming, incomingEq, incomingLoud, nextSong, start: false);
       } else {
@@ -552,7 +552,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       if (_automaticTransitionGeneration != transitionGeneration ||
           _authority.isStale(generation) ||
           !_playbackIntentGate.isCurrent(intentToken)) {
-        try { await incoming.stop(); } catch (_) {}
+        try { await _stopLegacyPlayer(incoming); } catch (_) {}
         await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
         return false;
       }
@@ -748,7 +748,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
               'remainingMs': rem,
               'plannedMs': plannedMs,
             });
-            try { await incoming.stop(); } catch (_) {}
+            try { await _stopLegacyPlayer(incoming); } catch (_) {}
             try { await outgoing.setVolume(base); } catch (_) {}
             await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
             await _restoreDjTransitionSfx();
@@ -1122,7 +1122,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
 
       notifyListeners();
       if (transitionWasPreempted()) return false;
-      try { await outgoing.stop(); } catch (_) {}
+      try { await _stopLegacyPlayer(outgoing); } catch (_) {}
       if (transitionWasPreempted()) return false;
       // Restore volume on the now-idle engine so the next time it is used it is not stuck at 0.
       try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
@@ -1170,7 +1170,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       }
       await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
       if (repeatSelfHandoff) {
-        try { await incoming.stop(); } catch (_) {}
+        try { await _stopLegacyPlayer(incoming); } catch (_) {}
         try { await outgoing.setSpeed(outgoingPlaybackSpeed); } catch (_) {}
         try {
           await outgoing.setLoopMode(
@@ -1182,7 +1182,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         return false;
       }
       debugPrint('True crossfade failed: $e'); debugPrint('$stack');
-      try { await incoming.stop(); } catch (_) {}
+      try { await _stopLegacyPlayer(incoming); } catch (_) {}
       try { await outgoing.setSpeed(1.0); } catch (_) {}
       try { await incoming.setSpeed(1.0); } catch (_) {}
       try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
@@ -1232,7 +1232,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       if (_automaticTransitionGeneration != transitionGeneration ||
           _authority.isStale(generation) ||
           !_playbackIntentGate.isCurrent(intentToken)) return false;
-      try { await outgoing.stop(); await _playSongInternal(nextSong, queue: _queue, startIndex: nextIndex, playbackIntentToken: intentToken); return true; } catch (fallbackError) { debugPrint('Crossfade fallback failed: $fallbackError'); await ResonateDiagnostics.record('crossfade_fallback_failed', {'incomingSongId': nextSong.id, 'error': fallbackError.toString(), 'intentToken': intentToken}); return false; }
+      try { await _stopLegacyPlayer(outgoing); await _playSongInternal(nextSong, queue: _queue, startIndex: nextIndex, playbackIntentToken: intentToken); return true; } catch (fallbackError) { debugPrint('Crossfade fallback failed: $fallbackError'); await ResonateDiagnostics.record('crossfade_fallback_failed', {'incomingSongId': nextSong.id, 'error': fallbackError.toString(), 'intentToken': intentToken}); return false; }
     } finally {
       // A stale transition may finish after a newer user/automatic command.
       // Its cleanup must never touch resources currently owned by the newer
