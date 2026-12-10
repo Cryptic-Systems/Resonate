@@ -32,6 +32,7 @@ import '../services/library_visibility_store.dart';
 import '../services/audio_effects_bridge.dart';
 import '../services/dj_sfx_rack.dart';
 import '../services/playback_engine_session.dart';
+import '../services/legacy_audio_deck_pair.dart';
 import '../services/media3_provider_state_bridge.dart';
 import '../services/media3_music_provider_adapter.dart';
 import '../services/playback_backend.dart';
@@ -339,11 +340,13 @@ class MusicProvider extends ChangeNotifier {
   bool get _activePlaybackCompleted {
     final session = _media3ProviderSession;
     if (session != null) return session.isCompleted;
-    final activeLegacyPlayer = _activeIsA ? _legacyPlayerA : _legacyPlayerB;
+    final activeLegacyPlayer = _activeIsA
+        ? _legacyDecks.playerAOrNull
+        : _legacyDecks.playerBOrNull;
     return activeLegacyPlayer?.processingState == ProcessingState.completed;
   }
   @visibleForTesting
-  bool get debugLegacyEngineConstructed => _legacyPlayerA != null;
+  bool get debugLegacyEngineConstructed => _legacyDecks.isConstructed;
   @visibleForTesting
   bool get debugActiveEngineIsA => _activeIsA;
   /// The exact session that owns canonical playback after provider handoff.
@@ -355,86 +358,59 @@ class MusicProvider extends ChangeNotifier {
   ModeProvider? _modes;
   Object? _lastObservedMode;
   final LibraryVisibilityStore _visibility = LibraryVisibilityStore.instance;
-  AudioPlayer? _legacyPlayerA;
-  AudioPlayer? _legacyPlayerB;
-  AndroidEqualizer? _legacyEqualizerA;
-  AndroidEqualizer? _legacyEqualizerB;
-  AndroidLoudnessEnhancer? _legacyLoudnessA;
-  AndroidLoudnessEnhancer? _legacyLoudnessB;
-  bool _legacyPlayersDisposed = false;
+  final LegacyAudioDeckPair _legacyDecks = LegacyAudioDeckPair();
   // Legacy deck selection remains provider state and defaults to deck A
   // without allocating either concrete player.
   bool _legacyActiveIsA = true;
   bool _legacyEngineObserversInitialized = false;
+
   void _ensureLegacyPlayers() {
-    if (_legacyEnginesRetired || _legacyPlayersDisposed ||
-        _media3ProviderSessionActive || _media3ProviderSession != null) {
+    if (_legacyEnginesRetired ||
+        _legacyDecks.isDisposed ||
+        _media3ProviderSessionActive ||
+        _media3ProviderSession != null) {
       throw StateError(
         'Legacy just_audio players are unavailable while Media3 owns or is preparing playback.',
       );
     }
-    if (_legacyPlayerA == null) {
-      final equalizerA = AndroidEqualizer();
-      final equalizerB = AndroidEqualizer();
-      final loudnessA = AndroidLoudnessEnhancer();
-      final loudnessB = AndroidLoudnessEnhancer();
-      _legacyEqualizerA = equalizerA;
-      _legacyEqualizerB = equalizerB;
-      _legacyLoudnessA = loudnessA;
-      _legacyLoudnessB = loudnessB;
-      _legacyPlayerA = AudioPlayer(
-        audioPipeline: AudioPipeline(
-          androidAudioEffects: [equalizerA, loudnessA],
-        ),
-      );
-      _legacyPlayerB = AudioPlayer(
-        audioPipeline: AudioPipeline(
-          androidAudioEffects: [equalizerB, loudnessB],
-        ),
-      );
-    }
+    _legacyDecks.ensurePlayers();
     // Attach observers only after the first legacy player has been created.
     if (!_legacyEngineObserversInitialized && !_disposed) {
       _initializeLegacyEngineObservers();
     }
   }
 
-  Future<void> _disposeLegacyPlayers() async {
-    if (_legacyPlayersDisposed) return;
-    _legacyPlayersDisposed = true;
-    final playerA = _legacyPlayerA;
-    final playerB = _legacyPlayerB;
-    _legacyPlayerA = null;
-    _legacyPlayerB = null;
-    try { await _stopLegacyPlayer(playerA); } catch (_) {}
-    try { await _stopLegacyPlayer(playerB); } catch (_) {}
-    try { await playerA?.dispose(); } catch (_) {}
-    try { await playerB?.dispose(); } catch (_) {}
-  }
+  Future<void> _disposeLegacyPlayers() =>
+      _legacyDecks.dispose(stopPlayer: _stopLegacyPlayer);
 
   AudioPlayer get _playerA {
     _ensureLegacyPlayers();
-    return _legacyPlayerA!;
+    return _legacyDecks.playerA;
   }
+
   AudioPlayer get _playerB {
     _ensureLegacyPlayers();
-    return _legacyPlayerB!;
+    return _legacyDecks.playerB;
   }
+
   AndroidEqualizer get _equalizerA {
     _ensureLegacyPlayers();
-    return _legacyEqualizerA!;
+    return _legacyDecks.equalizerA;
   }
+
   AndroidEqualizer get _equalizerB {
     _ensureLegacyPlayers();
-    return _legacyEqualizerB!;
+    return _legacyDecks.equalizerB;
   }
+
   AndroidLoudnessEnhancer get _loudnessA {
     _ensureLegacyPlayers();
-    return _legacyLoudnessA!;
+    return _legacyDecks.loudnessA;
   }
+
   AndroidLoudnessEnhancer get _loudnessB {
     _ensureLegacyPlayers();
-    return _legacyLoudnessB!;
+    return _legacyDecks.loudnessB;
   }
   bool get _activeIsA => _media3ProviderSession != null
       ? (_media3ShadowState?.activeDeckId ?? 'A') != 'B'
@@ -1391,8 +1367,8 @@ class MusicProvider extends ChangeNotifier {
     // repeat/shuffle/volume policy, and both observation subscriptions.
     // Media3 becomes the sole transport and recovery owner from this point.
     await session.setAudioFocusHandling(true);
-    final legacyPlayerA = _legacyPlayerA;
-    final legacyPlayerB = _legacyPlayerB;
+    final legacyPlayerA = _legacyDecks.playerAOrNull;
+    final legacyPlayerB = _legacyDecks.playerBOrNull;
     if (legacyPlayerA != null && legacyPlayerB != null) {
       try { await _stopLegacyPlayer(legacyPlayerA); } catch (_) {}
       try { await _stopLegacyPlayer(legacyPlayerB); } catch (_) {}
@@ -2994,7 +2970,7 @@ class MusicProvider extends ChangeNotifier {
           'positionMs': position.inMilliseconds,
           'metadataDurationMs': currentDuration?.inMilliseconds,
           'engine': _activeIsA ? 'A' : 'B',
-          'playing': media3Session?.isPlaying ?? (_activeIsA ? (_legacyPlayerA?.playing ?? false) : (_legacyPlayerB?.playing ?? false)),
+          'playing': media3Session?.isPlaying ?? (_activeIsA ? (_legacyDecks.playerAOrNull?.playing ?? false) : (_legacyDecks.playerBOrNull?.playing ?? false)),
           'reason': 'active_engine_duration_unavailable',
         }));
       }

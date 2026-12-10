@@ -13,6 +13,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED_IMPORTERS = {
     Path("lib/providers/music_provider.dart"),
+    Path("lib/services/legacy_audio_deck_pair.dart"),
 }
 IMPORT_RE = re.compile(
     r"""^\s*(?:import|export)\s+['"]package:just_audio/""",
@@ -51,7 +52,7 @@ def main() -> int:
 
     print(
         "just_audio imports remain confined to the explicitly tracked "
-        "legacy playback file."
+        "legacy playback boundary files."
     )
     return 0
 
