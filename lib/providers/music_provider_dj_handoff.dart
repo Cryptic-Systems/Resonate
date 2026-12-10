@@ -2239,7 +2239,7 @@ extension MusicProviderDjHandoff on MusicProvider {
       } catch (_) {}
       if (wasPreempted()) return;
       try {
-        await in_setLegacySpeed(active, 1.0);
+        await _setLegacySpeed(inactive, 1.0);
       } catch (_) {}
       if (wasPreempted()) return;
       try {
@@ -2249,7 +2249,7 @@ extension MusicProviderDjHandoff on MusicProvider {
       } catch (_) {}
       if (wasPreempted()) return;
       try {
-        await in_setLegacyPlayerVolume(active, 0.0);
+        await _setLegacyPlayerVolume(inactive, 0.0);
       } catch (_) {}
       if (wasPreempted()) return;
       try {
