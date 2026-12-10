@@ -175,6 +175,13 @@ class MusicProvider extends ChangeNotifier {
   /// Stop a legacy deck through the provider-owned compatibility boundary.
   Future<void> _stopLegacyPlayer(AudioPlayer player) => player.stop();
 
+  /// Pause a legacy deck through the provider-owned compatibility boundary.
+  Future<void> _pauseLegacyPlayer(AudioPlayer player) => player.pause();
+
+  /// Seek a specific legacy deck without exposing player operations to callers.
+  Future<void> _seekLegacyPlayer(AudioPlayer player, Duration position) =>
+      player.seek(position);
+
   /// Apply loop policy to a legacy deck through the compatibility boundary.
   Future<void> _setLegacyLoopMode(AudioPlayer player, LoopMode mode) =>
       player.setLoopMode(mode);
