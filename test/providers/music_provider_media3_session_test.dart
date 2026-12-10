@@ -1033,7 +1033,7 @@ void main() {
           reason: 'Media3 owns audio focus after the provider handoff is committed.');
       expect(provider.media3ProviderSessionActive, isTrue);
       expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'A successful Media3 handoff must not create a just_audio EnginePair.');
+          reason: 'A successful Media3 handoff must not create a legacy just_audio players.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -1345,7 +1345,7 @@ void main() {
         reason: 'Manual seeks must not add idle native crossfade teardown calls.',
       );
       expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'Navigation and seeking must not construct the legacy just_audio EnginePair.');
+          reason: 'Navigation and seeking must not construct the legacy legacy just_audio players.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
