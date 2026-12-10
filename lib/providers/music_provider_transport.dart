@@ -582,19 +582,11 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
             } catch (_) {}
           }
           if (!stillOwnsResume()) return;
-          var attempts = 0;
-          while (attempts < 12) {
-            if (!stillOwnsResume()) return;
-            if (attempts == 0 || attempts == 3 || attempts == 6) {
-              try {
-                audioPlayer.play();
-              } catch (_) {}
-            }
-            attempts++;
-            await Future<void>.delayed(const Duration(milliseconds: 90));
-            if (!stillOwnsResume()) return;
-            if (audioPlayer.playing) break;
-          }
+          final attempts = await _resumeLegacyPlayerWithPolling(
+            audioPlayer,
+            shouldContinue: stillOwnsResume,
+          );
+          if (!stillOwnsResume()) return;
           final midTransitionAfterStart = _transitionLive;
           if (!midTransitionAfterStart && audioPlayer.playing && _audioFocusSettings.pauseResumeFadeEnabled) {
             await _fadePlayerVolume(
