@@ -904,7 +904,7 @@ void main() {
       expect(session.calls, contains('pitch:1.1'));
       expect(session.calls, contains('gainFactors'));
       expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'Feature changes must stay on Media3 without constructing legacy players or a parallel Android EQ stage.');
+          reason: 'Feature changes must activate the injected session, not construct just_audio.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
