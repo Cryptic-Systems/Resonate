@@ -357,6 +357,8 @@ class MusicProvider extends ChangeNotifier {
   final LibraryVisibilityStore _visibility = LibraryVisibilityStore.instance;
   AudioPlayer? _legacyPlayerA;
   AudioPlayer? _legacyPlayerB;
+  AndroidEqualizer? _legacyEqualizerA;
+  AndroidEqualizer? _legacyEqualizerB;
   AndroidLoudnessEnhancer? _legacyLoudnessA;
   AndroidLoudnessEnhancer? _legacyLoudnessB;
   bool _legacyPlayersDisposed = false;
@@ -372,17 +374,23 @@ class MusicProvider extends ChangeNotifier {
       );
     }
     if (_legacyPlayerA == null) {
+      final equalizerA = AndroidEqualizer();
+      final equalizerB = AndroidEqualizer();
       final loudnessA = AndroidLoudnessEnhancer();
       final loudnessB = AndroidLoudnessEnhancer();
+      _legacyEqualizerA = equalizerA;
+      _legacyEqualizerB = equalizerB;
       _legacyLoudnessA = loudnessA;
       _legacyLoudnessB = loudnessB;
-      // Resonate's native DSP owns EQ. Retain the legacy loudness effect
-      // on each fallback deck without attaching a second Android EQ stage.
       _legacyPlayerA = AudioPlayer(
-        audioPipeline: AudioPipeline(androidAudioEffects: [loudnessA]),
+        audioPipeline: AudioPipeline(
+          androidAudioEffects: [equalizerA, loudnessA],
+        ),
       );
       _legacyPlayerB = AudioPlayer(
-        audioPipeline: AudioPipeline(androidAudioEffects: [loudnessB]),
+        audioPipeline: AudioPipeline(
+          androidAudioEffects: [equalizerB, loudnessB],
+        ),
       );
     }
     // Attach observers only after the first legacy player has been created.
@@ -412,6 +420,14 @@ class MusicProvider extends ChangeNotifier {
     _ensureLegacyPlayers();
     return _legacyPlayerB!;
   }
+  AndroidEqualizer get _equalizerA {
+    _ensureLegacyPlayers();
+    return _legacyEqualizerA!;
+  }
+  AndroidEqualizer get _equalizerB {
+    _ensureLegacyPlayers();
+    return _legacyEqualizerB!;
+  }
   AndroidLoudnessEnhancer get _loudnessA {
     _ensureLegacyPlayers();
     return _legacyLoudnessA!;
@@ -431,10 +447,13 @@ class MusicProvider extends ChangeNotifier {
   AudioPlayer get audioPlayer => _activeIsA ? _playerA : _playerB;
   List<AudioPlayer> get audioSessionPlayers => [_playerA, _playerB];
   AudioPlayer get inactivePlayer => _activeIsA ? _playerB : _playerA;
+  AndroidEqualizer get equalizer => _activeIsA ? _equalizerA : _equalizerB;
   AndroidLoudnessEnhancer get loudnessEnhancer =>
       _activeIsA ? _loudnessA : _loudnessB;
   AndroidLoudnessEnhancer get inactiveLoudnessEnhancer =>
       _activeIsA ? _loudnessB : _loudnessA;
+  AndroidEqualizer get inactiveEqualizer =>
+      _activeIsA ? _equalizerB : _equalizerA;
 
   Song? currentSong;
   bool isPlaying = false;
@@ -652,7 +671,8 @@ class MusicProvider extends ChangeNotifier {
 
   /// Opts DJ transition EQ into Media3's active/standby deck overlays.
   ///
-  /// The rack retains the session captured at engage time so a later detach or
+  /// Passing null keeps the existing AndroidEqualizer implementation. The
+  /// rack retains the session captured at engage time so a later detach or
   /// replacement cannot strand an overlay on the previous session.
   void attachMedia3DjOverlaySession(PlaybackEngineSession? session) {
     _djSfxMedia3OverlaySession = session;
