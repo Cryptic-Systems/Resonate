@@ -1959,7 +1959,7 @@ class MusicProvider extends ChangeNotifier {
         await audioPlayer.setVolume(vol);
       }
       if (!stillOwnsAudibleRecovery()) return;
-      if (!audioPlayer.playing) await audioPlayer.play();
+      if (!audioPlayer.playing) _requestLegacyPlaybackStart(audioPlayer);
     } catch (e) {
       debugPrint('ensureAudiblePlayback: $e');
     }
@@ -2766,9 +2766,7 @@ class MusicProvider extends ChangeNotifier {
               await player.seek(player.position);
             } catch (_) {}
             if (!stillOwnsLegacyRecovery()) return;
-            try {
-              await player.play();
-            } catch (_) {}
+            _requestLegacyPlaybackStart(player);
           }());
           notifyListeners();
 
