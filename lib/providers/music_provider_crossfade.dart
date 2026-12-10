@@ -61,13 +61,13 @@ Future<void> _preloadNextForCrossfade() async {
         await _stopLegacyPlayer(incoming);
       } catch (_) {}
       if (!stillOwnsPreload()) return;
-      await incoming.setVolume(0.0);
+      await _setLegacyPlayerVolume(incoming, 0.0);
       if (!stillOwnsPreload()) return;
       await _setLegacyAudioSource(incoming, _legacyAudioSourceForSong(next));
       if (!stillOwnsPreload()) return;
 
       unawaited(_enableEffects(incoming, incomingEq, incomingLoud));
-      await incoming.setVolume(0.0);
+      await _setLegacyPlayerVolume(incoming, 0.0);
       if (!stillOwnsPreload()) return;
 
       // Decode/warm muted. Re-check ownership after every delay before
@@ -77,7 +77,7 @@ Future<void> _preloadNextForCrossfade() async {
         await Future<void>.delayed(Duration(milliseconds: 30 + i * 15));
         if (!stillOwnsPreload()) return;
         try {
-          await incoming.setVolume(0.0);
+          await _setLegacyPlayerVolume(incoming, 0.0);
         } catch (_) {}
         if (!stillOwnsPreload()) return;
         if (i % 2 == 0) {
@@ -93,7 +93,7 @@ Future<void> _preloadNextForCrossfade() async {
         await _seekLegacyPlayer(incoming, Duration.zero);
       } catch (_) {}
       if (!stillOwnsPreload()) return;
-      await incoming.setVolume(0.0);
+      await _setLegacyPlayerVolume(incoming, 0.0);
       if (!stillOwnsPreload()) return;
 
       // Do not let a stale preload restore gain on an engine that has become
@@ -102,7 +102,7 @@ Future<void> _preloadNextForCrossfade() async {
         final targetOut = (outgoingVol ?? _volume).clamp(0.0, 1.0);
         if (identical(outgoing, audioPlayer) &&
             (outgoing.volume - targetOut).abs() > 0.02) {
-          await outgoing.setVolume(targetOut);
+          await _setLegacyPlayerVolume(outgoing, targetOut);
         }
       } catch (_) {}
       if (!stillOwnsPreload()) return;
@@ -416,12 +416,12 @@ Future<void> _softFadeOutActive({int milliseconds = 500}) async {
       final t = i / steps;
       final gain = CrossfadeFallbackFade.outgoingGain(t);
       try {
-        await player.setVolume((start * gain).clamp(0.0, 1.0));
+        await _setLegacyPlayerVolume(player, (start * gain).clamp(0.0, 1.0));
       } catch (_) {}
       await Future<void>.delayed(const Duration(milliseconds: 40));
     }
     try {
-      await player.setVolume(0.0);
+      await _setLegacyPlayerVolume(player, 0.0);
     } catch (_) {}
     try {
       await _pauseLegacyPlayer(player);
@@ -485,7 +485,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
             await _seekLegacyPlayer(outgoing, holdPos);
           } catch (_) {}
           try {
-            await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
+            await _setLegacyPlayerVolume(outgoing, _effectiveCrossfadeMaster.clamp(0.05, 1.0));
           } catch (_) {}
           if (wasPlaying) {
             try {
@@ -517,10 +517,10 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
           await _seekLegacyPlayer(incoming, Duration.zero);
         } catch (_) {}
       }
-      await incoming.setVolume(0.0);
+      await _setLegacyPlayerVolume(incoming, 0.0);
       // Hard-mute before play — prevents a one-frame blast / static on some OEMs.
       try {
-        await outgoing.setVolume(outgoing.volume.clamp(0.0, 1.0));
+        await _setLegacyPlayerVolume(outgoing, outgoing.volume.clamp(0.0, 1.0));
       } catch (_) {}
       try {
         final session = await AudioSession.instance;
@@ -695,7 +695,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       // Preserve intentional silence/ducking; a near-zero level is not permission to jump to master.
       final base = startOut;
       try {
-        await outgoing.setVolume(base);
+        await _setLegacyPlayerVolume(outgoing, base);
       } catch (_) {}
       // Volume writes are asynchronous; the user may have selected another
       // track while the outgoing engine was applying its level.
@@ -709,7 +709,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         });
         return false;
       }
-      await incoming.setVolume(0.0);
+      await _setLegacyPlayerVolume(incoming, 0.0);
       if (transitionWasPreempted()) {
         await ResonateDiagnostics.record('crossfade_cancelled', {
           'stage': 'initial_incoming_volume',
@@ -749,7 +749,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
               'plannedMs': plannedMs,
             });
             try { await _stopLegacyPlayer(incoming); } catch (_) {}
-            try { await outgoing.setVolume(base); } catch (_) {}
+            try { await _setLegacyPlayerVolume(outgoing, base); } catch (_) {}
             await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
             await _restoreDjTransitionSfx();
             return false;
@@ -835,8 +835,8 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
         try {
           // Parallel volume writes so outgoing does not stall waiting on incoming.
           await Future.wait([
-            outgoing.setVolume(outVol),
-            incoming.setVolume(inVol),
+            _setLegacyPlayerVolume(outgoing, outVol),
+            _setLegacyPlayerVolume(incoming, inVol),
           ]);
         } catch (_) {}
 
@@ -996,7 +996,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
           });
           return false;
         }
-        try { await outgoing.setVolume(0.0); } catch (_) {}
+        try { await _setLegacyPlayerVolume(outgoing, 0.0); } catch (_) {}
         await Future<void>.delayed(const Duration(milliseconds: 25));
         try {
           if (outgoing.volume <= 0.02) break;
@@ -1027,12 +1027,12 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       if (transitionWasPreempted()) return false;
       try { await _setLegacyLoopMode(incoming, LoopMode.off); } catch (_) {}
       if (transitionWasPreempted()) return false;
-      try { await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
+      try { await _setLegacyPlayerVolume(incoming, _effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
       if (transitionWasPreempted()) return false;
       await _clearDjStretchSpeeds(outgoing: outgoing, incoming: incoming);
       if (transitionWasPreempted()) return false;
       try {
-        if (incoming.volume < 0.05) await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
+        if (incoming.volume < 0.05) await _setLegacyPlayerVolume(incoming, _effectiveCrossfadeMaster.clamp(0.05, 1.0));
       } catch (_) {}
       if (transitionWasPreempted()) return false;
       // Hard guarantee: incoming must be audible before we flip active engine.
@@ -1041,7 +1041,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
           repeatSelfHandoff ? outgoingPlaybackSpeed : 1.0,
         );
         if (transitionWasPreempted()) return false;
-        await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
+        await _setLegacyPlayerVolume(incoming, _effectiveCrossfadeMaster.clamp(0.05, 1.0));
         if (transitionWasPreempted()) return false;
         if (!incoming.playing) {
           try { _requestLegacyPlaybackStart(incoming); } catch (_) {}
@@ -1085,7 +1085,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
           repeatSelfHandoff ? outgoingPlaybackSpeed : 1.0,
         );
         if (transitionWasPreempted()) return false;
-        await incoming.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
+        await _setLegacyPlayerVolume(incoming, _effectiveCrossfadeMaster.clamp(0.05, 1.0));
         if (transitionWasPreempted()) return false;
         if (_userWantsPlaying && !incoming.playing) {
           try {
@@ -1125,7 +1125,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       try { await _stopLegacyPlayer(outgoing); } catch (_) {}
       if (transitionWasPreempted()) return false;
       // Restore volume on the now-idle engine so the next time it is used it is not stuck at 0.
-      try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
+      try { await _setLegacyPlayerVolume(outgoing, _effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
       _preloadedNextSongId = null;
       await ResonateDiagnostics.record('crossfade_committed', {
         'outgoingSongId': outgoingSong?.id,
@@ -1177,7 +1177,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
             _legacyLoopModeForRepeat(),
           );
         } catch (_) {}
-        try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
+        try { await _setLegacyPlayerVolume(outgoing, _effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
         debugPrint('Repeat One crossfade failed; preserving the active single-deck loop: $e');
         return false;
       }
@@ -1185,10 +1185,10 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
       try { await _stopLegacyPlayer(incoming); } catch (_) {}
       try { await _setLegacySpeed(outgoing, 1.0); } catch (_) {}
       try { await _setLegacySpeed(incoming, 1.0); } catch (_) {}
-      try { await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
+      try { await _setLegacyPlayerVolume(outgoing, _effectiveCrossfadeMaster.clamp(0.05, 1.0)); } catch (_) {}
       try {
         if (outgoing.playing && outgoing.volume < 0.02) {
-          await outgoing.setVolume(_effectiveCrossfadeMaster.clamp(0.05, 1.0));
+          await _setLegacyPlayerVolume(outgoing, _effectiveCrossfadeMaster.clamp(0.05, 1.0));
         }
       } catch (_) {}
       await ResonateDiagnostics.record('crossfade_failed', {'outgoingSongId': outgoingSong?.id, 'incomingSongId': nextSong.id, 'error': e.toString(), 'intentToken': intentToken});
@@ -1296,7 +1296,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
           final vol = _effectiveCrossfadeMaster.clamp(0.05, 1.0).toDouble();
           if ((_userWantsPlaying || active.playing) && active.volume < 0.05) {
             await _setLegacySpeed(active, 1.0);
-            await active.setVolume(vol);
+            await _setLegacyPlayerVolume(active, vol);
             await ResonateDiagnostics.record('playback_volume_unstick', {
               'reason': 'crossfade_finally',
               'volume': active.volume,
