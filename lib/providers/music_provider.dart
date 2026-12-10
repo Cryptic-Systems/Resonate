@@ -2594,8 +2594,7 @@ class MusicProvider extends ChangeNotifier {
       try {
         await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
         if (!audioPlayer.playing) {
-          try {
-            _requestLegacyPlaybackStart(audioPlayer);
+          _requestLegacyPlaybackStart(audioPlayer);
         }
       } catch (_) {}
     }
