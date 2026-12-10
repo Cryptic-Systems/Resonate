@@ -120,26 +120,7 @@ Future<void> pause({String source = 'normal_player'}) {
             steps: 6,
           );
         }
-        try {
-          await audioPlayer.pause();
-        } catch (_) {}
-        try {
-          await inactivePlayer.pause();
-        } catch (_) {}
-        try {
-          await _playerA.pause();
-        } catch (_) {}
-        try {
-          await _playerB.pause();
-        } catch (_) {}
-        if (!midTransition) {
-          try {
-            await audioPlayer.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
-          } catch (_) {}
-          try {
-            await inactivePlayer.setVolume(0.0);
-          } catch (_) {}
-        }
+        await _pauseLegacyTransportDecks(restoreVolumes: !midTransition);
         isPlaying = false;
         _isDucked = false;
         _persistResumePosition(force: true);
@@ -339,7 +320,7 @@ Future<void> previousSong({String source = 'normal_player'}) {
               playbackIntentToken: intentToken,
             );
           } else {
-            await audioPlayer.seek(Duration.zero);
+            await _seekLegacyActive(Duration.zero);
             currentPosition = Duration.zero;
             if (_historySession.activeEvent != null) _historySession.positionMs = 0;
             _persistResumePosition(force: true);
@@ -383,7 +364,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           if (injectedSession == null && _legacyEnginesRetired) return;
           final duration = session != null
               ? (session.duration ?? currentDuration ?? Duration.zero)
-              : (audioPlayer.duration ?? currentDuration ?? Duration.zero);
+              : (_legacyActiveDuration ?? currentDuration ?? Duration.zero);
           final fromMs = currentPosition.inMilliseconds;
           final safe = Duration(
             milliseconds: position.inMilliseconds.clamp(0, duration.inMilliseconds).toInt(),
@@ -394,7 +375,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
             currentPosition = session.position;
             isPlaying = session.isPlaying;
           } else {
-            await audioPlayer.seek(safe);
+            await _seekLegacyActive(safe);
             if (!_playbackIntentGate.isCurrent(intentToken) || _disposed) return;
             currentPosition = safe;
           }
