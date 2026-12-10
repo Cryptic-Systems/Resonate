@@ -172,6 +172,9 @@ class MusicProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Stop a legacy deck through the provider-owned compatibility boundary.
+  Future<void> _stopLegacyPlayer(AudioPlayer player) => player.stop();
+
   /// Construct a legacy source from a library song at the compatibility
   /// boundary. Media3 receives the Song model through its session contract.
   AudioSource _legacyAudioSourceForSong(Song song) =>
