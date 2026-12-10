@@ -744,6 +744,17 @@ void main() {
       await session.states.close();
     });
 
+    test('reading the default active deck does not construct legacy engines', () async {
+      final provider = MusicProvider();
+
+      expect(provider.debugActiveEngineIsA, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'Engine A is the unallocated default; observing it must not allocate both legacy AudioPlayers.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
     test('saved audio-effect sync does not construct legacy engines for Media3', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
