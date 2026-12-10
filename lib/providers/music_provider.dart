@@ -3700,8 +3700,6 @@ class MusicProvider extends ChangeNotifier {
     // Phase 2: non-crossfade play always on Engine A (rebind if we were on B).
     _ensureEngineA(reason: 'play_song_internal');
     final target = _playerA;
-    final targetEq = _equalizerA;
-    final targetLoud = _loudnessA;
     final outgoing = null; // never hand off from B on the normal path
 
     _loadingSource = true;
@@ -4269,18 +4267,6 @@ class MusicProvider extends ChangeNotifier {
     }
 
     notifyListeners();
-  }
-
-  Future<void> _loadSingle(AudioPlayer player, AndroidEqualizer eq, AndroidLoudnessEnhancer loud, Song song, {bool start = true}) async {
-    await _applyLegacyRepeatPolicy(player, allowRepeatOne: false);
-    try {
-      await _setLegacySpeed(player, 1.0);
-    } catch (_) {}
-    await _setLegacyAudioSource(player, _legacyAudioSourceForSong(song));
-    await _setLegacyPlayerVolume(player, start ? _eqPreampScale.clamp(0.05, 1.0) : 0.0);
-    if (start) {
-      await _startLegacyPlayerWithPolling(player);
-    }
   }
 
   Future<bool> performTrueCrossfade({required int milliseconds, String fadeType = 'linear'}) => _serializePlayback(() => this._performTrueCrossfade(milliseconds: milliseconds, fadeType: fadeType, generation: _authority.beginAutomatic('crossfade')), command: 'crossfade', source: 'automatic_transition');
