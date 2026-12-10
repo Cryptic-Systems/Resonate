@@ -190,8 +190,8 @@ class MusicProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> _seekLegacyActive(Duration position) =>
-      audioPlayer.seek(position);
+  Future<void> _seekLegacyActive(Duration position, {int? index}) =>
+      audioPlayer.seek(position, index: index);
 
   /// Completion state from the engine that currently owns canonical playback.
   /// Keep just_audio's ProcessingState interpretation at this compatibility seam;
