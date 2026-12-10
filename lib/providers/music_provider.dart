@@ -178,6 +178,10 @@ class MusicProvider extends ChangeNotifier {
   Object? _lastObservedMode;
   final LibraryVisibilityStore _visibility = LibraryVisibilityStore.instance;
   EnginePair? _engines;
+  // Legacy deck selection is provider state, not a responsibility of the
+  // resource-owning EnginePair. This also preserves the A default before
+  // either AudioPlayer has been allocated.
+  bool _legacyActiveIsA = true;
   bool _legacyEngineObserversInitialized = false;
   late final AudioEffectsController _audioEffectsController =
       AudioEffectsController(
@@ -208,25 +212,22 @@ class MusicProvider extends ChangeNotifier {
   AndroidLoudnessEnhancer get _loudnessB => _legacyEngines.loudnessB;
   bool get _activeIsA => _media3ProviderSession != null
       ? (_media3ShadowState?.activeDeckId ?? 'A') != 'B'
-      // EnginePair starts on A. Reading the active side is observational and
-      // must not allocate two AudioPlayers merely to discover that default.
-      : (_engines?.activeIsA ?? true);
+      : _legacyActiveIsA;
   set _activeIsA(bool value) {
     if (_media3ProviderSession == null && !_legacyEnginesRetired) {
-      // Preserve the unallocated A default; only a real switch to B requires
-      // materializing the legacy pair.
-      if (_engines == null && value) return;
-      _legacyEngines.activeIsA = value;
+      _legacyActiveIsA = value;
     }
   }
-  AudioPlayer get audioPlayer => _legacyEngines.active;
+  AudioPlayer get audioPlayer => _activeIsA ? _playerA : _playerB;
   List<AudioPlayer> get audioSessionPlayers => [_playerA, _playerB];
-  AudioPlayer get inactivePlayer => _legacyEngines.inactive;
-  AndroidEqualizer get equalizer => _legacyEngines.equalizer;
-  AndroidLoudnessEnhancer get loudnessEnhancer => _legacyEngines.loudnessEnhancer;
-  AndroidEqualizer get inactiveEqualizer => _legacyEngines.inactiveEqualizer;
+  AudioPlayer get inactivePlayer => _activeIsA ? _playerB : _playerA;
+  AndroidEqualizer get equalizer => _activeIsA ? _equalizerA : _equalizerB;
+  AndroidLoudnessEnhancer get loudnessEnhancer =>
+      _activeIsA ? _loudnessA : _loudnessB;
+  AndroidEqualizer get inactiveEqualizer =>
+      _activeIsA ? _equalizerB : _equalizerA;
   AndroidLoudnessEnhancer get inactiveLoudnessEnhancer =>
-      _legacyEngines.inactiveLoudnessEnhancer;
+      _activeIsA ? _loudnessB : _loudnessA;
 
   Song? currentSong;
   bool isPlaying = false;
