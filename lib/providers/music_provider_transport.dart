@@ -693,7 +693,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
       _queueIndex = queueIndex;
       currentSong = song;
       unawaited(_refreshTrackLevelingFor(currentSong));
-      currentDuration = song.duration ?? audioPlayer.duration;
+      currentDuration = song.duration ?? _legacyActiveDuration;
       currentPosition = Duration.zero;
       isPlaying = true;
       _userWantsPlaying = true;
