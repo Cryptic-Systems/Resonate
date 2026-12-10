@@ -34,35 +34,8 @@ class EnginePair {
   late final AndroidLoudnessEnhancer loudnessA;
   late final AndroidLoudnessEnhancer loudnessB;
 
-  /// True while Engine A is the audible / stream-bound side.
-  bool activeIsA = true;
-
-  AudioPlayer get active => activeIsA ? playerA : playerB;
-
-  AudioPlayer get inactive => activeIsA ? playerB : playerA;
-
-  AndroidEqualizer get equalizer => activeIsA ? equalizerA : equalizerB;
-
-  AndroidLoudnessEnhancer get loudnessEnhancer =>
-      activeIsA ? loudnessA : loudnessB;
-
-  AndroidEqualizer get inactiveEqualizer =>
-      activeIsA ? equalizerB : equalizerA;
-
-  AndroidLoudnessEnhancer get inactiveLoudnessEnhancer =>
-      activeIsA ? loudnessB : loudnessA;
-
-  String get activeLabel => activeIsA ? 'A' : 'B';
-
-  String get inactiveLabel => activeIsA ? 'B' : 'A';
-
-  void swap() {
-    activeIsA = !activeIsA;
-  }
-
-  void resetToA() {
-    activeIsA = true;
-  }
+  // Deck selection belongs to MusicProvider. EnginePair only owns the
+  // two concrete players and their attached Android effects.
 
   Future<void> dispose() async {
     if (_disposed) return;
