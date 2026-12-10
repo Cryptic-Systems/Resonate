@@ -18,6 +18,7 @@ IMPORT_RE = re.compile(
     r"""^\s*(?:import|export)\s+['"]package:just_audio/""",
     re.MULTILINE,
 )
+LEGACY_EFFECT_RE = re.compile(r"\\bAndroidEqualizer\\b")
 
 
 def main() -> int:
@@ -48,7 +49,7 @@ def main() -> int:
                 print(f"  {path}", file=sys.stderr)
         if legacy_effects:
             print(
-                "Legacy decks must not construct a parallel Android EQ pipeline; "
+                "Legacy decks must not construct a parallel Android EQ effect; "
                 f"found: {sorted(set(legacy_effects))}",
                 file=sys.stderr,
             )
