@@ -771,7 +771,8 @@ void main() {
       expect(observed, <Duration?>[const Duration(minutes: 3)]);
 
       await subscription.cancel();
-      await provider.dispose();
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
       await session.durations.close();
       await session.audioSessions.close();
       await session.states.close();
