@@ -179,6 +179,23 @@ class MusicProvider extends ChangeNotifier {
     initialPosition: initialPosition,
   );
 
+  /// Start a legacy player without awaiting just_audio's play Future.
+  /// Some OEM implementations leave that Future pending after audio starts, so
+  /// observe [AudioPlayer.playing] and periodically re-issue the request.
+  Future<bool> _startLegacyPlayerWithPolling(AudioPlayer player) async {
+    for (var attempt = 0; attempt < 12; attempt++) {
+      if (player.playing) return true;
+      if (attempt == 0 || attempt % 3 == 0) {
+        try {
+          // ignore: unawaited_futures
+          player.play();
+        } catch (_) {}
+      }
+      await Future<void>.delayed(Duration(milliseconds: 40 + attempt * 20));
+    }
+    return player.playing;
+  }
+
   /// Legacy-only transport primitives. Keep concrete player operations here
   /// so transport policy can remain engine-neutral and Media3 never recreates
   /// compatibility players after ownership has moved.
@@ -4185,18 +4202,7 @@ class MusicProvider extends ChangeNotifier {
     unawaited(_enableEffects(player, eq, loud));
     await player.setVolume(start ? _eqPreampScale.clamp(0.05, 1.0) : 0.0);
     if (start) {
-      // Fire-and-poll — await play() hangs on some OEMs.
-      try {
-        player.play();
-      } catch (_) {}
-      for (var i = 0; i < 12 && !player.playing; i++) {
-        await Future<void>.delayed(Duration(milliseconds: 40 + i * 20));
-        if (i % 3 == 0) {
-          try {
-            player.play();
-          } catch (_) {}
-        }
-      }
+      await _startLegacyPlayerWithPolling(player);
     }
   }
 
