@@ -85,6 +85,8 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
       StreamController<int?>.broadcast();
   final List<String> calls = <String>[];
   final StreamController<Media3ProviderState> states;
+  final StreamController<Duration?> durations =
+      StreamController<Duration?>.broadcast();
   List<Song> queue = <Song>[];
   int? loadedIndex;
   PlaybackQueueRepeatMode? repeatModeSet;
@@ -179,6 +181,8 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
 
   @override
   Stream<Media3ProviderState> get stateStream => states.stream;
+  @override
+  Stream<Duration?> get durationStream => durations.stream;
 
   @override
   Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) async {
@@ -753,6 +757,22 @@ void main() {
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
+    });
+
+    test('duration stream follows the injected Media3 session', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final observed = <Duration?>[];
+      final subscription = provider.durationStream.listen(observed.add);
+
+      session.durations.add(const Duration(minutes: 3));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(observed, <Duration?>[const Duration(minutes: 3)]);
+
+      await subscription.cancel();
+      await provider.dispose();
+      await session.durations.close();
     });
 
     test('constructing a Media3 provider does not construct legacy engines', () async {
