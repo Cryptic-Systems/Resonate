@@ -773,6 +773,8 @@ void main() {
       await subscription.cancel();
       await provider.dispose();
       await session.durations.close();
+      await session.audioSessions.close();
+      await session.states.close();
     });
 
     test('constructing a Media3 provider does not construct legacy engines', () async {
