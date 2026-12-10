@@ -305,7 +305,7 @@ class MusicProvider extends ChangeNotifier {
   bool get _legacyActiveIsPlaying => audioPlayer.playing;
   bool get _legacyActiveHasSource => audioPlayer.audioSource != null;
   double get _legacyActiveVolume => audioPlayer.volume;
-  Stream<Duration?> get _legacyActiveDurationStream => _legacyActiveDurationStream;
+  Stream<Duration?> get _legacyActiveDurationStream => audioPlayer.durationStream;
   bool get _legacyAnyDeckPlaying => _playerA.playing || _playerB.playing;
 
   Future<void> _pauseLegacyTransportDecks({
