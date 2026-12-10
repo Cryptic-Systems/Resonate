@@ -586,7 +586,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
         _isDucked = false;
         if (audioPlayer.audioSource != null) {
           // If we are sitting on a completed source, seek to zero first.
-          if (audioPlayer.processingState == ProcessingState.completed) {
+          if (_activePlaybackCompleted) {
             try {
               await audioPlayer.seek(Duration.zero);
             } catch (_) {}
