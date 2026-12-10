@@ -183,10 +183,10 @@ Future<void> _runAutomaticCrossfade() async {
       // Position events can become discontinuous around backgrounding/audio
       // service resumes. Revalidate the actual remaining time here instead of
       // trusting the earlier position-stream trigger to still be current.
-      final durationNow = audioPlayer.duration;
+      final durationNow = _legacyActiveDuration;
       final remainingNowMs = durationNow == null
           ? null
-          : durationNow.inMilliseconds - audioPlayer.position.inMilliseconds;
+          : durationNow.inMilliseconds - _legacyActivePosition.inMilliseconds;
       final startMarginMs = (1200 + (xfMs ~/ 10)).clamp(1500, 3000);
       final safeTriggerMs = (xfMs + startMarginMs).clamp(2000, 16000);
       // Background/route changes can briefly invalidate timing signals. Fail
@@ -204,7 +204,7 @@ Future<void> _runAutomaticCrossfade() async {
           'remainingMs': remainingNowMs,
           'safeTriggerMs': safeTriggerMs,
           'durationMs': durationNow?.inMilliseconds,
-          'positionMs': audioPlayer.position.inMilliseconds,
+          'positionMs': _legacyActivePosition.inMilliseconds,
           'engine': _activeIsA ? 'A' : 'B',
           'reason': durationNow == null || durationNow <= Duration.zero
               ? 'duration_unavailable'
@@ -428,7 +428,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
     final transportEpoch = _userTransportEpoch;
     final bassDuckOriginal = <int, double>{};
     if (!_playbackIntentGate.isCurrent(intentToken)) return false;
-    if (!canCrossfadeNext || currentSong == null || !audioPlayer.playing) return false;
+    if (!canCrossfadeNext || currentSong == null || !_legacyActiveIsPlaying) return false;
     final nextIndex = _crossfadeTargetIndex;
     final nextSong = _crossfadeTargetSong;
     if (nextSong == null || nextSong.filePath.trim().isEmpty) return false;
@@ -1104,7 +1104,7 @@ Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType =
             playbackIntentToken: intentToken,
           );
         } catch (_) {}
-        return audioPlayer.playing;
+        return _legacyActiveIsPlaying;
       }
       await _persistQueue();
       if (transitionWasPreempted()) return false;
