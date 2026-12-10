@@ -376,10 +376,14 @@ class MusicProvider extends ChangeNotifier {
       final loudnessB = AndroidLoudnessEnhancer();
       _legacyLoudnessA = loudnessA;
       _legacyLoudnessB = loudnessB;
-      // Resonate's native DSP owns EQ. Keep only the legacy loudness
-      // compatibility effect; do not attach a second Android EQ stage.
-      _legacyPlayerA = AudioPlayer();
-      _legacyPlayerB = AudioPlayer();
+      // Resonate's native DSP owns EQ. Retain the legacy loudness effect
+      // on each fallback deck without attaching a second Android EQ stage.
+      _legacyPlayerA = AudioPlayer(
+        audioPipeline: AudioPipeline(androidAudioEffects: [loudnessA]),
+      );
+      _legacyPlayerB = AudioPlayer(
+        audioPipeline: AudioPipeline(androidAudioEffects: [loudnessB]),
+      );
     }
     // Attach observers only after the first legacy player has been created.
     if (!_legacyEngineObserversInitialized && !_disposed) {
