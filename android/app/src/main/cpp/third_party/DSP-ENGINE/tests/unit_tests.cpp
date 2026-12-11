@@ -904,7 +904,7 @@ TEST(acoustic_calibration_rejects_bad_measurements_without_mutating_session) {
     measurement.route_identity = 7;
     EXPECT_EQ(session.measurement_count(), 0u);
 
-    measurement.measured_band_db[3] = std::numeric_limits<float>::quiet_NaN();
+    measurement.measured_band_db[3] = -121.f;
     EXPECT_FALSE(session.add_measurement(measurement));
     EXPECT_EQ(session.measurement_count(), 0u);
 
