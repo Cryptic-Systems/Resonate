@@ -180,15 +180,30 @@ Map<String, List<double>>? _measurePsychicWindowsInBackground(
   const bandCentersHz = <double>[50, 100, 200, 400, 800, 1600, 3200, 6400];
   const q = 0.7071067811865476;
 
-  for (final window in windows) {
+  // Windows can overlap (for example, the opening and closing 8-second
+  // samples of a short track). Process them in timeline order and only count
+  // samples not already represented by an earlier window.
+  final orderedWindows = [...windows]
+    ..sort((a, b) => a.startMs.compareTo(b.startMs));
+  var coveredUntilMs = 0;
+  for (final window in orderedWindows) {
     if (window.sampleRate < 8000 ||
         window.channels < 1 ||
-        window.channels > 8) {
+        window.channels > 8 ||
+        window.startMs < 0) {
       continue;
     }
     final frameBytes = window.channels * 2;
     final frames = window.pcm.length ~/ frameBytes;
     if (frames < 4) continue;
+    final uniqueStartMs = math.max(window.startMs, coveredUntilMs);
+    final skippedFrames = ((uniqueStartMs - window.startMs) *
+            window.sampleRate / 1000)
+        .ceil()
+        .clamp(0, frames)
+        .toInt();
+    final uniqueFrames = frames - skippedFrames;
+    if (uniqueFrames <= 0) continue;
     final data = ByteData.sublistView(window.pcm);
     final filterState = List<double>.filled(window.channels, 0);
     final alpha = math.exp(-2 * math.pi * 120 / window.sampleRate);
@@ -228,21 +243,23 @@ Map<String, List<double>>? _measurePsychicWindowsInBackground(
               Endian.little,
             ) /
             32768.0;
-        squareSum += sample * sample;
-        samplePeak = math.max(samplePeak, sample.abs());
         final low =
             (1 - alpha) * sample + alpha * filterState[channel];
         filterState[channel] = low;
-        bassSquareSum += low * low;
         for (var band = 0; band < bandCentersHz.length; band++) {
           final c = bandCoefficients[band];
           final y = c[0] * sample + bandZ1[band][channel];
           bandZ1[band][channel] =
               c[1] * sample - c[3] * y + bandZ2[band][channel];
           bandZ2[band][channel] = c[2] * sample - c[4] * y;
-          bandSquareSums[band] += y * y;
+          if (frame >= skippedFrames) bandSquareSums[band] += y * y;
         }
-        sampleCount++;
+        if (frame >= skippedFrames) {
+          squareSum += sample * sample;
+          samplePeak = math.max(samplePeak, sample.abs());
+          bassSquareSum += low * low;
+          sampleCount++;
+        }
       }
     }
     if (sampleCount == 0) continue;
@@ -256,7 +273,12 @@ Map<String, List<double>>? _measurePsychicWindowsInBackground(
     for (final sum in bandSquareSums) {
       bandRmsValues.add(toDb(sum / sampleCount));
     }
-    durations.add(frames / window.sampleRate);
+    final uniqueDuration = uniqueFrames / window.sampleRate;
+    durations.add(uniqueDuration);
+    coveredUntilMs = math.max(
+      coveredUntilMs,
+      window.startMs + (frames * 1000 / window.sampleRate).round(),
+    );
   }
   if (rms.isEmpty) return null;
   return {
