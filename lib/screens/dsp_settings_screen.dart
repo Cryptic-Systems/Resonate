@@ -29,6 +29,10 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
   Timer? _meterPoll;
   int _psychicMode = 0;
   double _psychicSafetyMarginDb = 1.0;
+  double _psychicListenerBassDb = 0.0;
+  double _psychicListenerMidsDb = 0.0;
+  double _psychicListenerTrebleDb = 0.0;
+  double _psychicListenerLoudnessDb = 0.0;
 
   static const _filterNames = <String>[
     'Peak', 'Low shelf', 'High shelf', 'Low-pass', 'High-pass',
@@ -54,6 +58,10 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
     setState(() {
       _psychicMode = (prefs.getInt('psychic_adaptive_eq_mode') ?? 0).clamp(0, 5);
       _psychicSafetyMarginDb = (prefs.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0).clamp(0.0, 12.0);
+      _psychicListenerBassDb = (prefs.getDouble('psychic_listener_bass_db') ?? 0.0).clamp(-3.0, 3.0);
+      _psychicListenerMidsDb = (prefs.getDouble('psychic_listener_mids_db') ?? 0.0).clamp(-3.0, 3.0);
+      _psychicListenerTrebleDb = (prefs.getDouble('psychic_listener_treble_db') ?? 0.0).clamp(-3.0, 3.0);
+      _psychicListenerLoudnessDb = (prefs.getDouble('psychic_listener_loudness_db') ?? 0.0).clamp(-3.0, 3.0);
     });
   }
 
@@ -518,6 +526,53 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
                         const Text(
                           'A larger reserve reduces available EQ boost to leave more peak headroom. This is separate from the automatic-bass safety margin below.',
                           style: TextStyle(fontSize: 12),
+                        ),
+                        ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          title: const Text('Listener preference profile'),
+                          subtitle: const Text('Explicit preferences used as bounded planning hints, never direct gain.'),
+                          children: [
+                            _valueSlider(
+                              label: 'Bass preference',
+                              value: _psychicListenerBassDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerBassDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_bass_db', v),
+                            ),
+                            _valueSlider(
+                              label: 'Midrange preference',
+                              value: _psychicListenerMidsDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerMidsDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_mids_db', v),
+                            ),
+                            _valueSlider(
+                              label: 'Treble preference',
+                              value: _psychicListenerTrebleDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerTrebleDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_treble_db', v),
+                            ),
+                            _valueSlider(
+                              label: 'Loudness preference',
+                              value: _psychicListenerLoudnessDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerLoudnessDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_loudness_db', v),
+                            ),
+                          ],
                         ),
                       ],
                     ),
