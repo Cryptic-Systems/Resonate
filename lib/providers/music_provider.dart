@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import '../services/intelligence_seek_memory.dart';
 import 'dart:math' as math;
 import 'package:audio_session/audio_session.dart';
@@ -200,7 +199,6 @@ class MusicProvider extends ChangeNotifier {
   Duration? get _legacyActiveDuration => _legacyTransport.duration(audioPlayer);
   Duration get _legacyActivePosition => _legacyTransport.position(audioPlayer);
   bool get _legacyActiveIsPlaying => _legacyTransport.isPlaying(audioPlayer);
-  bool get _legacyActiveHasSource => _legacyTransport.hasSource(audioPlayer);
   double get _legacyActiveVolume => _legacyTransport.volume(audioPlayer);
   Stream<Duration?> get _legacyActiveDurationStream =>
       _legacyTransport.durationStream(audioPlayer);
@@ -532,10 +530,6 @@ class MusicProvider extends ChangeNotifier {
   final DjEngine _djEngine = const DjEngine();
   final DjAutopilotPlanner _djAutopilotPlanner = const DjAutopilotPlanner();
   DjExecutionPlan? _activeDjExecutionPlan;
-  double? get _djStretchSpeedOut => _djHandoff.stretchSpeedOut;
-  set _djStretchSpeedOut(double? value) => _djHandoff.stretchSpeedOut = value;
-  double? get _djStretchSpeedIn => _djHandoff.stretchSpeedIn;
-  set _djStretchSpeedIn(double? value) => _djHandoff.stretchSpeedIn = value;
   DateTime? get _lastDjHandoffAt => _djHandoff.lastHandoffAt;
   set _lastDjHandoffAt(DateTime? value) => _djHandoff.lastHandoffAt = value;
   String? get _lastDjFromId => _djHandoff.lastFromId;
@@ -582,9 +576,6 @@ class MusicProvider extends ChangeNotifier {
   DateTime? get _djRuntimeCorrectionUntil => _djHandoff.runtimeCorrectionUntil;
   set _djRuntimeCorrectionUntil(DateTime? value) =>
       _djHandoff.runtimeCorrectionUntil = value;
-  final DjBeatDriftCorrector _djBeatDriftCorrector = const DjBeatDriftCorrector();
-
-  int? _androidSdkInt;
   final GaplessWindowState _gaplessWindow = GaplessWindowState();
   bool get _transportInFlight => _transportEpoch.inFlight;
   set _transportInFlight(bool value) => _transportEpoch.inFlight = value;
@@ -673,7 +664,6 @@ class MusicProvider extends ChangeNotifier {
   }
   static const int _duckFadeMs = FocusInterruptionRuntime.duckFadeMs;
   /// Short transport fade for user pause / resume (keeps next/seek snappy).
-  static const int _transportFadeMs = 220;
   static const Duration _autoResumeMaxFocusLoss =
       FocusInterruptionRuntime.autoResumeMaxFocusLoss;
 
@@ -3643,9 +3633,7 @@ class MusicProvider extends ChangeNotifier {
     AudioPlayer? outgoing,
     AudioPlayer? incoming,
   }) async {
-    _djStretchSpeedOut = null;
-    _djStretchSpeedIn = null;
-    try {
+        try {
       if (outgoing != null) await _setLegacySpeed(outgoing, 1.0);
     } catch (_) {}
     try {

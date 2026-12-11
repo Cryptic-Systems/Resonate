@@ -36,8 +36,6 @@ class LegacyAudioTransport {
 
   bool isPlayingOrFalse(AudioPlayer? player) => player?.playing ?? false;
 
-  bool hasSource(AudioPlayer player) => player.audioSource != null;
-
   double volume(AudioPlayer player) => player.volume;
 
   Stream<Duration?> durationStream(AudioPlayer player) => player.durationStream;

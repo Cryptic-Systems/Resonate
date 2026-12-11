@@ -14,8 +14,6 @@ class DjHandoffState {
   DjAggressiveness effectsAggressiveness = DjAggressiveness.balanced;
   bool sfxEngaged = false;
 
-  double? stretchSpeedOut;
-  double? stretchSpeedIn;
 
   DateTime? lastHandoffAt;
   String? lastFromId;
