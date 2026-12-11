@@ -3874,14 +3874,6 @@ class MusicProvider extends ChangeNotifier {
     unawaited(cleanup);
   }
 
-  DjTransitionKind? _djTransitionKindFromName(String? name) {
-    if (name == null) return null;
-    for (final kind in DjTransitionKind.values) {
-      if (kind.name == name) return kind;
-    }
-    return null;
-  }
-
   /// Snap planned SFX delay onto a nearby outgoing beat during the fade window.
 
   Duration _snapSfxDelayToPhrase({
