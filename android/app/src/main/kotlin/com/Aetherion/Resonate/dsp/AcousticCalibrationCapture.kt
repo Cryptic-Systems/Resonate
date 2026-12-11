@@ -51,10 +51,13 @@ internal object AcousticCalibrationCapture {
         val trackBufferBytes = maxOf(trackMin, SAMPLE_RATE * 2 / 10)
 
         fun createRecorder(source: Int): AudioRecord? = runCatching {
-            AudioRecord(
+            val candidate = AudioRecord(
                 source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, recordBufferBytes,
-            ).takeIf { it.state == AudioRecord.STATE_INITIALIZED } ?: run {
+            )
+            if (candidate.state == AudioRecord.STATE_INITIALIZED) candidate
+            else {
+                candidate.release()
                 null
             }
         }.getOrNull()
