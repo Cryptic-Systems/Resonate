@@ -410,6 +410,13 @@ object DspEngineRegistry {
     fun isCurrentOutputRoute(routeIdentity: Long): Boolean =
         routeIdentity > 0L && routeIdentity == currentRouteIdentity
 
+    /** Only speaker-like acoustic outputs are valid targets for microphone calibration. */
+    @JvmStatic
+    @Synchronized
+    fun isCurrentSpeakerRoute(routeIdentity: Long): Boolean =
+        routeIdentity > 0L && routeIdentity == currentRouteIdentity &&
+            currentDeviceKind in setOf(1, 2, 3, 9, 10)
+
     /** Explicit user/host approval is required before a plan reaches playback. */
     @JvmStatic
     @Synchronized
