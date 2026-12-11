@@ -9,9 +9,9 @@ target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_link_libraries(unit_tests PRIVATE dsp_engine)
-# Tests use C++ exceptions for assertions; engine is built with -fno-exceptions.
+# Tests use C++ exceptions for assertions; disable fast-math here so strict finite/NaN\n# validation in host-side safety tests is not optimized into assumptions.
 if(NOT MSVC)
-    target_compile_options(unit_tests PRIVATE -fexceptions -frtti)
+    target_compile_options(unit_tests PRIVATE -fexceptions -frtti -fno-fast-math)
 endif()
 
 # On Windows the shared DLL must sit next to the exe or PATH must include it.
