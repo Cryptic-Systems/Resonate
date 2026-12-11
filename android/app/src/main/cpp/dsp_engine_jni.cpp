@@ -867,7 +867,9 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
         jfloatArray bassValues, jfloatArray bandRmsValues, jfloatArray durations,
         jint detectedDeviceKind, jfloat detectionConfidence,
         jboolean hasManualOverride, jint manualDeviceKind, jlong routeIdentity,
-        jint mode, jfloat availableHeadroomDb, jfloat safetyMarginDb) {
+        jint mode, jfloat availableHeadroomDb, jfloat safetyMarginDb,
+        jfloat listenerBassDb, jfloat listenerMidsDb,
+        jfloat listenerTrebleDb, jfloat listenerLoudnessDb) {
     if (!stableId || !rmsValues || !peakValues || !bassValues ||
         !bandRmsValues || !durations) return nullptr;
     const jsize count = env->GetArrayLength(rmsValues);
@@ -975,6 +977,16 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
         std::isfinite(safetyMarginDb) ? std::clamp(safetyMarginDb, 0.f, 12.f) : 1.f;
     planRequest.custom_priority = {{0.5f, 0.5f, 0.5f}};
     planRequest.listener_preferences = dsp::ListenerPreferenceProfile{};
+    planRequest.listener_preferences.bass_db =
+        std::isfinite(listenerBassDb) ? std::clamp(listenerBassDb, -3.f, 3.f) : 0.f;
+    planRequest.listener_preferences.mids_db =
+        std::isfinite(listenerMidsDb) ? std::clamp(listenerMidsDb, -3.f, 3.f) : 0.f;
+    planRequest.listener_preferences.treble_db =
+        std::isfinite(listenerTrebleDb) ? std::clamp(listenerTrebleDb, -3.f, 3.f) : 0.f;
+    planRequest.listener_preferences.loudness_db =
+        std::isfinite(listenerLoudnessDb) ? std::clamp(listenerLoudnessDb, -3.f, 3.f) : 0.f;
+    planRequest.listener_preferences.confidence = 1.f;
+    planRequest.listener_preferences.observations = 1u;
     const dsp::AdaptiveEqPlan plan = dsp::AdaptiveEqPlanner::plan(planRequest);
 
     // 26 analysis values + 31 plan gains + confidence, positive sum,
