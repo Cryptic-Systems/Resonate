@@ -355,9 +355,16 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       ),
     );
     if (approved != true || !mounted) return;
-    await AudioEffectsBridge.clearLiveDspAdaptiveEqPlans();
+    final cleared = await AudioEffectsBridge.clearLiveDspAdaptiveEqPlans();
     if (!mounted) return;
-    _psychicPlanActive.value = false;
+    if (!cleared) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Psychic could not confirm that adaptive EQ was cleared.')),
+      );
+      return;
+    }
+    await _pollLiveMeters();
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Psychic adaptive EQ cleared from both decks.')),
     );
