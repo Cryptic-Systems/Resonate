@@ -14,7 +14,7 @@ import kotlin.math.sqrt
  * SPL measurement; microphone placement and room noise still affect confidence.
  */
 internal object AcousticCalibrationSignalProcessor {
-    val bandFrequenciesHz = floatArrayOf(63f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f)
+    val bandFrequenciesHz = floatArrayOf(50f, 100f, 200f, 400f, 800f, 1600f, 3200f, 6400f)
 
     fun createTone(
         frequencyHz: Float,
