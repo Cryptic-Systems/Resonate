@@ -1663,73 +1663,13 @@ class MusicProvider extends ChangeNotifier {
 
   /// If UI says playing but engine volume is near zero outside a crossfade, unstick.
   void _maybeRecoverSilentPlayback() {
-    // An injected session is authoritative even before its handoff completes.
-    // Never fall through to audioPlayer here: that getter can construct the
-    // retired just_audio players while Media3 is still preparing.
-    if (_media3ProviderSession != null) {
-      if (_media3ProviderSessionActive) {
-        this._recoverMedia3ProviderPlayback();
-      }
-      return;
-    }
-    _forceClearStuckTransition(reason: 'silent_recover_probe');
-    if (_crossfadeInProgress ||
-        _automaticCrossfadeInFlight ||
-        _repeatSelfHandoffInFlight ||
-        _transportInFlight ||
-        _loadingSource ||
-        _djSfxEngaged ||
-        _isDucked ||
-        _recentlyUserPaused) {
-      return;
-    }
-    if (!_userWantsPlaying) return;
-    try {
-      final active = audioPlayer;
-      final dur = _legacyTransport.duration(active) ?? currentDuration;
-      final pos = _legacyTransport.position(active);
-      // Near end or completed: let completion / soft-loop own the next action.
-      if (_activePlaybackCompleted) return;
-      if (dur != null &&
-          dur > Duration.zero &&
-          pos >= dur - const Duration(seconds: 3)) {
-        return;
-      }
-      // Playing but muted, or wants play but engine not playing (BT route lag).
-      final mutedWhilePlaying =
-          _legacyTransport.isPlaying(active) && _legacyTransport.volume(active) < 0.05;
-      final wantsButStopped = !_legacyTransport.isPlaying(active);
-      if (!mutedWhilePlaying && !wantsButStopped) return;
-      final now = DateTime.now();
-      final cooldown = wantsButStopped
-          ? const Duration(seconds: 4)
-          : const Duration(seconds: 5);
-      if (_lastSilentRecoverAt != null &&
-          now.difference(_lastSilentRecoverAt!) < cooldown) {
-        return;
-      }
-      _lastSilentRecoverAt = now;
-      unawaited(() async {
-        if (!await _claimAudioFocus(
-          reason: mutedWhilePlaying ? 'silent_watchdog_muted' : 'silent_watchdog_stopped',
-        )) return;
-        await _recoverDjEngineState(reason: mutedWhilePlaying
-            ? 'silent_watchdog'
-            : 'silent_watchdog_not_playing');
-        if (_userWantsPlaying && !_legacyActiveIsPlaying) {
-          _requestLegacyPlaybackStart(audioPlayer);
-        }
-        try {
-          await ResonateDiagnostics.record('playback_volume_unstick', {
-            'reason': mutedWhilePlaying ? 'muted' : 'not_playing',
-            'volume': _legacyActiveVolume,
-            'playing': _legacyActiveIsPlaying,
-            'songId': currentSong?.id,
-          });
-        } catch (_) {}
-      }());
-    } catch (_) {}
+    // Playback recovery is Media3-owned. A provider without an injected
+    // session is intentionally inert; it must never construct legacy players.
+    final session = _media3ProviderSession;
+    if (session == null || !_media3ProviderSessionActive) return;
+    _recoverMedia3ProviderPlayback();
   }
+
   /// Restore normal speed + audible volume after DJ handoff mistakes.
 
   /// Called by Modes via [ModePlaybackPort]. Soft gates only — never forces play.
@@ -2191,35 +2131,12 @@ class MusicProvider extends ChangeNotifier {
       return;
     }
 
-    if (!await _claimAudioFocus(reason: 'audio_route_changed')) return;
-    if (!stillOwnsRouteRecovery()) return;
-    for (final delayMs in <int>[200, 700, 1600, 3200]) {
-      await Future<void>.delayed(Duration(milliseconds: delayMs));
-      if (!stillOwnsRouteRecovery()) return;
-      try {
-        await _recoverDjEngineState(reason: 'audio_route_changed');
-      } catch (_) {}
-      if (!stillOwnsRouteRecovery()) return;
-      try {
-        final active = audioPlayer;
-        final vol = _effectiveCrossfadeMaster.clamp(0.0, 1.0).toDouble();
-        // Route recovery must respect the same master envelope as ordinary
-        // playback: EQ/leveling, sleep fade, and any active focus duck.
-        await _setLegacyPlayerVolume(active, vol);
-        if (!stillOwnsRouteRecovery()) return;
-        if (!_legacyTransport.isPlaying(active)) {
-          await _playLegacyPlayer(active);
-        }
-      } catch (_) {}
-    }
-    if (!stillOwnsRouteRecovery()) return;
-    try {
-      await ResonateDiagnostics.record('audio_route_recover_done', {
-        'playing': _legacyActiveIsPlaying,
-        'volume': _legacyActiveVolume,
-        'songId': currentSong?.id,
-      });
-    } catch (_) {}
+    // A missing Media3 session is a terminal migration boundary, not a
+    // reason to reactivate the retired A/B transport after a route change.
+    await ResonateDiagnostics.record('audio_route_recover_skipped', {
+      'reason': 'media3_session_unavailable',
+      'songId': currentSong?.id,
+    });
   }
 
   /// Soft-duck both engines so crossfade overlap does not leave one at full level.

@@ -1802,111 +1802,46 @@ extension MusicProviderDjHandoff on MusicProvider {
   }
 
   Future<void> _recoverDjEngineState({String reason = 'recover'}) async {
-    // Media3 owns both physical decks and its own focus/gain policy after
-    // provider cutover. Never recover through the retired EnginePair or
-    // reactivate the legacy AudioSession: doing so can interrupt or duck the
-    // canonical Media3 output when the DJ master toggle is changed.
-    final injectedSession = _media3ProviderSession;
-    if (injectedSession != null) {
-      // An injected Media3 session remains authoritative while it is being
-      // prepared. There is no legacy recovery fallback during that window:
-      // attempting to inspect A/B players would cross the migration boundary
-      // and only produce a guarded StateError before the handoff completes.
-      if (!_media3ProviderSessionActive) return;
-      final media3 = injectedSession;
-      final recoveryTransportEpoch = _userTransportEpoch;
-      bool wasPreempted() => recoveryTransportEpoch != _userTransportEpoch;
-      try {
-        await _restoreDjTransitionSfx();
-        if (wasPreempted()) return;
-        final userPlaybackSpeed =
-            media3.playbackSpeed.clamp(0.5, 2.0).toDouble();
-        await media3.setDeckPlaybackSpeeds(
-          activeSpeed: userPlaybackSpeed,
-          standbySpeed: userPlaybackSpeed,
-        );
-        if (wasPreempted()) return;
-        await media3.setGainFactors(
-          trackLevel: _trackLevelingScale,
-          preamp: _eqPreampUserScale,
-          sleepFade: _sleepFadeScale,
-          focusDuck: _isDucked
-              ? (_audioFocusLevel == 1 ? 0.18 : MusicProvider._duckLevel)
-              : 1.0,
-        );
-        if (wasPreempted()) return;
-        await ResonateDiagnostics.recordDj(
-          stage: 'engine_recover',
-          outcome: 'applied',
-          reason: reason,
-          extra: {
-            'engine': 'Media3',
-            'activeDeck': _media3ShadowState?.activeDeckId ?? 'A',
-            'playing': media3.isPlaying,
-            'positionMs': media3.position.inMilliseconds,
-          },
-        );
-      } catch (error) {
-        debugPrint('Media3 DJ engine recover failed: $error');
-      }
-      return;
-    }
-    // Recovery is asynchronous and may overlap a manual track selection. It
-    // must never restore master volume on an engine captured before that
-    // selection, or it can make the old track audible again.
+    // Recovery never reactivates the retired just_audio decks. The injected
+    // Media3 session remains authoritative during startup and route changes.
+    final session = _media3ProviderSession;
+    if (session == null || !_media3ProviderSessionActive) return;
     final recoveryTransportEpoch = _userTransportEpoch;
     bool wasPreempted() => recoveryTransportEpoch != _userTransportEpoch;
     try {
-      await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
-      if (wasPreempted()) return;
-    } catch (_) {}
-    try {
       await _restoreDjTransitionSfx();
       if (wasPreempted()) return;
-    } catch (_) {}
-    try {
-      final active = audioPlayer;
-      final inactive = inactivePlayer;
-      final vol = _eqPreampScale.clamp(0.05, 1.0);
-      try {
-        await _setLegacySpeed(active, 1.0);
-      } catch (_) {}
+      final userPlaybackSpeed =
+          session.playbackSpeed.clamp(0.5, 2.0).toDouble();
+      await session.setDeckPlaybackSpeeds(
+        activeSpeed: userPlaybackSpeed,
+        standbySpeed: userPlaybackSpeed,
+      );
       if (wasPreempted()) return;
-      try {
-        await _setLegacySpeed(inactive, 1.0);
-      } catch (_) {}
-      if (wasPreempted()) return;
-      try {
-        if ((_userWantsPlaying || _legacyTransport.isPlaying(active)) &&
-            _legacyTransport.volume(active) < vol * 0.85) {
-          await _setLegacyPlayerVolume(active, vol);
-        }
-      } catch (_) {}
-      if (wasPreempted()) return;
-      try {
-        await _setLegacyPlayerVolume(inactive, 0.0);
-      } catch (_) {}
-      if (wasPreempted()) return;
-      try {
-        final session = await AudioSession.instance;
-        await session.setActive(true);
-      } catch (_) {}
+      await session.setGainFactors(
+        trackLevel: _trackLevelingScale,
+        preamp: _eqPreampUserScale,
+        sleepFade: _sleepFadeScale,
+        focusDuck: _isDucked
+            ? (_audioFocusLevel == 1 ? 0.18 : MusicProvider._duckLevel)
+            : 1.0,
+      );
       if (wasPreempted()) return;
       await ResonateDiagnostics.recordDj(
         stage: 'engine_recover',
         outcome: 'applied',
         reason: reason,
         extra: {
-          'activeVolume': _legacyTransport.volume(active),
-          'activePlaying': _legacyTransport.isPlaying(active),
-          'activeEngine': _activeIsA ? 'A' : 'B',
+          'engine': 'Media3',
+          'activeDeck': _media3ShadowState?.activeDeckId ?? 'A',
+          'playing': session.isPlaying,
+          'positionMs': session.position.inMilliseconds,
         },
       );
-    } catch (e) {
-      debugPrint('DJ engine recover failed: $e');
+    } catch (error) {
+      debugPrint('Media3 DJ engine recover failed: $error');
     }
-  }
-}
+  }}
 
 
 double? _djBassDuckAmount(DjExecutionPlan plan) {
