@@ -404,6 +404,12 @@ object DspEngineRegistry {
         return true
     }
 
+    /** Calibration capture/finalization must remain bound to the live output route. */
+    @JvmStatic
+    @Synchronized
+    fun isCurrentOutputRoute(routeIdentity: Long): Boolean =
+        routeIdentity > 0L && routeIdentity == currentRouteIdentity
+
     /** Explicit user/host approval is required before a plan reaches playback. */
     @JvmStatic
     @Synchronized
