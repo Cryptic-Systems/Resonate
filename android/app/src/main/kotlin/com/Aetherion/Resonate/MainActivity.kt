@@ -12,6 +12,7 @@ import com.Aetherion.Resonate.media.PermissionHelper
 import com.Aetherion.Resonate.media.Media3PlaybackBridge
 import com.Aetherion.Resonate.media.AudioCommunicationGuard
 import com.aetherion.resonate.dsp.DspEngineJni
+import com.aetherion.resonate.dsp.AcousticCalibrationCapture
 import com.aetherion.resonate.dsp.AcousticCalibrationProfileStore
 import com.Aetherion.Resonate.dsp.DspEngineRegistry
 import java.io.File
