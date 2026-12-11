@@ -112,8 +112,6 @@ public:
 
         const float headroom = finite_clamp(request.available_headroom_db,
                                              0.f, 24.f, 0.f);
-        const float margin = finite_clamp(request.safety_margin_db,
-                                           0.f, 12.f, 1.f);
         const float required_cut = finite_clamp(
             std::max(request.analysis.required_sample_peak_reduction_db,
                      request.analysis.required_true_peak_reduction_db),
