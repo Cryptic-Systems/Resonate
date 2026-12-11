@@ -253,7 +253,7 @@ class MainActivity : FlutterActivity() {
                     if (!microphoneGranted) {
                         result.error("PSYCHIC_MICROPHONE_PERMISSION_REQUIRED",
                             "Grant microphone permission before starting acoustic calibration.", null)
-                    } else if (!DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                    } else if (!DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
                         result.error("PSYCHIC_CALIBRATION_ROUTE_MISMATCH",
                             "The selected output route is not current. Refresh the output device and retry.", null)
                     } else {
@@ -286,7 +286,7 @@ class MainActivity : FlutterActivity() {
                     val confidence = call.argument<Number>("confidence")?.toFloat() ?: 0f
                     val bands = call.argument<List<Number>>("measuredBandsDb")
                         ?.map { it.toFloat() }?.toFloatArray()
-                    if (!DspEngineRegistry.isCurrentOutputRoute(routeIdentity) ||
+                    if (!DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity) ||
                         bands == null || bands.size != 8 ||
                         bands.any { !it.isFinite() || it !in -100f..0f } ||
                         !confidence.isFinite() || confidence !in 0.5f..1f
@@ -303,7 +303,7 @@ class MainActivity : FlutterActivity() {
                     val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
                     val target = call.argument<List<Number>>("targetBandsDb")
                         ?.map { it.toFloat() }?.toFloatArray()
-                    if (!DspEngineRegistry.isCurrentOutputRoute(routeIdentity) ||
+                    if (!DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity) ||
                         target == null || target.size != 8 ||
                         target.any { !it.isFinite() || it !in -24f..24f }
                     ) {
@@ -312,7 +312,7 @@ class MainActivity : FlutterActivity() {
                     } else {
                         val values = DspEngineJni.nativeFinalizeAcousticCalibration(target, routeIdentity)
                         if (values == null || values.size != 10 ||
-                            !DspEngineRegistry.isCurrentOutputRoute(routeIdentity)
+                            !DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)
                         ) {
                             result.error("PSYCHIC_CALIBRATION_FINALIZE_FAILED",
                                 "Calibration did not produce a valid route-matched profile.", null)
