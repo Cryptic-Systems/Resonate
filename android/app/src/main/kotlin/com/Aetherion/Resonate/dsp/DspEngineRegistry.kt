@@ -33,6 +33,7 @@ object DspEngineRegistry {
         val confidence: Float,
         val status: Int,
         val routeIdentity: Long,
+        val deviceKind: Int,
         val transitionMs: Float,
     )
 
@@ -50,6 +51,7 @@ object DspEngineRegistry {
     // Adaptive EQ is a separate 31-band DSP layer, owned by physical deck+track.
     private val deckAdaptiveEqPlans = mutableMapOf<String, DeckAdaptiveEqPlan>()
     private var currentRouteIdentity: Long = 0L
+    private var currentDeviceKind: Int = 0
     private var activeDeckId: String = "A"
 
     /** Small native seam so registry inheritance can be tested without loading JNI in JVM tests. */
@@ -234,6 +236,7 @@ object DspEngineRegistry {
         deckAnalysisHints.clear()
         deckAdaptiveEqPlans.clear()
         currentRouteIdentity = 0L
+        currentDeviceKind = 0
         activeDeckId = "A"
         nativeApi = jniApi
     }
@@ -268,7 +271,8 @@ object DspEngineRegistry {
         }
         val inheritedPlan = normalized?.let { songId ->
             deckAdaptiveEqPlans[siblingDeckId]?.takeIf {
-                it.songId == songId && it.routeIdentity == currentRouteIdentity
+                it.songId == songId && it.routeIdentity == currentRouteIdentity &&
+                    it.deviceKind == currentDeviceKind
             }
         }
         if (normalized == null) deckTracks.remove(deckId) else deckTracks[deckId] = normalized
@@ -365,7 +369,8 @@ object DspEngineRegistry {
     }
 
     private fun applyAdaptiveEqPlanToDeck(deckId: String, plan: DeckAdaptiveEqPlan): Boolean {
-        if (plan.routeIdentity != currentRouteIdentity || deckTracks[deckId] != plan.songId)
+        if (plan.routeIdentity != currentRouteIdentity ||
+            plan.deviceKind != currentDeviceKind || deckTracks[deckId] != plan.songId)
             return false
         val engines = handles.values.filter { it.deckId == deckId }
         val previous = deckAdaptiveEqPlans[deckId]
@@ -387,13 +392,14 @@ object DspEngineRegistry {
         }
     }
 
-    /** Current physical route identity; changing it invalidates route-bound plans. */
+    /** Current physical route + effective device category. Either change invalidates plans. */
     @JvmStatic
     @Synchronized
-    fun setOutputRouteIdentity(routeIdentity: Long): Boolean {
-        if (routeIdentity < 0L) return false
-        if (routeIdentity == currentRouteIdentity) return true
+    fun setOutputDeviceContext(routeIdentity: Long, deviceKind: Int): Boolean {
+        if (routeIdentity < 0L || deviceKind !in 0..10) return false
+        if (routeIdentity == currentRouteIdentity && deviceKind == currentDeviceKind) return true
         currentRouteIdentity = routeIdentity
+        currentDeviceKind = deviceKind
         clearAdaptiveEqPlansAll()
         return true
     }
@@ -403,7 +409,7 @@ object DspEngineRegistry {
     @Synchronized
     fun applyDeckAdaptiveEqPlanWithReason(
         deckId: String, songId: String, gainsDb: FloatArray, confidence: Float,
-        status: Int, routeIdentity: Long, transitionMs: Float = 25f,
+        status: Int, routeIdentity: Long, deviceKind: Int, transitionMs: Float = 25f,
     ): Pair<Boolean, String> {
         if (deckId !in setOf("A", "B")) return false to "invalid_deck"
         if (songId.isBlank()) return false to "blank_song_id"
@@ -412,13 +418,15 @@ object DspEngineRegistry {
         }
         if (currentRouteIdentity == 0L || routeIdentity != currentRouteIdentity)
             return false to "output_route_mismatch"
+        if (deviceKind !in 0..10 || deviceKind != currentDeviceKind)
+            return false to "output_device_mismatch"
         if (gainsDb.size != 31 || gainsDb.any { !it.isFinite() || it !in -12f..12f })
             return false to "invalid_gains"
         if (!confidence.isFinite() || confidence !in 0f..1f || status < 0 ||
             (status and 1) != 0 || !transitionMs.isFinite() || transitionMs !in 0f..500f)
             return false to "invalid_or_insufficient_plan"
         val plan = DeckAdaptiveEqPlan(
-            songId, gainsDb.copyOf(), confidence, status, routeIdentity, transitionMs,
+            songId, gainsDb.copyOf(), confidence, status, routeIdentity, deviceKind, transitionMs,
         )
         if (!applyAdaptiveEqPlanToDeck(deckId, plan)) return false to "native_apply_failed"
         val sibling = if (deckId == "A") "B" else "A"
@@ -602,6 +610,8 @@ object DspEngineRegistry {
                     } ?: false,
                     "adaptiveEqPlanConfidence" to (deckAdaptiveEqPlans[deckId]?.confidence ?: 0f),
                     "adaptiveEqPlanStatus" to (deckAdaptiveEqPlans[deckId]?.status ?: 0),
+                    "adaptiveEqPlanDeviceKind" to (deckAdaptiveEqPlans[deckId]?.deviceKind ?: 0),
+                    "outputDeviceKind" to currentDeviceKind,
                     "adaptiveEqHeadroomBudgetDb" to engines.firstNotNullOfOrNull { engine ->
                         runCatching { nativeApi.getAdaptiveEqHeadroomBudgetDb(engine.handle) }.getOrNull()
                     }?.takeIf { it.isFinite() }?.coerceIn(0f, 24f) ?: 0f,
@@ -1253,7 +1263,8 @@ object DspEngineRegistry {
                 applyAnalysisHint(handle, it)
             }
             deckAdaptiveEqPlans[deckId]?.takeIf {
-                deckTracks[deckId] == it.songId && it.routeIdentity == currentRouteIdentity
+                deckTracks[deckId] == it.songId && it.routeIdentity == currentRouteIdentity &&
+                    it.deviceKind == currentDeviceKind
             }?.let { applyAdaptiveEqPlan(handle, it) }
         } catch (t: Throwable) {
             Log.w(TAG, "applySticky failed handle=$handle", t)

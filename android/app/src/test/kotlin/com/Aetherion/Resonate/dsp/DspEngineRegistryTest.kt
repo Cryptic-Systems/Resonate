@@ -162,7 +162,7 @@ class DspEngineRegistryTest {
 
     @Test
     fun adaptive_eq_plan_is_track_scoped_smoothed_and_separate_from_manual_eq() {
-        assertTrue(DspEngineRegistry.setOutputRouteIdentity(12345L))
+        assertTrue(DspEngineRegistry.setOutputDeviceContext(12345L, 1))
         assertTrue(DspEngineRegistry.setDeckTrack("A", "song-a"))
         assertTrue(DspEngineRegistry.setDeckTrack("B", "song-b"))
         assertTrue(DspEngineRegistry.register(71, 71071L, "A"))
@@ -170,7 +170,7 @@ class DspEngineRegistryTest {
 
         val gains = FloatArray(31) { if (it == 4) 1.25f else 0f }
         val (ok, reason) = DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-            "A", "song-a", gains, 0.92f, 0, 12345L, 40f,
+            "A", "song-a", gains, 0.92f, 0, 12345L, 1, 40f,
         )
         assertTrue(ok, reason)
         assertTrue(fake.calls.any { it == "adaptive:71071:true:40.0:31:1.25" })
@@ -187,45 +187,52 @@ class DspEngineRegistryTest {
 
     @Test
     fun adaptive_eq_plan_rejects_wrong_track_route_and_invalid_or_incomplete_data() {
-        assertTrue(DspEngineRegistry.setOutputRouteIdentity(77L))
+        assertTrue(DspEngineRegistry.setOutputDeviceContext(77L, 1))
         assertTrue(DspEngineRegistry.setDeckTrack("A", "song-a"))
         val gains = FloatArray(31)
         assertEquals(
             "deck_song_mismatch",
             DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-                "A", "other-song", gains, 0.9f, 0, 77L,
+                "A", "other-song", gains, 0.9f, 0, 77L, 1,
             ).second,
         )
         assertEquals(
             "output_route_mismatch",
             DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-                "A", "song-a", gains, 0.9f, 0, 78L,
+                "A", "song-a", gains, 0.9f, 0, 78L, 1,
             ).second,
         )
         assertEquals(
             "invalid_gains",
             DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-                "A", "song-a", FloatArray(30), 0.9f, 0, 77L,
+                "A", "song-a", FloatArray(30), 0.9f, 0, 77L, 1,
             ).second,
         )
         assertEquals(
             "invalid_or_insufficient_plan",
             DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-                "A", "song-a", gains, 0.9f, 1, 77L,
+                "A", "song-a", gains, 0.9f, 1, 77L, 1,
+            ).second,
+        )
+        assertTrue(DspEngineRegistry.setOutputDeviceContext(77L, 2))
+        assertEquals(
+            "output_device_mismatch",
+            DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
+                "A", "song-a", gains, 0.9f, 0, 77L, 1,
             ).second,
         )
     }
 
     @Test
     fun adaptive_eq_is_cleared_on_track_or_route_change_and_repeat_one_inherits_only_matching_plan() {
-        assertTrue(DspEngineRegistry.setOutputRouteIdentity(991L))
+        assertTrue(DspEngineRegistry.setOutputDeviceContext(991L, 1))
         assertTrue(DspEngineRegistry.setDeckTrack("A", "repeat-song"))
         assertTrue(DspEngineRegistry.setDeckTrack("B", "repeat-song"))
         assertTrue(DspEngineRegistry.register(81, 81081L, "A"))
         assertTrue(DspEngineRegistry.register(82, 82082L, "B"))
         val plan = FloatArray(31) { if (it == 0) 0.75f else 0f }
         assertTrue(DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-            "A", "repeat-song", plan, 0.8f, 0, 991L,
+            "A", "repeat-song", plan, 0.8f, 0, 991L, 1,
         ).first)
         assertTrue(fake.calls.any { it == "adaptive:82082:true:25.0:31:0.75" })
 
@@ -239,7 +246,7 @@ class DspEngineRegistryTest {
             (decks["A"] as Map<*, *>)["adaptiveEqPlanActive"] as Boolean
         })
 
-        assertTrue(DspEngineRegistry.setOutputRouteIdentity(992L))
+        assertTrue(DspEngineRegistry.setOutputDeviceContext(992L, 1))
         assertFalse(DspEngineRegistry.statusMap()["liveMetersByDeck"].let {
             val decks = it as Map<*, *>
             (decks["A"] as Map<*, *>)["adaptiveEqPlanActive"] as Boolean

@@ -274,7 +274,10 @@ class EqualizerProvider extends ChangeNotifier {
     // Adaptive plans are bound to the physical route and device category.
     // Invalidate them on route or manual-classification changes before applying
     // the new route context; a fresh plan must be explicitly reviewed.
-    unawaited(AudioEffectsBridge.setLiveDspRouteIdentity(route.psychicRouteIdentity));
+    unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
+      route.psychicRouteIdentity,
+      route.psychicEffectiveDeviceKind,
+    ));
     unawaited(AudioEffectsBridge.clearLiveDspAdaptiveEqPlans());
     // Auto DSP posture: phone speaker → protection + virtual bass;
     // headphones / BT → full DSP, light bass; car → full DSP, no virtual bass.

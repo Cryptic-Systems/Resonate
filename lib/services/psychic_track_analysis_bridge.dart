@@ -39,7 +39,10 @@ class PsychicTrackAnalysisBridge {
     final route = AudioOutputRouteService.instance;
     await route.start();
     final routeIdentity = route.psychicRouteIdentity;
-    await AudioEffectsBridge.setLiveDspRouteIdentity(routeIdentity);
+    await AudioEffectsBridge.setLiveDspOutputDeviceContext(
+      routeIdentity,
+      route.psychicEffectiveDeviceKind,
+    );
     final dspStatus = await AudioEffectsBridge.getLiveDspStatus();
     final activeDeckId = dspStatus?['activeDeckId'] as String?;
     final byDeck = dspStatus?['liveMetersByDeck'];

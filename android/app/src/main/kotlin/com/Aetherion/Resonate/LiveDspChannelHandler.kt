@@ -179,16 +179,18 @@ internal class LiveDspChannelHandler {
                 val confidence = (call.argument<Number>("confidence") ?: Double.NaN).toFloat()
                 val status = call.argument<Number>("status")?.toInt() ?: -1
                 val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                val deviceKind = call.argument<Number>("deviceKind")?.toInt() ?: 0
                 val transitionMs = (call.argument<Number>("transitionMs") ?: 25.0).toFloat()
                 val (ok, reason) = DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-                    deckId, songId, gains, confidence, status, routeIdentity, transitionMs,
+                    deckId, songId, gains, confidence, status, routeIdentity, deviceKind, transitionMs,
                 )
                 result.success(mapOf("ok" to ok, "reason" to reason, "deckId" to deckId, "songId" to songId))
             }
-            "setLiveDspRouteIdentity" -> {
+            "setLiveDspOutputDeviceContext" -> {
                 val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
-                val ok = DspEngineRegistry.setOutputRouteIdentity(routeIdentity)
-                result.success(mapOf("ok" to ok, "routeIdentity" to routeIdentity))
+                val deviceKind = call.argument<Number>("deviceKind")?.toInt() ?: 0
+                val ok = DspEngineRegistry.setOutputDeviceContext(routeIdentity, deviceKind)
+                result.success(mapOf("ok" to ok, "routeIdentity" to routeIdentity, "deviceKind" to deviceKind))
             }
             "clearLiveDspAdaptiveEqPlans" -> {
                 DspEngineRegistry.clearAdaptiveEqPlansAll()

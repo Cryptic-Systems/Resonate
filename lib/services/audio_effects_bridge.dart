@@ -342,6 +342,7 @@ class AudioEffectsBridge {
     required double confidence,
     required int status,
     required int routeIdentity,
+    required int deviceKind,
     double transitionMs = 25,
   }) async {
     if (!const {'A', 'B'}.contains(deckId)) {
@@ -356,7 +357,8 @@ class AudioEffectsBridge {
     }
     if (!confidence.isFinite || confidence < 0 || confidence > 1 ||
         status < 0 || (status & 1) != 0 ||
-        routeIdentity <= 0 || !transitionMs.isFinite ||
+        routeIdentity <= 0 || deviceKind < 0 || deviceKind > 10 ||
+        !transitionMs.isFinite ||
         transitionMs < 0 || transitionMs > 500) {
       return <String, dynamic>{'ok': false, 'reason': 'invalid_or_insufficient_plan'};
     }
@@ -370,6 +372,7 @@ class AudioEffectsBridge {
           'confidence': confidence,
           'status': status,
           'routeIdentity': routeIdentity,
+          'deviceKind': deviceKind,
           'transitionMs': transitionMs,
         },
       );
@@ -383,15 +386,18 @@ class AudioEffectsBridge {
 
   /// Publish the current physical output identity. A route change invalidates
   /// plans calculated for the previous device.
-  static Future<void> setLiveDspRouteIdentity(int routeIdentity) async {
-    if (routeIdentity <= 0) return;
+  static Future<void> setLiveDspOutputDeviceContext(
+    int routeIdentity,
+    int deviceKind,
+  ) async {
+    if (routeIdentity <= 0 || deviceKind < 0 || deviceKind > 10) return;
     try {
       await _channel.invokeMethod<dynamic>(
-        'setLiveDspRouteIdentity',
-        {'routeIdentity': routeIdentity},
+        'setLiveDspOutputDeviceContext',
+        {'routeIdentity': routeIdentity, 'deviceKind': deviceKind},
       );
     } catch (error) {
-      debugPrint('setLiveDspRouteIdentity failed: $error');
+      debugPrint('setLiveDspOutputDeviceContext failed: $error');
     }
   }
 
