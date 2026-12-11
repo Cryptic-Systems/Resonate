@@ -281,7 +281,8 @@ class MusicProvider extends ChangeNotifier {
     final activeLegacyPlayer = _activeIsA
         ? _legacyDecks.playerAOrNull
         : _legacyDecks.playerBOrNull;
-    return activeLegacyPlayer == null ? null : _legacyTransport.processingState(activeLegacyPlayer) == ProcessingState.completed;
+    return activeLegacyPlayer != null &&
+        _legacyTransport.processingState(activeLegacyPlayer) == ProcessingState.completed;
   }
   @visibleForTesting
   bool get debugLegacyEngineConstructed => _legacyDecks.isConstructed;
@@ -2798,7 +2799,7 @@ class MusicProvider extends ChangeNotifier {
       _queueIndex = globalIndex;
       currentSong = _queue[globalIndex];
       unawaited(_refreshTrackLevelingFor(currentSong));
-      currentDuration = currentSong?.duration ?? player.duration;
+      currentDuration = currentSong?.duration ?? _legacyTransport.duration(player);
       currentPosition = _legacyTransport.position(player);
       isPlaying = _legacyTransport.isPlaying(player) || _userWantsPlaying;
       unawaited(_persistQueue());
