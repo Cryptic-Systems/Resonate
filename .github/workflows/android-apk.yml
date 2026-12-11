@@ -2,9 +2,9 @@ name: Resonate CI
 
 on:
   push:
-    branches: [Resonate-True-Apk]
+    branches: [Resonate-True-Apk, dj-workspace-development, 'feature/**']
   pull_request:
-    branches: [Resonate-True-Apk]
+    branches: [Resonate-True-Apk, dj-workspace-development]
   workflow_dispatch:
 
 permissions:
