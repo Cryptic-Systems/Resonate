@@ -1634,15 +1634,20 @@ class MusicProvider extends ChangeNotifier {
   /// without this, Audiobook's LoopMode.one can leak into Normal mode.
   Future<void> _synchronizeModePlaybackBoundary() async {
     final generation = ++_modeBoundaryGeneration;
-    if (_media3ProviderSession != null && !_media3ProviderSessionActive &&
-        _media3ProviderSession != null) return;
-    if (_media3ProviderSessionActive) {
-      final session = _media3ProviderSession!;
+    final session = _media3ProviderSession;
+    if (session != null) {
+      // The injected session is authoritative from construction, including
+      // while startup is deferred. Never inspect the lazy legacy deck getters.
+      if (!_media3ProviderSessionActive) return;
       // Repeat mode has its own generation-ordered command queue. Do not
       // issue a second snapshot write here: it could race a newer user tap.
       await session.setShuffleMode(effectiveShuffleEnabled);
       return;
     }
+    // Policy changes before playback starts have no native deck state to
+    // reconcile. Avoid allocating both legacy AudioPlayers just to update UI
+    // preferences; once a legacy deck exists, retain its boundary behavior.
+    if (!_legacyDecks.isConstructed) return;
     // A policy update must never pause an engine after a new handoff has
     // started. Re-check ownership after each await, not only at method exit.
     if (_crossfadeInProgress ||
