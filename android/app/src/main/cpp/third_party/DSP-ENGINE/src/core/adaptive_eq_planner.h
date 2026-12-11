@@ -118,7 +118,10 @@ public:
             std::max(request.analysis.required_sample_peak_reduction_db,
                      request.analysis.required_true_peak_reduction_db),
             0.f, 48.f, 48.f);
-        const float safety_budget = std::max(0.f, headroom - margin - required_cut);
+        // The live controller's adaptive-EQ share is already net of its
+        // global safety reserve. Subtract the track-specific peak requirement
+        // here, but do not reserve the caller's safety margin a second time.
+        const float safety_budget = std::max(0.f, headroom - required_cut);
         const float device_budget = finite_clamp(
             request.device.max_total_adaptive_boost_db, 0.f, 6.f, 0.f);
         out.available_boost_budget_db = std::min(safety_budget, device_budget);
