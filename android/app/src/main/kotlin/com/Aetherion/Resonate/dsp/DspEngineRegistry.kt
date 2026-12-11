@@ -404,6 +404,19 @@ object DspEngineRegistry {
         return true
     }
 
+    /** Calibration capture/finalization must remain bound to the live output route. */
+    @JvmStatic
+    @Synchronized
+    fun isCurrentOutputRoute(routeIdentity: Long): Boolean =
+        routeIdentity > 0L && routeIdentity == currentRouteIdentity
+
+    /** Only speaker-like acoustic outputs are valid targets for microphone calibration. */
+    @JvmStatic
+    @Synchronized
+    fun isCurrentSpeakerRoute(routeIdentity: Long): Boolean =
+        routeIdentity > 0L && routeIdentity == currentRouteIdentity &&
+            currentDeviceKind in setOf(1, 2, 3, 9, 10)
+
     /** Explicit user/host approval is required before a plan reaches playback. */
     @JvmStatic
     @Synchronized

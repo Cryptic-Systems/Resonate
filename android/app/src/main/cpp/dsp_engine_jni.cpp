@@ -5,6 +5,7 @@
 #include "core/track_scan_session.h"
 #include "core/adaptive_eq_planner.h"
 #include "core/track_analysis_cache.h"
+#include "core/acoustic_calibration.h"
 
 #include <algorithm>
 #include <array>
@@ -24,6 +25,8 @@ namespace {
 
 std::mutex gTrackCacheMutex;
 dsp::AdaptiveTrackAnalysisCache gTrackAnalysisCache{512};
+std::mutex gAcousticCalibrationMutex;
+dsp::AcousticCalibrationSession gAcousticCalibrationSession;
 
 constexpr int kMaxFrames = 4096;
 constexpr int kMaxChannels = 2;
@@ -871,7 +874,9 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
         jfloat listenerBassDb, jfloat listenerMidsDb,
         jfloat listenerTrebleDb, jfloat listenerLoudnessDb,
         jfloat customBassPriority, jfloat customMidsPriority,
-        jfloat customTreblePriority) {
+        jfloat customTreblePriority, jfloatArray calibrationCorrections,
+        jfloat calibrationConfidence, jint calibrationMeasurementCount,
+        jlong calibrationRouteIdentity, jboolean calibrationValid) {
     if (!stableId || !rmsValues || !peakValues || !bassValues ||
         !bandRmsValues || !durations) return nullptr;
     const jsize count = env->GetArrayLength(rmsValues);
@@ -969,6 +974,29 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
     deviceRequest.route_identity = routeIdentity > 0
         ? static_cast<uint64_t>(routeIdentity) : 0;
 
+    if (calibrationValid == JNI_TRUE && calibrationCorrections &&
+        env->GetArrayLength(calibrationCorrections) == 8 &&
+        calibrationMeasurementCount >= 3 && calibrationMeasurementCount <= 16 &&
+        calibrationRouteIdentity > 0 && std::isfinite(calibrationConfidence) &&
+        calibrationConfidence >= 0.5f && calibrationConfidence <= 1.f) {
+        std::array<jfloat, 8> corrections{};
+        env->GetFloatArrayRegion(calibrationCorrections, 0, 8, corrections.data());
+        bool validCorrections = !env->ExceptionCheck();
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        for (float correction : corrections)
+            validCorrections = validCorrections && std::isfinite(correction) &&
+                correction >= -6.f && correction <= 6.f;
+        if (validCorrections) {
+            deviceRequest.calibration.correction_db = corrections;
+            deviceRequest.calibration.confidence = calibrationConfidence;
+            deviceRequest.calibration.measurement_count =
+                static_cast<uint32_t>(calibrationMeasurementCount);
+            deviceRequest.calibration.route_identity =
+                static_cast<uint64_t>(calibrationRouteIdentity);
+            deviceRequest.calibration.valid = true;
+        }
+    }
+
     dsp::AdaptiveEqRequest planRequest{};
     planRequest.analysis = snapshot.analysis;
     planRequest.device = dsp::OutputDeviceIntelligence::resolve(deviceRequest);
@@ -1047,5 +1075,74 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeGetTrackCacheStats(
     jlongArray result = env->NewLongArray(5);
     if (!result) return nullptr;
     env->SetLongArrayRegion(result, 0, 5, values);
+    return result;
+}
+
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_aetherion_resonate_dsp_DspEngineJni_nativeResetAcousticCalibration(
+        JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(gAcousticCalibrationMutex);
+    gAcousticCalibrationSession.reset();
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAddAcousticCalibrationMeasurement(
+        JNIEnv* env, jclass, jfloatArray measuredBands, jfloat confidence,
+        jlong routeIdentity) {
+    if (!measuredBands || env->GetArrayLength(measuredBands) !=
+            static_cast<jsize>(dsp::AcousticCalibrationSession::kBandCount))
+        return JNI_FALSE;
+    if (routeIdentity <= 0 || !std::isfinite(confidence)) return JNI_FALSE;
+
+    dsp::AcousticCalibrationMeasurement measurement{};
+    env->GetFloatArrayRegion(measuredBands, 0,
+        static_cast<jsize>(measurement.measured_band_db.size()),
+        measurement.measured_band_db.data());
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return JNI_FALSE;
+    }
+    measurement.confidence = confidence;
+    measurement.route_identity = static_cast<uint64_t>(routeIdentity);
+
+    std::lock_guard<std::mutex> lock(gAcousticCalibrationMutex);
+    return gAcousticCalibrationSession.add_measurement(measurement)
+        ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_aetherion_resonate_dsp_DspEngineJni_nativeFinalizeAcousticCalibration(
+        JNIEnv* env, jclass, jfloatArray targetBands, jlong routeIdentity) {
+    if (!targetBands || env->GetArrayLength(targetBands) !=
+            static_cast<jsize>(dsp::AcousticCalibrationSession::kBandCount) ||
+        routeIdentity <= 0)
+        return nullptr;
+
+    std::array<float, dsp::AcousticCalibrationSession::kBandCount> target{};
+    env->GetFloatArrayRegion(targetBands, 0, static_cast<jsize>(target.size()),
+                             target.data());
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return nullptr;
+    }
+
+    dsp::DeviceAcousticCalibration calibration{};
+    {
+        std::lock_guard<std::mutex> lock(gAcousticCalibrationMutex);
+        if (!gAcousticCalibrationSession.finalize(
+                target, static_cast<uint64_t>(routeIdentity), calibration))
+            return nullptr;
+    }
+
+    // Eight corrections, confidence, measurement count, route identity.
+    jfloat values[10]{};
+    for (std::size_t i = 0; i < calibration.correction_db.size(); ++i)
+        values[i] = calibration.correction_db[i];
+    values[8] = calibration.confidence;
+    values[9] = static_cast<float>(calibration.measurement_count);
+    jfloatArray result = env->NewFloatArray(10);
+    if (!result) return nullptr;
+    env->SetFloatArrayRegion(result, 0, 10, values);
     return result;
 }

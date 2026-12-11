@@ -12,6 +12,9 @@ import com.Aetherion.Resonate.media.PermissionHelper
 import com.Aetherion.Resonate.media.Media3PlaybackBridge
 import com.Aetherion.Resonate.media.AudioCommunicationGuard
 import com.aetherion.resonate.dsp.DspEngineJni
+import com.aetherion.resonate.dsp.AcousticCalibrationCapture
+import com.aetherion.resonate.dsp.AcousticCalibrationProfileStore
+import com.aetherion.resonate.dsp.DspEngineRegistry
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -72,6 +75,7 @@ class MainActivity : FlutterActivity() {
     private val pcmAnalysisHandler = PcmAnalysisHandler(this)
     private val folderScanHandler = FolderScanHandler(this) { permissionHelper.hasAudioPermission() }
     private val psychicAnalysisExecutor = Executors.newSingleThreadExecutor()
+    private val psychicCalibrationExecutor = Executors.newSingleThreadExecutor()
     // SAF providers can block for seconds while querying cloud/removable storage.
     // Serialize backup I/O away from Flutter's platform/UI thread.
     private val backupIoExecutor = Executors.newSingleThreadExecutor { task ->
@@ -245,6 +249,115 @@ class MainActivity : FlutterActivity() {
                     (call.argument<Number>("marginDb") ?: 1.0).toFloat(),
                     result,
                 )
+                "psychicCalibrationRun" -> {
+                    val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                    val microphoneGranted = permissionHelper.permissionStatus()["microphone"] == true
+                    if (!microphoneGranted) {
+                        result.error("PSYCHIC_MICROPHONE_PERMISSION_REQUIRED",
+                            "Grant microphone permission before starting acoustic calibration.", null)
+                    } else if (!DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
+                        result.error("PSYCHIC_CALIBRATION_ROUTE_MISMATCH",
+                            "The selected output route is not current. Refresh the output device and retry.", null)
+                    } else {
+                        psychicCalibrationExecutor.execute {
+                            try {
+                                val profile = AcousticCalibrationCapture.run(this, routeIdentity)
+                                runOnUiThread {
+                                    result.success(mapOf(
+                                        "correctionsDb" to profile.correctionsDb.toList(),
+                                        "confidence" to profile.confidence,
+                                        "measurementCount" to profile.measurementCount,
+                                        "routeIdentity" to profile.routeIdentity,
+                                    ))
+                                }
+                            } catch (error: Throwable) {
+                                runOnUiThread {
+                                    result.error("PSYCHIC_CALIBRATION_FAILED",
+                                        error.message ?: "Acoustic calibration failed.", null)
+                                }
+                            }
+                        }
+                    }
+                }
+                "psychicCalibrationReset" -> {
+                    DspEngineJni.nativeResetAcousticCalibration()
+                    result.success(true)
+                }
+                "psychicCalibrationAddMeasurement" -> {
+                    val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                    val confidence = call.argument<Number>("confidence")?.toFloat() ?: 0f
+                    val bands = call.argument<List<Number>>("measuredBandsDb")
+                        ?.map { it.toFloat() }?.toFloatArray()
+                    if (!DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity) ||
+                        bands == null || bands.size != 8 ||
+                        bands.any { !it.isFinite() || it !in -100f..0f } ||
+                        !confidence.isFinite() || confidence !in 0.5f..1f
+                    ) {
+                        result.error("PSYCHIC_CALIBRATION_ROUTE_OR_MEASUREMENT_INVALID",
+                            "Calibration measurement is invalid or the output route changed.", null)
+                    } else {
+                        result.success(DspEngineJni.nativeAddAcousticCalibrationMeasurement(
+                            bands, confidence, routeIdentity,
+                        ))
+                    }
+                }
+                "psychicCalibrationFinalize" -> {
+                    val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                    val target = call.argument<List<Number>>("targetBandsDb")
+                        ?.map { it.toFloat() }?.toFloatArray()
+                    if (!DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity) ||
+                        target == null || target.size != 8 ||
+                        target.any { !it.isFinite() || it !in -24f..24f }
+                    ) {
+                        result.error("PSYCHIC_CALIBRATION_ROUTE_OR_TARGET_INVALID",
+                            "Calibration target is invalid or the output route changed.", null)
+                    } else {
+                        val values = DspEngineJni.nativeFinalizeAcousticCalibration(target, routeIdentity)
+                        if (values == null || values.size != 10 ||
+                            !DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)
+                        ) {
+                            result.error("PSYCHIC_CALIBRATION_FINALIZE_FAILED",
+                                "Calibration did not produce a valid route-matched profile.", null)
+                        } else {
+                            val profile = AcousticCalibrationProfileStore.Profile(
+                                correctionsDb = values.copyOfRange(0, 8),
+                                confidence = values[8],
+                                measurementCount = values[9].toInt(),
+                                routeIdentity = routeIdentity,
+                            )
+                            if (AcousticCalibrationProfileStore.save(this, profile)) {
+                                result.success(mapOf(
+                                    "correctionsDb" to profile.correctionsDb.toList(),
+                                    "confidence" to profile.confidence,
+                                    "measurementCount" to profile.measurementCount,
+                                    "routeIdentity" to profile.routeIdentity,
+                                ))
+                            } else {
+                                result.error("PSYCHIC_CALIBRATION_SAVE_FAILED",
+                                    "Calibration profile failed validation or could not be saved.", null)
+                            }
+                        }
+                    }
+                }
+                "psychicCalibrationGetProfile" -> {
+                    val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                    val profile = AcousticCalibrationProfileStore.load(this, routeIdentity)
+                    result.success(profile?.let {
+                        mapOf(
+                            "correctionsDb" to it.correctionsDb.toList(),
+                            "confidence" to it.confidence,
+                            "measurementCount" to it.measurementCount,
+                            "routeIdentity" to it.routeIdentity,
+                        )
+                    })
+                }
+                "psychicCalibrationClearProfile" -> {
+                    val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                    AcousticCalibrationProfileStore.clear(this, routeIdentity)
+                    DspEngineJni.nativeResetAcousticCalibration()
+                    DspEngineRegistry.clearAdaptiveEqPlansAll()
+                    result.success(routeIdentity > 0L)
+                }
                 "psychicAnalyzeTrackMetrics" -> {
                     val stableId = call.argument<String>("stableId").orEmpty()
                     val fileSize = call.argument<Number>("fileSizeBytes")?.toLong() ?: 0L
@@ -289,12 +402,18 @@ class MainActivity : FlutterActivity() {
                     } else {
                         psychicAnalysisExecutor.execute {
                             try {
+                                val calibration = AcousticCalibrationProfileStore.load(this, routeIdentity)
                                 val values = DspEngineJni.nativeAnalyzeTrackMetrics(
                                     stableId, fileSize, modifiedTime, rms, peak, bass, bands, durations,
                                     detectedDeviceKind, detectionConfidence, hasManualOverride,
                                     manualDeviceKind, routeIdentity, mode, availableHeadroomDb, safetyMarginDb,
                                     listenerBassDb, listenerMidsDb, listenerTrebleDb, listenerLoudnessDb,
                                     customBassPriority, customMidsPriority, customTreblePriority,
+                                    calibration?.correctionsDb,
+                                    calibration?.confidence ?: 0f,
+                                    calibration?.measurementCount ?: 0,
+                                    calibration?.routeIdentity ?: 0L,
+                                    calibration != null,
                                 )
                                 runOnUiThread {
                                     if (values == null || values.size < 62) {
@@ -1324,6 +1443,7 @@ class MainActivity : FlutterActivity() {
         pcmAnalysisHandler.release()
         folderScanHandler.release()
         psychicAnalysisExecutor.shutdownNow()
+        psychicCalibrationExecutor.shutdownNow()
         super.onDestroy()
     }
 }
