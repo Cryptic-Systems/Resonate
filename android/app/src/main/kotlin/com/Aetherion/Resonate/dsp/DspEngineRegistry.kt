@@ -605,16 +605,17 @@ object DspEngineRegistry {
                     "autoGainPeakLimited" to (snapshot[18] >= 0.5f),
                     "autoGainSilenceGateActive" to (snapshot[19] >= 0.5f),
                     "analysisHintActive" to deckAnalysisHints.containsKey(deckId),
-                    "adaptiveEqPlanActive" to deckAdaptiveEqPlans[deckId]?.let {
-                        it.songId == deckTracks[deckId] && it.routeIdentity == currentRouteIdentity
-                    } ?: false,
+                    "adaptiveEqPlanActive" to (deckAdaptiveEqPlans[deckId]?.let {
+                        it.songId == deckTracks[deckId] && it.routeIdentity == currentRouteIdentity &&
+                            it.deviceKind == currentDeviceKind
+                    } ?: false),
                     "adaptiveEqPlanConfidence" to (deckAdaptiveEqPlans[deckId]?.confidence ?: 0f),
                     "adaptiveEqPlanStatus" to (deckAdaptiveEqPlans[deckId]?.status ?: 0),
                     "adaptiveEqPlanDeviceKind" to (deckAdaptiveEqPlans[deckId]?.deviceKind ?: 0),
                     "outputDeviceKind" to currentDeviceKind,
-                    "adaptiveEqHeadroomBudgetDb" to engines.firstNotNullOfOrNull { engine ->
+                    "adaptiveEqHeadroomBudgetDb" to (engines.firstNotNullOfOrNull { engine ->
                         runCatching { nativeApi.getAdaptiveEqHeadroomBudgetDb(engine.handle) }.getOrNull()
-                    }?.takeIf { it.isFinite() }?.coerceIn(0f, 24f) ?: 0f,
+                    }?.takeIf { it.isFinite() }?.coerceIn(0f, 24f) ?: 0f),
                     "songId" to (deckTracks[deckId] ?: ""),
                 )
             }.toMap()
