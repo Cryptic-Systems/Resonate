@@ -40,11 +40,16 @@ class PsychicAcousticCalibrationBridge {
       route.psychicRouteIdentity,
       route.psychicEffectiveDeviceKind,
     );
-    if (route.route != AudioOutputRoute.builtInSpeaker &&
-        route.route != AudioOutputRoute.externalSpeaker) {
+    final explicitlySpeakerProfile =
+        route.manualPsychicDeviceKind == 9 || route.manualPsychicDeviceKind == 10;
+    final supportedSpeakerRoute =
+        route.route == AudioOutputRoute.builtInSpeaker ||
+        route.route == AudioOutputRoute.externalSpeaker ||
+        (route.route == AudioOutputRoute.bluetooth && explicitlySpeakerProfile);
+    if (!supportedSpeakerRoute) {
       throw PlatformException(
         code: 'PSYCHIC_CALIBRATION_SPEAKER_ROUTE_REQUIRED',
-        message: 'Select a built-in or external speaker output. Headphones, Bluetooth headsets and car routes are not supported by this microphone calibration.',
+        message: 'Select a built-in/external speaker, or explicitly classify a Bluetooth speaker as Home stereo or Custom. Headphones and car routes are not supported by this microphone calibration.',
       );
     }
     final routeIdentity = route.psychicRouteIdentity;
