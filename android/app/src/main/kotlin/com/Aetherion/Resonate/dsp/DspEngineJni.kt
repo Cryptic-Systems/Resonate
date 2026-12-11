@@ -167,6 +167,11 @@ object DspEngineJni {
         customBassPriority: Float,
         customMidsPriority: Float,
         customTreblePriority: Float,
+        calibrationCorrectionsDb: FloatArray?,
+        calibrationConfidence: Float,
+        calibrationMeasurementCount: Int,
+        calibrationRouteIdentity: Long,
+        calibrationValid: Boolean,
     ): FloatArray?
 
     external fun nativeGetTrackCacheStats(): LongArray?\n\n    /** Route-bound acoustic calibration accumulator; host owns capture and target response. */\n    external fun nativeResetAcousticCalibration()\n    external fun nativeAddAcousticCalibrationMeasurement(\n        measuredBandsDb: FloatArray, confidence: Float, routeIdentity: Long,\n    ): Boolean\n    /** Returns eight correction values, confidence and measurement count, or null. */\n    external fun nativeFinalizeAcousticCalibration(\n        targetBandsDb: FloatArray, routeIdentity: Long,\n    ): FloatArray?
