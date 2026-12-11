@@ -4,6 +4,8 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'audio_effects_bridge.dart';
+
 /// Where audio is actually going — drives EQ / live DSP delivery policy.
 enum AudioOutputRoute {
   /// Built-in earpiece / loudspeaker (limited LF, easy to distort).
@@ -83,6 +85,13 @@ class AudioOutputRouteService extends ChangeNotifier {
       debugPrint('Could not persist Psychic output-device override: $error');
     }
     notifyListeners();
+    if (_started) {
+      // Device-profile changes invalidate any plan built for the previous kind.
+      unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
+        psychicRouteIdentity,
+        psychicEffectiveDeviceKind,
+      ));
+    }
   }
 
   /// True when aggressive EQ / boost should be tempered (phone speaker).
@@ -161,6 +170,11 @@ class AudioOutputRouteService extends ChangeNotifier {
         _psychicDetectedDeviceKind = psychic.$1;
         _psychicDetectionConfidence = psychic.$2;
         debugPrint('AudioOutputRoute → $routeLabel ($label)');
+        // Route identity changes invalidate plans and refresh native device context.
+        unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
+          psychicRouteIdentity,
+          psychicEffectiveDeviceKind,
+        ));
         notifyListeners();
       }
     } catch (e) {
