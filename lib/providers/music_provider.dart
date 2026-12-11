@@ -2697,6 +2697,10 @@ class MusicProvider extends ChangeNotifier {
     // handoff window too. Legacy player getters are unavailable as soon
     // as Media3 owns or prepares playback.
     final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
+    // An idle provider has no legacy playback state to inspect. In particular,
+    // enabling a preference must not instantiate both just_audio decks merely
+    // to discover that no track is playing.
+    if (media3Session == null && !_legacyDecks.isConstructed) return;
     final activePlaying = media3Session?.isPlaying ?? _legacyActiveIsPlaying;
     if (!effectiveCrossfadeEnabled || !activePlaying) return;
     if (_userTransportPending) return;
