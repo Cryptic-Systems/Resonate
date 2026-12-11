@@ -1074,7 +1074,7 @@ static void process_block(DspEngine* eng, sample_t* interleaved, int frames) {
         eng->adaptive_eq.process(eng->eq_ptrs, frames);
     }
 #else
-    if (eng->adaptive_eq.is_enabled()) {
+    if (eng->adaptive_eq.needs_processing()) {
         static thread_local double adaptive_dbuf[kMaxChannels][kMaxBlock];
         double* adaptive_ptrs[kMaxChannels];
         for (int c = 0; c < ch; ++c) {
@@ -1534,10 +1534,13 @@ int dsp_eq_band_count(const DspEngine* eng) { return eng ? eng->eq_band_count : 
  * the engine's standard 20 Hz–20 kHz centers. User EQ parameters are untouched.
  */
 DspError dsp_adaptive_eq_set_gains(DspEngine* eng, const float* gains_db, int count) {
-    if (!eng || !gains_db || count != DSP_EQ_MAX_BANDS)
+    if (!eng || !gains_db || count != DSP_ADAPTIVE_EQ_BAND_COUNT)
         return DSP_ERR_INVALID_ARG;
-    double gains[DSP_EQ_MAX_BANDS];
-    for (int i = 0; i < DSP_EQ_MAX_BANDS; ++i) {
+    // Psychic's planner intentionally exposes 31 standard 20 Hz–20 kHz bands.
+    // The internal EQ runtime retains the engine's 32-slot storage; the final
+    // unused slot is explicitly neutral rather than rejecting a valid plan.
+    double gains[DSP_EQ_MAX_BANDS]{};
+    for (int i = 0; i < DSP_ADAPTIVE_EQ_BAND_COUNT; ++i) {
         if (!dsp::AdaptiveEqRuntime::finite_float(gains_db[i]) ||
             gains_db[i] < -12.f || gains_db[i] > 12.f)
             return DSP_ERR_INVALID_ARG;
