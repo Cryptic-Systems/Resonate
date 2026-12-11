@@ -3882,10 +3882,36 @@ class MusicProvider extends ChangeNotifier {
     return null;
   }
 
+  /// Snap planned SFX delay onto a nearby outgoing beat during the fade window.
+
   Duration _snapSfxDelayToPhrase({
     required Duration planned,
     required int fadeMs,
     DjTrackProfile? outgoingProfile,
+  }) {
+    final ideal = planned.inMilliseconds.clamp(0, fadeMs);
+    final beats = outgoingProfile?.beatGrid.beatMs ?? const <int>[];
+    if (beats.length < 4 || fadeMs < 400) {
+      return Duration(milliseconds: ideal);
+    }
+    int posMs = 0;
+    try {
+      posMs = _media3ProviderSessionActive
+          ? (_media3ProviderSession?.position.inMilliseconds ?? currentPosition.inMilliseconds)
+          : _legacyActivePosition.inMilliseconds;
+    } catch (_) {}
+    var best = ideal;
+    var bestDist = 1 << 30;
+    for (final b in beats) {
+      final rel = b - posMs;
+      if (rel < 120 || rel > fadeMs - 80) continue;
+      final d = (rel - ideal).abs();
+      if (d < bestDist) {
+        bestDist = d;
+        best = rel;
+      }
+    }
+    return Duration(milliseconds: best.clamp(100, fadeMs - 60));
   }
 
   Future<void> _engageDjTransitionSfx({
@@ -3893,11 +3919,100 @@ class MusicProvider extends ChangeNotifier {
     DjTransitionKind? transitionKind,
     Duration delay = Duration.zero,
     DjTrackProfile? outgoingProfile,
+  }) async {
+    if (!_djSfxActive) return;
+    // The injected session remains authoritative during the prepared handoff.
+    final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
+    final requestPcmScratch = media3Session != null &&
+        _djHandoff.effectsAggressiveness == DjAggressiveness.musical &&
+        transitionKind == DjTransitionKind.energyBridge &&
+        energyScore.isFinite && energyScore >= 0.92;
+    // Scratch needs a pre-fade window: the native platter path deliberately
+    // refuses to seize PCM once crossfade gain ownership has begun.
+    final effectiveDelay = requestPcmScratch ? Duration.zero : delay;
+    final requestedPreset = requestPcmScratch ? DjSfxPreset.scratch : null;
+    try {
+      final profile = outgoingProfile;
+      final beatMs = profile?.beatGrid.beatMs ?? const <int>[];
+      final sections = profile?.sections ?? const <DjSection>[];
+      if (effectiveDelay > Duration.zero) {
+        // Schedule without blocking crossfade start. Set _djSfxEngaged only
+        // after the rack actually applies FX so _tickDjClubFxSweep runs for
+        // the remainder of the fade. restore() bumps delayed generation so a
+        // cancelled schedule cannot engage late.
+        unawaited(() async {
+          try {
+            await _djSfxRack.engageDelayed(
+              delay: effectiveDelay,
+              energyScore: energyScore,
+              preset: requestedPreset,
+              beatMs: beatMs,
+              sections: sections,
+              transitionKind: transitionKind,
+              aggressiveness: _djHandoff.effectsAggressiveness,
+              playbackSession: media3Session,
+              physicalDeckId: _media3ShadowState?.activeDeckId ?? 'A',
+              expectedMediaId: currentSong?.id,
+            );
+            if (_djSfxRack.engaged && _djSfxActive) {
+              _djSfxEngaged = true;
+              await ResonateDiagnostics.record('dj_transition_sfx', {
+                'action': 'engage_after_delay',
+                'delayMs': effectiveDelay.inMilliseconds,
+                'energyScore': energyScore,
+                'preset': _djSfxRack.presetName,
+              });
+            }
+          } catch (e) {
+            debugPrint('DJ transition SFX delayed engage: $e');
+          }
+        }());
+        await ResonateDiagnostics.record('dj_transition_sfx', {
+          'action': 'scheduled',
+          'delayMs': delay.inMilliseconds,
+          'energyScore': energyScore,
+        });
+      } else {
+        await _djSfxRack.engage(
+          energyScore: energyScore,
+          preset: requestedPreset,
+          beatMs: beatMs,
+          sections: sections,
+          transitionKind: transitionKind,
+          aggressiveness: _djHandoff.effectsAggressiveness,
+          playbackSession: media3Session,
+          physicalDeckId: _media3ShadowState?.activeDeckId ?? 'A',
+          expectedMediaId: currentSong?.id,
+        );
+        _djSfxEngaged = true;
+        await ResonateDiagnostics.record('dj_transition_sfx', {
+          'action': 'engage',
+          'delayMs': 0,
+          'energyScore': energyScore,
+          'preset': _djSfxRack.presetName,
+        });
+      }
+    } catch (e) {
+      debugPrint('DJ transition SFX engage: $e');
+    }
   }
 
   Future<void> _onPlaybackControlLeaseRevoked({
     required int transitionGeneration,
     required PlaybackControlRevocation revocation,
+  }) async {
+    if (_disposed ||
+        revocation.reason == PlaybackControlRevocationReason.released) return;
+    // Manual transport paths already invalidated the transition synchronously.
+    // Other higher-priority controllers still need to request the same teardown.
+    if (transitionGeneration == _automaticTransitionGeneration) {
+      _cancelAutomaticPlaybackWork(reason: 'playback_control_preemption');
+    }
+    try {
+      await _automaticPlaybackCleanup;
+    } catch (_) {
+      // Cleanup failures are recorded by the individual teardown operations.
+    }
   }
 
   bool get _recentlyUserPaused {
