@@ -164,6 +164,9 @@ object DspEngineJni {
         listenerMidsDb: Float,
         listenerTrebleDb: Float,
         listenerLoudnessDb: Float,
+        customBassPriority: Float,
+        customMidsPriority: Float,
+        customTreblePriority: Float,
     ): FloatArray?
 
     external fun nativeGetTrackCacheStats(): LongArray?
