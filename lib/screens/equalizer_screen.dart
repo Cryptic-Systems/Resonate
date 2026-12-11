@@ -230,10 +230,11 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     }
     setState(() => _psychicApplyInFlight = true);
     try {
-      final report = await context
-          .read<DjModeProvider>()
-          .analysis
-          .getPsychicAnalysis(song.id);
+      final analysisService = context.read<DjModeProvider>().analysis;
+      // Force a fresh PCM scan so a replaced file cannot reuse a plan cached
+      // under the same library song ID.
+      await analysisService.analyzeSong(song, force: true);
+      final report = await analysisService.getPsychicAnalysis(song.id);
       final rawPlan = report?['adaptiveEqPlan'];
       if (rawPlan is! Map || rawPlan['valid'] != true) {
         throw StateError('No valid Psychic adaptive-EQ plan is available for this track yet. Run track analysis first.');
@@ -248,6 +249,10 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       final confidence = (plan['confidence'] as num?)?.toDouble() ?? 0;
       final boostBudget = (plan['availableBoostBudgetDb'] as num?)?.toDouble() ?? 0;
       final planStatus = (plan['status'] as num?)?.toInt() ?? -1;
+      final analysisFingerprint = plan['analysisFingerprint'];
+      if (analysisFingerprint is! String || analysisFingerprint.isEmpty) {
+        throw StateError('This Psychic plan has no verified audio-content revision. Re-analyze the track.');
+      }
       final route = AudioOutputRouteService.instance;
       await route.start();
       final routeIdentity = route.psychicRouteIdentity;
@@ -291,6 +296,16 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         ),
       );
       if (approved != true || !mounted) return;
+
+      // Decode and fingerprint again after the review dialog. This catches an
+      // in-place file replacement even if the stable library ID is unchanged.
+      await analysisService.analyzeSong(song, force: true);
+      final refreshedReport = await analysisService.getPsychicAnalysis(song.id);
+      final refreshedPlan = refreshedReport?['adaptiveEqPlan'];
+      if (refreshedPlan is! Map ||
+          refreshedPlan['analysisFingerprint'] != analysisFingerprint) {
+        throw StateError('The track audio changed during review. Review the refreshed Psychic plan before applying it.');
+      }
 
       // Re-check all mutable identities after the dialog, immediately before
       // the native write. The registry performs the same checks atomically.
