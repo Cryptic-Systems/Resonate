@@ -31,6 +31,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   Timer? _meterTimer;
   bool _meterPollInFlight = false;
   bool _psychicApplyInFlight = false;
+  final ValueNotifier<bool> _psychicPlanActive = ValueNotifier<bool>(false);
 
   // Resonate brand accents (logo: blue / violet / pink / orange)
   static const _cBlue = Color(0xFF5B8CFF);
@@ -203,6 +204,13 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       final status = await AudioEffectsBridge.getLiveDspStatus();
       if (!mounted) return;
       _liveMeters.value = DspLiveMeterSnapshot.fromNativeStatus(status);
+      final activeDeckId = status?['activeDeckId']?.toString();
+      final rawDecks = status?['liveMetersByDeck'];
+      final activeDeck = rawDecks is Map && activeDeckId != null
+          ? rawDecks[activeDeckId]
+          : null;
+      _psychicPlanActive.value =
+          activeDeck is Map && activeDeck['adaptiveEqPlanActive'] == true;
     } catch (_) {
       if (mounted) _liveMeters.value = null;
     } finally {
@@ -326,6 +334,36 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     }
   }
 
+  Future<void> _disablePsychicAdaptiveEq(BuildContext context) async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Disable Psychic adaptive EQ?'),
+        content: const Text(
+          'This clears Psychic adaptive EQ plans from both playback decks. '
+          'Your manual Equalizer and DJ EQ settings remain unchanged.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep enabled'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Disable adaptive EQ'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    await AudioEffectsBridge.clearLiveDspAdaptiveEqPlans();
+    if (!mounted) return;
+    _psychicPlanActive.value = false;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Psychic adaptive EQ cleared from both decks.')),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -341,6 +379,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   void dispose() {
     _meterTimer?.cancel();
     _liveMeters.dispose();
+    _psychicPlanActive.dispose();
     super.dispose();
   }
 
@@ -470,7 +509,28 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                       : 'Review a track- and output-specific 31-band plan. It remains separate from your manual DJ EQ.',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 8),
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: _psychicPlanActive,
+                                  builder: (context, active, _) => SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: const Text('Adaptive EQ on active deck'),
+                                    subtitle: Text(active
+                                        ? 'A reviewed Psychic plan is active. Turning this off clears plans on both decks.'
+                                        : 'Off until you review and approve a track-specific plan.'),
+                                    value: active,
+                                    onChanged: _psychicApplyInFlight
+                                        ? null
+                                        : (enabled) {
+                                            if (enabled) {
+                                              _reviewAndApplyPsychicPlan(context);
+                                            } else {
+                                              _disablePsychicAdaptiveEq(context);
+                                            }
+                                          },
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: FilledButton.tonalIcon(
