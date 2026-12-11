@@ -3601,6 +3601,21 @@ class MusicProvider extends ChangeNotifier {
         intentToken: intentToken,
       );
     }
+    // Playback is Media3-only. A provider without an injected session may
+    // still serve policy and queue-state consumers, but it must never start
+    // the retired just_audio fallback as a side effect of a play request.
+    _userWantsPlaying = false;
+    _lastUserPauseAt = null;
+    isPlaying = false;
+    _loadingSource = false;
+    await ResonateDiagnostics.record('playback_rejected_without_media3_session', {
+      'songId': song.id,
+      'stage': 'play_song',
+      'legacyFallbackStarted': false,
+    });
+    notifyListeners();
+    return false;
+
     _initializeLegacyEngineObservers();
     if (!await _claimAudioFocus(reason: 'play_song_internal')) {
       _userWantsPlaying = false;
