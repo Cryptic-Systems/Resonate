@@ -2,13 +2,9 @@ package com.aetherion.resonate.dsp
 
 import android.content.Context
 
-/** Persists measured corrections only under the exact opaque output-route identity. */
+/** Persists independent measured corrections for each exact opaque output-route identity. */
 internal object AcousticCalibrationProfileStore {
     private const val PREFS = "psychic_acoustic_calibration"
-    private const val KEY_ROUTE = "route_identity"
-    private const val KEY_CORRECTIONS = "corrections_db"
-    private const val KEY_CONFIDENCE = "confidence"
-    private const val KEY_COUNT = "measurement_count"
 
     data class Profile(
         val correctionsDb: FloatArray,
@@ -17,34 +13,35 @@ internal object AcousticCalibrationProfileStore {
         val routeIdentity: Long,
     )
 
+    private fun prefix(routeIdentity: Long) = "route_$routeIdentity"
+
     fun save(context: Context, profile: Profile): Boolean {
         if (profile.routeIdentity <= 0L || profile.correctionsDb.size != 8 ||
             profile.correctionsDb.any { !it.isFinite() || it !in -6f..6f } ||
             !profile.confidence.isFinite() || profile.confidence !in 0.5f..1f ||
             profile.measurementCount !in 3..16
         ) return false
+        val key = prefix(profile.routeIdentity)
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putLong(KEY_ROUTE, profile.routeIdentity)
-            .putString(KEY_CORRECTIONS, profile.correctionsDb.joinToString(","))
-            .putFloat(KEY_CONFIDENCE, profile.confidence)
-            .putInt(KEY_COUNT, profile.measurementCount)
+            .putString("${key}_corrections", profile.correctionsDb.joinToString(","))
+            .putFloat("${key}_confidence", profile.confidence)
+            .putInt("${key}_count", profile.measurementCount)
             .commit()
     }
 
     fun load(context: Context, currentRouteIdentity: Long): Profile? {
         if (currentRouteIdentity <= 0L) return null
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val route = prefs.getLong(KEY_ROUTE, 0L)
-        if (route != currentRouteIdentity) return null
-        val corrections = prefs.getString(KEY_CORRECTIONS, null)
+        val key = prefix(currentRouteIdentity)
+        val corrections = prefs.getString("${key}_corrections", null)
             ?.split(",")
             ?.mapNotNull { it.toFloatOrNull() }
             ?.toFloatArray() ?: return null
         val profile = Profile(
             corrections,
-            prefs.getFloat(KEY_CONFIDENCE, 0f),
-            prefs.getInt(KEY_COUNT, 0),
-            route,
+            prefs.getFloat("${key}_confidence", 0f),
+            prefs.getInt("${key}_count", 0),
+            currentRouteIdentity,
         )
         return profile.takeIf {
             it.correctionsDb.size == 8 &&
