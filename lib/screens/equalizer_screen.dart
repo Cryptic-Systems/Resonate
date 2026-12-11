@@ -311,6 +311,29 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
           refreshedPlan['analysisFingerprint'] != analysisFingerprint) {
         throw StateError('The track audio changed during review. Review the refreshed Psychic plan before applying it.');
       }
+      final refreshedGains = refreshedPlan['gainsDb'];
+      final refreshedBudget =
+          (refreshedPlan['availableBoostBudgetDb'] as num?)?.toDouble();
+      final refreshedConfidence =
+          (refreshedPlan['confidence'] as num?)?.toDouble();
+      final refreshedStatus = (refreshedPlan['status'] as num?)?.toInt();
+      const planToleranceDb = 0.05;
+      if (refreshedGains is! List ||
+          refreshedGains.length != gains.length ||
+          refreshedGains.any((value) => value is! num || !value.isFinite) ||
+          refreshedBudget == null ||
+          refreshedConfidence == null ||
+          refreshedStatus == null ||
+          refreshedStatus != planStatus ||
+          (refreshedBudget - boostBudget).abs() > planToleranceDb ||
+          (refreshedConfidence - confidence).abs() > 0.001 ||
+          List<int>.generate(gains.length, (i) => i).any((i) =>
+              ((refreshedGains[i] as num).toDouble() - gains[i]).abs() >
+              planToleranceDb)) {
+        throw StateError(
+          'Live headroom or the adaptive EQ plan changed during review. Review the updated plan before applying it.',
+        );
+      }
 
       // Re-check all mutable identities after the dialog, immediately before
       // the native write. The registry performs the same checks atomically.
