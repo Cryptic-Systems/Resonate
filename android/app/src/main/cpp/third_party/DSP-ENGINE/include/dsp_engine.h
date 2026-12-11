@@ -334,7 +334,7 @@ DSP_API int      dsp_eq_band_count(const DspEngine* eng);
 DSP_API int      dsp_eq_is_enabled(const DspEngine* eng);
 
 /**
- * Independent adaptive EQ layer. Set exactly DSP_EQ_MAX_BANDS (31) gains,
+ * Independent adaptive EQ layer. Set exactly DSP_ADAPTIVE_EQ_BAND_COUNT (31) gains,
  * mapped to the engine's standard 20 Hz–20 kHz centers. This does not alter
  * the user's manual EQ settings. Supply a new plan from the host/control
  * thread; the audio callback only consumes the staged coefficient bank.
