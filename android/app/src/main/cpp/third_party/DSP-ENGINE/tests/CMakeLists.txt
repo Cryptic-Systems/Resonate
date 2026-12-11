@@ -9,7 +9,8 @@ target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_link_libraries(unit_tests PRIVATE dsp_engine)
-# Tests use C++ exceptions for assertions; disable fast-math here so strict finite/NaN\n# validation in host-side safety tests is not optimized into assumptions.
+# Tests use C++ exceptions for assertions; disable fast-math here so strict finite/NaN
+# validation in host-side safety tests is not optimized into assumptions.
 if(NOT MSVC)
     target_compile_options(unit_tests PRIVATE -fexceptions -frtti -fno-fast-math)
 endif()
