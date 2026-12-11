@@ -134,6 +134,10 @@ class AudioOutputRouteService extends ChangeNotifier {
       } catch (_) {}
       final session = await AudioSession.instance;
       await refresh(session);
+      await AudioEffectsBridge.setLiveDspOutputDeviceContext(
+        psychicRouteIdentity,
+        psychicEffectiveDeviceKind,
+      );
       await _sub?.cancel();
       _sub = session.devicesChangedEventStream.listen((_) {
         // Debounce OEM bursts of device add/remove during BT handshakes.
