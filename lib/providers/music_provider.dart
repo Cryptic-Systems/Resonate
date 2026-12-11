@@ -168,9 +168,6 @@ class MusicProvider extends ChangeNotifier {
   Future<void> _stopLegacyPlayer(AudioPlayer? player) =>
       _legacyTransport.stop(player);
 
-  Future<void> _playLegacyPlayer(AudioPlayer player) =>
-      _legacyTransport.play(player);
-
   Future<void> _setLegacyPlayerVolume(AudioPlayer player, double volume) =>
       _legacyTransport.setVolume(player, volume);
 
@@ -982,35 +979,6 @@ class MusicProvider extends ChangeNotifier {
       userInitiated: true,
       intentToken: intentToken,
     );
-  }
-
-  /// Switch active engine to A and rebind streams if we were on B.
-  /// Safe to call at the start of any non-crossfade play path.
-  void _ensureEngineA({String reason = 'default'}) {
-    if (_media3ProviderSession != null || _legacyEnginesRetired) return;
-    if (_activeIsA) return;
-    _activeIsA = true;
-    _bindActivePlayerStreams();
-    unawaited(ResonateDiagnostics.record('engine_policy', {
-      'action': 'promote_a',
-      'reason': reason,
-      'songId': currentSong?.id,
-      'queueIndex': _queueIndex,
-    }));
-    unawaited(() async {
-      try {
-        await _setLegacySpeed(_playerB, 1.0);
-      } catch (_) {}
-      try {
-        await _setLegacySpeed(_playerA, 1.0);
-      } catch (_) {}
-      try {
-        await _pauseLegacyPlayer(_playerB);
-      } catch (_) {}
-      try {
-        await _setLegacyPlayerVolume(_playerB, 0.0);
-      } catch (_) {}
-    }());
   }
 
   static const _repeatModeKey = 'playback_repeat_mode';
