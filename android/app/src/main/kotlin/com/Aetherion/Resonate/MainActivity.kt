@@ -266,6 +266,9 @@ class MainActivity : FlutterActivity() {
                     val listenerMidsDb = call.argument<Number>("listenerMidsDb")?.toFloat() ?: 0f
                     val listenerTrebleDb = call.argument<Number>("listenerTrebleDb")?.toFloat() ?: 0f
                     val listenerLoudnessDb = call.argument<Number>("listenerLoudnessDb")?.toFloat() ?: 0f
+                    val customBassPriority = call.argument<Number>("customBassPriority")?.toFloat() ?: 0.5f
+                    val customMidsPriority = call.argument<Number>("customMidsPriority")?.toFloat() ?: 0.5f
+                    val customTreblePriority = call.argument<Number>("customTreblePriority")?.toFloat() ?: 0.5f
                     if (stableId.isBlank() || rms == null || peak == null || bass == null ||
                         bands == null || durations == null || rms.isEmpty() ||
                         rms.size != peak.size || rms.size != bass.size ||
@@ -278,7 +281,10 @@ class MainActivity : FlutterActivity() {
                         !listenerBassDb.isFinite() || listenerBassDb !in -3f..3f ||
                         !listenerMidsDb.isFinite() || listenerMidsDb !in -3f..3f ||
                         !listenerTrebleDb.isFinite() || listenerTrebleDb !in -3f..3f ||
-                        !listenerLoudnessDb.isFinite() || listenerLoudnessDb !in -3f..3f) {
+                        !listenerLoudnessDb.isFinite() || listenerLoudnessDb !in -3f..3f ||
+                        !customBassPriority.isFinite() || customBassPriority !in 0f..1f ||
+                        !customMidsPriority.isFinite() || customMidsPriority !in 0f..1f ||
+                        !customTreblePriority.isFinite() || customTreblePriority !in 0f..1f) {
                         result.error("PSYCHIC_INVALID_INPUT", "Invalid Psychic track analysis metrics or planner context.", null)
                     } else {
                         psychicAnalysisExecutor.execute {
@@ -288,6 +294,7 @@ class MainActivity : FlutterActivity() {
                                     detectedDeviceKind, detectionConfidence, hasManualOverride,
                                     manualDeviceKind, routeIdentity, mode, availableHeadroomDb, safetyMarginDb,
                                     listenerBassDb, listenerMidsDb, listenerTrebleDb, listenerLoudnessDb,
+                                    customBassPriority, customMidsPriority, customTreblePriority,
                                 )
                                 runOnUiThread {
                                     if (values == null || values.size < 62) {
