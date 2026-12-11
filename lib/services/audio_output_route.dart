@@ -280,7 +280,13 @@ class AudioOutputRouteService extends ChangeNotifier {
       'earphone',
       'wh-',
       'sony wh',
-      'bose',
+      'quietcomfort',
+      'qc35',
+      'qc45',
+      'qc ultra',
+      'jabra elite',
+      'beats studio',
+      'beats solo',
       'galaxy buds',
       'pixel buds',
       'freebuds',
@@ -305,7 +311,13 @@ class AudioOutputRouteService extends ChangeNotifier {
     if (has(AudioDeviceType.bluetoothA2dp) ||
         has(AudioDeviceType.bluetoothSco) ||
         has(AudioDeviceType.bluetoothLe)) {
-      return (6, 0.95);
+      // A Bluetooth transport does not tell us whether the endpoint is a
+      // headphone or a portable speaker. Only explicit headphone naming is
+      // promoted; ambiguous endpoints retain Psychic's conservative policy.
+      for (final device in devices) {
+        if (_looksLikeHeadphones(device.name)) return (6, 0.95);
+      }
+      return (0, 0);
     }
     if (has(AudioDeviceType.usbAudio)) return (7, 0.95);
     if (devices.isEmpty ||
