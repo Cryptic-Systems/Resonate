@@ -122,7 +122,7 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Acoustic calibration saved (${profile['measurementCount']} measurements, ${(profile['confidence'] as num).toStringAsFixed(2)} confidence).',
+            'Calibration saved (${profile['measurementCount']} measurements, ${(profile['confidence'] as num).toStringAsFixed(2)} confidence). Re-analyze the track to review a calibrated plan.',
           ),
         ),
       );
