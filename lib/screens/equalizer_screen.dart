@@ -13,6 +13,7 @@ import '../providers/music_provider.dart';
 import '../models/resonate_sound_profile.dart';
 import '../services/audio_effects_bridge.dart';
 import '../services/audio_output_route.dart';
+import '../services/audio_output_route.dart';
 import 'dsp_live_meter_policy.dart';
 import 'dsp_settings_screen.dart';
 
@@ -90,6 +91,110 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         'Resonate Velvet Drive' => const Color(0xFFB88A64),
         _ => _cBlue,
       };
+
+  Widget _outputDeviceCard() {
+    final route = AudioOutputRouteService.instance;
+    const kinds = <int, String>{
+      0: 'Automatic detection',
+      1: 'Phone speaker',
+      2: 'Tablet speaker',
+      3: 'Laptop speaker',
+      4: 'Headphones',
+      5: 'Wired headphones',
+      6: 'Bluetooth headphones',
+      7: 'USB DAC',
+      8: 'Car audio',
+      9: 'Home stereo',
+      10: 'Custom / other',
+    };
+    return AnimatedBuilder(
+      animation: route,
+      builder: (context, _) {
+        final selected = route.manualPsychicDeviceKind ?? 0;
+        final confidence = route.psychicDetectionConfidence;
+        return _GlassCard(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.speaker_group_rounded, color: _cBlue),
+                    const SizedBox(width: 8),
+                    Text('Output device intelligence',
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Active Android route: ${route.deviceLabel.isEmpty ? route.routeLabel : route.deviceLabel}. '
+                  'This selector chooses Psychic’s acoustic device profile; it does not switch Android’s physical output.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  value: selected,
+                  decoration: const InputDecoration(
+                    labelText: 'Psychic acoustic profile',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: kinds.entries.map((entry) => DropdownMenuItem<int>(
+                    value: entry.key,
+                    child: Text(entry.value),
+                  )).toList(),
+                  onChanged: (value) async {
+                    if (value == null) return;
+                    try {
+                      await route.setManualPsychicDeviceKind(value == 0 ? null : value);
+                    } catch (error) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Could not update output profile: $error')),
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        route.manualPsychicDeviceKind == null
+                            ? 'Detected: ${kinds[route.psychicDetectedDeviceKind] ?? 'Unknown'}'
+                            : 'Manual override: ${kinds[route.manualPsychicDeviceKind] ?? 'Custom / other'}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    Text(
+                      route.manualPsychicDeviceKind != null
+                          ? 'User selected'
+                          : 'Confidence ${(confidence * 100).round()}%',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: route.manualPsychicDeviceKind == null && confidence < 0.65
+                            ? Theme.of(context).colorScheme.error
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+                if (route.manualPsychicDeviceKind == null && confidence < 0.65)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Detection is uncertain. Psychic will use its conservative unknown-device policy until you choose a profile.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   Future<void> _pollLiveMeters() async {
     if (_meterPollInFlight || !mounted) return;
@@ -224,6 +329,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(AudioOutputRouteService.instance.start());
     _pollLiveMeters();
     _meterTimer = Timer.periodic(
       const Duration(milliseconds: 100),
@@ -337,6 +443,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                       builder: (context, snapshot, _) =>
                           _LiveDspMeterPanel(snapshot: snapshot),
                     ),
+                    const SizedBox(height: 12),
+                    _outputDeviceCard(),
                     const SizedBox(height: 12),
                     Consumer<MusicProvider>(
                       builder: (context, music, _) {
