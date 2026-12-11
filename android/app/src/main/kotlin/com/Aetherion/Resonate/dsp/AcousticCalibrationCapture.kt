@@ -103,6 +103,7 @@ internal object AcousticCalibrationCapture {
                     "Output route changed during calibration."
                 }
                 val measured = FloatArray(AcousticCalibrationSignalProcessor.bandFrequenciesHz.size)
+                val valid = BooleanArray(measured.size)
                 val confidences = FloatArray(measured.size)
                 AcousticCalibrationSignalProcessor.bandFrequenciesHz.forEachIndexed { index, hz ->
                     check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
@@ -112,16 +113,29 @@ internal object AcousticCalibrationCapture {
                         hz, SAMPLE_RATE, frameCount, OUTPUT_AMPLITUDE,
                     )
                     val captured = captureTone(recorder, track, tone)
-                    measured[index] = AcousticCalibrationSignalProcessor.measureToneDbfs(
-                        captured, SAMPLE_RATE, hz,
-                    ) ?: error("Could not measure the ${hz.toInt()} Hz calibration tone.")
-                    confidences[index] = AcousticCalibrationSignalProcessor.confidence(
+                    val level = AcousticCalibrationSignalProcessor.measureToneDbfs(
                         captured, SAMPLE_RATE, hz,
                     )
+                    if (level != null) {
+                        measured[index] = level
+                        confidences[index] = AcousticCalibrationSignalProcessor.confidence(
+                            captured, SAMPLE_RATE, hz,
+                        )
+                        valid[index] = confidences[index] >= 0.5f
+                    }
+                }
+                val validIndices = valid.indices.filter { valid[it] }
+                check(validIndices.size >= 6) {
+                    "Too many calibration bands were inaudible. Move closer to the speaker and try again."
+                }
+                val neutralLevel = validIndices.map { measured[it] }.average().toFloat()
+                for (index in measured.indices) {
+                    if (!valid[index]) measured[index] = neutralLevel
                 }
                 val relative = AcousticCalibrationSignalProcessor.relativeBandLevelsDb(measured)
                     ?: error("Calibration response contained invalid measurements.")
-                val confidence = confidences.average().toFloat()
+                val confidence = validIndices.map { confidences[it] }.average().toFloat() *
+                    (validIndices.size.toFloat() / measured.size)
                 check(confidence >= 0.5f) {
                     "Microphone signal quality was too low. Reduce room noise and try again."
                 }
