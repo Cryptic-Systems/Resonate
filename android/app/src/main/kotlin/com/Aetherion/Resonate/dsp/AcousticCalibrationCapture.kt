@@ -1,0 +1,189 @@
+package com.aetherion.resonate.dsp
+
+import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.AudioTrack
+import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
+import android.os.Build
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Full-duplex, low-level stepped-tone capture. This is deliberately user initiated:
+ * the user must pause music, keep the phone/microphone position stable and use a
+ * speaker-type output in a quiet room. It does not claim laboratory-grade SPL accuracy.
+ */
+internal object AcousticCalibrationCapture {
+    private const val SAMPLE_RATE = 48000
+    private const val SWEEP_COUNT = 3
+    private const val TONE_DURATION_MS = 900
+    private const val OUTPUT_AMPLITUDE = 0.12f
+
+    fun run(context: Context, routeIdentity: Long): AcousticCalibrationProfileStore.Profile {
+        require(routeIdentity > 0L)
+        check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+            "Output route changed before calibration started."
+        }
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            "This Android version does not support the required low-latency capture path."
+        }
+        check(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            "Microphone permission is required for acoustic calibration."
+        }
+
+        val recordMin = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+        )
+        val trackMin = AudioTrack.getMinBufferSize(
+            SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
+        )
+        check(recordMin > 0 && trackMin > 0) { "Audio capture or output is unsupported." }
+        val frameCount = SAMPLE_RATE * TONE_DURATION_MS / 1000
+        val bufferBytes = maxOf(recordMin, trackMin, frameCount * 2)
+
+        val source = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            MediaRecorder.AudioSource.UNPROCESSED
+        } else {
+            MediaRecorder.AudioSource.MIC
+        }
+        val recorder = AudioRecord(
+            source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT, bufferBytes,
+        )
+        val track = AudioTrack(
+            android.media.AudioManager.STREAM_MUSIC, SAMPLE_RATE,
+            AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
+            bufferBytes, AudioTrack.MODE_STREAM,
+        )
+        check(recorder.state == AudioRecord.STATE_INITIALIZED &&
+            track.state == AudioTrack.STATE_INITIALIZED) {
+            recorder.release()
+            track.release()
+            "Android could not initialize microphone capture or calibration output."
+        }
+
+        val effects = listOfNotNull(
+            if (AutomaticGainControl.isAvailable()) runCatching {
+                AutomaticGainControl.create(recorder.audioSessionId)?.apply { enabled = false }
+            }.getOrNull() else null,
+            if (NoiseSuppressor.isAvailable()) runCatching {
+                NoiseSuppressor.create(recorder.audioSessionId)?.apply { enabled = false }
+            }.getOrNull() else null,
+            if (AcousticEchoCanceler.isAvailable()) runCatching {
+                AcousticEchoCanceler.create(recorder.audioSessionId)?.apply { enabled = false }
+            }.getOrNull() else null,
+        )
+
+        try {
+            DspEngineJni.nativeResetAcousticCalibration()
+            recorder.startRecording()
+            track.play()
+            track.setVolume(0.15f)
+
+            repeat(SWEEP_COUNT) {
+                check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                    "Output route changed during calibration."
+                }
+                val measured = FloatArray(AcousticCalibrationSignalProcessor.bandFrequenciesHz.size)
+                val confidences = FloatArray(measured.size)
+                AcousticCalibrationSignalProcessor.bandFrequenciesHz.forEachIndexed { index, hz ->
+                    check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                        "Output route changed during calibration."
+                    }
+                    val tone = AcousticCalibrationSignalProcessor.createTone(
+                        hz, SAMPLE_RATE, frameCount, OUTPUT_AMPLITUDE,
+                    )
+                    val captured = captureTone(recorder, track, tone)
+                    measured[index] = AcousticCalibrationSignalProcessor.measureToneDbfs(
+                        captured, SAMPLE_RATE, hz,
+                    ) ?: error("Could not measure the ${hz.toInt()} Hz calibration tone.")
+                    confidences[index] = AcousticCalibrationSignalProcessor.confidence(
+                        captured, SAMPLE_RATE, hz,
+                    )
+                }
+                val relative = AcousticCalibrationSignalProcessor.relativeBandLevelsDb(measured)
+                    ?: error("Calibration response contained invalid measurements.")
+                val confidence = confidences.average().toFloat()
+                check(confidence >= 0.5f) {
+                    "Microphone signal quality was too low. Reduce room noise and try again."
+                }
+                check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                    "Output route changed before the measurement could be saved."
+                }
+                check(DspEngineJni.nativeAddAcousticCalibrationMeasurement(
+                    relative, confidence, routeIdentity,
+                )) { "Native calibration rejected a measurement." }
+            }
+
+            check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                "Output route changed before calibration could be finalized."
+            }
+            val target = FloatArray(8)
+            val values = DspEngineJni.nativeFinalizeAcousticCalibration(target, routeIdentity)
+                ?: error("The three calibration sweeps were inconsistent or had insufficient confidence.")
+            check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                "Output route changed before calibration could be stored."
+            }
+            val profile = AcousticCalibrationProfileStore.Profile(
+                correctionsDb = values.copyOfRange(0, 8),
+                confidence = values[8],
+                measurementCount = values[9].toInt(),
+                routeIdentity = routeIdentity,
+            )
+            check(AcousticCalibrationProfileStore.save(context, profile)) {
+                "Calibration profile could not be saved."
+            }
+            return profile
+        } finally {
+            runCatching { track.pause() }
+            runCatching { track.flush() }
+            runCatching { track.stop() }
+            runCatching { recorder.stop() }
+            effects.forEach { runCatching { it.release() } }
+            track.release()
+            recorder.release()
+        }
+    }
+
+    private fun captureTone(
+        recorder: AudioRecord,
+        track: AudioTrack,
+        tone: ShortArray,
+    ): ShortArray {
+        val captured = ShortArray(tone.size)
+        val failure = AtomicReference<Throwable?>(null)
+        val finished = CountDownLatch(1)
+        val reader = Thread({
+            try {
+                var offset = 0
+                while (offset < captured.size) {
+                    val read = recorder.read(
+                        captured, offset, captured.size - offset, AudioRecord.READ_BLOCKING,
+                    )
+                    check(read > 0) { "Microphone capture stopped unexpectedly ($read)." }
+                    offset += read
+                }
+            } catch (error: Throwable) {
+                failure.set(error)
+            } finally {
+                finished.countDown()
+            }
+        }, "PsychicCalibrationCapture")
+        reader.start()
+        var offset = 0
+        while (offset < tone.size) {
+            val written = track.write(tone, offset, tone.size - offset, AudioTrack.WRITE_BLOCKING)
+            check(written > 0) { "Calibration tone output failed ($written)." }
+            offset += written
+        }
+        check(finished.await(4, TimeUnit.SECONDS)) { "Microphone capture timed out." }
+        failure.get()?.let { throw IllegalStateException(it.message ?: "Microphone capture failed.", it) }
+        return captured
+    }
+}
