@@ -4,6 +4,7 @@ part of 'music_provider.dart';
 /// share its private playback state while staying out of the core provider file.
 extension CrossfadeOrchestration on MusicProvider {
 Future<void> _preloadNextForCrossfade() async {
+    if (_media3ProviderSession == null) return;
     if (_media3ProviderSession != null) {
       if (!_media3ProviderSessionActive) return;
       await _preloadNextForMedia3Crossfade();
@@ -137,6 +138,12 @@ Future<void> _preloadNextForCrossfade() async {
   }
 
 Future<void> _runAutomaticCrossfade() async {
+    if (_media3ProviderSession == null) {
+      _automaticCrossfadeInFlight = false;
+      _crossfadeInProgress = false;
+      _transitionArmedAt = null;
+      return;
+    }
     if (_media3ProviderSession != null) {
       if (!_media3ProviderSessionActive) return;
       await _runMedia3AutomaticCrossfade();
@@ -391,6 +398,7 @@ Future<void> _runAutomaticCrossfade() async {
   }
 
 Future<void> _softFadeOutActive({int milliseconds = 500}) async {
+    if (_media3ProviderSession == null) return;
     final player = audioPlayer;
     final steps = (milliseconds / 40).round().clamp(4, 40);
     double start = _eqPreampScale;
@@ -420,6 +428,9 @@ Future<void> _softFadeOutActive({int milliseconds = 500}) async {
   }
 
 Future<bool> _performTrueCrossfade({required int milliseconds, String fadeType = 'linear', required int generation, int? playbackIntentToken}) async {
+    if (_media3ProviderSession == null || !_media3ProviderSessionActive) {
+      return false;
+    }
     final intentToken = playbackIntentToken ?? _playbackIntentGate.currentToken;
     final transitionGeneration = ++_automaticTransitionGeneration;
     final transportEpoch = _userTransportEpoch;

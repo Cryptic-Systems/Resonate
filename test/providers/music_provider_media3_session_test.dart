@@ -994,6 +994,21 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     });
 
+    test('manual crossfade without an injected Media3 session fails closed without creating legacy engines', () async {
+      final provider = MusicProvider();
+
+      final crossed = await provider.performTrueCrossfade(
+        milliseconds: 1200,
+      );
+
+      expect(crossed, isFalse);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.isPlaying, isFalse);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
     test('reattaches to a live native queue without reloading or seeking to stale position', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final current = _song('native-resume-current');
