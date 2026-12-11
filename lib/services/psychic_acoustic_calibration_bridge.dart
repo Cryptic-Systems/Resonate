@@ -29,6 +29,13 @@ class PsychicAcousticCalibrationBridge {
     }
     final route = AudioOutputRouteService.instance;
     await route.start();
+    if (route.route != AudioOutputRoute.builtInSpeaker &&
+        route.route != AudioOutputRoute.externalSpeaker) {
+      throw PlatformException(
+        code: 'PSYCHIC_CALIBRATION_SPEAKER_ROUTE_REQUIRED',
+        message: 'Select a built-in or external speaker output. Headphones, Bluetooth headsets and car routes are not supported by this microphone calibration.',
+      );
+    }
     final routeIdentity = route.psychicRouteIdentity;
     if (routeIdentity <= 0) {
       throw PlatformException(
