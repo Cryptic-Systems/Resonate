@@ -51,7 +51,13 @@ internal object AcousticCalibrationProfileStore {
         }
     }
 
-    fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    fun clear(context: Context, routeIdentity: Long) {
+        if (routeIdentity <= 0L) return
+        val key = prefix(routeIdentity)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("${key}_corrections")
+            .remove("${key}_confidence")
+            .remove("${key}_count")
+            .apply()
     }
 }
