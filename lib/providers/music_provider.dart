@@ -197,7 +197,22 @@ class MusicProvider extends ChangeNotifier {
   Future<void> _setLegacyPitch(AudioPlayer player, double pitch) =>
       _legacyTransport.setPitch(player, pitch);
 
-) async {
+  /// Legacy-only transport observations. The provider retains policy and
+  /// chooses the active deck; concrete just_audio state reads stay in the
+  /// transport adapter alongside its imperative operations.
+  Duration? get _legacyActiveDuration => _legacyTransport.duration(audioPlayer);
+  Duration get _legacyActivePosition => _legacyTransport.position(audioPlayer);
+  bool get _legacyActiveIsPlaying => _legacyTransport.isPlaying(audioPlayer);
+  bool get _legacyActiveHasSource => _legacyTransport.hasSource(audioPlayer);
+  double get _legacyActiveVolume => _legacyTransport.volume(audioPlayer);
+  Stream<Duration?> get _legacyActiveDurationStream =>
+      _legacyTransport.durationStream(audioPlayer);
+  bool get _legacyAnyDeckPlaying =>
+      _legacyTransport.anyDeckPlaying(_playerA, _playerB);
+
+  Future<void> _pauseLegacyTransportDecks({
+    required bool restoreVolumes,
+  }) async {
     for (final player in <AudioPlayer>[
       audioPlayer,
       inactivePlayer,
@@ -3769,18 +3784,6 @@ class MusicProvider extends ChangeNotifier {
     }
 
     notifyListeners();
-  }
-
-) async {
-    await _applyLegacyRepeatPolicy(player, allowRepeatOne: false);
-    try {
-      await _setLegacySpeed(player, 1.0);
-    } catch (_) {}
-    await _setLegacyAudioSource(player, _legacyAudioSourceForSong(song));
-    await _setLegacyPlayerVolume(player, start ? _eqPreampScale.clamp(0.05, 1.0) : 0.0);
-    if (start) {
-      await _startLegacyPlayerWithPolling(player);
-    }
   }
 
   Future<bool> performTrueCrossfade({required int milliseconds, String fadeType = 'linear'}) => _serializePlayback(
