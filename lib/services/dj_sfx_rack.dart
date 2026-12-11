@@ -250,21 +250,19 @@ class DjSfxRack {
         // Mark EQ as touched before the first await so restore can recover even
         // if cancellation arrives between applying the two engine equalizers.
         _eqTouched = true;
-        if (playbackSession != null) {
-          await _applyDeckEqAt(
-            playbackSession,
-            'active',
-            0.0,
-            isCurrent: () => generation == _engageGen && engaged,
-          );
-          if (generation != _engageGen || !engaged) return;
-          await _applyDeckEqAt(
-            playbackSession,
-            'standby',
-            0.0,
-            isCurrent: () => generation == _engageGen && engaged,
-          );
-        }
+        await _applyDeckEqAt(
+          playbackSession,
+          'active',
+          0.0,
+          isCurrent: () => generation == _engageGen && engaged,
+        );
+        if (generation != _engageGen || !engaged) return;
+        await _applyDeckEqAt(
+          playbackSession,
+          'standby',
+          0.0,
+          isCurrent: () => generation == _engageGen && engaged,
+        );
         if (generation != _engageGen || !engaged) return;
       }
       // Auxiliary samples and track automation are routed only through the
@@ -309,11 +307,9 @@ class DjSfxRack {
       if (!isCurrent() || activePreset == null) return;
       if (_usesEq(activePreset!)) {
         _eqTouched = true;
-        if (session != null) {
-          await _applyDeckEqAt(session, 'active', t, isCurrent: isCurrent);
-          if (!isCurrent()) return;
-          await _applyDeckEqAt(session, 'standby', t, isCurrent: isCurrent);
-        }
+        await _applyDeckEqAt(session, 'active', t, isCurrent: isCurrent);
+        if (!isCurrent()) return;
+        await _applyDeckEqAt(session, 'standby', t, isCurrent: isCurrent);
         if (!isCurrent()) return;
       }
       // Duck the service-owned auxiliary sample under the incoming rise.
