@@ -2677,14 +2677,6 @@ class MusicProvider extends ChangeNotifier {
     if (shouldWrite) unawaited(_resumeStore.persist());
   }
 
-  Future<void> _loadResumeMap(SharedPreferences prefs) async {
-    await _resumeStore.loadMap(prefs);
-  }
-
-  Future<void> _saveResumeMap() async {
-    await _resumeStore.persistMapOnly();
-  }
-
   /// Position to resume a specific song, if known (per-song map or last resume).
   int? resumePositionFor(String songId) => _resumeStore.positionFor(songId);
 
@@ -3287,20 +3279,6 @@ class MusicProvider extends ChangeNotifier {
 
   /// Single entry for "this track finished" (completion + watchdog).
   Future<void> onTrackEnded(String completedSongId) => _advanceAfterCompletion(completedSongId);
-
-  /// Jump to any index in the current queue and start playback.
-  Uri _audioUri(String value) { final path = value.trim(); if (path.startsWith('content://') || path.startsWith('http://') || path.startsWith('https://') || path.startsWith('file://')) return Uri.parse(path); return Uri.file(path); }
-
-  Future<void> _stopBoth() async {
-    final playerA = _playerA;
-    final playerB = _playerB;
-    try { await _stopLegacyPlayer(playerA); } catch (_) {}
-    try { await _stopLegacyPlayer(playerB); } catch (_) {}
-    try { await _applyLegacyRepeatPolicy(playerA, allowRepeatOne: false); } catch (_) {}
-    try { await _applyLegacyRepeatPolicy(playerB, allowRepeatOne: false); } catch (_) {}
-    try { await _setLegacyPlayerVolume(playerA, 1.0); } catch (_) {}
-    try { await _setLegacyPlayerVolume(playerB, 1.0); } catch (_) {}
-  }
 
   Future<T> _serializePlayback<T>(
     Future<T> Function() operation, {
