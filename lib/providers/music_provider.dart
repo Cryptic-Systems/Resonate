@@ -3471,380 +3471,81 @@ class MusicProvider extends ChangeNotifier {
 
 
 
-  Future<bool> _playSongInternal(Song song, {List<Song>? queue, int startIndex = 0, bool resume = false, int? playbackIntentToken}) async {
+  Future<bool> _playSongInternal(
+    Song song, {
+    List<Song>? queue,
+    int startIndex = 0,
+    bool resume = false,
+    int? playbackIntentToken,
+  }) async {
     await _visibility.load();
     if (_visibility.isRestricted &&
         !_visibility.isVisible(song.id) &&
         !(_modes?.isModeFolderSong(song.id) ?? false)) {
-      await ResonateDiagnostics.record('playback_rejected_outside_library_scope', {
-        'songId': song.id,
-        'stage': 'play_song_internal',
-      });
+      await ResonateDiagnostics.record(
+        'playback_rejected_outside_library_scope',
+        {'songId': song.id, 'stage': 'play_song_internal'},
+      );
       return false;
     }
-    final intentToken = playbackIntentToken ?? _playbackIntentGate.currentToken;
+
+    final intentToken =
+        playbackIntentToken ?? _playbackIntentGate.currentToken;
     if (song.filePath.trim().isEmpty) return false;
-    if (_media3ProviderSession != null && !_media3ProviderSessionActive) {
-      try {
-        await prepareMedia3ProviderSession();
-      } catch (error, stack) {
-        // The production composition root injects Media3 as the playback
-        // authority. Do not silently construct a second just_audio engine when
-        // native startup or focus handoff fails; fail this request closed and
-        // leave the failure visible in diagnostics.
-        _userWantsPlaying = false;
-        _lastUserPauseAt = null;
-        isPlaying = false;
-        _loadingSource = false;
-        await ResonateDiagnostics.record('media3_provider_handoff_failed', {
-          'stage': 'play_song',
-          'error': error.toString(),
-          'stack': stack.toString(),
+
+    // Media3 is the sole playback authority. A session may be injected before
+    // native startup has completed, so prepare that same session rather than
+    // constructing or falling back to a legacy A/B player pair.
+    final session = _media3ProviderSession;
+    if (session == null) {
+      _userWantsPlaying = false;
+      _lastUserPauseAt = null;
+      isPlaying = false;
+      _loadingSource = false;
+      await ResonateDiagnostics.record(
+        'playback_rejected_without_media3_session',
+        {
+          'songId': song.id,
+          'stage': 'play_song_internal',
           'legacyFallbackStarted': false,
-        });
-        notifyListeners();
-        return false;
-      }
+        },
+      );
+      notifyListeners();
+      return false;
     }
-    if (_media3ProviderSessionActive) {
-      return this._playSongOnMedia3ProviderSession(
+
+    try {
+      if (!_media3ProviderSessionActive) {
+        await prepareMedia3ProviderSession();
+      }
+      if (!_playbackIntentGate.isCurrent(intentToken)) return false;
+      if (!_media3ProviderSessionActive ||
+          !identical(session, _media3ProviderSession)) {
+        throw StateError('Injected Media3 playback session did not activate.');
+      }
+      return await _playSongOnMedia3ProviderSession(
         song,
         queue: queue,
         startIndex: startIndex,
         resume: resume,
         intentToken: intentToken,
       );
-    }
-    // Playback is Media3-only. A provider without an injected session may
-    // still serve policy and queue-state consumers, but it must never start
-    // the retired just_audio fallback as a side effect of a play request.
-    if (_media3ProviderSession == null) {
+    } catch (error, stack) {
       _userWantsPlaying = false;
       _lastUserPauseAt = null;
       isPlaying = false;
       _loadingSource = false;
-      await ResonateDiagnostics.record('playback_rejected_without_media3_session', {
-        'songId': song.id,
+      debugPrint('Media3 playback handoff failed: $error');
+      debugPrint('$stack');
+      await ResonateDiagnostics.record('media3_provider_handoff_failed', {
         'stage': 'play_song',
+        'songId': song.id,
+        'error': error.toString(),
+        'stack': stack.toString(),
         'legacyFallbackStarted': false,
       });
       notifyListeners();
       return false;
-    }
-
-    _initializeLegacyEngineObservers();
-    if (!await _claimAudioFocus(reason: 'play_song_internal')) {
-      _userWantsPlaying = false;
-      isPlaying = false;
-      _loadingSource = false;
-      return false;
-    }
-
-    // Clear any leftover DJ stretch / muted-engine state before a normal play.
-    try {
-      await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
-    } catch (_) {}
-
-    // Phase 2: non-crossfade play always on Engine A (rebind if we were on B).
-    _ensureEngineA(reason: 'play_song_internal');
-    final target = _playerA;
-    final targetEq = _equalizerA;
-    final targetLoud = _loudnessA;
-    final outgoing = null; // never hand off from B on the normal path
-
-    _loadingSource = true;
-    _userWantsPlaying = true;
-
-    Future<void> step(String name, [Map<String, Object?> extra = const {}]) async {
-      await ResonateDiagnostics.record('playback_play_step', {
-        'step': name,
-        'songId': song.id,
-        'intentToken': intentToken,
-        ...extra,
-      });
-    }
-
-    Future<bool> timed(String label, Future<void> future, {int ms = 8000}) async {
-      try {
-        await future.timeout(Duration(milliseconds: ms));
-        return true;
-      } catch (e) {
-        await ResonateDiagnostics.record('playback_play_step', {
-          'step': 'timeout_or_error',
-          'label': label,
-          'error': e.toString(),
-          'songId': song.id,
-        });
-        debugPrint('playback timed/error $label: $e');
-        return false;
-      }
-    }
-
-    Future<T?> timedValue<T>(String label, Future<T> future, {int ms = 8000}) async {
-      try {
-        return await future.timeout(Duration(milliseconds: ms));
-      } catch (e) {
-        await ResonateDiagnostics.record('playback_play_step', {
-          'step': 'timeout_or_error',
-          'label': label,
-          'error': e.toString(),
-          'songId': song.id,
-        });
-        debugPrint('playback timed/error $label: $e');
-        return null;
-      }
-    }
-
-    try {
-      _crossfadeInProgress = false;
-      _automaticCrossfadeInFlight = false;
-      unawaited(_finishHistoryEvent());
-      await step('begin');
-
-      // User play always owns Engine A. Kill any dying crossfade on B first.
-      _ensureEngineA(reason: 'play_song');
-      try {
-        await _pauseLegacyPlayer(_playerB);
-      } catch (_) {}
-      try {
-        await _setLegacyPlayerVolume(_playerB, 0.0);
-      } catch (_) {}
-      try {
-        await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
-      } catch (_) {}
-      try {
-        if (_legacyTransport.isPlaying(target)) await _pauseLegacyPlayer(target);
-      } catch (_) {}
-
-      final requested = queue != null && queue.isNotEmpty ? List<Song>.from(queue) : <Song>[song];
-      final normalized = requested.where((s) => s.filePath.trim().isNotEmpty).toList();
-      if (normalized.isEmpty) return false;
-
-      var selectedIndex = normalized.indexWhere((s) => s.id == song.id);
-      if (selectedIndex < 0) {
-        selectedIndex = startIndex.clamp(0, normalized.length - 1).toInt();
-      }
-      final selectedSong = normalized[selectedIndex];
-
-      final nextQueue = effectiveShuffleEnabled && normalized.length > 1
-          ? () {
-              final selected = normalized[selectedIndex];
-              final upcoming = <Song>[...normalized]..removeAt(selectedIndex)..shuffle(math.Random());
-              return <Song>[selected, ...upcoming];
-            }()
-          : normalized;
-      final nextIndex = effectiveShuffleEnabled && normalized.length > 1 ? 0 : selectedIndex;
-
-      // Pin UI to the song we intend to play before any native load races.
-      currentSong = selectedSong;
-      unawaited(_refreshTrackLevelingFor(currentSong));
-      _podcastSession.onSongStarted(
-        modes: _modes,
-        song: selectedSong,
-        resumePosition: resume ? Duration(milliseconds: _resumePositionMs) : null,
-      );
-      _audiobookSession.onSongStarted(
-        modes: _modes,
-        song: selectedSong,
-        resumePosition: resume ? Duration(milliseconds: _resumePositionMs) : null,
-      );
-      _modes?.onPlaybackStarted(selectedSong, position: resume ? Duration(milliseconds: _resumePositionMs) : Duration.zero);
-      _queue = nextQueue;
-      _queueIndex = nextIndex;
-      currentDuration = selectedSong.duration;
-      currentPosition = Duration.zero;
-      notifyListeners();
-
-
-      final loopMode = _legacyLoopModeForRepeat(
-        allowRepeatOne: !effectiveCrossfadeEnabled,
-      );
-      await timed('setLoopMode', _applyLegacyRepeatPolicy(target, allowRepeatOne: loopMode == LoopMode.one), ms: 2000);
-      await step('set_source_start', {'path': selectedSong.filePath});
-
-      Duration? durationFromSource;
-      // Gapless: only a short window around the current track — never the entire
-      // library (270+ content:// URIs caused Loading interrupted / stalled UI).
-      const gaplessWindow = 12;
-      final wantGapless = !_crossfadeEnabled && nextQueue.length > 1;
-      _gaplessWindow.active = false;
-      _gaplessWindow.songIds = const [];
-      if (wantGapless) {
-        try {
-          final start = (nextIndex - 1).clamp(0, nextQueue.length - 1);
-          final end = (nextIndex + gaplessWindow).clamp(0, nextQueue.length);
-          final window = nextQueue.sublist(start, end)
-              .where((s) => s.filePath.trim().isNotEmpty)
-              .toList();
-          final children = window
-              .map(_legacyAudioSourceForSong)
-              .toList();
-          final localIndex = window.indexWhere((s) => s.id == selectedSong.id);
-          final safeLocal = localIndex >= 0 ? localIndex : 0;
-          if (children.length > 1) {
-            durationFromSource = await timedValue<Duration?>(
-              'setAudioSource_gapless',
-              _setLegacyAudioSource(
-                target,
-                ConcatenatingAudioSource(children: children, useLazyPreparation: true),
-                initialIndex: safeLocal,
-                initialPosition: Duration.zero,
-              ),
-              ms: 15000,
-            );
-            _gaplessWindow.active = true;
-            _gaplessWindow.start = start;
-            _gaplessWindow.songIds = window.map((s) => s.id).toList();
-            await ResonateDiagnostics.record('playback_gapless_source', {
-              'children': children.length,
-              'localIndex': safeLocal,
-              'windowStart': start,
-              'songId': selectedSong.id,
-              'repeatMode': _repeatMode.name,
-            });
-          }
-        } catch (e) {
-          debugPrint('Gapless setAudioSource failed: $e');
-          durationFromSource = null;
-          _gaplessWindow.active = false;
-          _gaplessWindow.songIds = const [];
-        }
-      }
-      if (durationFromSource == null) {
-        durationFromSource = await timedValue<Duration?>(
-          'setAudioSource',
-          _setLegacyAudioSource(target, _legacyAudioSourceForSong(selectedSong)),
-          ms: 15000,
-        );
-      }
-      await step('set_source_done', {
-        'durationMs': durationFromSource?.inMilliseconds,
-        'processingState': _legacyTransport.processingState(target).name,
-        'gapless': wantGapless && durationFromSource != null,
-      });
-
-      // Commit UI state immediately so library shows the selected track.
-      _queue = nextQueue;
-      _queueIndex = nextIndex;
-      currentSong = _queue[_queueIndex];
-      unawaited(_refreshTrackLevelingFor(currentSong));
-      _activeIsA = true;
-      _lastCompletionSongId = null;
-      currentDuration = durationFromSource ?? currentSong!.duration;
-      currentPosition = Duration.zero;
-      _userWantsPlaying = true;
-      await _persistQueue();
-      notifyListeners();
-
-
-      if (resume && _resumeSongId == currentSong!.id && _resumePositionMs > 0) {
-        final durationMs = currentDuration?.inMilliseconds ?? _resumePositionMs;
-        final safeResume = _resumePositionMs.clamp(0, durationMs).toInt();
-        await timed('seek_resume', _seekLegacyPlayer(target, Duration(milliseconds: safeResume)), ms: 3000);
-        currentPosition = Duration(milliseconds: safeResume);
-      } else {
-        await timed('seek_zero', _seekLegacyPlayer(target, Duration.zero), ms: 3000);
-      }
-
-      await timed('setVolume', _setLegacyPlayerVolume(target, _effectiveCrossfadeMaster.clamp(0.05, 1.0)), ms: 2000);
-      try { await _setLegacySpeed(target, 1.0); } catch (_) {}
-
-      // Effects after source is up — never block play on effects failure/slowness.
-
-      if (await _isCommunicationActive()) {
-        _userWantsPlaying = false;
-        isPlaying = false;
-        _loadingSource = false;
-        await step('play_blocked_communication');
-        return false;
-      }
-
-      await step('play_loop_start', {'processingState': _legacyTransport.processingState(target).name});
-
-      // Phase 6: on this OEM, await play() often never completes even when audio
-      // is already running (diagnostics showed TimeoutException + playing:true).
-      // Fire play without awaiting the Future; poll _legacyTransport.isPlaying(player) instead.
-      final started = await _startLegacyPlayerWithRecoveryPolling(
-        target,
-        onReseek: (attempt) async {
-          await timed('reseek_$attempt', _seekLegacyPlayer(target, Duration.zero), ms: 1500);
-        },
-      );
-
-      isPlaying = started;
-      _userWantsPlaying = true;
-      await step('play_loop_end', {
-        'started': started,
-        'playing': _legacyTransport.isPlaying(target),
-        'processingState': _legacyTransport.processingState(target).name,
-        'positionMs': _legacyTransport.position(target).inMilliseconds,
-        'strategy': 'fire_and_poll',
-      });
-
-      // History must not block the play path.
-      unawaited(_startHistoryEvent(currentSong!));
-
-      notifyListeners();
-
-      if (!_legacyTransport.isPlaying(target)) {
-        final kickSongId = selectedSong.id;
-        unawaited(Future<void>.delayed(const Duration(milliseconds: 200), () async {
-          if (!_userWantsPlaying ||
-              currentSong?.id != kickSongId ||
-              !await _claimAudioFocus(reason: 'deferred_play_kick')) {
-            return;
-          }
-          try {
-            await _seekLegacyPlayer(target, Duration.zero);
-          } catch (_) {}
-          _requestLegacyPlaybackStart(target);
-          await Future<void>.delayed(const Duration(milliseconds: 200));
-          if (_legacyTransport.isPlaying(target)) {
-            isPlaying = true;
-
-            notifyListeners();
-          }
-          await ResonateDiagnostics.record('playback_play_step', {
-            'step': 'deferred_kick',
-            'songId': kickSongId,
-            'playing': _legacyTransport.isPlaying(target),
-            'processingState': _legacyTransport.processingState(target).name,
-          });
-        }));
-      }
-
-      if (outgoing != null) {
-        try {
-          await _pauseLegacyPlayer(outgoing);
-        } catch (_) {}
-        try {
-          await _setLegacyPlayerVolume(outgoing, 0.0);
-        } catch (_) {}
-      }
-
-      await ResonateDiagnostics.record('playback_engine_handoff', {
-        'engine': 'A',
-        'songId': currentSong!.id,
-        'playing': _legacyTransport.isPlaying(target),
-        'processingState': _legacyTransport.processingState(target).name,
-      });
-      return true;
-    } catch (e, stack) {
-      isPlaying = false;
-      _userWantsPlaying = false;
-      debugPrint('Error playing song: $e');
-      debugPrint('$stack');
-      await ResonateDiagnostics.record('playback_operation_failed', {
-        'songId': song.id,
-        'error': e.toString(),
-        'intentToken': intentToken,
-      });
-
-      notifyListeners();
-      return false;
-    } finally {
-      _loadingSource = false;
-      unawaited(_refreshTrackLevelingFor(currentSong));
     }
   }
 
