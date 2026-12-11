@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../dj_engine/analysis/dj_pcm_profile_analyzer.dart';
 import '../models/song.dart';
@@ -20,8 +21,8 @@ class PsychicTrackAnalysisBridge {
   static Future<Map<String, dynamic>?> analyze(
     Song song,
     List<DjDecodedPcmWindow> windows, {
-    int mode = 0,
-    double safetyMarginDb = 1,
+    int? mode,
+    double? safetyMarginDb,
   }) async {
     if (!Platform.isAndroid || windows.isEmpty) return null;
     final measured = await compute(
@@ -36,6 +37,13 @@ class PsychicTrackAnalysisBridge {
     final bandRmsValues = measured['bandRmsValues'] as List<double>;
     final durations = measured['durations'] as List<double>;
     final analysisFingerprint = measured['fingerprint'] as String;
+
+    final preferences = await SharedPreferences.getInstance();
+    final selectedMode = (mode ?? preferences.getInt('psychic_adaptive_eq_mode') ?? 0)
+        .clamp(0, 5);
+    final selectedSafetyMarginDb =
+        (safetyMarginDb ?? preferences.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0)
+            .clamp(0.0, 12.0);
 
     final route = AudioOutputRouteService.instance;
     await route.start();
@@ -84,9 +92,9 @@ class PsychicTrackAnalysisBridge {
           'hasManualOverride': route.manualPsychicDeviceKind != null,
           'manualDeviceKind': route.manualPsychicDeviceKind ?? 0,
           'routeIdentity': routeIdentity,
-          'mode': mode.clamp(0, 5),
+          'mode': selectedMode,
           'availableHeadroomDb': availableHeadroomDb.clamp(0.0, 24.0),
-          'safetyMarginDb': safetyMarginDb.clamp(0.0, 12.0),
+          'safetyMarginDb': selectedSafetyMarginDb,
         },
       );
       if (raw == null || raw.length < 62) return null;
