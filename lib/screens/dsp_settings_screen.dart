@@ -300,6 +300,15 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
             _statusRow('Automatic preamp · applied', meter('autoPreampAppliedDb').toStringAsFixed(1) + ' dB'),
             _statusRow('Automatic virtual bass · applied', meter('autoVirtualBassApplied').toStringAsFixed(2)),
             _statusRow('Track analysis hint', activeMeters['analysisHintActive'] == true ? 'Active' : 'Unavailable'),
+            _statusRow('Psychic adaptive EQ', activeMeters['adaptiveEqPlanActive'] == true ? 'Active' : 'Inactive'),
+            _statusRow(
+              'Adaptive EQ confidence',
+              (((activeMeters['adaptiveEqPlanConfidence'] as num?)?.toDouble() ?? 0) * 100).round().toString() + '%',
+            ),
+            _statusRow(
+              'Adaptive EQ headroom budget',
+              ((activeMeters['adaptiveEqHeadroomBudgetDb'] as num?)?.toDouble() ?? 0).toStringAsFixed(1) + ' dB',
+            ),
             if (_settings != null) ...[
               _statusRow('Wanted bass target', _settings!.autoBassTargetDb.toStringAsFixed(1) + ' dB'),
               _statusRow('Wanted loudness target', _settings!.autoGainTargetRmsDb.toStringAsFixed(1) + ' dBFS'),
