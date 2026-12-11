@@ -494,7 +494,6 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
                               DropdownMenuItem(value: 2, child: Text('Midrange focus')),
                               DropdownMenuItem(value: 3, child: Text('Treble focus')),
                               DropdownMenuItem(value: 4, child: Text('Loudness focus')),
-                              DropdownMenuItem(value: 5, child: Text('Custom')),
                             ],
                             onChanged: (value) {
                               if (value == null) return;
