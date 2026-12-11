@@ -56,12 +56,12 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _psychicMode = (prefs.getInt('psychic_adaptive_eq_mode') ?? 0).clamp(0, 5);
-      _psychicSafetyMarginDb = (prefs.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0).clamp(0.0, 12.0);
-      _psychicListenerBassDb = (prefs.getDouble('psychic_listener_bass_db') ?? 0.0).clamp(-3.0, 3.0);
-      _psychicListenerMidsDb = (prefs.getDouble('psychic_listener_mids_db') ?? 0.0).clamp(-3.0, 3.0);
-      _psychicListenerTrebleDb = (prefs.getDouble('psychic_listener_treble_db') ?? 0.0).clamp(-3.0, 3.0);
-      _psychicListenerLoudnessDb = (prefs.getDouble('psychic_listener_loudness_db') ?? 0.0).clamp(-3.0, 3.0);
+      _psychicMode = (prefs.getInt('psychic_adaptive_eq_mode') ?? 0).clamp(0, 5).toInt();
+      _psychicSafetyMarginDb = (prefs.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0).clamp(0.0, 12.0).toDouble();
+      _psychicListenerBassDb = (prefs.getDouble('psychic_listener_bass_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicListenerMidsDb = (prefs.getDouble('psychic_listener_mids_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicListenerTrebleDb = (prefs.getDouble('psychic_listener_treble_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicListenerLoudnessDb = (prefs.getDouble('psychic_listener_loudness_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
     });
   }
 
