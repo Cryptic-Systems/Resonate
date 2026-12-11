@@ -45,21 +45,30 @@ internal object AcousticCalibrationCapture {
         )
         check(recordMin > 0 && trackMin > 0) { "Audio capture or output is unsupported." }
         val frameCount = SAMPLE_RATE * TONE_DURATION_MS / 1000
-        val bufferBytes = maxOf(recordMin, trackMin, frameCount * 2)
+        val recordBufferBytes = maxOf(recordMin, frameCount * 2)
+        // Keep the output queue short so the capture window follows the tone
+        // being written instead of recording silence while a large queue drains.
+        val trackBufferBytes = maxOf(trackMin, SAMPLE_RATE * 2 / 10)
 
-        val source = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            MediaRecorder.AudioSource.UNPROCESSED
+        fun createRecorder(source: Int): AudioRecord? = runCatching {
+            AudioRecord(
+                source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT, recordBufferBytes,
+            ).takeIf { it.state == AudioRecord.STATE_INITIALIZED } ?: run {
+                null
+            }
+        }.getOrNull()
+
+        val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            createRecorder(MediaRecorder.AudioSource.UNPROCESSED)
+                ?: createRecorder(MediaRecorder.AudioSource.MIC)
         } else {
-            MediaRecorder.AudioSource.MIC
-        }
-        val recorder = AudioRecord(
-            source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT, bufferBytes,
-        )
+            createRecorder(MediaRecorder.AudioSource.MIC)
+        } ?: error("Android could not initialize microphone capture.")
         val track = AudioTrack(
             android.media.AudioManager.STREAM_MUSIC, SAMPLE_RATE,
             AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
-            bufferBytes, AudioTrack.MODE_STREAM,
+            trackBufferBytes, AudioTrack.MODE_STREAM,
         )
         check(recorder.state == AudioRecord.STATE_INITIALIZED &&
             track.state == AudioTrack.STATE_INITIALIZED) {
