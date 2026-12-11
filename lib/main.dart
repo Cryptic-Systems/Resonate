@@ -35,6 +35,7 @@ import 'services/media3_provider_session.dart';
 import 'playback/playback_control_arbiter.dart';
 import 'services/playback_diagnostics_observer.dart';
 import 'services/resonate_diagnostics.dart';
+import 'services/audio_output_route.dart';
 import 'services/workspace_lifecycle_coordinator.dart';
 import 'services/workspace_transition_controller.dart';
 import 'services/voice_cue_service.dart';
@@ -320,6 +321,7 @@ Future<void> main() async {
   );
   unawaited(ResonateBackupService.maybeRunScheduledBackup().catchError((_) {}));
   runApp(const ResonateApp());
+  unawaited(AudioOutputRouteService.instance.start());
 }
 
 class ResonateApp extends StatelessWidget {

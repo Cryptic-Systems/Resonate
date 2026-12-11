@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'audio_effects_bridge.dart';
 
 /// Where audio is actually going — drives EQ / live DSP delivery policy.
 enum AudioOutputRoute {
@@ -33,6 +36,9 @@ class AudioOutputRouteService extends ChangeNotifier {
 
   AudioOutputRoute _route = AudioOutputRoute.unknown;
   String _deviceLabel = '';
+  int _psychicDetectedDeviceKind = 0;
+  double _psychicDetectionConfidence = 0;
+  int? _manualPsychicDeviceKind;
   StreamSubscription<AudioDevicesChangedEvent>? _sub;
   bool _started = false;
   Timer? _debounce;
@@ -40,6 +46,53 @@ class AudioOutputRouteService extends ChangeNotifier {
 
   AudioOutputRoute get route => _route;
   String get deviceLabel => _deviceLabel;
+
+  /// Psychic's conservative route classification; values match its C ABI.
+  int get psychicDetectedDeviceKind => _psychicDetectedDeviceKind;
+  double get psychicDetectionConfidence => _psychicDetectionConfidence;
+  int? get manualPsychicDeviceKind => _manualPsychicDeviceKind;
+  int get psychicEffectiveDeviceKind =>
+      _manualPsychicDeviceKind ?? _psychicDetectedDeviceKind;
+
+  /// Stable opaque identity for this physical output route, not a hardware ID.
+  int get psychicRouteIdentity {
+    final source = '${_route.name}|${_deviceLabel.trim().toLowerCase()}';
+    // 31-bit FNV-1a keeps the identity stable and MethodChannel-safe.
+    var hash = 2166136261;
+    for (final unit in source.codeUnits) {
+      hash = ((hash ^ unit) * 16777619) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
+
+  /// Set an explicit device category when automatic route detection is uncertain.
+  /// 1..10 map to Psychic's documented output-device categories; null restores
+  /// automatic detection. The host clears any plan built under the old profile.
+  Future<void> setManualPsychicDeviceKind(int? kind) async {
+    if (kind != null && (kind < 1 || kind > 10)) {
+      throw ArgumentError.value(kind, 'kind', 'Expected a Psychic device kind from 1 to 10.');
+    }
+    if (_manualPsychicDeviceKind == kind) return;
+    _manualPsychicDeviceKind = kind;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (kind == null) {
+        await prefs.remove('psychic_manual_output_device_kind');
+      } else {
+        await prefs.setInt('psychic_manual_output_device_kind', kind);
+      }
+    } catch (error) {
+      debugPrint('Could not persist Psychic output-device override: $error');
+    }
+    notifyListeners();
+    if (_started) {
+      // Device-profile changes invalidate any plan built for the previous kind.
+      unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
+        psychicRouteIdentity,
+        psychicEffectiveDeviceKind,
+      ));
+    }
+  }
 
   /// True when aggressive EQ / boost should be tempered (phone speaker).
   bool get needsSpeakerProtection =>
@@ -72,8 +125,19 @@ class AudioOutputRouteService extends ChangeNotifier {
     if (_started) return;
     _started = true;
     try {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final savedKind = prefs.getInt('psychic_manual_output_device_kind');
+        if (savedKind != null && savedKind >= 1 && savedKind <= 10) {
+          _manualPsychicDeviceKind = savedKind;
+        }
+      } catch (_) {}
       final session = await AudioSession.instance;
       await refresh(session);
+      await AudioEffectsBridge.setLiveDspOutputDeviceContext(
+        psychicRouteIdentity,
+        psychicEffectiveDeviceKind,
+      );
       await _sub?.cancel();
       _sub = session.devicesChangedEventStream.listen((_) {
         // Debounce OEM bursts of device add/remove during BT handshakes.
@@ -101,10 +165,20 @@ class AudioOutputRouteService extends ChangeNotifier {
               .toList();
       final next = _classify(devices);
       final label = _labelFor(devices, next);
-      if (next != _route || label != _deviceLabel) {
+      final psychic = _classifyPsychic(devices, next);
+      if (next != _route || label != _deviceLabel ||
+          psychic.$1 != _psychicDetectedDeviceKind ||
+          psychic.$2 != _psychicDetectionConfidence) {
         _route = next;
         _deviceLabel = label;
+        _psychicDetectedDeviceKind = psychic.$1;
+        _psychicDetectionConfidence = psychic.$2;
         debugPrint('AudioOutputRoute → $routeLabel ($label)');
+        // Route identity changes invalidate plans and refresh native device context.
+        unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
+          psychicRouteIdentity,
+          psychicEffectiveDeviceKind,
+        ));
         notifyListeners();
       }
     } catch (e) {
@@ -210,7 +284,13 @@ class AudioOutputRouteService extends ChangeNotifier {
       'earphone',
       'wh-',
       'sony wh',
-      'bose',
+      'quietcomfort',
+      'qc35',
+      'qc45',
+      'qc ultra',
+      'jabra elite',
+      'beats studio',
+      'beats solo',
       'galaxy buds',
       'pixel buds',
       'freebuds',
@@ -218,6 +298,41 @@ class AudioOutputRouteService extends ChangeNotifier {
       'iem',
     ];
     return keys.any(n.contains);
+  }
+
+  static (int, double) _classifyPsychic(
+    List<AudioDevice> devices,
+    AudioOutputRoute route,
+  ) {
+    bool has(AudioDeviceType type) => devices.any((device) => device.type == type);
+    if (has(AudioDeviceType.carAudio)) return (8, 0.98);
+    if (route == AudioOutputRoute.car) return (8, 0.78);
+    if (has(AudioDeviceType.wiredHeadset) ||
+        has(AudioDeviceType.wiredHeadphones) ||
+        has(AudioDeviceType.hearingAid)) {
+      return (5, 0.98);
+    }
+    if (has(AudioDeviceType.bluetoothA2dp) ||
+        has(AudioDeviceType.bluetoothSco) ||
+        has(AudioDeviceType.bluetoothLe)) {
+      // A Bluetooth transport does not tell us whether the endpoint is a
+      // headphone or a portable speaker. Only explicit headphone naming is
+      // promoted; ambiguous endpoints retain Psychic's conservative policy.
+      for (final device in devices) {
+        if (_looksLikeHeadphones(device.name)) return (6, 0.95);
+      }
+      return (0, 0);
+    }
+    if (has(AudioDeviceType.usbAudio)) return (7, 0.95);
+    if (devices.isEmpty ||
+        devices.every((device) =>
+            device.type == AudioDeviceType.builtInSpeaker ||
+            device.type == AudioDeviceType.builtInEarpiece)) {
+      return (1, devices.isEmpty ? 0.78 : 0.95);
+    }
+    // HDMI/line-out and ambiguous external outputs are deliberately not
+    // promoted to a known acoustic profile without a user override.
+    return (0, 0);
   }
 
   static String _labelFor(List<AudioDevice> devices, AudioOutputRoute route) {

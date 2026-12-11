@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/dsp_settings.dart';
 import '../providers/audio_effects_provider.dart';
@@ -26,6 +27,16 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
   bool _statusPollInFlight = false;
   int _localSliderChangeDepth = 0;
   Timer? _meterPoll;
+  int _psychicMode = 0;
+  double _psychicSafetyMarginDb = 1.0;
+  double _psychicTransitionMs = 25.0;
+  double _psychicListenerBassDb = 0.0;
+  double _psychicListenerMidsDb = 0.0;
+  double _psychicListenerTrebleDb = 0.0;
+  double _psychicListenerLoudnessDb = 0.0;
+  double _psychicCustomBassPriority = 0.5;
+  double _psychicCustomMidsPriority = 0.5;
+  double _psychicCustomTreblePriority = 0.5;
 
   static const _filterNames = <String>[
     'Peak', 'Low shelf', 'High shelf', 'Low-pass', 'High-pass',
@@ -42,6 +53,30 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
       unawaited(_pollLiveStatus());
     });
     _load();
+    _loadPsychicPreferences();
+  }
+
+  Future<void> _loadPsychicPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _psychicMode = (prefs.getInt('psychic_adaptive_eq_mode') ?? 0).clamp(0, 5).toInt();
+      _psychicSafetyMarginDb = (prefs.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0).clamp(0.0, 12.0).toDouble();
+      _psychicTransitionMs = (prefs.getDouble('psychic_adaptive_eq_transition_ms') ?? 25.0).clamp(5.0, 250.0).toDouble();
+      _psychicListenerBassDb = (prefs.getDouble('psychic_listener_bass_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicListenerMidsDb = (prefs.getDouble('psychic_listener_mids_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicListenerTrebleDb = (prefs.getDouble('psychic_listener_treble_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicListenerLoudnessDb = (prefs.getDouble('psychic_listener_loudness_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicCustomBassPriority = (prefs.getDouble('psychic_custom_priority_bass') ?? 0.5).clamp(0.0, 1.0).toDouble();
+      _psychicCustomMidsPriority = (prefs.getDouble('psychic_custom_priority_mids') ?? 0.5).clamp(0.0, 1.0).toDouble();
+      _psychicCustomTreblePriority = (prefs.getDouble('psychic_custom_priority_treble') ?? 0.5).clamp(0.0, 1.0).toDouble();
+    });
+  }
+
+  Future<void> _savePsychicPreference(String key, Object value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (value is int) await prefs.setInt(key, value);
+    if (value is double) await prefs.setDouble(key, value);
   }
 
   Future<void> _pollLiveStatus() async {
@@ -300,6 +335,15 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
             _statusRow('Automatic preamp · applied', meter('autoPreampAppliedDb').toStringAsFixed(1) + ' dB'),
             _statusRow('Automatic virtual bass · applied', meter('autoVirtualBassApplied').toStringAsFixed(2)),
             _statusRow('Track analysis hint', activeMeters['analysisHintActive'] == true ? 'Active' : 'Unavailable'),
+            _statusRow('Psychic adaptive EQ', activeMeters['adaptiveEqPlanActive'] == true ? 'Active' : 'Inactive'),
+            _statusRow(
+              'Adaptive EQ confidence',
+              (((activeMeters['adaptiveEqPlanConfidence'] as num?)?.toDouble() ?? 0) * 100).round().toString() + '%',
+            ),
+            _statusRow(
+              'Adaptive EQ headroom budget',
+              ((activeMeters['adaptiveEqHeadroomBudgetDb'] as num?)?.toDouble() ?? 0).toStringAsFixed(1) + ' dB',
+            ),
             if (_settings != null) ...[
               _statusRow('Wanted bass target', _settings!.autoBassTargetDb.toStringAsFixed(1) + ' dB'),
               _statusRow('Wanted loudness target', _settings!.autoGainTargetRmsDb.toStringAsFixed(1) + ' dBFS'),
@@ -450,6 +494,148 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   children: [
+                    _section(
+                      'Psychic adaptive intelligence',
+                      'Choose how Psychic shapes its reviewed 31-band track plan. These settings affect the next analysis; applying a plan still requires your approval on the Equalizer screen.',
+                      [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Adaptive EQ character'),
+                          subtitle: const Text('Balanced is the conservative default.'),
+                          trailing: DropdownButton<int>(
+                            value: _psychicMode,
+                            items: const [
+                              DropdownMenuItem(value: 0, child: Text('Balanced')),
+                              DropdownMenuItem(value: 1, child: Text('Bass focus')),
+                              DropdownMenuItem(value: 2, child: Text('Midrange focus')),
+                              DropdownMenuItem(value: 3, child: Text('Treble focus')),
+                              DropdownMenuItem(value: 4, child: Text('Loudness focus')),
+                              DropdownMenuItem(value: 5, child: Text('Custom priorities')),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() => _psychicMode = value);
+                              unawaited(_savePsychicPreference('psychic_adaptive_eq_mode', value));
+                            },
+                          ),
+                        ),
+                        _valueSlider(
+                          label: 'Psychic safety reserve',
+                          value: _psychicSafetyMarginDb,
+                          min: 0,
+                          max: 12,
+                          suffix: 'dB',
+                          divisions: 48,
+                          onChanged: (value) => setState(() => _psychicSafetyMarginDb = value),
+                          onChangeEnd: (value) => _savePsychicPreference(
+                            'psychic_adaptive_eq_safety_margin_db',
+                            value,
+                          ),
+                        ),
+                        _valueSlider(
+                          label: 'Adaptive EQ transition',
+                          value: _psychicTransitionMs,
+                          min: 5,
+                          max: 250,
+                          suffix: 'ms',
+                          divisions: 49,
+                          onChanged: (value) => setState(() => _psychicTransitionMs = value),
+                          onChangeEnd: (value) => _savePsychicPreference(
+                            'psychic_adaptive_eq_transition_ms',
+                            value,
+                          ),
+                        ),
+                        const Text(
+                          'A larger reserve reduces available EQ boost to leave more peak headroom. This is separate from the automatic-bass safety margin below.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        if (_psychicMode == 5)
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: const Text('Custom band priorities'),
+                            subtitle: const Text('Relative planning emphasis, not EQ gain.'),
+                            children: [
+                              _valueSlider(
+                                label: 'Bass priority',
+                                value: _psychicCustomBassPriority,
+                                min: 0,
+                                max: 1,
+                                suffix: '',
+                                divisions: 20,
+                                onChanged: (v) => setState(() => _psychicCustomBassPriority = v),
+                                onChangeEnd: (v) => _savePsychicPreference('psychic_custom_priority_bass', v),
+                              ),
+                              _valueSlider(
+                                label: 'Midrange priority',
+                                value: _psychicCustomMidsPriority,
+                                min: 0,
+                                max: 1,
+                                suffix: '',
+                                divisions: 20,
+                                onChanged: (v) => setState(() => _psychicCustomMidsPriority = v),
+                                onChangeEnd: (v) => _savePsychicPreference('psychic_custom_priority_mids', v),
+                              ),
+                              _valueSlider(
+                                label: 'Treble priority',
+                                value: _psychicCustomTreblePriority,
+                                min: 0,
+                                max: 1,
+                                suffix: '',
+                                divisions: 20,
+                                onChanged: (v) => setState(() => _psychicCustomTreblePriority = v),
+                                onChangeEnd: (v) => _savePsychicPreference('psychic_custom_priority_treble', v),
+                              ),
+                            ],
+                          ),
+                        ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          title: const Text('Listener preference profile'),
+                          subtitle: const Text('Explicit preferences used as bounded planning hints, never direct gain.'),
+                          children: [
+                            _valueSlider(
+                              label: 'Bass preference',
+                              value: _psychicListenerBassDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerBassDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_bass_db', v),
+                            ),
+                            _valueSlider(
+                              label: 'Midrange preference',
+                              value: _psychicListenerMidsDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerMidsDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_mids_db', v),
+                            ),
+                            _valueSlider(
+                              label: 'Treble preference',
+                              value: _psychicListenerTrebleDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerTrebleDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_treble_db', v),
+                            ),
+                            _valueSlider(
+                              label: 'Loudness preference',
+                              value: _psychicListenerLoudnessDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerLoudnessDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_loudness_db', v),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                     _section(
                       'Everyday controls',
                       'Quick controls for overall level and safe peak handling. Choose a sound profile on the Equalizer screen for the biggest tonal changes.',
