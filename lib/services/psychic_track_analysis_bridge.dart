@@ -35,6 +35,7 @@ class PsychicTrackAnalysisBridge {
     final bass = measured['bass'] as List<double>;
     final bandRmsValues = measured['bandRmsValues'] as List<double>;
     final durations = measured['durations'] as List<double>;
+    final analysisFingerprint = measured['fingerprint'] as String;
 
     final route = AudioOutputRouteService.instance;
     await route.start();
@@ -115,6 +116,9 @@ class PsychicTrackAnalysisBridge {
         'deviceKind': route.psychicEffectiveDeviceKind,
         'mode': mode.clamp(0, 5),
         'songId': song.id,
+        'analysisFingerprint': analysisFingerprint,
+        'fileSizeBytes': fileSizeBytes,
+        'modifiedTimeNs': modifiedTimeNs,
       };
       return {
         'engine': 'Psychic',
@@ -135,6 +139,9 @@ class PsychicTrackAnalysisBridge {
         'findings': findings,
         'adaptiveEqPlan': adaptiveEqPlan,
         'windowCount': rms.length,
+        'analysisFingerprint': analysisFingerprint,
+        'fileSizeBytes': fileSizeBytes,
+        'modifiedTimeNs': modifiedTimeNs,
       };
     } on PlatformException catch (error) {
       debugPrint('Psychic background analysis bridge failed: ${error.code} ${error.message}');
@@ -169,7 +176,7 @@ class PsychicTrackAnalysisBridge {
 
 /// Performs the per-sample Psychic feature reductions off the UI isolate.
 /// The returned primitive lists are passed to the native Psychic cache bridge.
-Map<String, List<double>>? _measurePsychicWindowsInBackground(
+Map<String, dynamic>? _measurePsychicWindowsInBackground(
   List<DjDecodedPcmWindow> windows,
 ) {
   final rms = <double>[];
@@ -185,6 +192,25 @@ Map<String, List<double>>? _measurePsychicWindowsInBackground(
   // samples not already represented by an earlier window.
   final orderedWindows = [...windows]
     ..sort((a, b) => a.startMs.compareTo(b.startMs));
+  var fingerprint = 0x14650fb0739d0383;
+  const fingerprintMask = 0x7fffffffffffffff;
+  void mixFingerprintInt(int value) {
+    for (var shift = 0; shift < 32; shift += 8) {
+      fingerprint = ((fingerprint ^ ((value >> shift) & 0xff)) *
+              0x100000001b3) &
+          fingerprintMask;
+    }
+  }
+  for (final window in orderedWindows) {
+    mixFingerprintInt(window.startMs);
+    mixFingerprintInt(window.sampleRate.round());
+    mixFingerprintInt(window.channels);
+    for (final byte in window.pcm) {
+      fingerprint = ((fingerprint ^ byte) * 0x100000001b3) &
+          fingerprintMask;
+    }
+  }
+  final fingerprintHex = fingerprint.toRadixString(16).padLeft(16, '0');
   var coveredUntilMs = 0;
   for (final window in orderedWindows) {
     if (window.sampleRate < 8000 ||
@@ -287,5 +313,6 @@ Map<String, List<double>>? _measurePsychicWindowsInBackground(
     'bass': bass,
     'bandRmsValues': bandRmsValues,
     'durations': durations,
+    'fingerprint': fingerprintHex,
   };
 }
