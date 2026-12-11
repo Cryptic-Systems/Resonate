@@ -11,7 +11,6 @@ import '../providers/equalizer_provider.dart';
 import '../providers/dj_mode_provider.dart';
 import '../providers/music_provider.dart';
 import '../models/resonate_sound_profile.dart';
-import '../models/song.dart';
 import '../services/audio_effects_bridge.dart';
 import '../services/audio_output_route.dart';
 import 'dsp_live_meter_policy.dart';
