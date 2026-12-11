@@ -207,34 +207,6 @@ class MusicProvider extends ChangeNotifier {
   double get _legacyActiveVolume => _legacyTransport.volume(audioPlayer);
   Stream<Duration?> get _legacyActiveDurationStream =>
       _legacyTransport.durationStream(audioPlayer);
-  bool get _legacyAnyDeckPlaying =>
-      _legacyTransport.anyDeckPlaying(_playerA, _playerB);
-
-  Future<void> _pauseLegacyTransportDecks({
-    required bool restoreVolumes,
-  }) async {
-    for (final player in <AudioPlayer>[
-      audioPlayer,
-      inactivePlayer,
-      _playerA,
-      _playerB,
-    ]) {
-      try {
-        await _pauseLegacyPlayer(player);
-      } catch (_) {}
-    }
-    if (!restoreVolumes) return;
-    try {
-      await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.0, 1.0));
-    } catch (_) {}
-    try {
-      await _setLegacyPlayerVolume(inactivePlayer, 0.0);
-    } catch (_) {}
-  }
-
-  Future<void> _seekLegacyActive(Duration position, {int? index}) =>
-      _seekLegacyPlayer(audioPlayer, position, index: index);
-
   /// Completion state from the engine that currently owns canonical playback.
   /// Keep just_audio's ProcessingState interpretation at this compatibility seam;
   /// Media3 consumers use the engine-neutral session contract instead.
