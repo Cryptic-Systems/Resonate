@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where audio is actually going — drives EQ / live DSP delivery policy.
 enum AudioOutputRoute {
@@ -54,9 +55,10 @@ class AudioOutputRouteService extends ChangeNotifier {
   /// Stable opaque identity for this physical output route, not a hardware ID.
   int get psychicRouteIdentity {
     final source = '${_route.name}|${_deviceLabel.trim().toLowerCase()}';
-    var hash = 0xcbf29ce484222325;
+    // 31-bit FNV-1a keeps the identity stable and MethodChannel-safe.
+    var hash = 2166136261;
     for (final unit in source.codeUnits) {
-      hash = ((hash ^ unit) * 0x100000001b3) & 0x7fffffffffffffff;
+      hash = ((hash ^ unit) * 16777619) & 0x7fffffff;
     }
     return hash == 0 ? 1 : hash;
   }
@@ -64,12 +66,22 @@ class AudioOutputRouteService extends ChangeNotifier {
   /// Set an explicit device category when automatic route detection is uncertain.
   /// 1..10 map to Psychic's documented output-device categories; null restores
   /// automatic detection. The host clears any plan built under the old profile.
-  void setManualPsychicDeviceKind(int? kind) {
+  Future<void> setManualPsychicDeviceKind(int? kind) async {
     if (kind != null && (kind < 1 || kind > 10)) {
       throw ArgumentError.value(kind, 'kind', 'Expected a Psychic device kind from 1 to 10.');
     }
     if (_manualPsychicDeviceKind == kind) return;
     _manualPsychicDeviceKind = kind;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (kind == null) {
+        await prefs.remove('psychic_manual_output_device_kind');
+      } else {
+        await prefs.setInt('psychic_manual_output_device_kind', kind);
+      }
+    } catch (error) {
+      debugPrint('Could not persist Psychic output-device override: $error');
+    }
     notifyListeners();
   }
 
@@ -104,6 +116,13 @@ class AudioOutputRouteService extends ChangeNotifier {
     if (_started) return;
     _started = true;
     try {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final savedKind = prefs.getInt('psychic_manual_output_device_kind');
+        if (savedKind != null && savedKind >= 1 && savedKind <= 10) {
+          _manualPsychicDeviceKind = savedKind;
+        }
+      } catch (_) {}
       final session = await AudioSession.instance;
       await refresh(session);
       await _sub?.cancel();
