@@ -197,56 +197,7 @@ class MusicProvider extends ChangeNotifier {
   Future<void> _setLegacyPitch(AudioPlayer player, double pitch) =>
       _legacyTransport.setPitch(player, pitch);
 
-  AudioSource _legacyAudioSourceForSong(Song song) =>
-      _legacyTransport.sourceForSong(song);
-
-  Future<Duration?> _setLegacyAudioSource(
-    AudioPlayer player,
-    AudioSource source, {
-    int? initialIndex,
-    Duration initialPosition = Duration.zero,
-  }) => _legacyTransport.setSource(
-    player,
-    source,
-    initialIndex: initialIndex,
-    initialPosition: initialPosition,
-  );
-
-  Future<bool> _startLegacyPlayerWithPolling(AudioPlayer player) =>
-      _legacyTransport.startWithPolling(player);
-
-  Future<bool> _startLegacyPlayerWithRecoveryPolling(
-    AudioPlayer player, {
-    required Future<void> Function(int attempt) onReseek,
-  }) => _legacyTransport.startWithRecoveryPolling(
-    player,
-    onReseek: onReseek,
-  );
-
-  Future<int> _resumeLegacyPlayerWithPolling(
-    AudioPlayer player, {
-    required bool Function() shouldContinue,
-  }) => _legacyTransport.resumeWithPolling(
-    player,
-    shouldContinue: shouldContinue,
-  );
-
-  /// Legacy-only transport observations. The provider retains policy and
-  /// chooses the active deck; concrete just_audio state reads stay in the
-  /// transport adapter alongside its imperative operations.
-  Duration? get _legacyActiveDuration => _legacyTransport.duration(audioPlayer);
-  Duration get _legacyActivePosition => _legacyTransport.position(audioPlayer);
-  bool get _legacyActiveIsPlaying => _legacyTransport.isPlaying(audioPlayer);
-  bool get _legacyActiveHasSource => _legacyTransport.hasSource(audioPlayer);
-  double get _legacyActiveVolume => _legacyTransport.volume(audioPlayer);
-  Stream<Duration?> get _legacyActiveDurationStream =>
-      _legacyTransport.durationStream(audioPlayer);
-  bool get _legacyAnyDeckPlaying =>
-      _legacyTransport.anyDeckPlaying(_playerA, _playerB);
-
-  Future<void> _pauseLegacyTransportDecks({
-    required bool restoreVolumes,
-  }) async {
+) async {
     for (final player in <AudioPlayer>[
       audioPlayer,
       inactivePlayer,
@@ -3820,7 +3771,7 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _loadSingle(AudioPlayer player, Song song, {bool start = true}) async {
+) async {
     await _applyLegacyRepeatPolicy(player, allowRepeatOne: false);
     try {
       await _setLegacySpeed(player, 1.0);
