@@ -13,6 +13,21 @@ class LegacyAudioTransport {
     } catch (_) {}
   }
 
+  Stream<PlayerState> playerStateStream(AudioPlayer player) =>
+      player.playerStateStream;
+
+  Stream<int?> currentIndexStream(AudioPlayer player) =>
+      player.currentIndexStream;
+
+  Stream<Duration> positionStream(AudioPlayer player) =>
+      player.positionStream;
+
+  int? androidAudioSessionId(AudioPlayer player) =>
+      player.androidAudioSessionId;
+
+  ProcessingState processingState(AudioPlayer player) =>
+      player.processingState;
+
   Duration? duration(AudioPlayer player) => player.duration;
 
   Duration position(AudioPlayer player) => player.position;

@@ -281,7 +281,7 @@ class MusicProvider extends ChangeNotifier {
     final activeLegacyPlayer = _activeIsA
         ? _legacyDecks.playerAOrNull
         : _legacyDecks.playerBOrNull;
-    return activeLegacyPlayer?.processingState == ProcessingState.completed;
+    return activeLegacyPlayer == null ? null : _legacyTransport.processingState(activeLegacyPlayer) == ProcessingState.completed;
   }
   @visibleForTesting
   bool get debugLegacyEngineConstructed => _legacyDecks.isConstructed;
@@ -1311,7 +1311,7 @@ class MusicProvider extends ChangeNotifier {
     if (legacyPlayerA != null && legacyPlayerB != null) {
       try { await _stopLegacyPlayer(legacyPlayerA); } catch (_) {}
       try { await _stopLegacyPlayer(legacyPlayerB); } catch (_) {}
-      if (legacyPlayerA.playing || legacyPlayerB.playing) {
+      if (_legacyTransport.isPlaying(legacyPlayerA) || _legacyTransport.isPlaying(legacyPlayerB)) {
         await session.setAudioFocusHandling(false);
         throw StateError(
           'Cannot hand off to Media3 while a legacy playback deck is still active.',
@@ -1688,8 +1688,8 @@ class MusicProvider extends ChangeNotifier {
     if (!_userWantsPlaying) return;
     try {
       final active = audioPlayer;
-      final dur = active.duration ?? currentDuration;
-      final pos = active.position;
+      final dur = _legacyTransport.duration(active) ?? currentDuration;
+      final pos = _legacyTransport.position(active);
       // Near end or completed: let completion / soft-loop own the next action.
       if (_activePlaybackCompleted) return;
       if (dur != null &&
@@ -1699,8 +1699,8 @@ class MusicProvider extends ChangeNotifier {
       }
       // Playing but muted, or wants play but engine not playing (BT route lag).
       final mutedWhilePlaying =
-          active.playing && active.volume < 0.05;
-      final wantsButStopped = !active.playing;
+          _legacyTransport.isPlaying(active) && _legacyTransport.volume(active) < 0.05;
+      final wantsButStopped = !_legacyTransport.isPlaying(active);
       if (!mutedWhilePlaying && !wantsButStopped) return;
       final now = DateTime.now();
       final cooldown = wantsButStopped
@@ -2209,7 +2209,7 @@ class MusicProvider extends ChangeNotifier {
         // playback: EQ/leveling, sleep fade, and any active focus duck.
         await _setLegacyPlayerVolume(active, vol);
         if (!stillOwnsRouteRecovery()) return;
-        if (!active.playing) {
+        if (!_legacyTransport.isPlaying(active)) {
           await _playLegacyPlayer(active);
         }
       } catch (_) {}
@@ -2649,13 +2649,12 @@ class MusicProvider extends ChangeNotifier {
         _legacyEnginesRetired) return;
     _playerStreamBinder.cancel(); _currentIndexSubscription?.cancel(); _volumeSubscription?.cancel();
     final player = audioPlayer;
+    final legacySessionId = _legacyTransport.androidAudioSessionId(player);
     _activeAndroidAudioSessionId =
-        player.androidAudioSessionId != null && player.androidAudioSessionId! > 0
-            ? player.androidAudioSessionId
-            : null;
+        legacySessionId != null && legacySessionId > 0 ? legacySessionId : null;
     final currentSessionId = _activeAndroidAudioSessionId;
     if (currentSessionId != null) onAndroidSession?.call(currentSessionId);
-    _playerStreamBinder.bindPlayerState(player.playerStateStream, (state) {
+    _playerStreamBinder.bindPlayerState(_legacyTransport.playerStateStream(player), (state) {
       if (_disposed || _media3ProviderSessionActive) return;
       final completed = state.processingState == ProcessingState.completed;
       final loading = state.processingState == ProcessingState.loading ||
@@ -2686,7 +2685,7 @@ class MusicProvider extends ChangeNotifier {
           _userWantsPlaying &&
           !_recentlyUserPaused &&
           !_loadingSource &&
-          player.audioSource != null) {
+          _legacyTransport.hasSource(player)) {
         // Kick play when a source is loaded and we still want audio.
         // Shorter throttle so auto-next / library taps recover quickly if the
         // first play() after setAudioSource did not stick.
@@ -2714,7 +2713,7 @@ class MusicProvider extends ChangeNotifier {
             if (!await _claimAudioFocus(reason: 'player_stream_recovery')) return;
             if (!stillOwnsLegacyRecovery()) return;
             try {
-              await _seekLegacyPlayer(player, player.position);
+              await _seekLegacyPlayer(player, _legacyTransport.position(player));
             } catch (_) {}
             if (!stillOwnsLegacyRecovery()) return;
             _requestLegacyPlaybackStart(player);
@@ -2787,7 +2786,7 @@ class MusicProvider extends ChangeNotifier {
       }
     });
     _currentIndexSubscription?.cancel();
-    _currentIndexSubscription = player.currentIndexStream.listen((index) {
+    _currentIndexSubscription = _legacyTransport.currentIndexStream(player).listen((index) {
       if (_disposed || _media3ProviderSessionActive) return;
       if (index == null || _crossfadeEnabled || _crossfadeInProgress) return;
       if (!_gaplessWindow.active || _transportInFlight) return;
@@ -2800,8 +2799,8 @@ class MusicProvider extends ChangeNotifier {
       currentSong = _queue[globalIndex];
       unawaited(_refreshTrackLevelingFor(currentSong));
       currentDuration = currentSong?.duration ?? player.duration;
-      currentPosition = player.position;
-      isPlaying = player.playing || _userWantsPlaying;
+      currentPosition = _legacyTransport.position(player);
+      isPlaying = _legacyTransport.isPlaying(player) || _userWantsPlaying;
       unawaited(_persistQueue());
       unawaited(_startHistoryEvent(currentSong!));
 
@@ -2814,7 +2813,7 @@ class MusicProvider extends ChangeNotifier {
       }));
     });
 
-    _playerStreamBinder.bindPosition(player.positionStream, (position) {
+    _playerStreamBinder.bindPosition(_legacyTransport.positionStream(player), (position) {
       if (_disposed || _media3ProviderSessionActive) return;
       if (currentPosition != position) {
         currentPosition = position;
@@ -2830,7 +2829,7 @@ class MusicProvider extends ChangeNotifier {
       _maybeStartAutomaticCrossfade(position);
       _armEndOfTrackWatchdog();
     });
-    _playerStreamBinder.bindDuration(player.durationStream, (duration) { if (_disposed || _media3ProviderSessionActive) return; if (duration != null && currentDuration != duration) { currentDuration = duration; notifyListeners();  } });
+    _playerStreamBinder.bindDuration(_legacyTransport.durationStream(player), (duration) { if (_disposed || _media3ProviderSessionActive) return; if (duration != null && currentDuration != duration) { currentDuration = duration; notifyListeners();  } });
     // App volume is sourced from Android STREAM_MUSIC. Do not mirror the player's
     // internal gain into _volume or it will overwrite the system-volume value.
   }
@@ -3679,7 +3678,7 @@ class MusicProvider extends ChangeNotifier {
         await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
       } catch (_) {}
       try {
-        if (target.playing) await _pauseLegacyPlayer(target);
+        if (_legacyTransport.isPlaying(target)) await _pauseLegacyPlayer(target);
       } catch (_) {}
 
       final requested = queue != null && queue.isNotEmpty ? List<Song>.from(queue) : <Song>[song];
@@ -3785,7 +3784,7 @@ class MusicProvider extends ChangeNotifier {
       }
       await step('set_source_done', {
         'durationMs': durationFromSource?.inMilliseconds,
-        'processingState': target.processingState.name,
+        'processingState': _legacyTransport.processingState(target).name,
         'gapless': wantGapless && durationFromSource != null,
       });
 
@@ -3825,11 +3824,11 @@ class MusicProvider extends ChangeNotifier {
         return false;
       }
 
-      await step('play_loop_start', {'processingState': target.processingState.name});
+      await step('play_loop_start', {'processingState': _legacyTransport.processingState(target).name});
 
       // Phase 6: on this OEM, await play() often never completes even when audio
       // is already running (diagnostics showed TimeoutException + playing:true).
-      // Fire play without awaiting the Future; poll player.playing instead.
+      // Fire play without awaiting the Future; poll _legacyTransport.isPlaying(player) instead.
       final started = await _startLegacyPlayerWithRecoveryPolling(
         target,
         onReseek: (attempt) async {
@@ -3841,9 +3840,9 @@ class MusicProvider extends ChangeNotifier {
       _userWantsPlaying = true;
       await step('play_loop_end', {
         'started': started,
-        'playing': target.playing,
-        'processingState': target.processingState.name,
-        'positionMs': target.position.inMilliseconds,
+        'playing': _legacyTransport.isPlaying(target),
+        'processingState': _legacyTransport.processingState(target).name,
+        'positionMs': _legacyTransport.position(target).inMilliseconds,
         'strategy': 'fire_and_poll',
       });
 
@@ -3852,7 +3851,7 @@ class MusicProvider extends ChangeNotifier {
 
       notifyListeners();
 
-      if (!target.playing) {
+      if (!_legacyTransport.isPlaying(target)) {
         final kickSongId = selectedSong.id;
         unawaited(Future<void>.delayed(const Duration(milliseconds: 200), () async {
           if (!_userWantsPlaying ||
@@ -3865,7 +3864,7 @@ class MusicProvider extends ChangeNotifier {
           } catch (_) {}
           _requestLegacyPlaybackStart(target);
           await Future<void>.delayed(const Duration(milliseconds: 200));
-          if (target.playing) {
+          if (_legacyTransport.isPlaying(target)) {
             isPlaying = true;
 
             notifyListeners();
@@ -3873,8 +3872,8 @@ class MusicProvider extends ChangeNotifier {
           await ResonateDiagnostics.record('playback_play_step', {
             'step': 'deferred_kick',
             'songId': kickSongId,
-            'playing': target.playing,
-            'processingState': target.processingState.name,
+            'playing': _legacyTransport.isPlaying(target),
+            'processingState': _legacyTransport.processingState(target).name,
           });
         }));
       }
@@ -3891,8 +3890,8 @@ class MusicProvider extends ChangeNotifier {
       await ResonateDiagnostics.record('playback_engine_handoff', {
         'engine': 'A',
         'songId': currentSong!.id,
-        'playing': target.playing,
-        'processingState': target.processingState.name,
+        'playing': _legacyTransport.isPlaying(target),
+        'processingState': _legacyTransport.processingState(target).name,
       });
       return true;
     } catch (e, stack) {
