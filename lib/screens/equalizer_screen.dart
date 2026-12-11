@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/audio_effects_provider.dart';
 import '../providers/equalizer_provider.dart';
@@ -324,6 +325,10 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
           latestDeck is! Map || latestDeck['songId'] != song.id) {
         throw StateError('Playback or output changed during review. Re-analyze before applying.');
       }
+      final psychicPreferences = await SharedPreferences.getInstance();
+      final transitionMs = (psychicPreferences.getDouble('psychic_adaptive_eq_transition_ms') ?? 25.0)
+          .clamp(5.0, 250.0)
+          .toDouble();
       final result = await AudioEffectsBridge.setLiveDspDeckAdaptiveEqPlan(
         deckId: deckId!,
         songId: song.id,
@@ -332,6 +337,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         status: planStatus,
         routeIdentity: routeIdentity,
         deviceKind: deviceKind,
+        transitionMs: transitionMs,
       );
       if (result['ok'] != true) {
         throw StateError('Psychic plan was rejected: ${result['reason'] ?? 'native validation failed'}.');
