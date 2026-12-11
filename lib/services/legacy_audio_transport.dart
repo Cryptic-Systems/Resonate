@@ -19,6 +19,9 @@ class LegacyAudioTransport {
   Stream<int?> currentIndexStream(AudioPlayer player) =>
       player.currentIndexStream;
 
+  Stream<int?> androidAudioSessionIdStream(AudioPlayer player) =>
+      player.androidAudioSessionIdStream;
+
   Stream<Duration> positionStream(AudioPlayer player) =>
       player.positionStream;
 
@@ -33,6 +36,8 @@ class LegacyAudioTransport {
   Duration position(AudioPlayer player) => player.position;
 
   bool isPlaying(AudioPlayer player) => player.playing;
+
+  bool isPlayingOrFalse(AudioPlayer? player) => player?.playing ?? false;
 
   bool hasSource(AudioPlayer player) => player.audioSource != null;
 

@@ -1107,7 +1107,7 @@ class MusicProvider extends ChangeNotifier {
     _legacyEngineObserversInitialized = true;
     final playerA = _playerA;
     final playerB = _playerB;
-    _sessionASub = playerA.androidAudioSessionIdStream.listen((id) {
+    _sessionASub = _legacyTransport.androidAudioSessionIdStream(playerA).listen((id) {
       if (_disposed || _media3ProviderSessionActive || _legacyEnginesRetired) return;
       try {
         if (!_activeIsA) return;
@@ -1118,7 +1118,7 @@ class MusicProvider extends ChangeNotifier {
         debugPrint('onAndroidSession A failed: $e');
       }
     }, onError: (e) => debugPrint('sessionA stream error: $e'));
-    _sessionBSub = playerB.androidAudioSessionIdStream.listen((id) {
+    _sessionBSub = _legacyTransport.androidAudioSessionIdStream(playerB).listen((id) {
       if (_disposed || _media3ProviderSessionActive || _legacyEnginesRetired) return;
       try {
         if (_activeIsA) return;
@@ -2412,8 +2412,8 @@ class MusicProvider extends ChangeNotifier {
     final duck = _audioFocusLevel == 1 ? 0.18 : _duckLevel;
     final target = (duck * _eqPreampScale).clamp(0.05, 0.45);
     try {
-      final aVol = _playerA.volume;
-      final bVol = _playerB.volume;
+      final aVol = _legacyTransport.volume(_playerA);
+      final bVol = _legacyTransport.volume(_playerB);
       // Fade active; keep inactive quiet.
       if (_activeIsA) {
         await _fadePlayerVolume(_playerA, aVol, target);
@@ -2909,7 +2909,10 @@ class MusicProvider extends ChangeNotifier {
           'positionMs': position.inMilliseconds,
           'metadataDurationMs': currentDuration?.inMilliseconds,
           'engine': _activeIsA ? 'A' : 'B',
-          'playing': media3Session?.isPlaying ?? (_activeIsA ? (_legacyDecks.playerAOrNull?.playing ?? false) : (_legacyDecks.playerBOrNull?.playing ?? false)),
+          'playing': media3Session?.isPlaying ??
+              _legacyTransport.isPlayingOrFalse(
+                _activeIsA ? _legacyDecks.playerAOrNull : _legacyDecks.playerBOrNull,
+              ),
           'reason': 'active_engine_duration_unavailable',
         }));
       }
