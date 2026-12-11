@@ -209,6 +209,14 @@ private:
     }};
 
     static bool valid_analysis(const TrackAnalysisSummary& a) noexcept {
+        // Match the whole-track intelligence minimums. Spectral confidence
+        // alone can be high for a tiny or mostly silent sample and is not
+        // sufficient evidence for an adaptive plan.
+        if (!std::isfinite(a.duration_seconds) ||
+            !std::isfinite(a.active_seconds) ||
+            a.duration_seconds < 5.0 ||
+            a.active_seconds < 3.0)
+            return false;
         if (!std::isfinite(a.spectral_confidence) ||
             a.spectral_confidence < 0.f || a.spectral_confidence > 1.f ||
             !std::isfinite(a.required_sample_peak_reduction_db) ||
