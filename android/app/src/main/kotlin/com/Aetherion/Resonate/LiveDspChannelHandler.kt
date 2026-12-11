@@ -172,6 +172,28 @@ internal class LiveDspChannelHandler {
                     "songId" to songId,
                 ))
             }
+            "setLiveDspDeckAdaptiveEqPlan" -> {
+                val deckId = call.argument<String>("deckId") ?: ""
+                val songId = call.argument<String>("songId") ?: ""
+                val gains = call.argument<List<Number>>("gainsDb")?.map { it.toFloat() }?.toFloatArray() ?: FloatArray(0)
+                val confidence = (call.argument<Number>("confidence") ?: Double.NaN).toFloat()
+                val status = call.argument<Number>("status")?.toInt() ?: -1
+                val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                val transitionMs = (call.argument<Number>("transitionMs") ?: 25.0).toFloat()
+                val (ok, reason) = DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
+                    deckId, songId, gains, confidence, status, routeIdentity, transitionMs,
+                )
+                result.success(mapOf("ok" to ok, "reason" to reason, "deckId" to deckId, "songId" to songId))
+            }
+            "setLiveDspRouteIdentity" -> {
+                val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                val ok = DspEngineRegistry.setOutputRouteIdentity(routeIdentity)
+                result.success(mapOf("ok" to ok, "routeIdentity" to routeIdentity))
+            }
+            "clearLiveDspAdaptiveEqPlans" -> {
+                DspEngineRegistry.clearAdaptiveEqPlansAll()
+                result.success(mapOf("ok" to true))
+            }
             "getLiveDspStatus" -> result.success(DspEngineRegistry.statusMap())
             else -> result.notImplemented()
         }

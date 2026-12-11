@@ -13,6 +13,7 @@
 #include <cmath>
 #include <atomic>
 #include <cstdint>
+#include "adaptive_headroom_budget.h"
 
 namespace dsp {
 
@@ -44,6 +45,8 @@ struct AdaptiveHeadroomBudget {
     float bass_db = 0.f;
     float preamp_db = 0.f;
     float gain_boost_db = 0.f;
+    float adaptive_eq_db = 0.f;
+    float track_peak_hint_reserve_db = 0.f;
 };
 
 /*
@@ -85,6 +88,9 @@ struct AdaptiveDecisionSnapshot {
     float bass_budget_db = 0.f;
     float preamp_budget_db = 0.f;
     float gain_budget_db = 0.f;
+    float adaptive_eq_budget_db = 0.f;
+    float track_peak_hint_reduction_db = 0.f;
+    float track_peak_hint_confidence = 0.f;
     float bass_target_db = 0.f;
     float bass_applied_db = 0.f;
     float preamp_target_db = 0.f;
@@ -124,6 +130,9 @@ public:
         bass_budget_db_.store(s.bass_budget_db, std::memory_order_relaxed);
         preamp_budget_db_.store(s.preamp_budget_db, std::memory_order_relaxed);
         gain_budget_db_.store(s.gain_budget_db, std::memory_order_relaxed);
+        adaptive_eq_budget_db_.store(s.adaptive_eq_budget_db, std::memory_order_relaxed);
+        track_peak_hint_reduction_db_.store(s.track_peak_hint_reduction_db, std::memory_order_relaxed);
+        track_peak_hint_confidence_.store(s.track_peak_hint_confidence, std::memory_order_relaxed);
         bass_target_db_.store(s.bass_target_db, std::memory_order_relaxed);
         bass_applied_db_.store(s.bass_applied_db, std::memory_order_relaxed);
         preamp_target_db_.store(s.preamp_target_db, std::memory_order_relaxed);
@@ -164,6 +173,9 @@ public:
             out.bass_budget_db = bass_budget_db_.load(std::memory_order_relaxed);
             out.preamp_budget_db = preamp_budget_db_.load(std::memory_order_relaxed);
             out.gain_budget_db = gain_budget_db_.load(std::memory_order_relaxed);
+            out.adaptive_eq_budget_db = adaptive_eq_budget_db_.load(std::memory_order_relaxed);
+            out.track_peak_hint_reduction_db = track_peak_hint_reduction_db_.load(std::memory_order_relaxed);
+            out.track_peak_hint_confidence = track_peak_hint_confidence_.load(std::memory_order_relaxed);
             out.bass_target_db = bass_target_db_.load(std::memory_order_relaxed);
             out.bass_applied_db = bass_applied_db_.load(std::memory_order_relaxed);
             out.preamp_target_db = preamp_target_db_.load(std::memory_order_relaxed);
@@ -196,6 +208,9 @@ private:
     std::atomic<float> control_rms_db_{-120.f}, output_rms_db_{-120.f};
     std::atomic<float> available_headroom_db_{0.f}, bass_budget_db_{0.f};
     std::atomic<float> preamp_budget_db_{0.f}, gain_budget_db_{0.f};
+    std::atomic<float> adaptive_eq_budget_db_{0.f};
+    std::atomic<float> track_peak_hint_reduction_db_{0.f};
+    std::atomic<float> track_peak_hint_confidence_{0.f};
     std::atomic<float> bass_target_db_{0.f}, bass_applied_db_{0.f};
     std::atomic<float> preamp_target_db_{0.f}, preamp_applied_db_{0.f};
     std::atomic<float> gain_target_db_{0.f}, gain_applied_db_{0.f};
@@ -356,6 +371,13 @@ public:
         float bass_weight,
         float preamp_weight,
         float gain_weight,
+        float adaptive_eq_weight,
+        float bass_request_db,
+        float preamp_request_db,
+        float gain_request_db,
+        float adaptive_eq_request_db,
+        float track_peak_reduction_hint_db,
+        float track_peak_hint_confidence,
         float sample_rate,
         int frames) noexcept {
 
@@ -377,7 +399,14 @@ public:
         const float budget_peak_db =
             source_peak_db - transient_excess * (1.f - transient_density_);
 
-        const float reserve = std::max(0.f, safety_margin_db) + kTransientReserveDb;
+        const float track_hint_reserve = std::max(0.f, std::min(48.f,
+            std::isfinite(track_peak_reduction_hint_db)
+                ? track_peak_reduction_hint_db : 48.f)) *
+            std::max(0.f, std::min(1.f,
+                std::isfinite(track_peak_hint_confidence)
+                    ? track_peak_hint_confidence : 0.f));
+        const float reserve = std::max(0.f, safety_margin_db) +
+            kTransientReserveDb + track_hint_reserve;
         const float raw_headroom = ceiling_db - budget_peak_db - reserve;
 
         if (!initialized_) {
@@ -395,16 +424,36 @@ public:
         AdaptiveHeadroomBudget out{};
         out.budget_peak_db = budget_peak_db;
         out.available_db = std::max(0.f, smoothed_headroom_db_);
-        float bw = std::max(0.f, bass_weight);
-        float pw = std::max(0.f, preamp_weight);
-        float gw = std::max(0.f, gain_weight);
-        float sum = bw + pw + gw;
-        if (sum < 1.0e-6f) {
-            bw = 0.5f; pw = 0.2f; gw = 0.3f; sum = 1.f;
-        }
-        out.bass_db = out.available_db * (bw / sum);
-        out.preamp_db = out.available_db * (pw / sum);
-        out.gain_boost_db = out.available_db * (gw / sum);
+        out.track_peak_hint_reserve_db = track_hint_reserve;
+        HeadroomDemand demand{};
+        demand.available_headroom_db = out.available_db;
+        // Peak reduction and safety margin were already removed above.
+        demand.required_peak_reduction_db = 0.f;
+        demand.safety_margin_db = 0.f;
+        // Array order follows HeadroomConsumer: adaptive EQ, bass,
+        // preamp, then auto-gain.
+        demand.requested_db = {{
+            std::max(0.f, adaptive_eq_request_db),
+            std::max(0.f, bass_request_db),
+            std::max(0.f, preamp_request_db),
+            std::max(0.f, gain_request_db)
+        }};
+        demand.weight = {{
+            std::max(0.f, adaptive_eq_weight),
+            std::max(0.f, bass_weight),
+            std::max(0.f, preamp_weight),
+            std::max(0.f, gain_weight)
+        }};
+        const HeadroomAllocation allocation =
+            UnifiedHeadroomAllocator::allocate(demand);
+        out.bass_db = allocation.granted_db[static_cast<std::size_t>(
+            HeadroomConsumer::BassEnhancement)];
+        out.preamp_db = allocation.granted_db[static_cast<std::size_t>(
+            HeadroomConsumer::AutoPreamp)];
+        out.gain_boost_db = allocation.granted_db[static_cast<std::size_t>(
+            HeadroomConsumer::AutoGain)];
+        out.adaptive_eq_db = allocation.granted_db[static_cast<std::size_t>(
+            HeadroomConsumer::AdaptiveEq)];
         return out;
     }
 

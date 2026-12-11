@@ -126,6 +126,13 @@ object DspEngineJni {
         bassEnergyDb: Float,
         maxSafeBassDb: Float,
     )
+    external fun nativeSetAdaptiveEqGains(
+        handle: Long,
+        gainsDb: FloatArray,
+        enabled: Boolean,
+        transitionMs: Float,
+    ): Boolean
+    external fun nativeGetAdaptiveEqHeadroomBudgetDb(handle: Long): Float
 
     /** [processCalls, avgUs, maxUs, overruns, lastFrames, sampleRate] */
     /** 20-value snapshot: level/limiter/auto stages plus auto-gain decision and guard state. */
@@ -143,7 +150,16 @@ object DspEngineJni {
         rmsValues: FloatArray,
         peakValues: FloatArray,
         bassValues: FloatArray,
+        bandRmsValues: FloatArray,
         durations: FloatArray,
+        detectedDeviceKind: Int,
+        detectionConfidence: Float,
+        hasManualOverride: Boolean,
+        manualDeviceKind: Int,
+        routeIdentity: Long,
+        mode: Int,
+        availableHeadroomDb: Float,
+        safetyMarginDb: Float,
     ): FloatArray?
 
     external fun nativeGetTrackCacheStats(): LongArray?

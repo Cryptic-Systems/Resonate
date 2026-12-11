@@ -98,19 +98,37 @@ class MainActivity : FlutterActivity() {
                     val rms = call.argument<List<Number>>("rmsValues")?.map { it.toFloat() }?.toFloatArray()
                     val peak = call.argument<List<Number>>("peakValues")?.map { it.toFloat() }?.toFloatArray()
                     val bass = call.argument<List<Number>>("bassValues")?.map { it.toFloat() }?.toFloatArray()
+                    val bands = call.argument<List<Number>>("bandRmsValues")?.map { it.toFloat() }?.toFloatArray()
                     val durations = call.argument<List<Number>>("durations")?.map { it.toFloat() }?.toFloatArray()
-                    if (stableId.isBlank() || rms == null || peak == null || bass == null || durations == null ||
-                        rms.isEmpty() || rms.size != peak.size || rms.size != bass.size || rms.size != durations.size) {
-                        result.error("PSYCHIC_INVALID_INPUT", "Invalid Psychic track analysis metrics.", null)
+                    val detectedDeviceKind = call.argument<Number>("detectedDeviceKind")?.toInt() ?: 0
+                    val detectionConfidence = call.argument<Number>("detectionConfidence")?.toFloat() ?: 0f
+                    val hasManualOverride = call.argument<Boolean>("hasManualOverride") ?: false
+                    val manualDeviceKind = call.argument<Number>("manualDeviceKind")?.toInt() ?: 0
+                    val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                    val mode = call.argument<Number>("mode")?.toInt() ?: 0
+                    val availableHeadroomDb = call.argument<Number>("availableHeadroomDb")?.toFloat() ?: 0f
+                    val safetyMarginDb = call.argument<Number>("safetyMarginDb")?.toFloat() ?: 1f
+                    if (stableId.isBlank() || rms == null || peak == null || bass == null ||
+                        bands == null || durations == null || rms.isEmpty() ||
+                        rms.size != peak.size || rms.size != bass.size ||
+                        rms.size != durations.size || bands.size != rms.size * 8 ||
+                        detectedDeviceKind !in 0..10 || manualDeviceKind !in 0..10 ||
+                        mode !in 0..5 || !detectionConfidence.isFinite() ||
+                        detectionConfidence !in 0f..1f || !availableHeadroomDb.isFinite() ||
+                        availableHeadroomDb !in 0f..24f || !safetyMarginDb.isFinite() ||
+                        safetyMarginDb !in 0f..12f) {
+                        result.error("PSYCHIC_INVALID_INPUT", "Invalid Psychic track analysis metrics or planner context.", null)
                     } else {
                         psychicAnalysisExecutor.execute {
                             try {
                                 val values = DspEngineJni.nativeAnalyzeTrackMetrics(
-                                    stableId, fileSize, modifiedTime, rms, peak, bass, durations,
+                                    stableId, fileSize, modifiedTime, rms, peak, bass, bands, durations,
+                                    detectedDeviceKind, detectionConfidence, hasManualOverride,
+                                    manualDeviceKind, routeIdentity, mode, availableHeadroomDb, safetyMarginDb,
                                 )
                                 runOnUiThread {
-                                    if (values == null || values.size < 26) {
-                                        result.error("PSYCHIC_ANALYSIS_FAILED", "Psychic could not produce a track report.", null)
+                                    if (values == null || values.size < 62) {
+                                        result.error("PSYCHIC_ANALYSIS_FAILED", "Psychic could not produce a complete track report and adaptive EQ plan.", null)
                                     } else {
                                         result.success(values.toList())
                                     }
