@@ -9,6 +9,7 @@ import '../models/dsp_settings.dart';
 import '../providers/audio_effects_provider.dart';
 import '../providers/equalizer_provider.dart';
 import '../services/audio_effects_bridge.dart';
+import '../services/psychic_acoustic_calibration_bridge.dart';
 
 class DspSettingsScreen extends StatefulWidget {
   const DspSettingsScreen({super.key});
@@ -37,6 +38,8 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
   double _psychicCustomBassPriority = 0.5;
   double _psychicCustomMidsPriority = 0.5;
   double _psychicCustomTreblePriority = 0.5;
+  bool _psychicCalibrationBusy = false;
+  Map<String, dynamic>? _psychicCalibrationProfile;
 
   static const _filterNames = <String>[
     'Peak', 'Low shelf', 'High shelf', 'Low-pass', 'High-pass',
@@ -54,6 +57,7 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
     });
     _load();
     _loadPsychicPreferences();
+    _loadPsychicCalibrationProfile();
   }
 
   Future<void> _loadPsychicPreferences() async {
@@ -77,6 +81,77 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
     final prefs = await SharedPreferences.getInstance();
     if (value is int) await prefs.setInt(key, value);
     if (value is double) await prefs.setDouble(key, value);
+  }
+
+
+  Future<void> _loadPsychicCalibrationProfile() async {
+    try {
+      final profile = await PsychicAcousticCalibrationBridge.getProfile();
+      if (mounted) setState(() => _psychicCalibrationProfile = profile);
+    } catch (_) {
+      if (mounted) setState(() => _psychicCalibrationProfile = null);
+    }
+  }
+
+  Future<void> _runPsychicAcousticCalibration() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Calibrate this speaker output?'),
+        content: const Text(
+          'Pause music and other audio first. Keep the phone and microphone position still in a quiet room. Psychic will play a short, quiet series of tones and use the microphone to measure the current speaker route. This is a relative room-and-device correction, not an absolute sound-pressure measurement. Headphones are not suitable for this speaker calibration.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Start calibration'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _psychicCalibrationBusy = true);
+    try {
+      final profile = await PsychicAcousticCalibrationBridge.run();
+      if (!mounted) return;
+      setState(() => _psychicCalibrationProfile = profile);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Acoustic calibration saved (${profile['measurementCount']} measurements, ${(profile['confidence'] as num).toStringAsFixed(2)} confidence).',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Acoustic calibration failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _psychicCalibrationBusy = false);
+    }
+  }
+
+  Future<void> _clearPsychicAcousticCalibration() async {
+    try {
+      await PsychicAcousticCalibrationBridge.clear();
+      if (mounted) {
+        setState(() => _psychicCalibrationProfile = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Acoustic calibration cleared.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not clear acoustic calibration: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _pollLiveStatus() async {
@@ -494,6 +569,55 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   children: [
+                    _section(
+                      'Psychic acoustic calibration',
+                      'Measure the current speaker and room response with the microphone. The saved correction is used only when the same output route is active.',
+                      [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.graphic_eq_rounded),
+                          title: Text(
+                            _psychicCalibrationProfile == null
+                                ? 'No calibration for this output'
+                                : 'Measured calibration available',
+                          ),
+                          subtitle: Text(
+                            _psychicCalibrationProfile == null
+                                ? 'Run calibration on a speaker output in a quiet room.'
+                                : '${_psychicCalibrationProfile!['measurementCount']} measurements · ${((_psychicCalibrationProfile!['confidence'] as num?) ?? 0).toStringAsFixed(2)} confidence',
+                          ),
+                        ),
+                        FilledButton.icon(
+                          onPressed: _psychicCalibrationBusy
+                              ? null
+                              : _runPsychicAcousticCalibration,
+                          icon: _psychicCalibrationBusy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.tune_rounded),
+                          label: Text(
+                            _psychicCalibrationBusy
+                                ? 'Measuring speaker response…'
+                                : 'Run acoustic calibration',
+                          ),
+                        ),
+                        if (_psychicCalibrationProfile != null)
+                          TextButton.icon(
+                            onPressed: _psychicCalibrationBusy
+                                ? null
+                                : _clearPsychicAcousticCalibration,
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            label: const Text('Clear saved calibration'),
+                          ),
+                        const Text(
+                          'Calibration uses three repeated sweeps and is rejected if the output route changes or the measurements are inconsistent. The manual EQ controls remain independent.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
                     _section(
                       'Psychic adaptive intelligence',
                       'Choose how Psychic shapes its reviewed 31-band track plan. These settings affect the next analysis; applying a plan still requires your approval on the Equalizer screen.',
