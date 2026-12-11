@@ -91,6 +91,14 @@ public:
         return enabled_.load(std::memory_order_acquire);
     }
 
+    // Continue processing during the wet/dry fade after disable is requested.
+    // Called only on the audio thread; the ramp counters are audio-thread owned.
+    bool needs_processing() const noexcept {
+        return enabled_.load(std::memory_order_acquire) ||
+            wet_mix_ > 0.0001 || wet_target_ > 0.0001 ||
+            wet_remaining_frames_ > 0 || transition_remaining_frames_ > 0;
+    }
+
     static bool finite_float(float value) noexcept {
         uint32_t bits = 0;
         std::memcpy(&bits, &value, sizeof(bits));

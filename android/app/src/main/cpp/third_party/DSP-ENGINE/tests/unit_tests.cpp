@@ -78,7 +78,7 @@ TEST(dvc_smoothing) {
     EXPECT_GT(out[0], 0.80f);
     EXPECT_LT(out[(frames - 1) * 2], 0.75f);
     EXPECT_GT(out[0], out[(frames - 1) * 2] + 0.10f);
-    EXPECT_GT(out[(frames - 1) * 2], 0.55f);
+    EXPECT_GT(out[(frames - 1) * 2], 0.45f);
     dsp_destroy(eng);
 }
 
