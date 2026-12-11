@@ -2,9 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'audio_effects_bridge.dart';
 import 'playback_engine_session.dart';
 import 'playback_backend.dart';
 import '../dj_engine/core/dj_types.dart';
@@ -52,8 +49,6 @@ class DjSfxRack {
   final Map<DjSfxPreset, int> _usageCounts = <DjSfxPreset, int>{};
   DjSfxPreset? activePreset;
   bool engaged = false;
-  List<double>? _savedEqGainsA;
-  List<double>? _savedEqGainsB;
   bool _eqTouched = false;
   PlaybackEngineSession? _playbackSession;
   int _oneshotGen = 0;
@@ -182,8 +177,6 @@ class DjSfxRack {
   Future<void> engage({
     required double energyScore,
     DjSfxPreset? preset,
-    dynamic equalizerA,
-    dynamic equalizerB,
     String? outgoingUri,
     List<int> beatMs = const <int>[],
     List<DjSection> sections = const <DjSection>[],
@@ -196,8 +189,6 @@ class DjSfxRack {
     // Do not let two transition effects mutate the same player/EQ at once.
     if (engaged || _eqTouched) {
       await restore(
-        equalizerA: equalizerA,
-        equalizerB: equalizerB,
         playbackSession: _playbackSession,
       );
     }
@@ -255,23 +246,7 @@ class DjSfxRack {
     _beatMs = List<int>.from(beatMs)..sort();
     _phraseAnchors = _buildPhraseAnchors(_beatMs);
     try {
-      if (playbackSession == null) {
-        _savedEqGainsA = await _snapshotEq(equalizerA);
-        if (generation != _engageGen || !engaged) return;
-        _savedEqGainsB = await _snapshotEq(equalizerB);
-        if (generation != _engageGen || !engaged) return;
-      }
-      if (playbackSession == null) {
-        await AudioEffectsBridge.setBassBoost(0.0);
-        if (generation != _engageGen || !engaged) return;
-        await _applyFxAt(
-          0.0,
-          score,
-          isCurrent: () => generation == _engageGen && engaged,
-        );
-        if (generation != _engageGen || !engaged) return;
-      }
-      if (_usesEq(activePreset!)) {
+      if (_usesEq(activePreset!) && playbackSession != null) {
         // Mark EQ as touched before the first await so restore can recover even
         // if cancellation arrives between applying the two engine equalizers.
         _eqTouched = true;
@@ -286,18 +261,6 @@ class DjSfxRack {
           await _applyDeckEqAt(
             playbackSession,
             'standby',
-            0.0,
-            isCurrent: () => generation == _engageGen && engaged,
-          );
-        } else {
-          await _applyEqAt(
-            equalizerA,
-            0.0,
-            isCurrent: () => generation == _engageGen && engaged,
-          );
-          if (generation != _engageGen || !engaged) return;
-          await _applyEqAt(
-            equalizerB,
             0.0,
             isCurrent: () => generation == _engageGen && engaged,
           );
@@ -331,8 +294,6 @@ class DjSfxRack {
 
   Future<void> tick(
     double t, {
-    dynamic equalizerA,
-    dynamic equalizerB,
     double energyScore = 0.5,
     PlaybackEngineSession? playbackSession,
   }) async {
@@ -343,11 +304,8 @@ class DjSfxRack {
         energyScore.isFinite ? energyScore.clamp(0.0, 1.0).toDouble() : 0.5;
     try {
       final session = playbackSession ?? _playbackSession;
-      if (session == null) {
-        await _applyFxAt(t, score, isCurrent: isCurrent);
-      } else {
-        await _applyRealtimeFxAt(t, score, session, isCurrent: isCurrent);
-      }
+      if (session == null) return;
+      await _applyRealtimeFxAt(t, score, session, isCurrent: isCurrent);
       if (!isCurrent() || activePreset == null) return;
       if (_usesEq(activePreset!)) {
         _eqTouched = true;
@@ -355,10 +313,6 @@ class DjSfxRack {
           await _applyDeckEqAt(session, 'active', t, isCurrent: isCurrent);
           if (!isCurrent()) return;
           await _applyDeckEqAt(session, 'standby', t, isCurrent: isCurrent);
-        } else {
-          await _applyEqAt(equalizerA, t, isCurrent: isCurrent);
-          if (!isCurrent()) return;
-          await _applyEqAt(equalizerB, t, isCurrent: isCurrent);
         }
         if (!isCurrent()) return;
       }
@@ -408,8 +362,6 @@ class DjSfxRack {
   }
 
   Future<void> restore({
-    dynamic equalizerA,
-    dynamic equalizerB,
     PlaybackEngineSession? playbackSession,
   }) async {
     ++_delayedSfxGen;
@@ -453,18 +405,6 @@ class DjSfxRack {
     // Teardown is deliberately independent. A failed auxiliary stop or one
     // deck's overlay clear must never prevent cleanup of the other deck.
     await attemptRestore('stop_oneshot', _stopOneshot);
-    if (session == null) {
-      await attemptRestore('restore_global_effects', () async {
-        final prefs = await SharedPreferences.getInstance();
-        final effectsEnabled = prefs.getBool('effects_enabled') ?? true;
-        final reverb = prefs.getDouble('reverb') ?? 0.0;
-        final virt = prefs.getDouble('virtualizer') ?? 0.0;
-        final bass = prefs.getDouble('bassBoost') ?? 0.0;
-        await AudioEffectsBridge.setBassBoost(effectsEnabled ? bass : 0.0);
-        await AudioEffectsBridge.setReverb(effectsEnabled ? reverb : 0.0);
-        await AudioEffectsBridge.setVirtualizer(effectsEnabled ? virt : 0.0);
-      });
-    }
     if (_eqTouched) {
       if (session != null) {
         await attemptRestore(
@@ -475,15 +415,6 @@ class DjSfxRack {
           'clear_standby_overlay',
           () => session.clearDeckEqOverlay(deck: 'standby'),
         );
-      } else {
-        await attemptRestore(
-          'restore_equalizer_a',
-          () => _restoreEq(equalizerA, _savedEqGainsA),
-        );
-        await attemptRestore(
-          'restore_equalizer_b',
-          () => _restoreEq(equalizerB, _savedEqGainsB),
-        );
       }
     }
     // Keep the final state reset in one place even when every native
@@ -491,8 +422,6 @@ class DjSfxRack {
     engaged = false;
     _eqTouched = false;
     activePreset = null;
-    _savedEqGainsA = null;
-    _savedEqGainsB = null;
     _playbackSession = null;
     _automaticFxDeckId = null;
     _automaticFxMediaId = null;
@@ -505,8 +434,6 @@ class DjSfxRack {
     required Duration delay,
     required double energyScore,
     DjSfxPreset? preset,
-    dynamic equalizerA,
-    dynamic equalizerB,
     String? outgoingUri,
     List<int> beatMs = const <int>[],
     List<DjSection> sections = const <DjSection>[],
@@ -524,8 +451,6 @@ class DjSfxRack {
       await engage(
         energyScore: energyScore,
         preset: preset,
-        equalizerA: equalizerA,
-        equalizerB: equalizerB,
         outgoingUri: outgoingUri,
         beatMs: beatMs,
         sections: sections,
@@ -1076,121 +1001,6 @@ class DjSfxRack {
     );
   }
 
-  Future<void> _applyFxAt(
-    double t,
-    double score, {
-    bool Function()? isCurrent,
-  }) async {
-    bool current() => isCurrent?.call() ?? true;
-    if (!current()) return;
-    final p = activePreset ?? DjSfxPreset.echo;
-    final env = _envelope(t);
-    final x = t.clamp(0.0, 1.0);
-    await AudioEffectsBridge.setBassBoost(0.0);
-    if (!current()) return;
-
-    // Sample presets: light reverb bed only (the WAV is the character).
-    double width = 0.0;
-    double reverb = 0.0;
-    if (_isSample(p)) {
-      width = (0.04 * env).clamp(0.0, 0.08);
-      reverb = (0.10 * env).clamp(0.0, 0.16);
-    } else {
-      switch (p) {
-        case DjSfxPreset.echo:
-          width = (0.04 + 0.10 * x).clamp(0.0, 0.18);
-          reverb = (0.22 + 0.28 * math.sin(x * math.pi)).clamp(0.12, 0.48);
-          break;
-        case DjSfxPreset.vinylStop:
-          width = (0.06 * (1.0 - x)).clamp(0.0, 0.10);
-          reverb = (0.08 + 0.12 * x).clamp(0.04, 0.22);
-          break;
-        case DjSfxPreset.rewind:
-          width = (0.05 * (1.0 - x)).clamp(0.0, 0.10);
-          reverb = (0.08 + 0.10 * x).clamp(0.04, 0.20);
-          break;
-        case DjSfxPreset.filterOpen:
-        case DjSfxPreset.filterClose:
-          width = (0.05 + 0.08 * x).clamp(0.0, 0.16);
-          reverb = (0.08 + 0.10 * math.sin(x * math.pi)).clamp(0.04, 0.22);
-          break;
-        case DjSfxPreset.repeat:
-        case DjSfxPreset.repeatRestart:
-        case DjSfxPreset.scratch:
-          width = (0.05 * env).clamp(0.0, 0.10);
-          reverb = (0.06 * env).clamp(0.0, 0.12);
-          break;
-        case DjSfxPreset.tightGlue:
-          width = (0.04 + 0.06 * x).clamp(0.0, 0.12);
-          reverb = (0.14 + 0.16 * math.sin(x * math.pi)).clamp(0.08, 0.32);
-          break;
-        case DjSfxPreset.dryEcho:
-          width = 0.03;
-          reverb = (0.16 * math.sin(x * math.pi)).clamp(0.0, 0.22);
-          break;
-        default:
-          break;
-      }
-    }
-    final energyScale = score >= 0.85 ? 0.7 : (score >= 0.7 ? 0.85 : 1.0);
-    width = (width * env * energyScale).clamp(0.0, 0.28);
-    reverb = (reverb * env * energyScale).clamp(0.0, 0.48);
-    await AudioEffectsBridge.setVirtualizer(width);
-    if (!current()) return;
-    await AudioEffectsBridge.setReverb(reverb);
-    if (!current()) return;
-
-  }
-
-  Future<List<double>?> _snapshotEq(dynamic eq) async {
-    if (eq == null) return null;
-    try {
-      final p = await eq.parameters;
-      return [for (final b in p.bands) b.gain];
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _applyEqAt(
-    dynamic eq,
-    double t, {
-    bool Function()? isCurrent,
-  }) async {
-    bool current() => isCurrent?.call() ?? true;
-    if (!current() || eq == null || activePreset == null) return;
-    try {
-      final p = await eq.parameters;
-      if (!current() || activePreset == null) return;
-      final bands = p.bands;
-      if (bands.isEmpty) return;
-      final n = bands.length;
-      final minG = p.minDecibels;
-      final maxG = p.maxDecibels;
-      final env = _envelope(t);
-      final x = t.clamp(0.0, 1.0);
-      for (var i = 0; i < n; i++) {
-        final frac = n <= 1 ? 0.5 : i / (n - 1);
-        double gain = 0.0;
-        switch (activePreset!) {
-          case DjSfxPreset.filterOpen:
-            gain = -6.0 * (1.0 - x) * frac;
-            break;
-          case DjSfxPreset.filterClose:
-            gain = -5.5 * (1.0 - x) * (1.0 - frac);
-            break;
-          default:
-            gain = 0.0;
-        }
-        gain *= env;
-        if (!current() || activePreset == null) return;
-        await bands[i].setGain(gain.clamp(minG, maxG).toDouble());
-      }
-      if (!current() || activePreset == null) return;
-      await eq.setEnabled(true);
-    } catch (_) {}
-  }
-
   /// Applies the same transition filter to a logical Media3 deck. The
   /// native DSP registry composes this temporary response with the saved EQ,
   /// so this path never snapshots or overwrites persistent equalizer gains.
@@ -1225,30 +1035,6 @@ class DjSfxRack {
       centersHz: centers,
       gainsDb: gains,
     );
-  }
-
-  Future<void> _restoreEq(
-    dynamic eq,
-    List<double>? savedGains,
-  ) async {
-    if (eq == null) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final eqOn = prefs.getBool('equalizer_enabled') ?? true;
-      final p = await eq.parameters;
-      final bands = p.bands;
-      for (var i = 0; i < bands.length; i++) {
-        double g = 0.0;
-        if (savedGains != null && i < savedGains.length) {
-          g = savedGains[i];
-        } else {
-          g = prefs.getDouble('eq_band_${bands[i].index}') ?? 0.0;
-        }
-        await bands[i]
-            .setGain(g.clamp(p.minDecibels, p.maxDecibels).toDouble());
-      }
-      await eq.setEnabled(eqOn);
-    } catch (_) {}
   }
 
   String get presetName => activePreset?.name ?? 'none';

@@ -4288,8 +4288,6 @@ class MusicProvider extends ChangeNotifier {
               delay: effectiveDelay,
               energyScore: energyScore,
               preset: requestedPreset,
-              equalizerA: media3Session != null ? null : _equalizerA,
-              equalizerB: media3Session != null ? null : _equalizerB,
               outgoingUri: currentSong?.filePath,
               beatMs: beatMs,
               sections: sections,
@@ -4321,8 +4319,6 @@ class MusicProvider extends ChangeNotifier {
         await _djSfxRack.engage(
           energyScore: energyScore,
           preset: requestedPreset,
-          equalizerA: media3Session != null ? null : _equalizerA,
-          equalizerB: media3Session != null ? null : _equalizerB,
           outgoingUri: currentSong?.filePath,
           beatMs: beatMs,
           sections: sections,
@@ -4350,8 +4346,6 @@ class MusicProvider extends ChangeNotifier {
     final playbackSession = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
     await _djSfxRack.tick(
       t,
-      equalizerA: playbackSession != null ? null : _equalizerA,
-      equalizerB: playbackSession != null ? null : _equalizerB,
       energyScore: _lastDjEnergyScore,
       playbackSession: playbackSession,
     );
@@ -4374,8 +4368,6 @@ class MusicProvider extends ChangeNotifier {
           try {
             await _djSfxRack.tick(
               t,
-              equalizerA: playbackSession != null ? null : _equalizerA,
-              equalizerB: playbackSession != null ? null : _equalizerB,
               energyScore: _lastDjEnergyScore,
               playbackSession: playbackSession,
             );
@@ -4385,8 +4377,6 @@ class MusicProvider extends ChangeNotifier {
       }
       final preset = _djSfxRack.presetName;
       await _djSfxRack.restore(
-        equalizerA: playbackSession != null ? null : _equalizerA,
-        equalizerB: playbackSession != null ? null : _equalizerB,
         playbackSession: playbackSession,
       );
       _djSfxEngaged = false;
