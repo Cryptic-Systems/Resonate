@@ -48,10 +48,7 @@ import '../playback/media3_transition_duration_policy.dart';
 import '../playback/crossfade_orchestrator.dart';
 import '../playback/crossfade_frame_volumes.dart';
 import '../playback/crossfade_frame_progress.dart';
-import '../playback/crossfade_transition_guard.dart';
-import '../playback/crossfade_fallback_target.dart';
 import '../playback/transport_command_policy.dart';
-import '../playback/crossfade_fallback_fade.dart';
 import '../playback/crossfade_settings.dart';
 import '../playback/transport_epoch.dart';
 import '../playback/completion_ownership_policy.dart';
@@ -4217,7 +4214,11 @@ class MusicProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> performTrueCrossfade({required int milliseconds, String fadeType = 'linear'}) => _serializePlayback(() => this._performTrueCrossfade(milliseconds: milliseconds, fadeType: fadeType, generation: _authority.beginAutomatic('crossfade')), command: 'crossfade', source: 'automatic_transition');
+  Future<bool> performTrueCrossfade({required int milliseconds, String fadeType = 'linear'}) => _serializePlayback(
+        () => this._performTrueCrossfade(milliseconds: milliseconds, fadeType: fadeType),
+        command: 'crossfade',
+        source: 'automatic_transition',
+      );
 
   Future<void> _clearDjStretchSpeeds({
     AudioPlayer? outgoing,
