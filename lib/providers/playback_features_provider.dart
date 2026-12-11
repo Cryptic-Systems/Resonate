@@ -84,7 +84,8 @@ class PlaybackFeaturesProvider extends ChangeNotifier implements WorkspaceLifecy
   }
 
   Future<void> setSpeed(double value) async {
-    // Media3 and the legacy engine share the same user-facing rate range.
+    // Keep the user-facing rate range stable; MusicProvider applies it
+    // only through the canonical Media3 session when one is available.
     speed = value.clamp(0.5, 2.0).toDouble();
     try {
       if (_workspaceActive) await music.setPlaybackSpeedForFeatures(speed);

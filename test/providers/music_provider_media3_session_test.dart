@@ -859,6 +859,18 @@ void main() {
       await session.states.close();
     });
 
+    test('speed settings without Media3 do not construct legacy decks', () async {
+      final provider = MusicProvider();
+
+      await provider.setPlaybackSpeedForFeatures(1.35);
+
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'A stored speed preference must not allocate retired just_audio players.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
     test('startup settings barrier holds feature activation until restoration completes', () async {
       final session = _PitchCapableFakePlaybackSession();
       final provider = MusicProvider(

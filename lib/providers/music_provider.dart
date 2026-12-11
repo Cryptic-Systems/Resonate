@@ -860,7 +860,10 @@ class MusicProvider extends ChangeNotifier {
       await activeSession.setPlaybackSpeed(value);
       return;
     }
-    await _setLegacySpeed(audioPlayer, value);
+    // A provider without an injected Media3 session has no supported
+    // playback backend. Persisted feature settings must not instantiate the
+    // retired just_audio decks as a side effect.
+    return;
   }
 
   Future<void> setPlaybackPitchForFeatures(double value) async {
