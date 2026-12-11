@@ -22,7 +22,7 @@ class DspEngineRegistryTest {
         override fun setAdaptiveEqGains(
             handle: Long, gainsDb: FloatArray, enabled: Boolean, transitionMs: Float,
         ): Boolean {
-            calls += "adaptive:$handle:$enabled:$transitionMs:${gainsDb.size}:${gainsDb.firstOrNull()}"
+            calls += "adaptive:$handle:$enabled:$transitionMs:${gainsDb.size}:${gainsDb.firstOrNull()}:${gainsDb.getOrNull(4)}"
             return true
         }
 
@@ -173,7 +173,7 @@ class DspEngineRegistryTest {
             "A", "song-a", gains, 0.92f, 0, 12345L, 1, 40f,
         )
         assertTrue(ok, reason)
-        assertTrue(fake.calls.any { it == "adaptive:71071:true:40.0:31:1.25" })
+        assertTrue(fake.calls.any { it == "adaptive:71071:true:40.0:31:0.0:1.25" })
         assertFalse(fake.calls.any { it.startsWith("adaptive:72072:true:") })
 
         // Manual EQ remains its own bank and does not replace the adaptive plan.
@@ -234,7 +234,7 @@ class DspEngineRegistryTest {
         assertTrue(DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
             "A", "repeat-song", plan, 0.8f, 0, 991L, 1,
         ).first)
-        assertTrue(fake.calls.any { it == "adaptive:82082:true:25.0:31:0.75" })
+        assertTrue(fake.calls.any { it == "adaptive:82082:true:25.0:31:0.75:0.0" })
 
         assertTrue(DspEngineRegistry.setDeckTrack("B", "next-song"))
         assertFalse(DspEngineRegistry.statusMap()["liveMetersByDeck"].let {
