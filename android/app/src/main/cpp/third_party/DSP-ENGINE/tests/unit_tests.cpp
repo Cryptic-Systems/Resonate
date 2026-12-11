@@ -7,6 +7,7 @@
 #include "audio/ring_buffer.h"
 #include "utils/math_utils.h"
 #include "core/resampler.h"
+#include "core/acoustic_calibration.h"
 #include <algorithm>
 #include <vector>
 #include <cmath>
@@ -864,6 +865,74 @@ TEST(resonate_shaped_dither_noise_is_bounded) {
     }
     EXPECT_TRUE(max_abs <= 2);
     dsp_destroy(eng);
+}
+
+
+
+TEST(acoustic_calibration_requires_three_consistent_measurements_and_matching_route) {
+    dsp::AcousticCalibrationSession session;
+    dsp::DeviceAcousticCalibration output{};
+    const std::array<float, 8> target{{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f}};
+    dsp::AcousticCalibrationMeasurement measurement{};
+    measurement.measured_band_db = {{-2.f, -1.f, 0.f, 1.f, 2.f, 1.f, 0.f, -1.f}};
+    measurement.confidence = 0.9f;
+    measurement.route_identity = 42;
+
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_FALSE(session.finalize(target, 42, output));
+    EXPECT_FALSE(session.finalize(target, 43, output));
+
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_TRUE(session.finalize(target, 42, output));
+    EXPECT_TRUE(output.valid);
+    EXPECT_EQ(output.measurement_count, 3u);
+    EXPECT_EQ(output.route_identity, 42u);
+    EXPECT_NEAR(output.correction_db[0], 2.f, 1e-5f);
+    EXPECT_NEAR(output.correction_db[4], -2.f, 1e-5f);
+    EXPECT_TRUE(output.confidence >= 0.5f);
+}
+
+TEST(acoustic_calibration_rejects_bad_measurements_without_mutating_session) {
+    dsp::AcousticCalibrationSession session;
+    dsp::AcousticCalibrationMeasurement measurement{};
+    measurement.measured_band_db.fill(-10.f);
+    measurement.confidence = 0.9f;
+    measurement.route_identity = 7;
+
+    EXPECT_FALSE(session.add_measurement(measurement));
+    EXPECT_EQ(session.measurement_count(), 0u);
+
+    measurement.measured_band_db[3] = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_FALSE(session.add_measurement(measurement));
+    EXPECT_EQ(session.measurement_count(), 0u);
+
+    measurement.measured_band_db.fill(-10.f);
+    measurement.confidence = 0.49f;
+    EXPECT_FALSE(session.add_measurement(measurement));
+    EXPECT_EQ(session.measurement_count(), 0u);
+}
+
+TEST(acoustic_calibration_rejects_route_changes_and_caps_correction) {
+    dsp::AcousticCalibrationSession session;
+    dsp::DeviceAcousticCalibration output{};
+    const std::array<float, 8> target{{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f}};
+    dsp::AcousticCalibrationMeasurement measurement{};
+    measurement.measured_band_db.fill(-30.f);
+    measurement.confidence = 1.f;
+    measurement.route_identity = 100;
+
+    EXPECT_TRUE(session.add_measurement(measurement));
+    measurement.route_identity = 101;
+    EXPECT_FALSE(session.add_measurement(measurement));
+    EXPECT_EQ(session.measurement_count(), 1u);
+
+    measurement.route_identity = 100;
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_TRUE(session.finalize(target, 100, output));
+    for (float correction : output.correction_db)
+        EXPECT_NEAR(correction, 6.f, 1e-5f);
 }
 
 int main() { return run_all(); }
