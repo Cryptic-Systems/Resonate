@@ -935,4 +935,27 @@ TEST(acoustic_calibration_rejects_route_changes_and_caps_correction) {
         EXPECT_NEAR(correction, 6.f, 1e-5f);
 }
 
+
+TEST(acoustic_calibration_is_accepted_only_for_its_measured_route) {
+    dsp::OutputDeviceRequest request{};
+    request.detected_kind = dsp::OutputDeviceKind::PhoneSpeaker;
+    request.detection_confidence = 1.f;
+    request.route_identity = 42;
+    request.calibration.valid = true;
+    request.calibration.confidence = 0.8f;
+    request.calibration.measurement_count = 3;
+    request.calibration.route_identity = 42;
+    request.calibration.correction_db.fill(1.f);
+
+    auto profile = dsp::OutputDeviceIntelligence::resolve(request);
+    EXPECT_TRUE(profile.acoustically_calibrated);
+    EXPECT_FALSE(profile.calibration_rejected);
+    EXPECT_NEAR(profile.acoustic_correction_db[0], 1.f, 1e-5f);
+
+    request.route_identity = 43;
+    profile = dsp::OutputDeviceIntelligence::resolve(request);
+    EXPECT_FALSE(profile.acoustically_calibrated);
+    EXPECT_TRUE(profile.calibration_rejected);
+}
+
 int main() { return run_all(); }
