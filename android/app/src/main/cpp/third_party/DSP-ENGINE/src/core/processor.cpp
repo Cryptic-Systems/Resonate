@@ -127,6 +127,15 @@ struct DspEngine {
     float meter_bass_peak_db = -120.f;
     float meter_headroom_db = 0.f;
     float meter_short_term_rms_db = -120.f;
+    // Resonate's existing auto-gain peak-guard diagnostics remain ABI-visible.
+    std::atomic<float> meter_auto_gain_pre_dvc_peak_db{-120.f};
+    std::atomic<float> meter_auto_gain_target_rms_db{-18.f};
+    std::atomic<float> meter_auto_gain_rms_error_db{0.f};
+    std::atomic<float> meter_auto_gain_constrained_target_db{0.f};
+    std::atomic<float> meter_auto_gain_peak_cap_db{0.f};
+    std::atomic<float> meter_auto_gain_applied_db{0.f};
+    std::atomic<int> meter_auto_gain_peak_limited{0};
+    std::atomic<int> meter_auto_gain_silence_gate{0};
     // Independent final true-peak safety guard; never tied to creative limiter.
     sample_t safety_gain = sample_t(1);
     std::atomic<float> safety_true_peak_db{-120.f};
@@ -190,6 +199,9 @@ struct DspEngine {
     float silence_thresh_db = -60.f;
     float silence_hold_ms = 300.f;
     float silence_hold_acc_ms = 0.f;
+    // Stay in recovery for a full stable second after sustained source silence.
+    bool silence_recovery_latched = false;
+    float silence_resume_acc_ms = 0.f;
 
     sample_t lim_env[kMaxChannels]{};
     sample_t lim_gain[kMaxChannels]{};
@@ -293,6 +305,14 @@ struct DspEngine {
         meter_bass_peak_db = -120.f;
         meter_headroom_db = limiter_ceiling_db + 120.f;
         meter_short_term_rms_db = -120.f;
+        meter_auto_gain_pre_dvc_peak_db.store(-120.f, std::memory_order_relaxed);
+        meter_auto_gain_target_rms_db.store(auto_gain_target_rms_db + auto_gain_bias_db, std::memory_order_relaxed);
+        meter_auto_gain_rms_error_db.store(0.f, std::memory_order_relaxed);
+        meter_auto_gain_constrained_target_db.store(0.f, std::memory_order_relaxed);
+        meter_auto_gain_peak_cap_db.store(0.f, std::memory_order_relaxed);
+        meter_auto_gain_applied_db.store(0.f, std::memory_order_relaxed);
+        meter_auto_gain_peak_limited.store(0, std::memory_order_relaxed);
+        meter_auto_gain_silence_gate.store(0, std::memory_order_relaxed);
         safety_reduction_db.store(safety_gain > sample_t(1e-12)
             ? -20.f * std::log10(static_cast<float>(safety_gain)) : 120.f,
             std::memory_order_relaxed);
@@ -774,6 +794,15 @@ static void process_block(DspEngine* eng, sample_t* interleaved, int frames) {
         decision.preamp_applied_db = eng->auto_preamp_applied_db;
         decision.gain_applied_db = eng->auto_gain_applied_db;
         decision.virtual_bass_applied = eng->auto_vb_applied;
+        eng->meter_auto_gain_pre_dvc_peak_db.store(eng->meter_in_peak_db, std::memory_order_relaxed);
+        eng->meter_auto_gain_target_rms_db.store(
+            eng->auto_gain_target_rms_db + eng->auto_gain_bias_db, std::memory_order_relaxed);
+        eng->meter_auto_gain_rms_error_db.store(0.f, std::memory_order_relaxed);
+        eng->meter_auto_gain_constrained_target_db.store(eng->auto_gain_applied_db, std::memory_order_relaxed);
+        eng->meter_auto_gain_peak_cap_db.store(0.f, std::memory_order_relaxed);
+        eng->meter_auto_gain_applied_db.store(eng->auto_gain_applied_db, std::memory_order_relaxed);
+        eng->meter_auto_gain_peak_limited.store(0, std::memory_order_relaxed);
+        eng->meter_auto_gain_silence_gate.store(0, std::memory_order_relaxed);
         eng->adaptive_telemetry.publish(decision);
         return;
     }
@@ -1078,13 +1107,17 @@ static void process_block(DspEngine* eng, sample_t* interleaved, int frames) {
         eng->meter_short_term_rms_db = dsp::linear_to_db_f(static_cast<float>(rms));
     }
 
-    /* Silence hygiene: decay applied boosts across gaps. */
+    /* Use the unprocessed source level so DVC cannot hide a silent input. */
+    const bool source_silent = eng->silence_hygiene &&
+        source_rms_db < eng->silence_thresh_db;
     if (eng->silence_hygiene) {
         const float block_ms_f = (eng->sample_rate > 0.f)
             ? (1000.f * static_cast<float>(frames) / eng->sample_rate) : 10.f;
-        if (eng->meter_short_term_rms_db < eng->silence_thresh_db) {
+        if (source_silent) {
             eng->silence_hold_acc_ms += block_ms_f;
+            eng->silence_resume_acc_ms = 0.f;
             if (eng->silence_hold_acc_ms >= eng->silence_hold_ms) {
+                eng->silence_recovery_latched = true;
                 silence_recovery_active = true;
                 bass_target_db = 0.f;
                 preamp_target_db = 0.f;
@@ -1098,16 +1131,34 @@ static void process_block(DspEngine* eng, sample_t* interleaved, int frames) {
             }
         } else {
             eng->silence_hold_acc_ms = 0.f;
+            if (eng->silence_recovery_latched) {
+                // Require a full second of stable source before resuming AGC.
+                eng->silence_resume_acc_ms += block_ms_f;
+                const float resume_stable_ms = std::max(1000.f, eng->silence_hold_ms);
+                if (eng->silence_resume_acc_ms < resume_stable_ms) {
+                    silence_recovery_active = true;
+                } else {
+                    eng->silence_recovery_latched = false;
+                    eng->silence_resume_acc_ms = 0.f;
+                }
+            }
         }
+    } else {
+        eng->silence_recovery_latched = false;
+        eng->silence_resume_acc_ms = 0.f;
     }
 
-    /* Auto-DVC: short-term RMS → target, capped by gain budget share. */
+    /* Current-block peak guard is independent of the creative limiter. */
+    const float peak_gain_cap_db = eng->limiter_ceiling_db - source_peak_db -
+        eng->auto_bass_applied_db - eng->auto_preamp_applied_db - 1.0f;
+    bool peak_guard_limited = false;
     if (eng->auto_gain_enabled) {
-        float err = silence_recovery_active ? 0.f :
+        float err = (silence_recovery_active || source_silent) ? 0.f :
             (eng->auto_gain_target_rms_db + eng->auto_gain_bias_db)
                 - eng->meter_control_rms_db;
         gain_reasons |= dsp::kDecisionActive;
-        if (silence_recovery_active) gain_reasons |= dsp::kDecisionSilenceRecovery;
+        if (silence_recovery_active || source_silent)
+            gain_reasons |= dsp::kDecisionSilenceRecovery;
         if (err > eng->auto_gain_max_boost_db) { err = eng->auto_gain_max_boost_db; gain_reasons |= dsp::kDecisionTargetLimited; }
         if (err < -gain_cut_limit_db) {
             err = -gain_cut_limit_db;
@@ -1118,9 +1169,22 @@ static void process_block(DspEngine* eng, sample_t* interleaved, int frames) {
         if (err > gain_share) { err = gain_share; gain_reasons |= dsp::kDecisionBudgetLimited; }
         if (err > 24.f) err = 24.f;
         if (err < -24.f) { err = -24.f; gain_reasons |= dsp::kDecisionTargetLimited; }
+        if (err > peak_gain_cap_db) {
+            err = peak_gain_cap_db;
+            peak_guard_limited = true;
+            gain_reasons |= dsp::kDecisionTargetLimited;
+        }
         gain_target_db = err;
-        eng->auto_gain_applied_db = eng->adaptive_controller.smooth_gain(
-            eng->auto_gain_applied_db, err, eng->sample_rate, frames);
+        if (source_silent) {
+            eng->auto_gain_applied_db *= 0.85f;
+        } else {
+            eng->auto_gain_applied_db = eng->adaptive_controller.smooth_gain(
+                eng->auto_gain_applied_db, err, eng->sample_rate, frames);
+        }
+        if (eng->auto_gain_applied_db > peak_gain_cap_db) {
+            eng->auto_gain_applied_db = peak_gain_cap_db;
+            peak_guard_limited = true;
+        }
         eng->dvc.set_enabled(true);
         eng->dvc.set_gain_db(eng->auto_gain_applied_db);
     }
@@ -1178,6 +1242,18 @@ static void process_block(DspEngine* eng, sample_t* interleaved, int frames) {
     decision.virtual_bass_applied = eng->auto_vb_applied;
     decision.output_rms_db = eng->meter_short_term_rms_db;
     decision.limiter_reduction_db = eng->lim_gr_peak_db;
+    eng->meter_auto_gain_pre_dvc_peak_db.store(source_peak_db, std::memory_order_relaxed);
+    eng->meter_auto_gain_target_rms_db.store(
+        eng->auto_gain_target_rms_db + eng->auto_gain_bias_db, std::memory_order_relaxed);
+    eng->meter_auto_gain_rms_error_db.store(
+        (eng->auto_gain_target_rms_db + eng->auto_gain_bias_db) -
+            eng->meter_control_rms_db, std::memory_order_relaxed);
+    eng->meter_auto_gain_constrained_target_db.store(gain_target_db, std::memory_order_relaxed);
+    eng->meter_auto_gain_peak_cap_db.store(peak_gain_cap_db, std::memory_order_relaxed);
+    eng->meter_auto_gain_applied_db.store(eng->auto_gain_applied_db, std::memory_order_relaxed);
+    eng->meter_auto_gain_peak_limited.store(peak_guard_limited ? 1 : 0, std::memory_order_relaxed);
+    eng->meter_auto_gain_silence_gate.store(
+        (silence_recovery_active || source_silent) ? 1 : 0, std::memory_order_relaxed);
     eng->adaptive_telemetry.publish(decision);
 
     if (eng->dither_enabled && eng->dither_mode != DSP_DITHER_NONE) {
@@ -1292,6 +1368,8 @@ DspError dsp_reset(DspEngine* eng) {
     eng->meter_control_rms_db = -120.f;
     eng->auto_preamp_applied_db = 0.f;
     eng->silence_hold_acc_ms = 0.f;
+    eng->silence_recovery_latched = false;
+    eng->silence_resume_acc_ms = 0.f;
     eng->rebuild_auto_bass();
     
     return DSP_OK;
@@ -1456,11 +1534,10 @@ int dsp_eq_band_count(const DspEngine* eng) { return eng ? eng->eq_band_count : 
  * the engine's standard 20 Hz–20 kHz centers. User EQ parameters are untouched.
  */
 DspError dsp_adaptive_eq_set_gains(DspEngine* eng, const float* gains_db, int count) {
-    // Adaptive EQ is 31 bands. Resonate retains a 32nd manual-DJ filter slot.
-    if (!eng || !gains_db || count != DSP_ADAPTIVE_EQ_BAND_COUNT)
+    if (!eng || !gains_db || count != DSP_EQ_MAX_BANDS)
         return DSP_ERR_INVALID_ARG;
-    double gains[DSP_EQ_MAX_BANDS]{};
-    for (int i = 0; i < DSP_ADAPTIVE_EQ_BAND_COUNT; ++i) {
+    double gains[DSP_EQ_MAX_BANDS];
+    for (int i = 0; i < DSP_EQ_MAX_BANDS; ++i) {
         if (!dsp::AdaptiveEqRuntime::finite_float(gains_db[i]) ||
             gains_db[i] < -12.f || gains_db[i] > 12.f)
             return DSP_ERR_INVALID_ARG;
@@ -2121,6 +2198,19 @@ float dsp_auto_gain_get_window_ms(const DspEngine* eng) {
 
 float dsp_auto_gain_get_applied_db(const DspEngine* eng) {
     return eng ? eng->auto_gain_applied_db : 0.f;
+}
+
+DspError dsp_auto_gain_get_meter(const DspEngine* eng, DspAutoGainMeter* out) {
+    if (!eng || !out) return DSP_ERR_INVALID_ARG;
+    out->pre_dvc_peak_db = eng->meter_auto_gain_pre_dvc_peak_db.load(std::memory_order_relaxed);
+    out->target_rms_db = eng->meter_auto_gain_target_rms_db.load(std::memory_order_relaxed);
+    out->rms_error_db = eng->meter_auto_gain_rms_error_db.load(std::memory_order_relaxed);
+    out->constrained_target_db = eng->meter_auto_gain_constrained_target_db.load(std::memory_order_relaxed);
+    out->peak_gain_cap_db = eng->meter_auto_gain_peak_cap_db.load(std::memory_order_relaxed);
+    out->applied_gain_db = eng->meter_auto_gain_applied_db.load(std::memory_order_relaxed);
+    out->peak_limited = eng->meter_auto_gain_peak_limited.load(std::memory_order_relaxed);
+    out->silence_gate_active = eng->meter_auto_gain_silence_gate.load(std::memory_order_relaxed);
+    return DSP_OK;
 }
 
 float dsp_get_short_term_rms_db(const DspEngine* eng) {
