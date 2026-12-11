@@ -75,6 +75,7 @@ class MainActivity : FlutterActivity() {
     private val pcmAnalysisHandler = PcmAnalysisHandler(this)
     private val folderScanHandler = FolderScanHandler(this) { permissionHelper.hasAudioPermission() }
     private val psychicAnalysisExecutor = Executors.newSingleThreadExecutor()
+    private val psychicCalibrationExecutor = Executors.newSingleThreadExecutor()
     // SAF providers can block for seconds while querying cloud/removable storage.
     // Serialize backup I/O away from Flutter's platform/UI thread.
     private val backupIoExecutor = Executors.newSingleThreadExecutor { task ->
@@ -258,7 +259,7 @@ class MainActivity : FlutterActivity() {
                         result.error("PSYCHIC_CALIBRATION_ROUTE_MISMATCH",
                             "The selected output route is not current. Refresh the output device and retry.", null)
                     } else {
-                        psychicAnalysisExecutor.execute {
+                        psychicCalibrationExecutor.execute {
                             try {
                                 val profile = AcousticCalibrationCapture.run(this, routeIdentity)
                                 runOnUiThread {
@@ -1441,6 +1442,7 @@ class MainActivity : FlutterActivity() {
         pcmAnalysisHandler.release()
         folderScanHandler.release()
         psychicAnalysisExecutor.shutdownNow()
+        psychicCalibrationExecutor.shutdownNow()
         super.onDestroy()
     }
 }
