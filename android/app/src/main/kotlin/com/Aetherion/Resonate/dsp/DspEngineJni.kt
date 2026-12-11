@@ -160,6 +160,10 @@ object DspEngineJni {
         mode: Int,
         availableHeadroomDb: Float,
         safetyMarginDb: Float,
+        listenerBassDb: Float,
+        listenerMidsDb: Float,
+        listenerTrebleDb: Float,
+        listenerLoudnessDb: Float,
     ): FloatArray?
 
     external fun nativeGetTrackCacheStats(): LongArray?
