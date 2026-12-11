@@ -132,7 +132,7 @@ class PsychicTrackAnalysisBridge {
         'status': values[60].round(),
         'routeIdentity': routeIdentity,
         'deviceKind': route.psychicEffectiveDeviceKind,
-        'mode': mode.clamp(0, 5),
+        'mode': selectedMode,
         'songId': song.id,
         'analysisFingerprint': analysisFingerprint,
         'fileSizeBytes': fileSizeBytes,
