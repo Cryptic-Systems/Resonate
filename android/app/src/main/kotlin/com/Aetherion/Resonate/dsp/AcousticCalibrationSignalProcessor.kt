@@ -82,8 +82,14 @@ internal object AcousticCalibrationSignalProcessor {
     /** A conservative signal-quality score; silence and grossly distorted captures fail. */
     fun confidence(samples: ShortArray, sampleRateHz: Int, frequencyHz: Float): Float {
         val level = measureToneDbfs(samples, sampleRateHz, frequencyHz) ?: return 0f
-        val rms = samples.asSequence().map { it.toDouble() / Short.MAX_VALUE }
-            .map { it * it }.average()
+        val start = samples.size / 10
+        val end = samples.size - start
+        var squareSum = 0.0
+        for (index in start until end) {
+            val sample = samples[index].toDouble() / Short.MAX_VALUE
+            squareSum += sample * sample
+        }
+        val rms = squareSum / (end - start)
         if (!rms.isFinite() || rms <= 1e-10) return 0f
         val totalDbfs = (10.0 * ln(rms) / ln(10.0)).toFloat()
         val margin = (level - totalDbfs).coerceIn(0f, 12f)
