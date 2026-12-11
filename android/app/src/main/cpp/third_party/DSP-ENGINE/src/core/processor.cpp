@@ -1403,6 +1403,8 @@ DspError dsp_reset(DspEngine* eng) {
     eng->eq.reset_state();
     eng->adaptive_eq.reset_state();
     eng->safety_gain = sample_t(1);
+    eng->safety_tp_history_valid = false;
+    std::memset(eng->safety_tp_history, 0, sizeof(eng->safety_tp_history));
     eng->safety_reduction_db.store(0.f, std::memory_order_relaxed);
     for (int c = 0; c < eng->channels; ++c) {
         eng->lim_env[c]  = sample_t(0);
@@ -1433,6 +1435,7 @@ DspError dsp_reset(DspEngine* eng) {
 DspError dsp_set_sample_rate(DspEngine* eng, float rate) {
     if (!eng || rate < 8000.f || rate > 384000.f) return DSP_ERR_INVALID_ARG;
     eng->sample_rate = rate;
+    eng->safety_tp_history_valid = false;
     eng->adaptive_eq.configure(rate, eng->channels);
     eng->adaptive_controller.reset();
     eng->rms_control_env_ms = 0.0;
@@ -1455,6 +1458,7 @@ DspError dsp_set_sample_rate(DspEngine* eng, float rate) {
 DspError dsp_set_channels(DspEngine* eng, int channels) {
     if (!eng || channels < 1 || channels > kMaxChannels) return DSP_ERR_INVALID_ARG;
     eng->channels = channels;
+    eng->safety_tp_history_valid = false;
     eng->adaptive_eq.configure(eng->sample_rate, channels);
     eng->adaptive_controller.reset();
     eng->rms_control_env_ms = 0.0;
