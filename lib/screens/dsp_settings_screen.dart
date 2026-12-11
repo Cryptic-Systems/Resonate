@@ -29,6 +29,7 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
   Timer? _meterPoll;
   int _psychicMode = 0;
   double _psychicSafetyMarginDb = 1.0;
+  double _psychicTransitionMs = 25.0;
   double _psychicListenerBassDb = 0.0;
   double _psychicListenerMidsDb = 0.0;
   double _psychicListenerTrebleDb = 0.0;
@@ -58,6 +59,7 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
     setState(() {
       _psychicMode = (prefs.getInt('psychic_adaptive_eq_mode') ?? 0).clamp(0, 5).toInt();
       _psychicSafetyMarginDb = (prefs.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0).clamp(0.0, 12.0).toDouble();
+      _psychicTransitionMs = (prefs.getDouble('psychic_adaptive_eq_transition_ms') ?? 25.0).clamp(5.0, 250.0).toDouble();
       _psychicListenerBassDb = (prefs.getDouble('psychic_listener_bass_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
       _psychicListenerMidsDb = (prefs.getDouble('psychic_listener_mids_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
       _psychicListenerTrebleDb = (prefs.getDouble('psychic_listener_treble_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
@@ -520,6 +522,19 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
                           onChanged: (value) => setState(() => _psychicSafetyMarginDb = value),
                           onChangeEnd: (value) => _savePsychicPreference(
                             'psychic_adaptive_eq_safety_margin_db',
+                            value,
+                          ),
+                        ),
+                        _valueSlider(
+                          label: 'Adaptive EQ transition',
+                          value: _psychicTransitionMs,
+                          min: 5,
+                          max: 250,
+                          suffix: 'ms',
+                          divisions: 49,
+                          onChanged: (value) => setState(() => _psychicTransitionMs = value),
+                          onChangeEnd: (value) => _savePsychicPreference(
+                            'psychic_adaptive_eq_transition_ms',
                             value,
                           ),
                         ),
