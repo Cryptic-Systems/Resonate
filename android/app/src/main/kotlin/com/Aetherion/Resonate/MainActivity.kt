@@ -262,6 +262,10 @@ class MainActivity : FlutterActivity() {
                     val mode = call.argument<Number>("mode")?.toInt() ?: 0
                     val availableHeadroomDb = call.argument<Number>("availableHeadroomDb")?.toFloat() ?: 0f
                     val safetyMarginDb = call.argument<Number>("safetyMarginDb")?.toFloat() ?: 1f
+                    val listenerBassDb = call.argument<Number>("listenerBassDb")?.toFloat() ?: 0f
+                    val listenerMidsDb = call.argument<Number>("listenerMidsDb")?.toFloat() ?: 0f
+                    val listenerTrebleDb = call.argument<Number>("listenerTrebleDb")?.toFloat() ?: 0f
+                    val listenerLoudnessDb = call.argument<Number>("listenerLoudnessDb")?.toFloat() ?: 0f
                     if (stableId.isBlank() || rms == null || peak == null || bass == null ||
                         bands == null || durations == null || rms.isEmpty() ||
                         rms.size != peak.size || rms.size != bass.size ||
@@ -270,7 +274,11 @@ class MainActivity : FlutterActivity() {
                         mode !in 0..5 || !detectionConfidence.isFinite() ||
                         detectionConfidence !in 0f..1f || !availableHeadroomDb.isFinite() ||
                         availableHeadroomDb !in 0f..24f || !safetyMarginDb.isFinite() ||
-                        safetyMarginDb !in 0f..12f) {
+                        safetyMarginDb !in 0f..12f ||
+                        !listenerBassDb.isFinite() || listenerBassDb !in -3f..3f ||
+                        !listenerMidsDb.isFinite() || listenerMidsDb !in -3f..3f ||
+                        !listenerTrebleDb.isFinite() || listenerTrebleDb !in -3f..3f ||
+                        !listenerLoudnessDb.isFinite() || listenerLoudnessDb !in -3f..3f) {
                         result.error("PSYCHIC_INVALID_INPUT", "Invalid Psychic track analysis metrics or planner context.", null)
                     } else {
                         psychicAnalysisExecutor.execute {
@@ -279,6 +287,7 @@ class MainActivity : FlutterActivity() {
                                     stableId, fileSize, modifiedTime, rms, peak, bass, bands, durations,
                                     detectedDeviceKind, detectionConfidence, hasManualOverride,
                                     manualDeviceKind, routeIdentity, mode, availableHeadroomDb, safetyMarginDb,
+                                    listenerBassDb, listenerMidsDb, listenerTrebleDb, listenerLoudnessDb,
                                 )
                                 runOnUiThread {
                                     if (values == null || values.size < 62) {
