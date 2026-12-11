@@ -1414,8 +1414,8 @@ extension MusicProviderDjHandoff on MusicProvider {
 
   /// Step 2–3: optional beat seek + tempo stretch for the incoming handoff.
   Future<void> _prepareDjHandoff({
-    required dynamic outgoing,
-    required dynamic incoming,
+    required AudioPlayer outgoing,
+    required AudioPlayer incoming,
     required Song? outgoingSong,
     required Song incomingSong,
   }) async {
@@ -1434,7 +1434,7 @@ extension MusicProviderDjHandoff on MusicProvider {
       final rawProfileB = loadedProfiles[1];
       final pairPreset = await DjTransitionPresetStore.get(outgoingSong.id, incomingSong.id);
       final presetUsable = pairPreset?.isUsableFor(
-        outgoingPositionMs: outgoing.position.inMilliseconds,
+        outgoingPositionMs: _legacyTransport.position(outgoing).inMilliseconds,
         outgoingDurationMs: rawProfileA?.durationMs ?? (outgoingSong.duration.inMilliseconds > 0 ? outgoingSong.duration.inMilliseconds : null),
         incomingDurationMs: rawProfileB?.durationMs ?? (incomingSong.duration.inMilliseconds > 0 ? incomingSong.duration.inMilliseconds : null),
       ) ?? false;
@@ -1446,7 +1446,7 @@ extension MusicProviderDjHandoff on MusicProvider {
         final learnedCandidate = await _djAutopilotPlanner.choose(
           outgoing: profileA,
           incoming: profileB,
-          outgoingPositionMs: outgoing.position.inMilliseconds,
+          outgoingPositionMs: _legacyTransport.position(outgoing).inMilliseconds,
           preferredDurationMs: presetUsable ? pairPreset!.durationMs : _crossfadeDurationMs,
           maxDurationMs: 1 << 30,
           policy: _djPolicy,
@@ -1493,7 +1493,7 @@ extension MusicProviderDjHandoff on MusicProvider {
       if (results.length < 2) return;
       final analysisA = results[0];
       final analysisB = results[1];
-      final outPos = outgoing.position.inMilliseconds;
+      final outPos = _legacyTransport.position(outgoing).inMilliseconds;
       final outDur = outgoingSong.duration.inMilliseconds > 0
           ? outgoingSong.duration.inMilliseconds
           : analysisA.durationMs;
@@ -1551,7 +1551,7 @@ extension MusicProviderDjHandoff on MusicProvider {
       var tempoApplied = false;
 
       if (plan.attemptBeatAlign) {
-        final posMs = outgoing.position.inMilliseconds;
+        final posMs = _legacyTransport.position(outgoing).inMilliseconds;
         final seek = plan.usePhraseGrid
             ? computePhraseAlignedSeekMs(
                 bpmA: stretch != null ? stretch.effectiveBpm : bpmA,
@@ -1580,7 +1580,7 @@ extension MusicProviderDjHandoff on MusicProvider {
             songId: incomingSong.id,
           );
         } else {
-          final dur = incoming.duration ?? incomingSong.duration;
+          final dur = _legacyTransport.duration(incoming) ?? incomingSong.duration;
           var target = seek;
           if (dur > Duration.zero && target >= dur) {
             final periodMs = (60000.0 / effectiveBpmB).round();
@@ -1678,8 +1678,8 @@ extension MusicProviderDjHandoff on MusicProvider {
   }
 
   Future<void> _applyV2DjHandoff({
-    required dynamic outgoing,
-    required dynamic incoming,
+    required AudioPlayer outgoing,
+    required AudioPlayer incoming,
     required Song outgoingSong,
     required Song incomingSong,
     required DjTrackProfile profileA,
@@ -1705,7 +1705,7 @@ extension MusicProviderDjHandoff on MusicProvider {
       }
     }
 
-    final incomingDuration = incoming.duration ?? incomingSong.duration;
+    final incomingDuration = _legacyTransport.duration(incoming) ?? incomingSong.duration;
     final seekMs = candidate.incomingStartMs
         .clamp(0, incomingDuration.inMilliseconds)
         .toInt();
@@ -2243,7 +2243,8 @@ extension MusicProviderDjHandoff on MusicProvider {
       } catch (_) {}
       if (wasPreempted()) return;
       try {
-        if ((_userWantsPlaying || active.playing) && active.volume < vol * 0.85) {
+        if ((_userWantsPlaying || _legacyTransport.isPlaying(active)) &&
+            _legacyTransport.volume(active) < vol * 0.85) {
           await _setLegacyPlayerVolume(active, vol);
         }
       } catch (_) {}
@@ -2262,8 +2263,8 @@ extension MusicProviderDjHandoff on MusicProvider {
         outcome: 'applied',
         reason: reason,
         extra: {
-          'activeVolume': active.volume,
-          'activePlaying': active.playing,
+          'activeVolume': _legacyTransport.volume(active),
+          'activePlaying': _legacyTransport.isPlaying(active),
           'activeEngine': _activeIsA ? 'A' : 'B',
         },
       );
