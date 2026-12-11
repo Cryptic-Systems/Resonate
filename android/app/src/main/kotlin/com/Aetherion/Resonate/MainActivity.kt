@@ -14,7 +14,7 @@ import com.Aetherion.Resonate.media.AudioCommunicationGuard
 import com.aetherion.resonate.dsp.DspEngineJni
 import com.aetherion.resonate.dsp.AcousticCalibrationCapture
 import com.aetherion.resonate.dsp.AcousticCalibrationProfileStore
-import com.Aetherion.Resonate.dsp.DspEngineRegistry
+import com.aetherion.resonate.dsp.DspEngineRegistry
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
