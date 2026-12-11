@@ -50,6 +50,9 @@ class PsychicTrackAnalysisBridge {
     final listenerMidsDb = (preferences.getDouble('psychic_listener_mids_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
     final listenerTrebleDb = (preferences.getDouble('psychic_listener_treble_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
     final listenerLoudnessDb = (preferences.getDouble('psychic_listener_loudness_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+    final customBassPriority = (preferences.getDouble('psychic_custom_priority_bass') ?? 0.5).clamp(0.0, 1.0).toDouble();
+    final customMidsPriority = (preferences.getDouble('psychic_custom_priority_mids') ?? 0.5).clamp(0.0, 1.0).toDouble();
+    final customTreblePriority = (preferences.getDouble('psychic_custom_priority_treble') ?? 0.5).clamp(0.0, 1.0).toDouble();
 
     final route = AudioOutputRouteService.instance;
     await route.start();
@@ -105,6 +108,9 @@ class PsychicTrackAnalysisBridge {
           'listenerMidsDb': listenerMidsDb,
           'listenerTrebleDb': listenerTrebleDb,
           'listenerLoudnessDb': listenerLoudnessDb,
+          'customBassPriority': customBassPriority,
+          'customMidsPriority': customMidsPriority,
+          'customTreblePriority': customTreblePriority,
         },
       );
       if (raw == null || raw.length < 62) return null;
