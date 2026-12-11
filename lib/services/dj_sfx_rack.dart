@@ -177,7 +177,6 @@ class DjSfxRack {
   Future<void> engage({
     required double energyScore,
     DjSfxPreset? preset,
-    String? outgoingUri,
     List<int> beatMs = const <int>[],
     List<DjSection> sections = const <DjSection>[],
     DjTransitionKind? transitionKind,
@@ -430,7 +429,6 @@ class DjSfxRack {
     required Duration delay,
     required double energyScore,
     DjSfxPreset? preset,
-    String? outgoingUri,
     List<int> beatMs = const <int>[],
     List<DjSection> sections = const <DjSection>[],
     DjTransitionKind? transitionKind,
@@ -447,7 +445,6 @@ class DjSfxRack {
       await engage(
         energyScore: energyScore,
         preset: preset,
-        outgoingUri: outgoingUri,
         beatMs: beatMs,
         sections: sections,
         transitionKind: transitionKind,
@@ -484,48 +481,6 @@ class DjSfxRack {
       });
     } catch (e) {
       debugPrint('DjSfxRack Media3 oneshot $preset: $e');
-    }
-  }
-
-  Future<void> _playTrackEchoOnSession(String? rawUri, double score) async {
-    final session = _playbackSession;
-    if (session == null) return;
-    if (session is! PlaybackAuxiliaryEffectsBackend) return;
-    if (rawUri == null || rawUri.trim().isEmpty) return;
-    final auxiliary = session as PlaybackAuxiliaryEffectsBackend;
-    final currentMs = session.position.inMilliseconds;
-    final startMs = _musicalEchoStart(currentMs);
-    if (startMs < 0) return;
-    final durationMs = session.duration?.inMilliseconds;
-    final endMs = math.min(durationMs ?? (startMs + 900), startMs + 850);
-    if (endMs <= startMs + 80) return;
-    final trimmed = rawUri.trim();
-    final parsed = Uri.tryParse(trimmed);
-    final sourceUri = parsed != null && parsed.hasScheme ? parsed : Uri.file(trimmed);
-    final gen = ++_oneshotGen;
-    try {
-      await _stopOneshot();
-      if (gen != _oneshotGen || !engaged) return;
-      _oneshotBaseVolume = (score >= 0.85 ? 0.08 : (score >= 0.7 ? 0.10 : 0.12)).clamp(0.05, 0.14);
-      await Future<void>.delayed(const Duration(milliseconds: 220));
-      if (gen != _oneshotGen || !engaged) return;
-      await auxiliary.playAuxiliarySound(
-        sourceUri,
-        volume: _oneshotBaseVolume,
-        startPosition: Duration(milliseconds: startMs),
-        endPosition: Duration(milliseconds: endMs),
-      );
-      if (gen != _oneshotGen || !engaged) {
-        await auxiliary.stopAuxiliarySound();
-        return;
-      }
-      _auxiliaryOneShotActive = true;
-      Future<void>.delayed(const Duration(milliseconds: 1100), () async {
-        if (gen != _oneshotGen) return;
-        await _stopOneshot();
-      });
-    } catch (e) {
-      debugPrint('DjSfxRack Media3 track echo: $e');
     }
   }
 
@@ -768,15 +723,6 @@ class DjSfxRack {
       }
     }
     return math.max(0, best);
-  }
-
-  int _musicalEchoStart(int currentMs) {
-    if (_beatMs.length < 2) return math.max(0, currentMs - 850);
-    final anchor = _musicalAnchor(currentMs);
-    final i = _beatMs.indexOf(anchor);
-    if (i <= 0) return math.max(0, anchor - 850);
-    final beatDuration = (_beatMs[i] - _beatMs[i - 1]).clamp(250, 1400);
-    return math.max(0, anchor - beatDuration);
   }
 
   bool _usesEq(DjSfxPreset p) =>

@@ -4288,7 +4288,6 @@ class MusicProvider extends ChangeNotifier {
               delay: effectiveDelay,
               energyScore: energyScore,
               preset: requestedPreset,
-              outgoingUri: currentSong?.filePath,
               beatMs: beatMs,
               sections: sections,
               transitionKind: transitionKind,
@@ -4319,7 +4318,6 @@ class MusicProvider extends ChangeNotifier {
         await _djSfxRack.engage(
           energyScore: energyScore,
           preset: requestedPreset,
-          outgoingUri: currentSong?.filePath,
           beatMs: beatMs,
           sections: sections,
           transitionKind: transitionKind,
