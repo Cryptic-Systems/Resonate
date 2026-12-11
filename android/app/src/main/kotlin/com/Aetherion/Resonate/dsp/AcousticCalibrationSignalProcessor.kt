@@ -87,7 +87,7 @@ internal object AcousticCalibrationSignalProcessor {
         if (!rms.isFinite() || rms <= 1e-10) return 0f
         val totalDbfs = (10.0 * ln(rms) / ln(10.0)).toFloat()
         val margin = (level - totalDbfs).coerceIn(0f, 12f)
-        return ((margin - 1f) / 8f).coerceIn(0f, 1f)
+        return ((margin - 0.5f) / 4f).coerceIn(0f, 1f)
     }
 
     fun relativeBandLevelsDb(levelsDb: FloatArray): FloatArray? {
