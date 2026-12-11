@@ -34,6 +34,9 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
   double _psychicListenerMidsDb = 0.0;
   double _psychicListenerTrebleDb = 0.0;
   double _psychicListenerLoudnessDb = 0.0;
+  double _psychicCustomBassPriority = 0.5;
+  double _psychicCustomMidsPriority = 0.5;
+  double _psychicCustomTreblePriority = 0.5;
 
   static const _filterNames = <String>[
     'Peak', 'Low shelf', 'High shelf', 'Low-pass', 'High-pass',
@@ -64,6 +67,9 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
       _psychicListenerMidsDb = (prefs.getDouble('psychic_listener_mids_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
       _psychicListenerTrebleDb = (prefs.getDouble('psychic_listener_treble_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
       _psychicListenerLoudnessDb = (prefs.getDouble('psychic_listener_loudness_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicCustomBassPriority = (prefs.getDouble('psychic_custom_priority_bass') ?? 0.5).clamp(0.0, 1.0).toDouble();
+      _psychicCustomMidsPriority = (prefs.getDouble('psychic_custom_priority_mids') ?? 0.5).clamp(0.0, 1.0).toDouble();
+      _psychicCustomTreblePriority = (prefs.getDouble('psychic_custom_priority_treble') ?? 0.5).clamp(0.0, 1.0).toDouble();
     });
   }
 
@@ -504,6 +510,7 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
                               DropdownMenuItem(value: 2, child: Text('Midrange focus')),
                               DropdownMenuItem(value: 3, child: Text('Treble focus')),
                               DropdownMenuItem(value: 4, child: Text('Loudness focus')),
+                              DropdownMenuItem(value: 5, child: Text('Custom priorities')),
                             ],
                             onChanged: (value) {
                               if (value == null) return;
@@ -542,6 +549,44 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
                           'A larger reserve reduces available EQ boost to leave more peak headroom. This is separate from the automatic-bass safety margin below.',
                           style: TextStyle(fontSize: 12),
                         ),
+                        if (_psychicMode == 5)
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: const Text('Custom band priorities'),
+                            subtitle: const Text('Relative planning emphasis, not EQ gain.'),
+                            children: [
+                              _valueSlider(
+                                label: 'Bass priority',
+                                value: _psychicCustomBassPriority,
+                                min: 0,
+                                max: 1,
+                                suffix: '',
+                                divisions: 20,
+                                onChanged: (v) => setState(() => _psychicCustomBassPriority = v),
+                                onChangeEnd: (v) => _savePsychicPreference('psychic_custom_priority_bass', v),
+                              ),
+                              _valueSlider(
+                                label: 'Midrange priority',
+                                value: _psychicCustomMidsPriority,
+                                min: 0,
+                                max: 1,
+                                suffix: '',
+                                divisions: 20,
+                                onChanged: (v) => setState(() => _psychicCustomMidsPriority = v),
+                                onChangeEnd: (v) => _savePsychicPreference('psychic_custom_priority_mids', v),
+                              ),
+                              _valueSlider(
+                                label: 'Treble priority',
+                                value: _psychicCustomTreblePriority,
+                                min: 0,
+                                max: 1,
+                                suffix: '',
+                                divisions: 20,
+                                onChanged: (v) => setState(() => _psychicCustomTreblePriority = v),
+                                onChangeEnd: (v) => _savePsychicPreference('psychic_custom_priority_treble', v),
+                              ),
+                            ],
+                          ),
                         ExpansionTile(
                           tilePadding: EdgeInsets.zero,
                           title: const Text('Listener preference profile'),
