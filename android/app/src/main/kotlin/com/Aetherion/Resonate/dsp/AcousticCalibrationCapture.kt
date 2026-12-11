@@ -2,6 +2,7 @@ package com.aetherion.resonate.dsp
 
 import android.content.Context
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
@@ -35,6 +36,11 @@ internal object AcousticCalibrationCapture {
         check(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED) {
             "Microphone permission is required for acoustic calibration."
+        }
+
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        check(!audioManager.isMusicActive) {
+            "Pause Resonate and other audio playback before starting acoustic calibration."
         }
 
         val recordMin = AudioRecord.getMinBufferSize(
