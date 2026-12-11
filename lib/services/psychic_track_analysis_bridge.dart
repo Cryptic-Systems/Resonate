@@ -237,7 +237,10 @@ Map<String, dynamic>? _measurePsychicWindowsInBackground(
   final fingerprintHex = fingerprint.toRadixString(16).padLeft(16, '0');
   var coveredUntilMs = 0;
   for (final window in orderedWindows) {
-    if (window.sampleRate < 8000 ||
+    // The highest Psychic feature band is centered at 6.4 kHz. Do not
+    // clamp that filter to a lower Nyquist-safe frequency and then label it
+    // as 6.4 kHz: skip windows that cannot represent every requested band.
+    if (window.sampleRate < (6400 / 0.45) ||
         window.channels < 1 ||
         window.channels > 8 ||
         window.startMs < 0) {
@@ -259,7 +262,7 @@ Map<String, dynamic>? _measurePsychicWindowsInBackground(
     final alpha = math.exp(-2 * math.pi * 120 / window.sampleRate);
     final bandCoefficients = <List<double>>[];
     for (final requestedHz in bandCentersHz) {
-      final hz = math.min(requestedHz, window.sampleRate * 0.45);
+      final hz = requestedHz;
       final w = 2 * math.pi * hz / window.sampleRate;
       final cosine = math.cos(w);
       final bandAlpha = math.sin(w) / (2 * q);
