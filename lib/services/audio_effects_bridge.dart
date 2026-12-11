@@ -401,11 +401,13 @@ class AudioEffectsBridge {
     }
   }
 
-  static Future<void> clearLiveDspAdaptiveEqPlans() async {
+  static Future<bool> clearLiveDspAdaptiveEqPlans() async {
     try {
-      await _channel.invokeMethod<dynamic>('clearLiveDspAdaptiveEqPlans');
+      final raw = await _channel.invokeMethod<dynamic>('clearLiveDspAdaptiveEqPlans');
+      return raw is Map && raw['ok'] == true;
     } catch (error) {
       debugPrint('clearLiveDspAdaptiveEqPlans failed: $error');
+      return false;
     }
   }
 
