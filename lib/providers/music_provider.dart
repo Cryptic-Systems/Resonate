@@ -3874,6 +3874,32 @@ class MusicProvider extends ChangeNotifier {
     unawaited(cleanup);
   }
 
+  DjTransitionKind? _djTransitionKindFromName(String? name) {
+    if (name == null) return null;
+    for (final kind in DjTransitionKind.values) {
+      if (kind.name == name) return kind;
+    }
+    return null;
+  }
+
+  Duration _snapSfxDelayToPhrase({
+    required Duration planned,
+    required int fadeMs,
+    DjTrackProfile? outgoingProfile,
+  }
+
+  Future<void> _engageDjTransitionSfx({
+    double energyScore = 0.5,
+    DjTransitionKind? transitionKind,
+    Duration delay = Duration.zero,
+    DjTrackProfile? outgoingProfile,
+  }
+
+  Future<void> _onPlaybackControlLeaseRevoked({
+    required int transitionGeneration,
+    required PlaybackControlRevocation revocation,
+  }
+
   bool get _recentlyUserPaused {
     final at = _lastUserPauseAt;
     if (at == null) return false;
