@@ -26,7 +26,7 @@ internal object AcousticCalibrationCapture {
 
     fun run(context: Context, routeIdentity: Long): AcousticCalibrationProfileStore.Profile {
         require(routeIdentity > 0L)
-        check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+        check(DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
             "Output route changed before calibration started."
         }
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -99,14 +99,14 @@ internal object AcousticCalibrationCapture {
             track.setVolume(0.15f)
 
             repeat(SWEEP_COUNT) {
-                check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                check(DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
                     "Output route changed during calibration."
                 }
                 val measured = FloatArray(AcousticCalibrationSignalProcessor.bandFrequenciesHz.size)
                 val valid = BooleanArray(measured.size)
                 val confidences = FloatArray(measured.size)
                 AcousticCalibrationSignalProcessor.bandFrequenciesHz.forEachIndexed { index, hz ->
-                    check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                    check(DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
                         "Output route changed during calibration."
                     }
                     val tone = AcousticCalibrationSignalProcessor.createTone(
@@ -139,7 +139,7 @@ internal object AcousticCalibrationCapture {
                 check(confidence >= 0.5f) {
                     "Microphone signal quality was too low. Reduce room noise and try again."
                 }
-                check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                check(DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
                     "Output route changed before the measurement could be saved."
                 }
                 check(DspEngineJni.nativeAddAcousticCalibrationMeasurement(
@@ -147,13 +147,13 @@ internal object AcousticCalibrationCapture {
                 )) { "Native calibration rejected a measurement." }
             }
 
-            check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+            check(DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
                 "Output route changed before calibration could be finalized."
             }
             val target = FloatArray(8)
             val values = DspEngineJni.nativeFinalizeAcousticCalibration(target, routeIdentity)
                 ?: error("The three calibration sweeps were inconsistent or had insufficient confidence.")
-            check(DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+            check(DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
                 "Output route changed before calibration could be stored."
             }
             val profile = AcousticCalibrationProfileStore.Profile(
