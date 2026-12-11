@@ -874,7 +874,9 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
         jfloat listenerBassDb, jfloat listenerMidsDb,
         jfloat listenerTrebleDb, jfloat listenerLoudnessDb,
         jfloat customBassPriority, jfloat customMidsPriority,
-        jfloat customTreblePriority) {
+        jfloat customTreblePriority, jfloatArray calibrationCorrections,
+        jfloat calibrationConfidence, jint calibrationMeasurementCount,
+        jlong calibrationRouteIdentity, jboolean calibrationValid) {
     if (!stableId || !rmsValues || !peakValues || !bassValues ||
         !bandRmsValues || !durations) return nullptr;
     const jsize count = env->GetArrayLength(rmsValues);
@@ -971,6 +973,29 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
         deviceRequest.manual_kind = static_cast<dsp::OutputDeviceKind>(manualDeviceKind);
     deviceRequest.route_identity = routeIdentity > 0
         ? static_cast<uint64_t>(routeIdentity) : 0;
+
+    if (calibrationValid == JNI_TRUE && calibrationCorrections &&
+        env->GetArrayLength(calibrationCorrections) == 8 &&
+        calibrationMeasurementCount >= 3 && calibrationMeasurementCount <= 16 &&
+        calibrationRouteIdentity > 0 && std::isfinite(calibrationConfidence) &&
+        calibrationConfidence >= 0.5f && calibrationConfidence <= 1.f) {
+        std::array<jfloat, 8> corrections{};
+        env->GetFloatArrayRegion(calibrationCorrections, 0, 8, corrections.data());
+        bool validCorrections = !env->ExceptionCheck();
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        for (float correction : corrections)
+            validCorrections = validCorrections && std::isfinite(correction) &&
+                correction >= -6.f && correction <= 6.f;
+        if (validCorrections) {
+            deviceRequest.calibration.correction_db = corrections;
+            deviceRequest.calibration.confidence = calibrationConfidence;
+            deviceRequest.calibration.measurement_count =
+                static_cast<uint32_t>(calibrationMeasurementCount);
+            deviceRequest.calibration.route_identity =
+                static_cast<uint64_t>(calibrationRouteIdentity);
+            deviceRequest.calibration.valid = true;
+        }
+    }
 
     dsp::AdaptiveEqRequest planRequest{};
     planRequest.analysis = snapshot.analysis;
