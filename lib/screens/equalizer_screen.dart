@@ -30,6 +30,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       ValueNotifier<DspLiveMeterSnapshot?>(null);
   Timer? _meterTimer;
   bool _meterPollInFlight = false;
+  bool _psychicApplyInFlight = false;
+  final ValueNotifier<bool> _psychicPlanActive = ValueNotifier<bool>(false);
 
   // Resonate brand accents (logo: blue / violet / pink / orange)
   static const _cBlue = Color(0xFF5B8CFF);
@@ -91,6 +93,110 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         _ => _cBlue,
       };
 
+  Widget _outputDeviceCard() {
+    final route = AudioOutputRouteService.instance;
+    const kinds = <int, String>{
+      0: 'Automatic detection',
+      1: 'Phone speaker',
+      2: 'Tablet speaker',
+      3: 'Laptop speaker',
+      4: 'Headphones',
+      5: 'Wired headphones',
+      6: 'Bluetooth headphones',
+      7: 'USB DAC',
+      8: 'Car audio',
+      9: 'Home stereo',
+      10: 'Custom / other',
+    };
+    return AnimatedBuilder(
+      animation: route,
+      builder: (context, _) {
+        final selected = route.manualPsychicDeviceKind ?? 0;
+        final confidence = route.psychicDetectionConfidence;
+        return _GlassCard(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.speaker_group_rounded, color: _cBlue),
+                    const SizedBox(width: 8),
+                    Text('Output device intelligence',
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Active Android route: ${route.deviceLabel.isEmpty ? route.routeLabel : route.deviceLabel}. '
+                  'This selector chooses Psychic’s acoustic device profile; it does not switch Android’s physical output.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  value: selected,
+                  decoration: const InputDecoration(
+                    labelText: 'Psychic acoustic profile',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: kinds.entries.map((entry) => DropdownMenuItem<int>(
+                    value: entry.key,
+                    child: Text(entry.value),
+                  )).toList(),
+                  onChanged: (value) async {
+                    if (value == null) return;
+                    try {
+                      await route.setManualPsychicDeviceKind(value == 0 ? null : value);
+                    } catch (error) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Could not update output profile: $error')),
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        route.manualPsychicDeviceKind == null
+                            ? 'Detected: ${kinds[route.psychicDetectedDeviceKind] ?? 'Unknown'}'
+                            : 'Manual override: ${kinds[route.manualPsychicDeviceKind] ?? 'Custom / other'}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    Text(
+                      route.manualPsychicDeviceKind != null
+                          ? 'User selected'
+                          : 'Confidence ${(confidence * 100).round()}%',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: route.manualPsychicDeviceKind == null && confidence < 0.65
+                            ? Theme.of(context).colorScheme.error
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+                if (route.manualPsychicDeviceKind == null && confidence < 0.65)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Detection is uncertain. Psychic will use its conservative unknown-device policy until you choose a profile.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _pollLiveMeters() async {
     if (_meterPollInFlight || !mounted) return;
     _meterPollInFlight = true;
@@ -98,6 +204,13 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       final status = await AudioEffectsBridge.getLiveDspStatus();
       if (!mounted) return;
       _liveMeters.value = DspLiveMeterSnapshot.fromNativeStatus(status);
+      final activeDeckId = status?['activeDeckId']?.toString();
+      final rawDecks = status?['liveMetersByDeck'];
+      final activeDeck = rawDecks is Map && activeDeckId != null
+          ? rawDecks[activeDeckId]
+          : null;
+      _psychicPlanActive.value =
+          activeDeck is Map && activeDeck['adaptiveEqPlanActive'] == true;
     } catch (_) {
       if (mounted) _liveMeters.value = null;
     } finally {
@@ -105,9 +218,178 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     }
   }
 
+  /// Shows a review summary, then applies only after an explicit user approval.
+  /// The native registry revalidates the deck, track, route and device context.
+  Future<void> _reviewAndApplyPsychicPlan(BuildContext context) async {
+    if (_psychicApplyInFlight) return;
+    final song = context.read<MusicProvider>().currentSong;
+    if (song == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Start a track before applying a Psychic plan.')),
+      );
+      return;
+    }
+    setState(() => _psychicApplyInFlight = true);
+    try {
+      final analysisService = context.read<DjModeProvider>().analysis;
+      // Force a fresh PCM scan so a replaced file cannot reuse a plan cached
+      // under the same library song ID.
+      await analysisService.analyzeSong(song, force: true);
+      final report = await analysisService.getPsychicAnalysis(song.id);
+      final rawPlan = report?['adaptiveEqPlan'];
+      if (rawPlan is! Map || rawPlan['valid'] != true) {
+        throw StateError('No valid Psychic adaptive-EQ plan is available for this track yet. Run track analysis first.');
+      }
+      final plan = Map<String, dynamic>.from(rawPlan);
+      final rawGains = plan['gainsDb'];
+      if (rawGains is! List || rawGains.length != 31 ||
+          rawGains.any((value) => value is! num || !value.isFinite)) {
+        throw StateError('The saved Psychic plan is incomplete or invalid.');
+      }
+      final gains = rawGains.map((value) => (value as num).toDouble()).toList();
+      final confidence = (plan['confidence'] as num?)?.toDouble() ?? 0;
+      final boostBudget = (plan['availableBoostBudgetDb'] as num?)?.toDouble() ?? 0;
+      final planStatus = (plan['status'] as num?)?.toInt() ?? -1;
+      final analysisFingerprint = plan['analysisFingerprint'];
+      if (analysisFingerprint is! String || analysisFingerprint.isEmpty) {
+        throw StateError('This Psychic plan has no verified audio-content revision. Re-analyze the track.');
+      }
+      final route = AudioOutputRouteService.instance;
+      await route.start();
+      final routeIdentity = route.psychicRouteIdentity;
+      final deviceKind = route.psychicEffectiveDeviceKind;
+      if (plan['songId'] != song.id ||
+          plan['routeIdentity'] != routeIdentity ||
+          plan['deviceKind'] != deviceKind) {
+        throw StateError('This plan was made for a different track or output route. Re-analyze the track on the current output.');
+      }
+      await AudioEffectsBridge.setLiveDspOutputDeviceContext(routeIdentity, deviceKind);
+      final liveStatus = await AudioEffectsBridge.getLiveDspStatus();
+      final deckId = liveStatus?['activeDeckId'] as String?;
+      final decks = liveStatus?['liveMetersByDeck'];
+      final activeDeck = decks is Map && deckId != null ? decks[deckId] : null;
+      if (!const {'A', 'B'}.contains(deckId) ||
+          activeDeck is! Map || activeDeck['songId'] != song.id) {
+        throw StateError('The active DSP deck is not playing the analyzed track. The plan was not applied.');
+      }
+      if (!mounted) return;
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Review Psychic adaptive EQ'),
+          content: Text(
+            'A 31-band plan is ready for this track and output. '
+            'Confidence: ${(confidence * 100).round()}%. '
+            'Available boost budget: ${boostBudget.toStringAsFixed(1)} dB. '
+            'It will affect only deck $deckId and will not change your manual DJ EQ. '
+            'The plan will crossfade into playback.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Apply plan'),
+            ),
+          ],
+        ),
+      );
+      if (approved != true || !mounted) return;
+
+      // Decode and fingerprint again after the review dialog. This catches an
+      // in-place file replacement even if the stable library ID is unchanged.
+      await analysisService.analyzeSong(song, force: true);
+      final refreshedReport = await analysisService.getPsychicAnalysis(song.id);
+      final refreshedPlan = refreshedReport?['adaptiveEqPlan'];
+      if (refreshedPlan is! Map ||
+          refreshedPlan['analysisFingerprint'] != analysisFingerprint) {
+        throw StateError('The track audio changed during review. Review the refreshed Psychic plan before applying it.');
+      }
+
+      // Re-check all mutable identities after the dialog, immediately before
+      // the native write. The registry performs the same checks atomically.
+      final currentSong = context.read<MusicProvider>().currentSong;
+      final latestStatus = await AudioEffectsBridge.getLiveDspStatus();
+      final latestDecks = latestStatus?['liveMetersByDeck'];
+      final latestDeck = latestDecks is Map ? latestDecks[deckId] : null;
+      if (currentSong?.id != song.id ||
+          route.psychicRouteIdentity != routeIdentity ||
+          route.psychicEffectiveDeviceKind != deviceKind ||
+          latestStatus?['activeDeckId'] != deckId ||
+          latestDeck is! Map || latestDeck['songId'] != song.id) {
+        throw StateError('Playback or output changed during review. Re-analyze before applying.');
+      }
+      final result = await AudioEffectsBridge.setLiveDspDeckAdaptiveEqPlan(
+        deckId: deckId!,
+        songId: song.id,
+        gainsDb: gains,
+        confidence: confidence,
+        status: planStatus,
+        routeIdentity: routeIdentity,
+        deviceKind: deviceKind,
+      );
+      if (result['ok'] != true) {
+        throw StateError('Psychic plan was rejected: ${result['reason'] ?? 'native validation failed'}.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Psychic adaptive EQ applied to deck $deckId.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('Bad state: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _psychicApplyInFlight = false);
+    }
+  }
+
+  Future<void> _disablePsychicAdaptiveEq(BuildContext context) async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Disable Psychic adaptive EQ?'),
+        content: const Text(
+          'This clears Psychic adaptive EQ plans from both playback decks. '
+          'Your manual Equalizer and DJ EQ settings remain unchanged.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep enabled'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Disable adaptive EQ'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    final cleared = await AudioEffectsBridge.clearLiveDspAdaptiveEqPlans();
+    if (!mounted) return;
+    if (!cleared) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Psychic could not confirm that adaptive EQ was cleared.')),
+      );
+      return;
+    }
+    await _pollLiveMeters();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Psychic adaptive EQ cleared from both decks.')),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    unawaited(AudioOutputRouteService.instance.start());
     _pollLiveMeters();
     _meterTimer = Timer.periodic(
       const Duration(milliseconds: 100),
@@ -119,6 +401,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   void dispose() {
     _meterTimer?.cancel();
     _liveMeters.dispose();
+    _psychicPlanActive.dispose();
     super.dispose();
   }
 
@@ -220,6 +503,77 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                       valueListenable: _liveMeters,
                       builder: (context, snapshot, _) =>
                           _LiveDspMeterPanel(snapshot: snapshot),
+                    ),
+                    const SizedBox(height: 12),
+                    _outputDeviceCard(),
+                    const SizedBox(height: 12),
+                    Consumer<MusicProvider>(
+                      builder: (context, music, _) {
+                        final song = music.currentSong;
+                        return _GlassCard(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.auto_awesome_rounded, color: _cViolet),
+                                    const SizedBox(width: 8),
+                                    Text('Psychic adaptive EQ',
+                                      style: Theme.of(context).textTheme.titleMedium),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  song == null
+                                      ? 'Start a track to review its measured adaptive-EQ plan.'
+                                      : 'Review a track- and output-specific 31-band plan. It remains separate from your manual DJ EQ.',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const SizedBox(height: 8),
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: _psychicPlanActive,
+                                  builder: (context, active, _) => SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: const Text('Adaptive EQ on active deck'),
+                                    subtitle: Text(active
+                                        ? 'A reviewed Psychic plan is active. Turning this off clears plans on both decks.'
+                                        : 'Off until you review and approve a track-specific plan.'),
+                                    value: active,
+                                    onChanged: _psychicApplyInFlight
+                                        ? null
+                                        : (enabled) {
+                                            if (enabled) {
+                                              _reviewAndApplyPsychicPlan(context);
+                                            } else {
+                                              _disablePsychicAdaptiveEq(context);
+                                            }
+                                          },
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FilledButton.tonalIcon(
+                                    onPressed: song == null || _psychicApplyInFlight
+                                        ? null
+                                        : () => _reviewAndApplyPsychicPlan(context),
+                                    icon: _psychicApplyInFlight
+                                        ? const SizedBox(
+                                            width: 16, height: 16,
+                                            child: CircularProgressIndicator(strokeWidth: 2))
+                                        : const Icon(Icons.fact_check_outlined),
+                                    label: Text(_psychicApplyInFlight
+                                        ? 'Checking plan…'
+                                        : 'Review & apply plan'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 16),
 
