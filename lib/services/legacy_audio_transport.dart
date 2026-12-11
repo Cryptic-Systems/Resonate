@@ -64,7 +64,4 @@ class LegacyAudioTransport {
   Future<void> setSpeed(AudioPlayer player, double speed) =>
       player.setSpeed(speed);
 
-  Future<void> setPitch(AudioPlayer player, double pitch) =>
-      player.setPitch(pitch);
-
 }

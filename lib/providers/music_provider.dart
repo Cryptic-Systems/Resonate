@@ -190,9 +190,6 @@ class MusicProvider extends ChangeNotifier {
   Future<void> _setLegacySpeed(AudioPlayer player, double speed) =>
       _legacyTransport.setSpeed(player, speed);
 
-  Future<void> _setLegacyPitch(AudioPlayer player, double pitch) =>
-      _legacyTransport.setPitch(player, pitch);
-
   /// Legacy-only transport observations. The provider retains policy and
   /// chooses the active deck; concrete just_audio state reads stay in the
   /// transport adapter alongside its imperative operations.
@@ -273,15 +270,6 @@ class MusicProvider extends ChangeNotifier {
     return _legacyDecks.equalizerB;
   }
 
-  AndroidLoudnessEnhancer get _loudnessA {
-    _ensureLegacyPlayers();
-    return _legacyDecks.loudnessA;
-  }
-
-  AndroidLoudnessEnhancer get _loudnessB {
-    _ensureLegacyPlayers();
-    return _legacyDecks.loudnessB;
-  }
   bool get _activeIsA => _media3ProviderSession != null
       ? (_media3ShadowState?.activeDeckId ?? 'A') != 'B'
       : _legacyActiveIsA;
@@ -294,10 +282,6 @@ class MusicProvider extends ChangeNotifier {
   List<AudioPlayer> get audioSessionPlayers => [_playerA, _playerB];
   AudioPlayer get inactivePlayer => _activeIsA ? _playerB : _playerA;
   AndroidEqualizer get equalizer => _activeIsA ? _equalizerA : _equalizerB;
-  AndroidLoudnessEnhancer get loudnessEnhancer =>
-      _activeIsA ? _loudnessA : _loudnessB;
-  AndroidLoudnessEnhancer get inactiveLoudnessEnhancer =>
-      _activeIsA ? _loudnessB : _loudnessA;
   AndroidEqualizer get inactiveEqualizer =>
       _activeIsA ? _equalizerB : _equalizerA;
 
@@ -892,7 +876,9 @@ class MusicProvider extends ChangeNotifier {
       }
       return;
     }
-    await _setLegacyPitch(audioPlayer, value);
+    // Without an injected Media3 session there is no supported playback
+    // backend. Do not allocate a legacy deck to apply a feature setting.
+    return;
   }
 
   Future<void> setNormalizationForFeatures({
@@ -909,10 +895,9 @@ class MusicProvider extends ChangeNotifier {
       await activeSession.setGainFactors(trackLevel: composedTrackLevel);
       return;
     }
-    await loudnessEnhancer.setTargetGain(
-      targetGainMillibels.clamp(-1000.0, 0.0),
-    );
-    await loudnessEnhancer.setEnabled(enabled);
+    // Normalization is applied through Media3 gain factors only. A missing
+    // session must not construct the retired just_audio effects pipeline.
+    return;
   }
 
   /// Last DJ handoff snapshot for Now Playing "why this transition" chip.

@@ -7,8 +7,6 @@ class LegacyAudioDeckPair {
   AudioPlayer? _playerB;
   AndroidEqualizer? _equalizerA;
   AndroidEqualizer? _equalizerB;
-  AndroidLoudnessEnhancer? _loudnessA;
-  AndroidLoudnessEnhancer? _loudnessB;
   bool _disposed = false;
 
   bool get isDisposed => _disposed;
@@ -25,10 +23,6 @@ class LegacyAudioDeckPair {
       (throw StateError('Legacy deck A equalizer has not been initialized.'));
   AndroidEqualizer get equalizerB => _equalizerB ??
       (throw StateError('Legacy deck B equalizer has not been initialized.'));
-  AndroidLoudnessEnhancer get loudnessA => _loudnessA ??
-      (throw StateError('Legacy deck A loudness enhancer has not been initialized.'));
-  AndroidLoudnessEnhancer get loudnessB => _loudnessB ??
-      (throw StateError('Legacy deck B loudness enhancer has not been initialized.'));
 
   void ensurePlayers() {
     if (_disposed) {
@@ -38,21 +32,16 @@ class LegacyAudioDeckPair {
 
     final equalizerA = AndroidEqualizer();
     final equalizerB = AndroidEqualizer();
-    final loudnessA = AndroidLoudnessEnhancer();
-    final loudnessB = AndroidLoudnessEnhancer();
-
     _equalizerA = equalizerA;
     _equalizerB = equalizerB;
-    _loudnessA = loudnessA;
-    _loudnessB = loudnessB;
     _playerA = AudioPlayer(
       audioPipeline: AudioPipeline(
-        androidAudioEffects: [equalizerA, loudnessA],
+        androidAudioEffects: [equalizerA],
       ),
     );
     _playerB = AudioPlayer(
       audioPipeline: AudioPipeline(
-        androidAudioEffects: [equalizerB, loudnessB],
+        androidAudioEffects: [equalizerB],
       ),
     );
   }
@@ -69,8 +58,6 @@ class LegacyAudioDeckPair {
     _playerB = null;
     _equalizerA = null;
     _equalizerB = null;
-    _loudnessA = null;
-    _loudnessB = null;
 
     try {
       await stopPlayer(playerA);
