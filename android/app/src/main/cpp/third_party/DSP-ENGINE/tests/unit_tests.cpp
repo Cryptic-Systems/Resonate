@@ -93,6 +93,21 @@ TEST(eq_bands) {
     dsp_destroy(eng);
 }
 
+TEST(adaptive_eq_accepts_planner_31_band_plan) {
+    DspEngine* eng = create_engine();
+    float gains[DSP_ADAPTIVE_EQ_BAND_COUNT]{};
+    gains[4] = 1.5f;
+    EXPECT_EQ(dsp_adaptive_eq_set_gains(
+        eng, gains, DSP_ADAPTIVE_EQ_BAND_COUNT), DSP_OK);
+    EXPECT_EQ(dsp_adaptive_eq_enable(eng, 1), DSP_OK);
+    const int frames = 256;
+    std::vector<float> in(frames * 2, 0.1f), out(frames * 2);
+    EXPECT_EQ(dsp_process(eng, in.data(), out.data(), frames), DSP_OK);
+    for (float sample : out) EXPECT_TRUE(std::isfinite(sample));
+    EXPECT_EQ(dsp_adaptive_eq_enable(eng, 0), DSP_OK);
+    dsp_destroy(eng);
+}
+
 TEST(limiter) {
     DspEngine* eng = create_engine();
     EXPECT_EQ(dsp_limiter_enable(eng, 1), DSP_OK);
