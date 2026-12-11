@@ -11,6 +11,20 @@ Future<bool> playSong(
     int? resumeAtMs,
     bool preserveQueueOrder = false,
   }) {
+    // Reject legacy-only providers at the public transport boundary. Keeping
+    // this check before coordinator scheduling prevents a superseded or queued
+    // source mutation from reporting success for a request that cannot play.
+    if (_media3ProviderSession == null) {
+      _userWantsPlaying = false;
+      isPlaying = false;
+      _loadingSource = false;
+      unawaited(ResonateDiagnostics.record('playback_rejected_without_media3_session', {
+        'songId': song.id,
+        'stage': 'play_song_command',
+        'legacyFallbackStarted': false,
+      }));
+      return Future<bool>.value(false);
+    }
     final queueMatchesCurrent = queue != null &&
         queue.length == _queue.length &&
         queue.asMap().entries.every((entry) =>
