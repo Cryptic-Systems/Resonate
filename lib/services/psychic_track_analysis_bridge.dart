@@ -85,7 +85,7 @@ class PsychicTrackAnalysisBridge {
       final raw = await _channel.invokeMethod<List<dynamic>>(
         'psychicAnalyzeTrackMetrics',
         {
-          'stableId': song.id,
+          'stableId': '${song.id}#${analysisFingerprint}',
           'fileSizeBytes': fileSizeBytes,
           'modifiedTimeNs': modifiedTimeNs,
           'rmsValues': rms,
