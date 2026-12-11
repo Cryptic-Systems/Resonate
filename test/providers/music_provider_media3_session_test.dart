@@ -859,13 +859,19 @@ void main() {
       await session.states.close();
     });
 
-    test('speed settings without Media3 do not construct legacy decks', () async {
+    test('playback feature settings without Media3 do not construct legacy decks', () async {
       final provider = MusicProvider();
 
       await provider.setPlaybackSpeedForFeatures(1.35);
+      await provider.setPlaybackPitchForFeatures(1.1);
+      await provider.setNormalizationForFeatures(
+        targetGainMillibels: -350,
+        enabled: true,
+        trackLevel: 0.82,
+      );
 
       expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'A stored speed preference must not allocate retired just_audio players.');
+          reason: 'Restored speed, pitch and normalization preferences must not allocate retired just_audio players.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
