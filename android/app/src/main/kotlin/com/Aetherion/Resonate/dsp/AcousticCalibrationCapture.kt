@@ -171,6 +171,9 @@ internal object AcousticCalibrationCapture {
             check(AcousticCalibrationProfileStore.save(context, profile)) {
                 "Calibration profile could not be saved."
             }
+            // Existing plans were built without this new measurement; remove only
+            // the adaptive layer so the next explicit review uses the calibrated profile.
+            DspEngineRegistry.clearAdaptiveEqPlansAll()
             return profile
         } finally {
             runCatching { track.pause() }
