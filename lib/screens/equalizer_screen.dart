@@ -318,7 +318,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
           (refreshedPlan['confidence'] as num?)?.toDouble();
       final refreshedStatus = (refreshedPlan['status'] as num?)?.toInt();
       const planToleranceDb = 0.05;
-      if (refreshedGains is! List ||
+      if (refreshedPlan['valid'] != true ||
+          refreshedGains is! List ||
           refreshedGains.length != gains.length ||
           refreshedGains.any((value) => value is! num || !value.isFinite) ||
           refreshedBudget == null ||
