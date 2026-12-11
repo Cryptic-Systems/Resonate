@@ -138,6 +138,10 @@ struct DspEngine {
     std::atomic<int> meter_auto_gain_silence_gate{0};
     // Independent final true-peak safety guard; never tied to creative limiter.
     sample_t safety_gain = sample_t(1);
+    // Last two post-guard output samples per channel let the independent
+    // safety stage inspect the interpolation interval crossing block edges.
+    sample_t safety_tp_history[kMaxChannels][2]{};
+    bool safety_tp_history_valid = false;
     std::atomic<float> safety_true_peak_db{-120.f};
     std::atomic<float> safety_reduction_db{0.f};
     float meter_control_rms_db = -120.f;
@@ -591,6 +595,48 @@ static void apply_independent_safety_guard(DspEngine* eng, int frames) {
     if (peak > static_cast<sample_t>(kSafetyCeilingLinear))
         target_gain = static_cast<sample_t>(kSafetyCeilingLinear) / peak;
 
+    // The within-block estimator cannot see the next block's first samples.
+    // Use the previous block's final two output samples plus this block's first
+    // two samples to constrain the boundary interpolation. Binary-search the
+    // largest uniform gain for this block that keeps the crossing interval
+    // below the independent safety ceiling.
+    if (eng->safety_tp_history_valid && frames > 0) {
+        const sample_t ceiling = static_cast<sample_t>(kSafetyCeilingLinear);
+        for (int c = 0; c < eng->channels; ++c) {
+            const sample_t ym1 = eng->safety_tp_history[c][0];
+            const sample_t y0 = eng->safety_tp_history[c][1];
+            const sample_t raw_y1 = eng->temp[c][0];
+            const sample_t raw_y2 = frames > 1 ? eng->temp[c][1] : raw_y1;
+            auto boundary_peak = [&](sample_t gain) {
+                const sample_t y1 = raw_y1 * gain;
+                const sample_t y2 = raw_y2 * gain;
+                sample_t boundary = sample_t(0);
+                for (int phase = 1; phase <= 4; ++phase) {
+                    const sample_t t = static_cast<sample_t>(phase) * sample_t(0.25);
+                    const sample_t value = cubic_tp(ym1, y0, y1, y2, t);
+                    const sample_t magnitude = value >= 0 ? value : -value;
+                    if (sample_finite(magnitude) && magnitude > boundary)
+                        boundary = magnitude;
+                }
+                return boundary;
+            };
+            if (boundary_peak(target_gain) > ceiling) {
+                if (boundary_peak(sample_t(0)) > ceiling) {
+                    target_gain = sample_t(0);
+                } else {
+                    sample_t low = sample_t(0);
+                    sample_t high = target_gain;
+                    for (int iteration = 0; iteration < 20; ++iteration) {
+                        const sample_t mid = (low + high) * sample_t(0.5);
+                        if (boundary_peak(mid) <= ceiling) low = mid;
+                        else high = mid;
+                    }
+                    target_gain = std::min(target_gain, low);
+                }
+            }
+        }
+    }
+
     // Immediate attack, smooth release. A block already over ceiling is
     // attenuated before output; a quieter block cannot release above unity.
     if (target_gain < eng->safety_gain) {
@@ -605,9 +651,18 @@ static void apply_independent_safety_guard(DspEngine* eng, int frames) {
     if (eng->safety_gain < sample_t(0)) eng->safety_gain = sample_t(0);
     if (eng->safety_gain > sample_t(1)) eng->safety_gain = sample_t(1);
 
-    for (int c = 0; c < eng->channels; ++c)
+    for (int c = 0; c < eng->channels; ++c) {
         for (int i = 0; i < frames; ++i)
             eng->temp[c][i] *= eng->safety_gain;
+        if (frames >= 2) {
+            eng->safety_tp_history[c][0] = eng->temp[c][frames - 2];
+            eng->safety_tp_history[c][1] = eng->temp[c][frames - 1];
+        } else if (frames == 1) {
+            eng->safety_tp_history[c][0] = eng->safety_tp_history[c][1];
+            eng->safety_tp_history[c][1] = eng->temp[c][0];
+        }
+    }
+    eng->safety_tp_history_valid = true;
 
     eng->safety_reduction_db.store(eng->safety_gain > sample_t(1e-12)
         ? -20.f * std::log10(static_cast<float>(eng->safety_gain)) : 120.f,
