@@ -43,6 +43,8 @@ class LegacyAudioTransport {
 
   double volume(AudioPlayer player) => player.volume;
 
+  double speed(AudioPlayer player) => player.speed;
+
   Stream<Duration?> durationStream(AudioPlayer player) => player.durationStream;
 
   bool anyDeckPlaying(AudioPlayer deckA, AudioPlayer deckB) =>
