@@ -1,4 +1,4 @@
-package com.Aetherion.Resonate.dsp
+package com.aetherion.resonate.dsp
 
 import kotlin.math.PI
 import kotlin.math.sin
