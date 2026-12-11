@@ -1841,7 +1841,8 @@ extension MusicProviderDjHandoff on MusicProvider {
     } catch (error) {
       debugPrint('Media3 DJ engine recover failed: $error');
     }
-  }}
+  }
+}
 
 
 double? _djBassDuckAmount(DjExecutionPlan plan) {

@@ -70,11 +70,18 @@ Future<bool> playSong(
   }
 
 Future<void> pause({String source = 'normal_player'}) {
+    final session = _media3ProviderSession;
+    if (session == null) {
+      if (source != 'system') {
+        _userWantsPlaying = false;
+        isPlaying = false;
+        notifyListeners();
+      }
+      return Future<void>.value();
+    }
     final intentToken = _playbackIntentGate.issue();
     final fromSystemFocus = source == 'system';
     final fromNoisy = source == 'becoming_noisy';
-    // Clear user intent immediately (before async lane) so stream listeners and
-    // ensureAudiblePlayback cannot race a late play() back in.
     if (!fromSystemFocus) {
       _userWantsPlaying = false;
       isPlaying = false;
@@ -85,66 +92,28 @@ Future<void> pause({String source = 'normal_player'}) {
       _automaticCrossfadeInFlight = false;
       _repeatSelfHandoffInFlight = false;
       notifyListeners();
-
     }
     return _serializePlayback(() async {
       try {
-        if (!fromSystemFocus) {
-          _userWantsPlaying = false;
+        if (!fromSystemFocus) _userWantsPlaying = false;
+        final active = (await _ensureMedia3ProviderSessionActive())!;
+        await active.pause();
+        await active.setAudioFocusHandling(false);
+        if (active is PlaybackStateRefreshSession) {
+          await (active as PlaybackStateRefreshSession).refreshState();
         }
-        if (_media3ProviderSession != null) {
-          final session = (await _ensureMedia3ProviderSessionActive())!;
-          // Legacy engines are disposed at handoff. Pause the canonical session
-          // directly; never recreate a Flutter player as a silence barrier.
-          await session.pause();
-          // A pause is an explicit relinquishment of media focus. This also
-          // closes the race where a resume enabled focus while session startup
-          // was completing immediately before the pause took ownership.
-          await session.setAudioFocusHandling(false);
-          // The native pause command can be acknowledged before the next
-          // asynchronous MediaSession snapshot reaches the Dart state bridge.
-          // Refresh once after the command so reconciliation cannot restore a
-          // stale "playing" value and leave the pause control visually behind.
-          if (session is PlaybackStateRefreshSession) {
-            await (session as PlaybackStateRefreshSession).refreshState();
-          }
-          unawaited(ResonateDiagnostics.record('media3_pause_canonical_only', {
-            'legacyEnginesRetired': _legacyEnginesRetired,
-            'transportEpoch': _userTransportEpoch,
-          }));
-          this._reconcileMedia3ProviderSession();
-          isPlaying = session.isPlaying;
-          _isDucked = false;
-          _persistResumePosition(force: true);
-          _podcastSession.onPaused(currentPosition);
-          _audiobookSession.onPaused(currentPosition);
-          _modes?.onPlaybackPaused();
-
-          notifyListeners();
-          return;
-        }
-        final midTransition =
-            _crossfadeInProgress || _repeatSelfHandoffInFlight;
-        if (_audioFocusSettings.pauseResumeFadeEnabled && !midTransition && !fromSystemFocus) {
-          await _fadePlayerVolume(
-            audioPlayer,
-            _effectiveCrossfadeMaster,
-            0.0,
-            durationMs: MusicProvider._transportFadeMs,
-            steps: 6,
-          );
-        }
-        await _pauseLegacyTransportDecks(restoreVolumes: !midTransition);
-        isPlaying = false;
+        unawaited(ResonateDiagnostics.record('media3_pause_canonical_only', {
+          'legacyEnginesRetired': _legacyEnginesRetired,
+          'transportEpoch': _userTransportEpoch,
+        }));
+        this._reconcileMedia3ProviderSession();
+        isPlaying = active.isPlaying;
         _isDucked = false;
         _persistResumePosition(force: true);
         _podcastSession.onPaused(currentPosition);
-    _audiobookSession.onPaused(currentPosition);
+        _audiobookSession.onPaused(currentPosition);
         _modes?.onPlaybackPaused();
-
         notifyListeners();
-        // Diagnostics must not hold the serialized transport lane: a slow
-        // write here can block the next play/resume command after pause.
         unawaited(ResonateDiagnostics.record('audio_focus_pause', {
           'source': source,
           'userWantsPlaying': _userWantsPlaying,
@@ -157,6 +126,8 @@ Future<void> pause({String source = 'normal_player'}) {
   }
 
 Future<void> nextSong({String source = 'normal_player'}) {
+    if (_media3ProviderSession == null) return Future<void>.value();
+
     // Manual Next supersedes an automatic DJ/crossfade transition. The intent
     // token below invalidates the in-flight fade so it cannot commit afterward.
     // Keep queueing only for unrelated transport/load contention.
@@ -306,6 +277,8 @@ Future<void> nextSong({String source = 'normal_player'}) {
   }
 
 Future<void> previousSong({String source = 'normal_player'}) {
+    if (_media3ProviderSession == null) return Future<void>.value();
+
     final intentToken = _playbackIntentGate.issue();
     _cancelAutomaticPlaybackWork();
 
@@ -357,6 +330,7 @@ Future<void> previousSong({String source = 'normal_player'}) {
 Future<void> seek(Duration position, {String source = 'normal_player'}) {
     final intentToken = _playbackIntentGate.issue();
     final injectedSession = _media3ProviderSession;
+    if (injectedSession == null) return Future<void>.value();
     // A seek does not need to tear down an idle standby deck. Preserve
     // cancellation when a preload/fade is actually active, but avoid native
     // player and DSP churn for ordinary repeated seeks.
@@ -365,9 +339,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
       () => _playbackCoordinator.runSeek(() async {
         if (!_playbackIntentGate.isCurrent(intentToken)) return;
         try {
-          final session = injectedSession == null
-              ? null
-              : await _ensureMedia3ProviderSessionActive();
+          final session = await _ensureMedia3ProviderSessionActive();
           if (!_playbackIntentGate.isCurrent(intentToken) || _disposed) return;
           if (injectedSession != null &&
               (!identical(injectedSession, _media3ProviderSession) ||
@@ -375,24 +347,16 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
                   !_media3ProviderSessionActive)) {
             return;
           }
-          if (injectedSession == null && _legacyEnginesRetired) return;
-          final duration = session != null
-              ? (session.duration ?? currentDuration ?? Duration.zero)
-              : (_legacyActiveDuration ?? currentDuration ?? Duration.zero);
+          if (injectedSession == null) return;
+          final duration = session.duration ?? currentDuration ?? Duration.zero;
           final fromMs = currentPosition.inMilliseconds;
           final safe = Duration(
             milliseconds: position.inMilliseconds.clamp(0, duration.inMilliseconds).toInt(),
           );
-          if (session != null) {
-            await session.seek(safe);
-            if (!_playbackIntentGate.isCurrent(intentToken) || _disposed) return;
-            currentPosition = session.position;
-            isPlaying = session.isPlaying;
-          } else {
-            await _seekLegacyActive(safe);
-            if (!_playbackIntentGate.isCurrent(intentToken) || _disposed) return;
-            currentPosition = safe;
-          }
+          await session.seek(safe);
+          if (!_playbackIntentGate.isCurrent(intentToken) || _disposed) return;
+          currentPosition = session.position;
+          isPlaying = session.isPlaying;
           currentPosition = safe;
           if (_historySession.activeEvent != null) {
             _historySession.positionMs = safe.inMilliseconds;
@@ -465,6 +429,12 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
     _modes?.onPlaybackResumed(currentSong);
     final intentToken = _playbackIntentGate.issue();
     final injectedSession = _media3ProviderSession;
+    if (injectedSession == null) {
+      _userWantsPlaying = false;
+      isPlaying = false;
+      notifyListeners();
+      return Future<void>.value();
+    }
     bool stillOwnsResume([PlaybackEngineSession? session]) =>
         !_disposed &&
         _playbackIntentGate.isCurrent(intentToken) &&
@@ -491,7 +461,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           notifyListeners();
           return;
         }
-        if (injectedSession != null) {
+        {
           final session = await _ensureMedia3ProviderSessionActive();
           if (session == null || !stillOwnsResume(session)) return;
 
@@ -567,71 +537,6 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
           currentDuration = session.duration ?? currentSong?.duration;
 
           notifyListeners();
-          return;
-        }
-        if (source != 'system' &&
-            !await _claimAudioFocus(reason: 'resume_$source')) {
-          if (!stillOwnsResume()) return;
-          _userWantsPlaying = false;
-          isPlaying = false;
-          return;
-        }
-        if (!stillOwnsResume()) return;
-        _userWantsPlaying = true;
-        _isDucked = false;
-        if (_legacyActiveHasSource) {
-          // If we are sitting on a completed source, seek to zero first.
-          if (_activePlaybackCompleted) {
-            try {
-              await _seekLegacyActive(Duration.zero);
-            } catch (_) {}
-          }
-          if (!stillOwnsResume()) return;
-          final midTransition = _transitionLive;
-          final target = _effectiveCrossfadeMaster.clamp(0.0, 1.0);
-          // Start quiet then fade in (skip only during a real ramp).
-          if (!midTransition && _audioFocusSettings.pauseResumeFadeEnabled) {
-            try {
-              await _setLegacyPlayerVolume(audioPlayer, 0.0);
-            } catch (_) {}
-          }
-          if (!stillOwnsResume()) return;
-          final attempts = await _resumeLegacyPlayerWithPolling(
-            audioPlayer,
-            shouldContinue: stillOwnsResume,
-          );
-          if (!stillOwnsResume()) return;
-          final midTransitionAfterStart = _transitionLive;
-          if (!midTransitionAfterStart && _legacyActiveIsPlaying && _audioFocusSettings.pauseResumeFadeEnabled) {
-            await _fadePlayerVolume(
-              audioPlayer,
-              0.0,
-              target,
-              durationMs: MusicProvider._transportFadeMs,
-              steps: 6,
-            );
-          } else if (!midTransitionAfterStart) {
-            await _setLegacyPlayerVolume(audioPlayer, target);
-          }
-          if (!stillOwnsResume()) return;
-          isPlaying = _legacyActiveIsPlaying || _userWantsPlaying;
-
-          await ResonateDiagnostics.record('resume_playback', {
-            'source': source,
-            'playing': _legacyActiveIsPlaying,
-            'attempts': attempts,
-          });
-          notifyListeners();
-          return;
-        }
-        if (currentSong != null) {
-          await _playSongInternal(
-            currentSong!,
-            queue: _queue,
-            startIndex: _queueIndex,
-            resume: true,
-            playbackIntentToken: intentToken,
-          );
         }
       } catch (e) {
         debugPrint('resumePlayback failed: $e');
@@ -640,6 +545,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
   }
 
   Future<void> togglePlayPause({String source = 'normal_player'}) {
+    if (_media3ProviderSession == null) return Future<void>.value();
     // The UI/intent flags can remain optimistic while an OEM player has
     // actually stopped. Decide from both engines' native state so the mini
     // player can recover playback instead of repeatedly issuing pause.
@@ -665,13 +571,9 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
     _audiobookSession.onStopped(currentPosition);
       _modes?.onPlaybackStopped();
       await _finishHistoryEvent();
-      if (_media3ProviderSession != null) {
-        final session = (await _ensureMedia3ProviderSessionActive())!;
-        await session.stop();
-        await session.setAudioFocusHandling(false);
-      } else {
-        await _stopBoth();
-      }
+      final session = (await _ensureMedia3ProviderSessionActive())!;
+      await session.stop();
+      await session.setAudioFocusHandling(false);
       isPlaying = false;
       currentPosition = Duration.zero;
       // Abandon audio focus so other apps can play without mixing with us.
@@ -686,48 +588,17 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
       await ResonateDiagnostics.record('audio_focus_stop', {'source': source});
     }, command: 'stop', source: source, userInitiated: true, intentToken: intentToken);
   }
-
-  Future<bool> _tryGaplessSeekToQueueIndex(int queueIndex) async {
-    if (_media3ProviderSessionActive) return false;
-    if (!_gaplessWindow.active || effectiveCrossfadeEnabled) return false;
-    if (queueIndex < 0 || queueIndex >= _queue.length) return false;
-    final song = _queue[queueIndex];
-    final local = _gaplessWindow.songIds.indexOf(song.id);
-    if (local < 0) return false;
-    try {
-      await _seekLegacyActive(Duration.zero, index: local);
-      _queueIndex = queueIndex;
-      currentSong = song;
-      unawaited(_refreshTrackLevelingFor(currentSong));
-      currentDuration = song.duration ?? _legacyActiveDuration;
-      currentPosition = Duration.zero;
-      isPlaying = true;
-      _userWantsPlaying = true;
-      _requestLegacyPlaybackStart(audioPlayer);
-
-      notifyListeners();
-      await ResonateDiagnostics.record('playback_gapless_seek', {
-        'localIndex': local,
-        'queueIndex': queueIndex,
-        'songId': song.id,
-      });
-      return true;
-    } catch (e) {
-      debugPrint('Gapless seek failed: $e');
-      return false;
-    }
-  }
-
   Future<void> setQueue(List<Song> songs, {int startIndex = 0}) async {
     if (songs.isEmpty) {
       await _finishHistoryEvent();
       _queue = <Song>[];
       _queueIndex = 0;
       _queueOrderLocked = false;
-      if (_media3ProviderSession != null) {
-        final session = (await _ensureMedia3ProviderSessionActive())!;
-        await session.clearQueue();
-        await session.stop();
+      final session = _media3ProviderSession;
+      if (session != null) {
+        final active = (await _ensureMedia3ProviderSessionActive())!;
+        await active.clearQueue();
+        await active.stop();
       }
       await _persistQueue();
       notifyListeners();
