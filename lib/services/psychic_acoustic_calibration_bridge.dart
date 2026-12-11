@@ -57,6 +57,11 @@ class PsychicAcousticCalibrationBridge {
   }
 
   static Future<void> clear() async {
-    await _channel.invokeMethod<void>('psychicCalibrationClearProfile');
+    final route = AudioOutputRouteService.instance;
+    await route.start();
+    await _channel.invokeMethod<void>(
+      'psychicCalibrationClearProfile',
+      {'routeIdentity': route.psychicRouteIdentity},
+    );
   }
 }
