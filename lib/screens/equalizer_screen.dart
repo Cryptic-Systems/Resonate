@@ -154,6 +154,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
           activeDeck is! Map || activeDeck['songId'] != song.id) {
         throw StateError('The active DSP deck is not playing the analyzed track. The plan was not applied.');
       }
+      if (!mounted) return;
       final approved = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -337,8 +338,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                           _LiveDspMeterPanel(snapshot: snapshot),
                     ),
                     const SizedBox(height: 12),
-                    Consumer2<MusicProvider, DjModeProvider>(
-                      builder: (context, music, djMode, _) {
+                    Consumer<MusicProvider>(
+                      builder: (context, music, _) {
                         final song = music.currentSong;
                         return _GlassCard(
                           child: Padding(
