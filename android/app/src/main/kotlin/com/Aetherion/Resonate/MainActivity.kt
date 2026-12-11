@@ -247,6 +247,36 @@ class MainActivity : FlutterActivity() {
                     (call.argument<Number>("marginDb") ?: 1.0).toFloat(),
                     result,
                 )
+                "psychicCalibrationRun" -> {
+                    val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                    val microphoneGranted = permissionHelper.permissionStatus()["microphone"] == true
+                    if (!microphoneGranted) {
+                        result.error("PSYCHIC_MICROPHONE_PERMISSION_REQUIRED",
+                            "Grant microphone permission before starting acoustic calibration.", null)
+                    } else if (!DspEngineRegistry.isCurrentOutputRoute(routeIdentity)) {
+                        result.error("PSYCHIC_CALIBRATION_ROUTE_MISMATCH",
+                            "The selected output route is not current. Refresh the output device and retry.", null)
+                    } else {
+                        psychicAnalysisExecutor.execute {
+                            try {
+                                val profile = AcousticCalibrationCapture.run(this, routeIdentity)
+                                runOnUiThread {
+                                    result.success(mapOf(
+                                        "correctionsDb" to profile.correctionsDb.toList(),
+                                        "confidence" to profile.confidence,
+                                        "measurementCount" to profile.measurementCount,
+                                        "routeIdentity" to profile.routeIdentity,
+                                    ))
+                                }
+                            } catch (error: Throwable) {
+                                runOnUiThread {
+                                    result.error("PSYCHIC_CALIBRATION_FAILED",
+                                        error.message ?: "Acoustic calibration failed.", null)
+                                }
+                            }
+                        }
+                    }
+                }
                 "psychicCalibrationReset" -> {
                     DspEngineJni.nativeResetAcousticCalibration()
                     result.success(true)
