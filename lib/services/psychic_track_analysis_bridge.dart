@@ -40,10 +40,12 @@ class PsychicTrackAnalysisBridge {
 
     final preferences = await SharedPreferences.getInstance();
     final selectedMode = (mode ?? preferences.getInt('psychic_adaptive_eq_mode') ?? 0)
-        .clamp(0, 5);
+        .clamp(0, 5)
+        .toInt();
     final selectedSafetyMarginDb =
         (safetyMarginDb ?? preferences.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0)
-            .clamp(0.0, 12.0);
+            .clamp(0.0, 12.0)
+            .toDouble();
 
     final route = AudioOutputRouteService.instance;
     await route.start();
