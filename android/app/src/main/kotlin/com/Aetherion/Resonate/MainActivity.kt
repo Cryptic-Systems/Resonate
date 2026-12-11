@@ -355,6 +355,7 @@ class MainActivity : FlutterActivity() {
                     val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
                     AcousticCalibrationProfileStore.clear(this, routeIdentity)
                     DspEngineJni.nativeResetAcousticCalibration()
+                    DspEngineRegistry.clearAdaptiveEqPlansAll()
                     result.success(routeIdentity > 0L)
                 }
                 "psychicAnalyzeTrackMetrics" -> {
