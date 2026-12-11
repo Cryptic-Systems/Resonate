@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import 'audio_effects_bridge.dart';
 import 'audio_output_route.dart';
 import 'resonate_permission_service.dart';
 
@@ -12,6 +13,11 @@ class PsychicAcousticCalibrationBridge {
   static Future<Map<String, dynamic>?> getProfile() async {
     final route = AudioOutputRouteService.instance;
     await route.start();
+    await route.refreshNow();
+    await AudioEffectsBridge.setLiveDspOutputDeviceContext(
+      route.psychicRouteIdentity,
+      route.psychicEffectiveDeviceKind,
+    );
     final raw = await _channel.invokeMethod<dynamic>(
       'psychicCalibrationGetProfile',
       {'routeIdentity': route.psychicRouteIdentity},
@@ -29,6 +35,11 @@ class PsychicAcousticCalibrationBridge {
     }
     final route = AudioOutputRouteService.instance;
     await route.start();
+    await route.refreshNow();
+    await AudioEffectsBridge.setLiveDspOutputDeviceContext(
+      route.psychicRouteIdentity,
+      route.psychicEffectiveDeviceKind,
+    );
     if (route.route != AudioOutputRoute.builtInSpeaker &&
         route.route != AudioOutputRoute.externalSpeaker) {
       throw PlatformException(
@@ -59,6 +70,7 @@ class PsychicAcousticCalibrationBridge {
   static Future<void> clear() async {
     final route = AudioOutputRouteService.instance;
     await route.start();
+    await route.refreshNow();
     await _channel.invokeMethod<void>(
       'psychicCalibrationClearProfile',
       {'routeIdentity': route.psychicRouteIdentity},
