@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/dsp_settings.dart';
 import '../providers/audio_effects_provider.dart';
@@ -26,6 +27,8 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
   bool _statusPollInFlight = false;
   int _localSliderChangeDepth = 0;
   Timer? _meterPoll;
+  int _psychicMode = 0;
+  double _psychicSafetyMarginDb = 1.0;
 
   static const _filterNames = <String>[
     'Peak', 'Low shelf', 'High shelf', 'Low-pass', 'High-pass',
@@ -42,6 +45,22 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
       unawaited(_pollLiveStatus());
     });
     _load();
+    _loadPsychicPreferences();
+  }
+
+  Future<void> _loadPsychicPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _psychicMode = (prefs.getInt('psychic_adaptive_eq_mode') ?? 0).clamp(0, 5);
+      _psychicSafetyMarginDb = (prefs.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0).clamp(0.0, 12.0);
+    });
+  }
+
+  Future<void> _savePsychicPreference(String key, Object value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (value is int) await prefs.setInt(key, value);
+    if (value is double) await prefs.setDouble(key, value);
   }
 
   Future<void> _pollLiveStatus() async {
@@ -459,6 +478,50 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   children: [
+                    _section(
+                      'Psychic adaptive intelligence',
+                      'Choose how Psychic shapes its reviewed 31-band track plan. These settings affect the next analysis; applying a plan still requires your approval on the Equalizer screen.',
+                      [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Adaptive EQ character'),
+                          subtitle: const Text('Balanced is the conservative default.'),
+                          trailing: DropdownButton<int>(
+                            value: _psychicMode,
+                            items: const [
+                              DropdownMenuItem(value: 0, child: Text('Balanced')),
+                              DropdownMenuItem(value: 1, child: Text('Bass focus')),
+                              DropdownMenuItem(value: 2, child: Text('Midrange focus')),
+                              DropdownMenuItem(value: 3, child: Text('Treble focus')),
+                              DropdownMenuItem(value: 4, child: Text('Loudness focus')),
+                              DropdownMenuItem(value: 5, child: Text('Custom')),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() => _psychicMode = value);
+                              unawaited(_savePsychicPreference('psychic_adaptive_eq_mode', value));
+                            },
+                          ),
+                        ),
+                        _valueSlider(
+                          label: 'Psychic safety reserve',
+                          value: _psychicSafetyMarginDb,
+                          min: 0,
+                          max: 12,
+                          suffix: 'dB',
+                          divisions: 48,
+                          onChanged: (value) => setState(() => _psychicSafetyMarginDb = value),
+                          onChangeEnd: (value) => _savePsychicPreference(
+                            'psychic_adaptive_eq_safety_margin_db',
+                            value,
+                          ),
+                        ),
+                        const Text(
+                          'A larger reserve reduces available EQ boost to leave more peak headroom. This is separate from the automatic-bass safety margin below.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
                     _section(
                       'Everyday controls',
                       'Quick controls for overall level and safe peak handling. Choose a sound profile on the Equalizer screen for the biggest tonal changes.',
