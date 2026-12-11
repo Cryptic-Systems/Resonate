@@ -1591,8 +1591,6 @@ extension MusicProviderDjHandoff on MusicProvider {
             if (stretch != null) {
               activeSpeed = stretch.speedOutgoing;
               standbySpeed = stretch.speedIncoming;
-              _djStretchSpeedOut = activeSpeed;
-              _djStretchSpeedIn = standbySpeed;
             }
           }
           // The execution planner may extend or cap the candidate duration.
@@ -1757,8 +1755,6 @@ extension MusicProviderDjHandoff on MusicProvider {
         final standbySpeed = lateEntryRejected ? 1.0 : (stretch?.speedIncoming ?? 1.0);
         _lastDjIncomingBeatMs = const <int>[];
         _lastDjIncomingBpm = plan.bpmB;
-        _djStretchSpeedOut = activeSpeed;
-        _djStretchSpeedIn = standbySpeed;
         _lastDjHandoffAt = DateTime.now();
         _lastDjFromId = outgoingSong.id;
         _lastDjToId = incomingSong.id;

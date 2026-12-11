@@ -1736,8 +1736,6 @@ extension MusicProviderMedia3 on MusicProvider {
             });
           } catch (_) {}
         }
-        _djStretchSpeedOut = null;
-        _djStretchSpeedIn = null;
         _lastDjIncomingBeatMs = const <int>[];
         _lastDjIncomingBpm = null;
       }
