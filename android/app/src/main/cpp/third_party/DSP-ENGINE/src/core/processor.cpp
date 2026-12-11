@@ -1269,7 +1269,7 @@ static void process_block(DspEngine* eng, sample_t* interleaved, int frames) {
                 float r2 = (s & 0xFFFFFF) / float(0x1000000) - 0.5f;
                 float noise = r1 + r2;
                 float x = static_cast<float>(eng->temp[c][i]);
-                if (eng->dither_mode == DSP_DITHER_SHAPED) x += err;
+                if (eng->dither_mode == DSP_DITHER_SHAPED) x += err * kInv;
                 float scaled = x * kScale + noise;
                 float q = std::floor(scaled + 0.5f);
                 if (q > 32767.f) q = 32767.f;
@@ -1628,7 +1628,7 @@ DspError dsp_limiter_set_release(DspEngine* eng, float release_ms) {
 DspError dsp_limiter_set_mode(DspEngine* eng, DspLimiterMode mode) {
     if (!eng) return DSP_ERR_INVALID_ARG;
     if (mode != DSP_LIMITER_FAST && mode != DSP_LIMITER_LOOKAHEAD &&
-        mode != DSP_LIMITER_TRUEPEAK)
+        mode != DSP_LIMITER_TRUEPEAK && mode != DSP_LIMITER_TWOBAND)
         return DSP_ERR_INVALID_ARG;
     eng->limiter_mode = mode;
     eng->update_limiter_coeffs();
@@ -2338,7 +2338,9 @@ DspError dsp_limiter_set_crest_hint(DspEngine* eng, float crest_db) {
 }
 
 float dsp_limiter_get_crest_hint(const DspEngine* eng) {
-    return eng ? eng->crest_hint_db : 0.f;
+    if (!eng) return 0.f;
+    const float pending = eng->mb_hint_crest_db.load(std::memory_order_relaxed);
+    return pending > 0.f ? pending : eng->crest_hint_db;
 }
 
 DspError dsp_apply_analysis_hint(DspEngine* eng, const DspAnalysisResult* analysis,
