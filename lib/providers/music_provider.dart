@@ -81,7 +81,8 @@ part 'music_provider_dj_handoff.dart';
 ///   onTrackEnded (completion)  — advance / repeat / stop
 ///
 /// Intelligence must not set engines, intent tokens, or isPlaying directly.
-/// Engine A is the primary player; Engine B is for crossfade / Autopilot preload.
+/// Media3 owns playback; its active physical deck may be A or B after a
+/// crossfade or DJ deck promotion.
 
 enum PlaybackRepeatMode { off, all, one }
 
@@ -792,8 +793,8 @@ class MusicProvider extends ChangeNotifier {
   bool get hasRecentDjTransition => _djHandoff.hasRecentHandoff;
   bool get transitionInProgress => _crossfadeRuntime.isLive;
 
-  /// Phase 2: normal listening is always Engine A. Engine B is only for an
-  /// in-progress crossfade (or a track that was handed off via crossfade).
+  /// Reports whether Media3's currently active physical deck is A. DJ deck
+  /// promotion and completed crossfades can make B the canonical deck.
   bool get isEngineA => activeEngineLabel == 'A';
 
   /// True when we have a saved mid-track position for the current queue song.
@@ -2025,8 +2026,9 @@ class MusicProvider extends ChangeNotifier {
     final remaining = duration - currentPosition;
     if (remaining > const Duration(seconds: 4)) return;
 
-    // With crossfade on, give the dual-engine fade the full window before intervening.
-    // The previous 1.2s grace fired mid-fade, raced Engine A load, and caused
+    // With crossfade on, give Media3's native dual-deck transition the full
+    // window before intervening. The previous 1.2s grace fired mid-fade,
+    // raced the primary-deck load, and caused
     // "Connection aborted" + static on content:// URIs.
     final expectedSongId = currentSong?.id;
     final expectedIndex = _queueIndex;
