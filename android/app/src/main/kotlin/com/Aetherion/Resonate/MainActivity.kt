@@ -986,7 +986,12 @@ class MainActivity : FlutterActivity() {
     private fun recoverInterruptedBackupDatabaseRestore(result: MethodChannel.Result) {
         val previous = File(getDatabasePath("resonate.db").parentFile, "resonate.db.pre_restore")
         if (!previous.isFile) {
-            result.success(false)
+            // The applying journal is written before native activation. If the
+            // process dies during validation, settings application, or before
+            // the old DB is staged, there is nothing to roll back. Treat that
+            // state as an idempotent no-op so startup can restore preferences.
+            // A successful earlier rollback also leaves no previous file.
+            result.success(true)
             return
         }
         rollbackBackupDatabase(result)
