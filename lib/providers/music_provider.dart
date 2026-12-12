@@ -626,7 +626,6 @@ class MusicProvider extends ChangeNotifier {
     await _audioFocusSettings.persist();
     notifyListeners();
   }
-  static const int _duckFadeMs = FocusInterruptionRuntime.duckFadeMs;
   /// Short transport fade for user pause / resume (keeps next/seek snappy).
   static const Duration _autoResumeMaxFocusLoss =
       FocusInterruptionRuntime.autoResumeMaxFocusLoss;
@@ -1784,36 +1783,6 @@ class MusicProvider extends ChangeNotifier {
     return false;
   }
 
-  /// Soft-duck both engines so crossfade overlap does not leave one at full level.
-  Future<void> _fadePlayerVolume(
-    AudioPlayer player,
-    double from,
-    double to, {
-    int durationMs = _duckFadeMs,
-    int steps = 6,
-  }) async {
-    final gen = ++_volumeFadeGen;
-    final start = from.clamp(0.0, 1.0);
-    final end = to.clamp(0.0, 1.0);
-    if ((start - end).abs() < 0.01) {
-      try {
-        await _setLegacyPlayerVolume(player, end);
-      } catch (_) {}
-      return;
-    }
-    final stepMs = (durationMs / steps).round().clamp(16, 80);
-    for (var i = 1; i <= steps; i++) {
-      if (gen != _volumeFadeGen) return; // superseded by newer fade / transport
-      if (_crossfadeInProgress || _automaticCrossfadeInFlight) return;
-      final t = i / steps;
-      final v = start + (end - start) * t;
-      try {
-        await _setLegacyPlayerVolume(player, v.clamp(0.0, 1.0));
-      } catch (_) {}
-      await Future<void>.delayed(Duration(milliseconds: stepMs));
-    }
-  }
-
   /// Plays a bundled voice cue through Media3's isolated auxiliary player.
   /// Completes when the native auxiliary player reports playback has ended.
   Future<void> playVoiceCue(Uri assetUri) async {
@@ -1884,38 +1853,27 @@ class MusicProvider extends ChangeNotifier {
       _automaticCrossfadeInFlight ||
       _repeatSelfHandoffInFlight;
 
-  /// Apply current master gain (preamp × sleep fade × duck) to the active engine.
+  /// Apply the composed gain factors through the authoritative Media3 session.
   Future<void> _applyActiveMasterVolume() async {
-    if (_media3ProviderSession != null && !_media3ProviderSessionActive &&
-        _media3ProviderSession != null) return;
-    if (_media3ProviderSessionActive) {
-      try {
-        await _media3ProviderSession!.setGainFactors(
-          trackLevel: _levelingRuntime.composeAdditionalTrackScale(_featureNormalizationScale),
-          preamp: _eqPreampUserScale,
-          sleepFade: _sleepFadeScale,
-          focusDuck: (_isDucked
-              ? (_audioFocusLevel == 1 ? 0.18 : _duckLevel)
-              : 1.0) * _voiceCueDuckScale,
-        );
-      } catch (error) {
-        debugPrint('Media3 gain-factor update failed: $error');
-      }
-      return;
-    }
+    final session = _media3ProviderSession;
+    if (session == null || !_media3ProviderSessionActive) return;
     try {
-      await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.0, 1.0));
-    } catch (_) {}
+      await session.setGainFactors(
+        trackLevel: _levelingRuntime.composeAdditionalTrackScale(_featureNormalizationScale),
+        preamp: _eqPreampUserScale,
+        sleepFade: _sleepFadeScale,
+        focusDuck: (_isDucked
+            ? (_audioFocusLevel == 1 ? 0.18 : _duckLevel)
+            : 1.0) * _voiceCueDuckScale,
+      );
+    } catch (error) {
+      debugPrint('Media3 gain-factor update failed: $error');
+    }
   }
 
-  /// Silence the idle (non-active) engine. Safe during transitions.
+  /// Media3 owns standby-deck silence and transition gain internally.
   Future<void> _silenceIdleEngine() async {
-    if (_media3ProviderSession != null && !_media3ProviderSessionActive &&
-        _media3ProviderSession != null) return;
-    if (_media3ProviderSessionActive) return;
-    try {
-      await _setLegacyPlayerVolume(inactivePlayer, 0.0);
-    } catch (_) {}
+    // No legacy standby deck is allocated or controlled by this provider.
   }
 
   void _clearTransitionFlags({bool clearRepeatSelf = true}) {
@@ -1940,9 +1898,8 @@ class MusicProvider extends ChangeNotifier {
   }
 
   Future<void> _duckForInterruption() async {
+    if (_media3ProviderSession == null) return;
     if (await _isCommunicationActive()) {
-      // Calls/VoIP must never be treated as a soft-duck request. Pause both
-      // decks and invalidate any pending automatic resume instead.
       _userWantsPlaying = false;
       _focusResumeGeneration++;
       _focusLostAt = DateTime.now();
@@ -1951,163 +1908,55 @@ class MusicProvider extends ChangeNotifier {
     }
     _unduckPendingAfterCrossfade = false;
     if (_crossfadeInProgress || _automaticCrossfadeInFlight) {
-      // Let the crossfade own volumes; mark ducked so we restore after.
       _isDucked = true;
       return;
     }
     _isDucked = true;
-    // An injected Media3 session owns focus/gain policy from construction,
-    // including the settings-restore window before native startup completes.
-    // _applyActiveMasterVolume safely defers the write until that session is
-    // active; never probe the guarded legacy A/B getters in this interval.
-    if (_media3ProviderSession != null) {
-      await _applyActiveMasterVolume();
-      unawaited(ResonateDiagnostics.record('audio_focus_duck', {
-        'level': _audioFocusLevel == 1 ? 0.18 : _duckLevel,
-        'engine': 'media3_provider_session',
-      }));
-      return;
-    }
-    final duck = _audioFocusLevel == 1 ? 0.18 : _duckLevel;
-    final target = (duck * _eqPreampScale).clamp(0.05, 0.45);
-    try {
-      final aVol = _legacyTransport.volume(_playerA);
-      final bVol = _legacyTransport.volume(_playerB);
-      // Fade active; keep inactive quiet.
-      if (_activeIsA) {
-        await _fadePlayerVolume(_playerA, aVol, target);
-        try {
-          await _setLegacyPlayerVolume(_playerB, 0.0);
-        } catch (_) {}
-      } else {
-        await _fadePlayerVolume(_playerB, bVol, target);
-        try {
-          await _setLegacyPlayerVolume(_playerA, 0.0);
-        } catch (_) {}
-      }
-      unawaited(ResonateDiagnostics.record('audio_focus_duck', {
-        'level': target,
-        'engine': _activeIsA ? 'A' : 'B',
-      }));
-    } catch (_) {
-      try {
-        await _setLegacyPlayerVolume(audioPlayer, target);
-      } catch (_) {}
-    }
+    await _applyActiveMasterVolume();
+    unawaited(ResonateDiagnostics.record('audio_focus_duck', {
+      'level': _audioFocusLevel == 1 ? 0.18 : _duckLevel,
+      'engine': 'media3_provider_session',
+    }));
   }
 
   Future<void> _unduckAfterInterruption() async {
-    if (_media3ProviderSession != null) {
-      final session = (await _ensureMedia3ProviderSessionActive())!;
-      if (!_isDucked) return;
-      if (_transitionLive) {
-        _unduckPendingAfterCrossfade = true;
-        return;
-      }
-      final focusGeneration = _focusInterruption.focusEventGeneration;
-      _isDucked = false;
-      await session.setGainFactors(
-        trackLevel: _levelingRuntime.composeAdditionalTrackScale(_featureNormalizationScale),
-        preamp: _eqPreampUserScale,
-        sleepFade: _sleepFadeScale,
-        focusDuck: _voiceCueDuckScale,
-      );
-      if (_focusInterruption.ownsFocusEventGeneration(focusGeneration)) {
-        unawaited(ResonateDiagnostics.record('audio_focus_unduck', {
-          'level': _effectiveCrossfadeMaster,
-          'engine': 'media3_provider_session',
-          'fadeCancelledOrIncomplete': false,
-        }));
-      }
-      return;
-    }
-    if (!_isDucked && _legacyActiveVolume >= _effectiveCrossfadeMaster * 0.9) {
-      _unduckPendingAfterCrossfade = false;
-      return;
-    }
+    if (_media3ProviderSession == null) return;
+    final session = (await _ensureMedia3ProviderSessionActive())!;
+    if (!_isDucked) return;
     if (_transitionLive) {
-      // Keep both engines at the ducked gain until the handoff has committed.
-      // Clearing _isDucked here would make the incoming engine jump to full gain.
       _unduckPendingAfterCrossfade = true;
       return;
     }
     _unduckPendingAfterCrossfade = false;
     final focusGeneration = _focusInterruption.focusEventGeneration;
-    // Restore the full user master (including an active sleep-timer fade), not
-    // just EQ preamp. A transport command can cancel the ramp; it must not
-    // leave the engine at the intermediate duck volume.
-    final restored = _focusInterruption.unduckRestoreGain(
-      preampScale: _eqPreampScale,
-      sleepFadeScale: _sleepFadeScale,
+    _isDucked = false;
+    await session.setGainFactors(
+      trackLevel: _levelingRuntime.composeAdditionalTrackScale(_featureNormalizationScale),
+      preamp: _eqPreampUserScale,
+      sleepFade: _sleepFadeScale,
+      focusDuck: _voiceCueDuckScale,
     );
-    try {
-      final from = _legacyActiveVolume;
-      await _fadePlayerVolume(audioPlayer, from, restored);
-
-      // A new focus event wins over this stale completion. A user seek/skip
-      // only cancels the fade generation, so in that case we still snap to the
-      // correct gain after checking that no crossfade took ownership.
-      if (!_focusInterruption.canFinalizeUnduck(
-        focusGeneration,
-        transitionLive: _transitionLive,
-      )) {
-        if (_focusInterruption.ownsFocusEventGeneration(focusGeneration) &&
-            _transitionLive) {
-          _unduckPendingAfterCrossfade = true;
-        }
-        return;
-      }
-      final fadeDidNotReachTarget =
-          (_legacyActiveVolume - restored).abs() > 0.05;
-      await _setLegacyPlayerVolume(audioPlayer, restored);
-      try {
-        await _setLegacyPlayerVolume(inactivePlayer, 0.0);
-      } catch (_) {}
-      _isDucked = false;
+    if (_focusInterruption.ownsFocusEventGeneration(focusGeneration)) {
       unawaited(ResonateDiagnostics.record('audio_focus_unduck', {
-        'level': restored,
-        'engine': _activeIsA ? 'A' : 'B',
-        'fadeCancelledOrIncomplete': fadeDidNotReachTarget,
+        'level': _effectiveCrossfadeMaster,
+        'engine': 'media3_provider_session',
+        'fadeCancelledOrIncomplete': false,
       }));
-    } catch (_) {
-      if (!_focusInterruption.ownsFocusEventGeneration(focusGeneration)) return;
-      _isDucked = false;
-      try {
-        await _setLegacyPlayerVolume(audioPlayer, restored);
-      } catch (_) {}
     }
   }
 
-  /// Re-claim session then resume after a call / exclusive focus loss.
+  /// Resume only through the authoritative Media3 playback session.
   Future<void> _resumeAfterSystemFocus({required int generation}) async {
-    // Let Android settle before resuming. Do not setActive(true) here: doing so
-    // can reclaim focus from another music app that has just taken ownership.
     await Future<void>.delayed(const Duration(milliseconds: 1200));
-    if (generation != _focusResumeGeneration || !_userWantsPlaying) return;
-    if (_media3ProviderSession != null) {
-      _isDucked = false;
-      await this.resumePlayback(source: 'system');
-      await Future<void>.delayed(const Duration(milliseconds: 350));
-      if (generation == _focusResumeGeneration && _userWantsPlaying) {
-        await onAppForegrounded();
-        await _applyActiveMasterVolume();
-      }
-      return;
-    }
+    if (generation != _focusResumeGeneration ||
+        !_userWantsPlaying ||
+        _media3ProviderSession == null) return;
     _isDucked = false;
-    try {
-      await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.0, 1.0));
-    } catch (_) {}
     await this.resumePlayback(source: 'system');
-    // Nudge volume again only if no newer focus event superseded this recovery.
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    if (generation == _focusResumeGeneration && _userWantsPlaying && !_crossfadeInProgress) {
-      try {
-        await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.0, 1.0));
-        if (!_legacyActiveIsPlaying) {
-          _requestLegacyPlaybackStart(audioPlayer);
-        }
-      } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (generation == _focusResumeGeneration && _userWantsPlaying) {
+      await onAppForegrounded();
+      await _applyActiveMasterVolume();
     }
   }
 
