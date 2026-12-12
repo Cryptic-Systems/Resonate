@@ -2383,9 +2383,8 @@ class MusicProvider extends ChangeNotifier {
 
         if (ok) {
           // Guarantee an audible start after auto-advance (no user gesture).
-          final sessionPlaying = _media3ProviderSessionActive
-              ? (_media3ProviderSession?.isPlaying ?? false)
-              : _legacyActiveIsPlaying;
+          final sessionPlaying =
+              _media3ProviderSessionActive && (_media3ProviderSession?.isPlaying ?? false);
           if (!sessionPlaying && _userWantsPlaying) {
             if (_media3ProviderSessionActive) {
               if (!ownsCompletionAdvance()) return;
@@ -2398,13 +2397,9 @@ class MusicProvider extends ChangeNotifier {
               }
               isPlaying = _media3ProviderSession!.isPlaying;
             } else {
-              if (!await _claimAudioFocus(reason: 'completion_auto_advance')) {
-                _userWantsPlaying = false;
-                return;
-              }
-              try { await _seekLegacyPlayer(audioPlayer, Duration.zero); } catch (_) {}
-              _requestLegacyPlaybackStart(audioPlayer);
-              isPlaying = _legacyActiveIsPlaying || _userWantsPlaying;
+              throw StateError(
+                'Completion auto-advance requires an active Media3 playback session.',
+              );
             }
 
             notifyListeners();
@@ -3053,11 +3048,6 @@ class MusicProvider extends ChangeNotifier {
     final media3Session = _media3ProviderSessionActive
         ? _media3ProviderSession
         : null;
-    // An injected session owns playback from construction, including the
-    // settings-restore/startup window. Do not schedule legacy A/B cleanup just
-    // because native activation has not completed yet.
-    final cleanLegacyEngines =
-        _media3ProviderSession == null && !_media3ProviderSessionActive;
     if (media3Session != null) {
       _preloadedNextSongId = null;
       _media3DjTransitionPreparation = null;
@@ -3106,32 +3096,6 @@ class MusicProvider extends ChangeNotifier {
         }
       }
       await _restoreDjTransitionSfx();
-      if (cleanLegacyEngines) {
-        try {
-          final idle = inactivePlayer;
-          final active = audioPlayer;
-          try {
-            await _pauseLegacyPlayer(idle);
-          } catch (_) {}
-          if (!stillOwnsCancellation()) return;
-          try {
-            await _setLegacyPlayerVolume(idle, 0.0);
-          } catch (_) {}
-          if (!stillOwnsCancellation()) return;
-          try {
-            await _clearDjStretchSpeeds(outgoing: active, incoming: idle);
-          } catch (_) {}
-          if (!stillOwnsCancellation()) return;
-          if (identical(active, audioPlayer)) {
-            try {
-              await _setLegacyPlayerVolume(
-                active,
-                _effectiveCrossfadeMaster.clamp(0.0, 1.0),
-              );
-            } catch (_) {}
-          }
-        } catch (_) {}
-      }
     });
     _automaticPlaybackCleanup = cleanup;
     unawaited(cleanup);
@@ -3151,9 +3115,8 @@ class MusicProvider extends ChangeNotifier {
     }
     int posMs = 0;
     try {
-      posMs = _media3ProviderSessionActive
-          ? (_media3ProviderSession?.position.inMilliseconds ?? currentPosition.inMilliseconds)
-          : _legacyActivePosition.inMilliseconds;
+      posMs = _media3ProviderSession?.position.inMilliseconds ??
+          currentPosition.inMilliseconds;
     } catch (_) {}
     var best = ideal;
     var bestDist = 1 << 30;
@@ -3316,23 +3279,8 @@ class MusicProvider extends ChangeNotifier {
     _repeatSelfHandoffInFlight = false;
     _transitionArmedAt = null;
     unawaited(_restoreDjTransitionSfx());
-    // Media3 cancellation above owns the native decks. Do not touch the
-    // retired Flutter players from this watchdog cleanup.
-    // The injected session is authoritative from construction, not only
-    // after native startup. A transition watchdog can run during settings
-    // restoration; do not probe lazy legacy getters in that window.
-    if (_media3ProviderSession != null || _legacyEnginesRetired) return;
-    unawaited(() async {
-      try {
-        await _pauseLegacyPlayer(inactivePlayer);
-      } catch (_) {}
-      try {
-        await _setLegacyPlayerVolume(inactivePlayer, 0.0);
-      } catch (_) {}
-      try {
-        await _clearDjStretchSpeeds(outgoing: _playerA, incoming: _playerB);
-      } catch (_) {}
-    }());
+    // Media3 cancellation above owns the native decks. The retired Flutter
+    // players are never part of watchdog recovery.
   }
 
   /// Explicit play/resume — used by media-session onPlay and as the play half of toggle.
