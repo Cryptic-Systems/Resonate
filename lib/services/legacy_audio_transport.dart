@@ -19,11 +19,6 @@ class LegacyAudioTransport {
 
   bool isPlaying(AudioPlayer player) => player.playing;
 
-  bool isPlayingOrFalse(AudioPlayer? player) => player?.playing ?? false;
-
-  bool hasSource(AudioPlayer player) => player.audioSource != null;
-
-
   Stream<Duration?> durationStream(AudioPlayer player) => player.durationStream;
 
   Future<void> stop(AudioPlayer? player) async {
@@ -41,9 +36,6 @@ class LegacyAudioTransport {
     Duration position, {
     int? index,
   }) => player.seek(position, index: index);
-
-  Future<void> setRepeatMode(AudioPlayer player, LoopMode mode) =>
-      player.setLoopMode(mode);
 
   Future<void> setSpeed(AudioPlayer player, double speed) =>
       player.setSpeed(speed);

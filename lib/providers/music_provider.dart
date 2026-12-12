@@ -177,21 +177,9 @@ class MusicProvider extends ChangeNotifier {
     int? index,
   }) => _legacyTransport.seek(player, position, index: index);
 
-  Future<void> _applyLegacyRepeatPolicy(
-    AudioPlayer player, {
-    bool allowRepeatOne = true,
-  }) => _legacyTransport.setRepeatMode(
-    player,
-    _legacyLoopModeForRepeat(allowRepeatOne: allowRepeatOne),
-  );
-
   Future<void> _setLegacySpeed(AudioPlayer player, double speed) =>
       _legacyTransport.setSpeed(player, speed);
 
-  /// Legacy-only transport observations. The provider retains policy and
-  /// chooses the active deck; concrete just_audio state reads stay in the
-  /// transport adapter alongside its imperative operations.
-  Duration? get _legacyActiveDuration => _legacyTransport.duration(audioPlayer);
   Duration get _legacyActivePosition => _legacyTransport.position(audioPlayer);
   bool get _legacyActiveIsPlaying => _legacyTransport.isPlaying(audioPlayer);
   Stream<Duration?> get _legacyActiveDurationStream =>
