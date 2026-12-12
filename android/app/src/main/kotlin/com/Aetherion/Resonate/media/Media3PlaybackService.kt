@@ -169,7 +169,7 @@ class Media3PlaybackService : MediaSessionService() {
     }
     private val scratchWindowDecoder by lazy { DjScratchMediaExtractorWindowDecoder(this) }
     private val scratchWindowUris = ConcurrentHashMap<String, Uri>()
-    private val scratchWindowSources by lazy {
+    private val scratchWindowSourcesDelegate = lazy {
         listOf("A", "B").associate { deckId ->
             val source = DjScratchTrackPcmWindowSource(
                 worker = scratchWindowExecutor,
@@ -182,6 +182,7 @@ class Media3PlaybackService : MediaSessionService() {
             deckId to source
         }
     }
+    private val scratchWindowSources by scratchWindowSourcesDelegate
     private val scratchWindowTrackKeys = ConcurrentHashMap<String, String>()
     @Volatile private var scratchReleaseTransferInFlight = false
     @Volatile private var scratchReleaseTransferThread: Thread? = null
@@ -3105,7 +3106,12 @@ class Media3PlaybackService : MediaSessionService() {
             audioManager.unregisterAudioDeviceCallback(scratchAudioDeviceCallback)
         }
         timestampedSinksByDeck.clear()
-        scratchWindowSources.values.forEach { it.close() }
+        // Do not instantiate the lazy scratch sources merely to tear them down.
+        // A service that never used platter PCM should not register fresh DSP
+        // sources while destruction is already in progress.
+        if (scratchWindowSourcesDelegate.isInitialized()) {
+            scratchWindowSources.values.forEach { it.close() }
+        }
         scratchWindowUris.clear()
         scratchWindowTrackKeys.clear()
         scratchWindowExecutor.shutdownNow()
