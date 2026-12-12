@@ -2006,6 +2006,7 @@ class Media3PlaybackService : MediaSessionService() {
                 newPosition: Player.PositionInfo,
                 reason: Int,
             ) {
+                if (isDestroyed) return
                 if (reason != Player.DISCONTINUITY_REASON_SEEK || !djDualDeckMode) return
                 val physicalDeckId = when {
                     deck === activePlayer -> activeDeckId
@@ -2024,6 +2025,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (isDestroyed) return
                 // If the canonical DJ deck ends naturally while its physical
                 // partner is already playing, hand MediaSession/focus ownership
                 // to that audible deck. Do not do this for pause or buffering:
@@ -2076,6 +2078,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (isDestroyed) return
                 if (deck === standbyPlayer &&
                     crossfadeStatus in setOf(
                         "preparing", "waiting_ready", "ready", "starting", "fading",
@@ -2091,6 +2094,7 @@ class Media3PlaybackService : MediaSessionService() {
                 mediaItem: MediaItem?,
                 reason: Int,
             ) {
+                if (isDestroyed) return
                 // Analysis hints are keyed to the physical A/B deck and exact
                 // MediaItem identity. Queue changes and standby reuse invalidate
                 // old track hints before the next PCM block can consume them.
@@ -2149,6 +2153,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                if (isDestroyed) return
                 // The cursor rate is compensated against the playback speed
                 // sampled when the platter command is published. Retire any
                 // active command on a speed change; the next platter update
@@ -2166,6 +2171,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (isDestroyed) return
                 // MediaSession/headset commands can bypass the Flutter bridge.
                 // A canonical pause must also silence the separate DJ sample
                 // player; otherwise it can remain audible under a paused track.
@@ -2213,7 +2219,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (!::activePlayer.isInitialized) return
+                if (isDestroyed || !::activePlayer.isInitialized) return
                 // In persistent DJ mode, either physical deck can start or
                 // stop independently. Recompute physical A/B gains on both
                 // callbacks so the surviving deck returns to unity when its
@@ -3105,6 +3111,9 @@ class Media3PlaybackService : MediaSessionService() {
         scratchWindowExecutor.shutdownNow()
         mediaSession?.release()
         mediaSession = null
+        // Preview shutdown restores the canonical gain envelope. Do it while
+        // the canonical player is still alive; late callbacks are fenced above.
+        stopTransitionPreview()
         DspEngineSinkHook.suspendDeck("A")
         DspEngineSinkHook.suspendDeck("B")
         if (::activePlayer.isInitialized) activePlayer.release()
@@ -3116,7 +3125,6 @@ class Media3PlaybackService : MediaSessionService() {
         auxiliaryPlayer = null
         voiceCuePlayer?.release()
         voiceCuePlayer = null
-        stopTransitionPreview()
         previewOutgoingPlayer?.release()
         previewIncomingPlayer?.release()
         previewOutgoingPlayer = null
