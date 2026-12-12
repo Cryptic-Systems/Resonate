@@ -262,7 +262,7 @@ class AudioOutputRouteService extends ChangeNotifier {
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
         .trim()
-        .replaceAll(RegExp(r'\\s+'), ' ');
+        .replaceAll(RegExp(r'\s+'), ' ');
     if (normalized.isEmpty) return false;
 
     const explicitMarkers = [
@@ -294,8 +294,8 @@ class AudioOutputRouteService extends ChangeNotifier {
       'audio', 'stereo', 'multimedia', 'handsfree', 'hands free',
       'bluetooth', 'head unit',
     ];
-    final hasManufacturer = manufacturers.any((name) =>
-        RegExp('\\\\b${RegExp.escape(name)}\\\\b').hasMatch(normalized));
+    final nameTokens = normalized.split(' ').toSet();
+    final hasManufacturer = manufacturers.any(nameTokens.contains);
     final hasVehicleDescriptor =
         vehicleDescriptors.any(normalized.contains);
     return hasManufacturer && hasVehicleDescriptor;
