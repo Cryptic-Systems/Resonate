@@ -439,13 +439,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
       await session.setAudioFocusHandling(false);
       isPlaying = false;
       currentPosition = Duration.zero;
-      // Abandon audio focus so other apps can play without mixing with us.
-      try {
-        final session = await AudioSession.instance;
-        await session.setActive(false);
-      } catch (e) {
-        debugPrint('AudioSession setActive(false) on stop failed: $e');
-      }
+      // Media3 owns focus and abandons it when native focus handling is disabled.
 
       notifyListeners();
       await ResonateDiagnostics.record('audio_focus_stop', {'source': source});
