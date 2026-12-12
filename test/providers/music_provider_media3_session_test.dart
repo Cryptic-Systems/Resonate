@@ -759,21 +759,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     });
 
-    test('legacy deck access fails closed without constructing players', () async {
+    test('provider has no legacy playback engine ownership', () async {
       final provider = MusicProvider();
 
       expect(provider.debugActiveEngineIsA, isTrue);
       expect(provider.debugLegacyEngineConstructed, isFalse);
-      expect(
-        () => provider.audioPlayer,
-        throwsA(isA<StateError>().having(
-          (error) => error.message,
-          'message',
-          contains('Legacy just_audio playback has been retired'),
-        )),
-      );
-      expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'A retired backend must never allocate either legacy AudioPlayer.');
+      expect(provider.media3PlaybackSession, isNull);
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);

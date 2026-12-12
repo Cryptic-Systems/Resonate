@@ -3,7 +3,6 @@ import '../services/intelligence_seek_memory.dart';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/song.dart';
 import '../models/dsp_settings.dart';
@@ -172,16 +171,8 @@ class MusicProvider extends ChangeNotifier {
   ModeProvider? _modes;
   Object? _lastObservedMode;
   final LibraryVisibilityStore _visibility = LibraryVisibilityStore.instance;
-  /// Media3 is the only playback engine. These legacy compatibility accessors
-  /// remain fail-closed until downstream callers are migrated.
+  /// Media3 is the sole playback engine; this diagnostic reports its active deck.
   bool get _activeIsA => (_media3ShadowState?.activeDeckId ?? 'A') != 'B';
-  AudioPlayer get audioPlayer => throw StateError(
-        'Legacy just_audio playback has been retired; use the Media3 session.',
-      );
-  List<AudioPlayer> get audioSessionPlayers => const <AudioPlayer>[];
-  AudioPlayer get inactivePlayer => throw StateError(
-        'Legacy just_audio playback has been retired; use the Media3 session.',
-      );
 
   Song? currentSong;
   bool isPlaying = false;
@@ -1414,17 +1405,6 @@ class MusicProvider extends ChangeNotifier {
       unawaited(_synchronizeModePlaybackBoundary());
       notifyListeners();
     }
-  }
-
-  /// Translate the engine-neutral repeat policy only at the legacy adapter
-  /// boundary. Media3 receives PlaybackRepeatMode directly through its session.
-  LoopMode _legacyLoopModeForRepeat({bool allowRepeatOne = true}) {
-    if (allowRepeatOne && _repeatMode == PlaybackRepeatMode.one) {
-      return LoopMode.one;
-    }
-    // Repeat-all advances the app queue; native LoopMode.all on a single
-    // source would repeat the current track instead of advancing.
-    return LoopMode.off;
   }
 
   /// Reconcile native loop state and stream ownership when Modes changes the

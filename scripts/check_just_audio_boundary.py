@@ -1,19 +1,12 @@
 #!/usr/bin/env python3
-"""Keep the remaining just_audio dependency inside the explicit legacy seam.
-
-This is a temporary migration guard, not an endorsement of the legacy engine.
-As legacy playback paths are removed, keep only the actual remaining importers
-in the allowlist; remove the dependency after runtime and test references are migrated.
-"""
+"""Reject reintroduction of the retired just_audio playback dependency."""
 
 from pathlib import Path
 import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-ALLOWED_IMPORTERS = {
-    Path("lib/providers/music_provider.dart"),
-}
+ALLOWED_IMPORTERS: set[Path] = set()
 IMPORT_RE = re.compile(
     r"""^\s*(?:import|export)\s+['"]package:just_audio/""",
     re.MULTILINE,
@@ -43,16 +36,12 @@ def main() -> int:
             for path in missing:
                 print(f"  {path}", file=sys.stderr)
         print(
-            "Update the allowlist only when the corresponding legacy playback "
-            "path has been migrated and tested.",
+            "The just_audio migration is complete; remove all package imports.",
             file=sys.stderr,
         )
         return 1
 
-    print(
-        "just_audio imports remain confined to the explicitly tracked "
-        "legacy playback boundary files."
-    )
+    print("No just_audio imports remain in lib/ or test/.")
     return 0
 
 
