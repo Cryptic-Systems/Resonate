@@ -68,6 +68,9 @@ class Media3PlaybackService : MediaSessionService() {
     // and never requests focus, so the canonical queue remains the sole transport owner.
     private var auxiliaryPlayer: ExoPlayer? = null
     private var auxiliaryBaseVolume = 0f
+    // Voice feedback has its own mixer so DJ samples cannot cut off speech
+    // and cue cleanup cannot stop an in-progress DJ one-shot.
+    private var voiceCuePlayer: ExoPlayer? = null
     // Isolated music audition decks with independent native DSP processors.
     private var previewOutgoingPlayer: ExoPlayer? = null
     private var previewIncomingPlayer: ExoPlayer? = null
@@ -166,7 +169,7 @@ class Media3PlaybackService : MediaSessionService() {
     }
     private val scratchWindowDecoder by lazy { DjScratchMediaExtractorWindowDecoder(this) }
     private val scratchWindowUris = ConcurrentHashMap<String, Uri>()
-    private val scratchWindowSources by lazy {
+    private val scratchWindowSourcesDelegate = lazy {
         listOf("A", "B").associate { deckId ->
             val source = DjScratchTrackPcmWindowSource(
                 worker = scratchWindowExecutor,
@@ -179,6 +182,7 @@ class Media3PlaybackService : MediaSessionService() {
             deckId to source
         }
     }
+    private val scratchWindowSources by scratchWindowSourcesDelegate
     private val scratchWindowTrackKeys = ConcurrentHashMap<String, String>()
     @Volatile private var scratchReleaseTransferInFlight = false
     @Volatile private var scratchReleaseTransferThread: Thread? = null
@@ -208,10 +212,10 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     private fun standbyDeckId(): String = if (activeDeckId == "A") "B" else "A"
-    // ExoPlayer focus handling is opt-in at the migration boundary. The legacy
-    // audio_session owner remains untouched until an explicit provider cutover.
-    // Focus is acquired only after an explicit play request. Creating or
-    // connecting the service must never interrupt another app.
+    // Media3 focus handling stays disabled until the provider has restored its
+    // queue and observation streams and explicitly commits the handoff. Focus
+    // is acquired only after a play request; service startup must not interrupt
+    // another app.
     private var media3AudioFocusEnabled = false
 
     // All Media3 output gain changes pass through one policy. Future leveling,
@@ -1531,6 +1535,49 @@ class Media3PlaybackService : MediaSessionService() {
         }
     }
 
+    /** Current auxiliary sample state for Flutter cue-completion tracking. */
+    fun isAuxiliarySoundPlaying(): Boolean = auxiliaryPlayer?.isPlaying == true
+
+    /** Plays spoken feedback on an isolated, focus-neutral Media3 player. */
+    fun playVoiceCueSound(uri: Uri, volume: Float): Boolean {
+        if (isDestroyed || !uri.isHierarchical ||
+            uri.scheme !in setOf("asset", "file", "content", "http", "https") ||
+            !volume.isFinite() || volume !in 0f..1f
+        ) return false
+        val player = voiceCuePlayer ?: ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this))
+            .build()
+            .also { created ->
+                created.setAudioAttributes(audioAttributes(), false)
+                voiceCuePlayer = created
+            }
+        return try {
+            player.stop()
+            player.clearMediaItems()
+            player.volume = volume
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+            player.play()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Stops only spoken feedback; DJ samples and canonical decks are untouched. */
+    fun stopVoiceCueSound(): Boolean {
+        val player = voiceCuePlayer ?: return true
+        return try {
+            player.stop()
+            player.clearMediaItems()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun isVoiceCueSoundPlaying(): Boolean = voiceCuePlayer?.isPlaying == true
+
     /** Play an isolated two-track audition; canonical decks and focus remain untouched. */
     fun playTransitionPreview(outgoingUri: Uri, incomingUri: Uri, outgoingStartMs: Long,
         incomingStartMs: Long, durationMs: Long): Boolean {
@@ -1960,6 +2007,7 @@ class Media3PlaybackService : MediaSessionService() {
                 newPosition: Player.PositionInfo,
                 reason: Int,
             ) {
+                if (isDestroyed) return
                 if (reason != Player.DISCONTINUITY_REASON_SEEK || !djDualDeckMode) return
                 val physicalDeckId = when {
                     deck === activePlayer -> activeDeckId
@@ -1978,6 +2026,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (isDestroyed) return
                 // If the canonical DJ deck ends naturally while its physical
                 // partner is already playing, hand MediaSession/focus ownership
                 // to that audible deck. Do not do this for pause or buffering:
@@ -2030,6 +2079,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (isDestroyed) return
                 if (deck === standbyPlayer &&
                     crossfadeStatus in setOf(
                         "preparing", "waiting_ready", "ready", "starting", "fading",
@@ -2045,6 +2095,7 @@ class Media3PlaybackService : MediaSessionService() {
                 mediaItem: MediaItem?,
                 reason: Int,
             ) {
+                if (isDestroyed) return
                 // Analysis hints are keyed to the physical A/B deck and exact
                 // MediaItem identity. Queue changes and standby reuse invalidate
                 // old track hints before the next PCM block can consume them.
@@ -2103,6 +2154,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                if (isDestroyed) return
                 // The cursor rate is compensated against the playback speed
                 // sampled when the platter command is published. Retire any
                 // active command on a speed change; the next platter update
@@ -2120,6 +2172,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (isDestroyed) return
                 // MediaSession/headset commands can bypass the Flutter bridge.
                 // A canonical pause must also silence the separate DJ sample
                 // player; otherwise it can remain audible under a paused track.
@@ -2130,6 +2183,7 @@ class Media3PlaybackService : MediaSessionService() {
                     )
                 ) {
                     stopAuxiliarySound()
+                    stopVoiceCueSound()
                 }
                 // MediaSession commands (notification, headset, Android Auto)
                 // bypass the Flutter bridge. A canonical pause must silence the
@@ -2166,7 +2220,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (!::activePlayer.isInitialized) return
+                if (isDestroyed || !::activePlayer.isInitialized) return
                 // In persistent DJ mode, either physical deck can start or
                 // stop independently. Recompute physical A/B gains on both
                 // callbacks so the surviving deck returns to unity when its
@@ -2662,14 +2716,51 @@ class Media3PlaybackService : MediaSessionService() {
             !DspEngineRegistry.clearDjDeckFilter("B")) return false
         // A new Player selection exits DJ's persistent pair and restores the
         // ordinary single-user-deck lifecycle before loading its queue.
-        djDualDeckMode = false
         clearPreload("restore_primary_deck_for_new_selection")
         stopTransitionPreview()
-        if (activeDeckId == "A") return true
+        abortDjScratchReleaseCapture()
+        djScratchMailboxes.values.forEach { it.clear() }
+        clearDjDeckLoopInternal("A")
+        clearDjDeckLoopInternal("B")
+        djDualDeckMode = false
+        if (activeDeckId == "A") {
+            // clearPreload preserves the standby player while DJ mode is active.
+            // A direct selection can therefore leave physical B alive even though
+            // A is already canonical; retire that deck explicitly on this branch.
+            val retiredStandby = standbyPlayer
+            standbyPlayer = null
+            retiredStandby?.let { retired ->
+                retired.pause()
+                retired.release()
+            }
+            DspEngineRegistry.setDeckTrack("B", null)
+            invalidateScratchPcmWindow("B")
+            DspEngineSinkHook.suspendDeck("B")
+            DspEngineSinkHook.forgetDeck("B")
+            DspEngineRegistry.setActiveDeck("A")
+            DspEngineSinkHook.activateDeck("A")
+            gainPolicy.resetDecks()
+            applyDeckVolumes()
+            crossfadeStatus = "idle"
+            return true
+        }
 
         val outgoing = activePlayer
+        // After a DJ promotion, standbyPlayer is the retired physical A player.
+        // Release it before constructing the replacement A player: both players
+        // cannot safely own the same deck's DSP sink/AudioTrack registration.
+        val retiredPrimary = standbyPlayer
+        standbyPlayer = null
+        retiredPrimary?.let { retired ->
+            retired.pause()
+            retired.release()
+        }
         DspEngineRegistry.setDeckTrack("A", null)
         DspEngineRegistry.setDeckTrack("B", null)
+        invalidateScratchPcmWindow("A")
+        invalidateScratchPcmWindow("B")
+        DspEngineSinkHook.suspendDeck("A")
+        DspEngineSinkHook.forgetDeck("A")
         val primary = newPlayer(
             handleAudioFocus = media3AudioFocusEnabled,
             deckId = "A",
@@ -2682,6 +2773,17 @@ class Media3PlaybackService : MediaSessionService() {
         // the newly selected queue into this clean A deck immediately afterward.
         activePlayer = primary
         activeDeckId = "A"
+        // The player was constructed while B was still canonical, so its
+        // initial audio attributes deliberately disabled focus/noisy handling.
+        // Rebind those policies after the canonical role has moved to A.
+        primary.setAudioAttributes(
+            audioAttributes(),
+            AudioOutputPolicy.handlesAudioFocus(
+                isCanonicalActiveDeck = true,
+                focusHandlingEnabled = media3AudioFocusEnabled,
+            ),
+        )
+        primary.setHandleAudioBecomingNoisy(AudioOutputPolicy.handlesBecomingNoisy(true))
         DspEngineRegistry.setActiveDeck("A")
         DspEngineSinkHook.activateDeck("A")
         mediaSession?.setPlayer(primary)
@@ -3004,12 +3106,20 @@ class Media3PlaybackService : MediaSessionService() {
             audioManager.unregisterAudioDeviceCallback(scratchAudioDeviceCallback)
         }
         timestampedSinksByDeck.clear()
-        scratchWindowSources.values.forEach { it.close() }
+        // Do not instantiate the lazy scratch sources merely to tear them down.
+        // A service that never used platter PCM should not register fresh DSP
+        // sources while destruction is already in progress.
+        if (scratchWindowSourcesDelegate.isInitialized()) {
+            scratchWindowSources.values.forEach { it.close() }
+        }
         scratchWindowUris.clear()
         scratchWindowTrackKeys.clear()
         scratchWindowExecutor.shutdownNow()
         mediaSession?.release()
         mediaSession = null
+        // Preview shutdown restores the canonical gain envelope. Do it while
+        // the canonical player is still alive; late callbacks are fenced above.
+        stopTransitionPreview()
         DspEngineSinkHook.suspendDeck("A")
         DspEngineSinkHook.suspendDeck("B")
         if (::activePlayer.isInitialized) activePlayer.release()
@@ -3019,7 +3129,8 @@ class Media3PlaybackService : MediaSessionService() {
         DspEngineSinkHook.forgetDeck("B")
         auxiliaryPlayer?.release()
         auxiliaryPlayer = null
-        stopTransitionPreview()
+        voiceCuePlayer?.release()
+        voiceCuePlayer = null
         previewOutgoingPlayer?.release()
         previewIncomingPlayer?.release()
         previewOutgoingPlayer = null

@@ -2,9 +2,9 @@ name: Resonate CI
 
 on:
   push:
-    branches: [Resonate-True-Apk, resonate-voice-audit, analyzer-scanner-hardening]
+    branches: [Resonate-True-Apk, resonate-voice-audit, analyzer-scanner-hardening, 'feature/**']
   pull_request:
-    branches: [Resonate-True-Apk, resonate-voice-audit]
+    branches: [Resonate-True-Apk, resonate-voice-audit, media3-remove-just-audio-resonate-voice-audit]
   workflow_dispatch:
     inputs:
       build_play_aab:
@@ -50,11 +50,8 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Patch just_audio DSP sink
-        run: python3 scripts/patch_just_audio_dsp_sink.py
-
-      - name: Verify just_audio DSP sink injection
-        run: python3 scripts/patch_just_audio_dsp_sink.py --verify
+      - name: Guard just_audio migration boundary
+        run: python3 scripts/check_just_audio_boundary.py
 
       - name: Flutter analyze
         run: flutter analyze --no-fatal-warnings --no-fatal-infos

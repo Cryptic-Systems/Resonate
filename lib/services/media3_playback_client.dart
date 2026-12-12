@@ -103,6 +103,8 @@ class Media3PlaybackState {
     required this.playbackState,
     this.isBuffering = false,
     this.isCompleted = false,
+    this.auxiliarySoundPlaying = false,
+    this.voiceCuePlaying = false,
     required this.playWhenReady,
     required this.position,
     this.bufferedPosition = Duration.zero,
@@ -161,6 +163,8 @@ class Media3PlaybackState {
   final int playbackState;
   final bool isBuffering;
   final bool isCompleted;
+  final bool auxiliarySoundPlaying;
+  final bool voiceCuePlaying;
   final bool playWhenReady;
   final Duration position;
   final Duration bufferedPosition;
@@ -245,6 +249,8 @@ class Media3PlaybackState {
       playbackState: integerValue(map['playbackState']),
       isBuffering: boolValue(map['isBuffering']),
       isCompleted: boolValue(map['isCompleted']),
+      auxiliarySoundPlaying: boolValue(map['auxiliarySoundPlaying']),
+      voiceCuePlaying: boolValue(map['voiceCuePlaying']),
       playWhenReady: boolValue(map['playWhenReady']),
       position: Duration(
         milliseconds: integerValue(map['positionMs']).clamp(0, 0x7fffffff).toInt(),
@@ -333,7 +339,7 @@ class Media3PlaybackState {
 ///
 /// Logical active/standby gain fields are deliberately not compared here:
 /// those roles swap at native promotion and can produce a large apparent
-/// delta even when neither physical AudioPlayer changed its output gain.
+/// delta even when neither physical Media3 decoder changed its output gain.
 class Media3PhysicalGainDiagnostics {
   static const double defaultThreshold = 0.35;
   static const Set<String> _transitionStates = <String>{
@@ -857,6 +863,18 @@ class Media3PlaybackClient {
       if (endPosition != null) 'endPositionMs': endPosition.inMilliseconds,
     });
   }
+
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) async {
+    if (!uri.hasScheme || !volume.isFinite || volume < 0.0 || volume > 1.0) {
+      throw ArgumentError('Voice cue requires a supported URI and volume between 0 and 1.');
+    }
+    await _invokeAccepted('playVoiceCueSound', <String, Object>{
+      'uri': uri.toString(),
+      'volume': volume,
+    });
+  }
+
+  Future<void> stopVoiceCueSound() => _command('stopVoiceCueSound');
 
   Future<void> setAuxiliarySoundVolume(double volume) async {
     if (!volume.isFinite || volume < 0.0 || volume > 1.0) {

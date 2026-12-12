@@ -1,7 +1,6 @@
 import 'dart:math' show Random;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:resonate/dj_engine/core/dj_policy.dart';
 import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/services/dj_sfx_rack.dart';
@@ -18,8 +17,6 @@ const safePool = <DjSfxPreset>{
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
-
   Future<DjSfxPreset> selectPreset(DjSfxRack rack, {required DjSfxPreset preferred, required DjAggressiveness aggressiveness}) async {
     await rack.engage(energyScore: 0.5, preset: preferred, aggressiveness: aggressiveness);
     final selected = rack.activePreset!;

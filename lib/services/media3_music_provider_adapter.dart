@@ -11,7 +11,7 @@ import 'playback_snapshot.dart';
 /// Resonate's Song/queue model into immutable Media3 descriptors and forwards
 /// the native state stream. MusicProvider can migrate its transport boundary
 /// through this facade without exposing Media3 implementation details.
-class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAutomaticDjGainBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackAutomaticDjLoopBackend, PlaybackDjScratchBackend, PlaybackDjScratchReleaseBackend, PlaybackDjScratchReadinessBackend {
+class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAutomaticDjGainBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackAutomaticDjLoopBackend, PlaybackDjScratchBackend, PlaybackDjScratchReleaseBackend, PlaybackDjScratchReadinessBackend {
   Media3MusicProviderAdapter({Media3PlaybackClient? client})
       : _client = client ?? Media3PlaybackClient();
 
@@ -234,6 +234,13 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
         startPosition: startPosition,
         endPosition: endPosition,
       );
+
+  @override
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) =>
+      _client.playVoiceCueSound(uri, volume: volume);
+
+  @override
+  Future<void> stopVoiceCueSound() => _client.stopVoiceCueSound();
 
   @override
   Future<void> setAuxiliarySoundVolume(double volume) =>
@@ -575,6 +582,8 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
         bufferedPosition: state.bufferedPosition,
         isBuffering: state.isBuffering,
         isCompleted: state.isCompleted,
+        auxiliarySoundPlaying: state.auxiliarySoundPlaying,
+        voiceCuePlaying: state.voiceCuePlaying,
         duration: state.duration,
         mediaId: state.mediaId,
         title: state.title,

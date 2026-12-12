@@ -35,6 +35,7 @@ import 'services/media3_provider_session.dart';
 import 'playback/playback_control_arbiter.dart';
 import 'services/playback_diagnostics_observer.dart';
 import 'services/resonate_diagnostics.dart';
+import 'services/audio_output_route.dart';
 import 'services/workspace_lifecycle_coordinator.dart';
 import 'services/workspace_transition_controller.dart';
 import 'services/voice_cue_service.dart';
@@ -320,6 +321,7 @@ Future<void> main() async {
   );
   unawaited(ResonateBackupService.maybeRunScheduledBackup().catchError((_) {}));
   runApp(const ResonateApp());
+  unawaited(AudioOutputRouteService.instance.start());
 }
 
 class ResonateApp extends StatelessWidget {
@@ -363,14 +365,20 @@ class ResonateApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => WorkspaceTransitionController()),
         ChangeNotifierProvider(create: (_) => AskResonateController()),
         ChangeNotifierProvider(
+          lazy: false,
           create: (context) {
             final provider = MusicProvider(
               media3ProviderSession: Media3ProviderSession(),
               playbackControlArbiter: context.read<PlaybackControlArbiter>(),
               deferMedia3UntilSettingsReady: true,
             );
-            // Voice cues duck the canonical music master without touching user gain settings.
+            // Voice cues use Media3's isolated auxiliary player and duck the
+            // canonical music master without touching user gain settings.
             VoiceCueService.instance.attachMusicDucking(provider.setVoiceCueDucking);
+            VoiceCueService.instance.attachAuxiliaryPlayback(
+              play: provider.playVoiceCue,
+              stop: provider.stopVoiceCue,
+            );
             // Media3 starts after persisted DSP and playback settings are restored.
             return provider;
           },

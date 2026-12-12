@@ -14,7 +14,7 @@ import 'playback_engine_session.dart';
 /// constructing multiple clients or listening to native snapshots independently.
 /// The app composition root injects it and commits the provider handoff after
 /// settings and queue restoration.
-class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackAuxiliaryEffectsBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession, PlaybackAutomaticDjGainBackend, PlaybackAutomaticDjLoopBackend {
+class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession, PlaybackAutomaticDjGainBackend, PlaybackAutomaticDjLoopBackend {
   Media3ProviderSession({PlaybackBackend? backend})
       : _runtime = Media3PlaybackRuntime(
           backend ?? Media3MusicProviderAdapter(),
@@ -140,9 +140,9 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
   @override
   bool get shuffleModeEnabled => current.shuffleModeEnabled;
 
-  /// Compatibility observations for UI consumers that previously subscribed
-  /// directly to just_audio's active-player streams. Values are projected from
-  /// reconciled Media3 snapshots; they never issue playback commands.
+  /// Read-only observation streams retained for UI consumers that need the
+  /// active player's position, duration, and transport state. Values are
+  /// projected from reconciled Media3 snapshots; they never issue commands.
   Stream<T> _observationStream<T>(T Function(Media3ProviderState) select) =>
       Stream<T>.multi((output) {
         // Subscribe first, then publish the current reconciled snapshot. The
@@ -328,6 +328,13 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
         startPosition: startPosition,
         endPosition: endPosition,
       );
+
+  @override
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) =>
+      _runtime.playVoiceCueSound(uri, volume: volume);
+
+  @override
+  Future<void> stopVoiceCueSound() => _runtime.stopVoiceCueSound();
 
   @override
   Future<void> setAuxiliarySoundVolume(double volume) =>

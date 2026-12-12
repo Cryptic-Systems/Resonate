@@ -44,6 +44,8 @@ Media3ProviderState _state({
   bool playing = false,
   bool buffering = false,
   bool completed = false,
+  bool auxiliarySoundPlaying = false,
+  bool voiceCuePlaying = false,
   bool playWhenReady = false,
   Duration position = Duration.zero,
   String activeDeckId = 'A',
@@ -57,6 +59,8 @@ Media3ProviderState _state({
       bufferedPosition: position,
       isBuffering: buffering,
       isCompleted: completed,
+      auxiliarySoundPlaying: auxiliarySoundPlaying,
+      voiceCuePlaying: voiceCuePlaying,
       duration: song.duration,
       connected: true,
       isReady: true,
@@ -71,7 +75,7 @@ Media3ProviderState _state({
       error: null,
     );
 
-class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackDjDeckSession, PlaybackStateRefreshSession, PlaybackNativeQueueSnapshotSession {
+class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackDjDeckSession, PlaybackStateRefreshSession, PlaybackNativeQueueSnapshotSession, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend {
   _FakePlaybackSession({bool synchronousStates = false})
       : states = StreamController<Media3ProviderState>.broadcast(
           sync: synchronousStates,
@@ -81,6 +85,8 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
       StreamController<int?>.broadcast();
   final List<String> calls = <String>[];
   final StreamController<Media3ProviderState> states;
+  final StreamController<Duration?> durations =
+      StreamController<Duration?>.broadcast();
   List<Song> queue = <Song>[];
   int? loadedIndex;
   PlaybackQueueRepeatMode? repeatModeSet;
@@ -175,6 +181,38 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
 
   @override
   Stream<Media3ProviderState> get stateStream => states.stream;
+  @override
+  Stream<Duration?> get durationStream => durations.stream;
+
+  @override
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) async {
+    calls.add('voice:play:${uri.toString()}:$volume');
+  }
+
+  @override
+  Future<void> stopVoiceCueSound() async {
+    calls.add('voice:stop');
+  }
+
+  @override
+  Future<void> playAuxiliarySound(
+    Uri uri, {
+    required double volume,
+    Duration startPosition = Duration.zero,
+    Duration? endPosition,
+  }) async {
+    calls.add('auxiliary:play:${uri.toString()}:$volume');
+  }
+
+  @override
+  Future<void> setAuxiliarySoundVolume(double volume) async {
+    calls.add('auxiliary:volume:$volume');
+  }
+
+  @override
+  Future<void> stopAuxiliarySound() async {
+    calls.add('auxiliary:stop');
+  }
 
   @override
   Future<void> start() async {
@@ -682,18 +720,172 @@ void main() {
       }
     });
 
-    test('saved audio-effect sync does not construct legacy engines for Media3', () async {
+    test('disabling DJ automation preserves the user playback speed', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
 
-      await provider.syncSavedAudioEffects();
+      await provider.setPlaybackSpeedForFeatures(1.3);
+      provider.configureDjMode(
+        beatAlignActive: true,
+        tempoMatchActive: true,
+      );
+      provider.configureDjMode(
+        beatAlignActive: false,
+        tempoMatchActive: false,
+      );
 
-      expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'Media3 owns effect synchronization; the legacy controller must not create just_audio decks.');
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('deckSpeeds:1.3:1.3');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(session.deckSpeeds, (1.3, 1.3),
+          reason: 'DJ recovery must remove temporary tempo offsets without erasing the user speed setting.');
+
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
       await session.audioSessions.close();
       await session.states.close();
+    });
+
+    test('mode policy changes without Media3 do not access retired playback decks', () async {
+      final provider = MusicProvider();
+
+      await provider.setShuffleEnabled(true);
+      expect(provider.shuffleEnabled, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    test('provider has no legacy playback engine ownership', () async {
+      final provider = MusicProvider();
+
+      expect(provider.debugActiveEngineIsA, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.media3PlaybackSession, isNull);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    test('duration stream follows the injected Media3 session', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final observed = <Duration?>[];
+      final subscription = provider.durationStream.listen(observed.add);
+
+      session.durations.add(const Duration(minutes: 3));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(observed, <Duration?>[const Duration(minutes: 3)]);
+
+      await subscription.cancel();
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.durations.close();
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('constructing a Media3 provider does not construct legacy engines', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'An injected Media3 session owns playback and must not allocate legacy just_audio decks.');
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('mode policy changes during Media3 startup never construct legacy engines', () async {
+      final session = _FakePlaybackSession();
+      final startGate = Completer<void>();
+      session.startGate = startGate;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      final preparing = provider.prepareMedia3ProviderSession();
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('start');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(session.calls, contains('start'));
+      expect(provider.media3ProviderSessionActive, isFalse);
+
+      // A Mode boundary triggers native loop/shuffle reconciliation. While
+      // startup is pending, that reconciliation must defer to the injected
+      // session rather than probing lazy legacy AudioPlayer getters.
+      provider.applyModePlaybackPolicy(
+        crossfadeAllowed: false,
+        shuffleAllowed: false,
+        preciseResume: false,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      startGate.complete();
+      await preparing;
+      expect(provider.media3ProviderSessionActive, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(session.calls, contains('shuffle:false'));
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('play pause toggle stays on the injected session while native startup is pending', () async {
+      final session = _FakePlaybackSession();
+      final startGate = Completer<void>();
+      session.startGate = startGate;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      final toggling = provider.togglePlayPause();
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('start');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+
+      expect(session.calls, contains('start'),
+          reason: 'The toggle should activate the injected Media3 session.');
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'A pending native start must never probe or construct just_audio players.');
+
+      startGate.complete();
+      await toggling;
+
+      expect(session.calls, contains('play'));
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'Completing the native start must keep Media3 as the sole transport.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('playback feature settings without Media3 do not construct legacy decks', () async {
+      final provider = MusicProvider();
+
+      await provider.setPlaybackSpeedForFeatures(1.35);
+      await provider.setPlaybackPitchForFeatures(1.1);
+      await provider.setNormalizationForFeatures(
+        targetGainMillibels: -350,
+        enabled: true,
+        trackLevel: 0.82,
+      );
+
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'Restored speed, pitch and normalization preferences must not allocate retired just_audio players.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
     });
 
     test('startup settings barrier holds feature activation until restoration completes', () async {
@@ -770,13 +962,80 @@ void main() {
       await session.states.close();
     });
 
-    test('requires an explicitly injected session', () async {
+    test('voice cues play and complete through the Media3 auxiliary backend', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      await provider.prepareMedia3ProviderSession();
+
+      final playback = provider.playVoiceCue(
+        Uri.parse('asset:///flutter_assets/assets/audio/resonate_voice/test.mp3'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(session.calls, contains(startsWith('voice:play:asset:///flutter_assets/')));
+
+      session.states.add(_state(
+        song: _song('voice-cue-test'),
+        queueIndex: 0,
+        voiceCuePlaying: true,
+      ));
+      await Future<void>.delayed(Duration.zero);
+      session.states.add(_state(
+        song: _song('voice-cue-test'),
+        queueIndex: 0,
+        voiceCuePlaying: false,
+      ));
+
+      await expectLater(playback, completes);
+      provider.dispose();
+      await session.states.close();
+      await session.audioSessions.close();
+    });
+
+    test('requires an explicitly injected session without eagerly creating legacy players', () async {
       final provider = MusicProvider();
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'Constructing a provider for policy/state work must not allocate two legacy players.',
+      );
       await expectLater(
         provider.prepareMedia3ProviderSession(),
         throwsStateError,
       );
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'A missing Media3 session must not silently construct the legacy engine.',
+      );
       provider.dispose();
+    });
+
+    test('playback without an injected Media3 session fails closed without creating legacy engines', () async {
+      final provider = MusicProvider();
+
+      final played = await provider.playSong(_song('media3-session-required'));
+
+      expect(played, isFalse);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.isPlaying, isFalse);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    test('manual crossfade without an injected Media3 session fails closed without creating legacy engines', () async {
+      final provider = MusicProvider();
+
+      final crossed = await provider.performTrueCrossfade(
+        milliseconds: 1200,
+      );
+
+      expect(crossed, isFalse);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.isPlaying, isFalse);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
     });
 
     test('reattaches to a live native queue without reloading or seeking to stale position', () async {
@@ -852,13 +1111,24 @@ void main() {
           reason: 'Media3 owns audio focus after the provider handoff is committed.');
       expect(provider.media3ProviderSessionActive, isTrue);
       expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'A successful Media3 handoff must not create a just_audio EnginePair.');
+          reason: 'A successful Media3 handoff must not create a legacy just_audio players.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
       expect(session.disposed, isTrue);
       await session.audioSessions.close();
       await session.states.close();
+    });
+
+    test('audible recovery without Media3 fails closed without constructing legacy players', () async {
+      final provider = MusicProvider();
+
+      await provider.ensureAudiblePlayback();
+
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.isPlaying, isFalse);
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
     });
 
     test('rechecks communication mode after Media3 session activation before claiming focus', () async {
@@ -1164,7 +1434,7 @@ void main() {
         reason: 'Manual seeks must not add idle native crossfade teardown calls.',
       );
       expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'Navigation and seeking must not construct the legacy just_audio EnginePair.');
+          reason: 'Navigation and seeking must not construct the legacy legacy just_audio players.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -1281,6 +1551,51 @@ void main() {
       expect(provider.queueIndex, 0);
       expect(provider.debugLegacyEngineConstructed, isFalse,
           reason: 'Clearing upcoming items must remain on the injected Media3 session.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('Media3 preload preserves the user playback speed when DJ tempo matching is inactive', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final first = _song('preload-speed-outgoing');
+      final second = _song('preload-speed-incoming');
+
+      await provider.prepareMedia3ProviderSession();
+      await provider.setPlaybackSpeedForFeatures(1.3);
+      expect(session.playbackSpeedValue, 1.3);
+      expect(await provider.playSong(
+        first,
+        queue: <Song>[first, second],
+      ), isTrue);
+      await provider.setCrossfadeDuration(500);
+
+      session.positionValue = const Duration(milliseconds: 170000);
+      session.states.add(_state(
+        song: first,
+        queueIndex: 0,
+        playing: true,
+        playWhenReady: true,
+        position: session.positionValue,
+      ));
+      for (var attempt = 0;
+          attempt < 100 &&
+              !session.calls.any((call) =>
+                  call.startsWith('preloadNext:preload-speed-incoming:'));
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(
+        session.deckSpeeds,
+        (1.3, 1.3),
+        reason: 'A normal preload must not reset the active or standby deck to the DJ planner default rate.',
+      );
+      expect(provider.debugLegacyEngineConstructed, isFalse);
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -1607,6 +1922,19 @@ void main() {
       ), isTrue);
       expect(session.calls, contains('play'));
       expect(provider.media3ProviderSessionActive, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      // The player control must read and command the canonical Media3 state;
+      // it must not touch either lazy just_audio deck while the session owns
+      // playback, including on repeated Play/Pause toggles.
+      await provider.togglePlayPause();
+      expect(session.calls, contains('pause'));
+      expect(session.playingValue, isFalse);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      await provider.togglePlayPause();
+      expect(session.calls.where((call) => call == 'play').length, 2);
+      expect(session.playingValue, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
 
       await provider.pause();
       expect(session.calls, contains('pause'));
@@ -2046,6 +2374,11 @@ void main() {
         expect(session.preloadedSong?.id, repeated.id);
         expect(session.preloadedIndex, 0,
             reason: 'Repeat One must preload the same queue occurrence, not advance.');
+        expect(
+          provider.debugLegacyEngineConstructed,
+          isFalse,
+          reason: 'Media3 must prepare the repeat deck without constructing just_audio engines.',
+        );
 
         session.positionValue = const Duration(milliseconds: 178000);
         session.states.add(_state(
@@ -2070,6 +2403,11 @@ void main() {
         expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
         expect(provider.currentSong?.id, repeated.id);
         expect(provider.queueIndex, 0);
+        expect(
+          provider.debugLegacyEngineConstructed,
+          isFalse,
+          reason: 'Native dual-deck Repeat One must remain entirely on Media3.',
+        );
       } finally {
         provider.dispose();
         await Future<void>.delayed(Duration.zero);
@@ -3015,6 +3353,11 @@ void main() {
         1,
         reason: 'Cleanup failure must not restart playback.',
       );
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'A failed native crossfade must recover through Media3, never the legacy just_audio pair.',
+      );
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -3032,6 +3375,7 @@ void main() {
         await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
         isTrue,
       );
+      await provider.setPlaybackSpeedForFeatures(1.15);
       await provider.setCrossfadeDuration(500);
       session.crossfadeGate = Completer<void>();
 
@@ -3068,7 +3412,8 @@ void main() {
       expect(session.playingValue, isFalse);
       expect(session.crossfadeStatus, 'cancelled');
       expect(session.calls, contains('clearDeckEqOverlay:standby'));
-      expect(session.calls, contains('deckSpeeds:1.0:1.0'));
+      expect(session.calls, contains('deckSpeeds:1.15:1.15'),
+          reason: 'Cancelling a fade must preserve the user-selected playback rate.');
       expect(
         session.calls.where((call) => call == 'play').length,
         playCallsBeforePause,
@@ -3190,6 +3535,11 @@ void main() {
         session.calls.where((call) => call == 'play').length,
         playCallsBeforePause,
         reason: 'A failed crossfade fallback must not restart after Pause.',
+      );
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'A failed native crossfade must not fall back to just_audio, even when Pause preempts recovery.',
       );
 
       provider.dispose();

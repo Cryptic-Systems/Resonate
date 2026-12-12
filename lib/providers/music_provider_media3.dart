@@ -67,32 +67,47 @@ extension MusicProviderMedia3 on MusicProvider {
 
       // A self-loop is a transport continuity operation, not a DJ transition:
       // start the incoming copy at zero with neutral speed/EQ and no phrase cue.
-      final repeatPlaybackSpeed =
+      // Deck-speed commands are absolute Media3 playback rates. The DJ
+      // planner returns relative tempo-match factors, so compose those with
+      // the listener's canonical rate instead of replacing (for example) a
+      // 1.3x preference with the planner's default 1.0x during ordinary preload.
+      final userPlaybackSpeed =
           session.playbackSpeed.clamp(0.5, 2.0).toDouble();
       final preparation = repeatSelf
-          ? Media3DjTransitionPreparation(
-              activeSpeed: repeatPlaybackSpeed,
-              standbySpeed: repeatPlaybackSpeed,
-            )
+          ? const Media3DjTransitionPreparation()
           : await _prepareMedia3DjHandoff(
               outgoingSong: outgoing,
               incomingSong: next,
               outgoingPositionMs: session.position.inMilliseconds,
             );
       if (!stillOwnsPreload()) return;
+      final deckPreparation = Media3DjTransitionPreparation(
+        incomingStartPosition: preparation.incomingStartPosition,
+        activeSpeed: (userPlaybackSpeed * preparation.activeSpeed)
+            .clamp(0.5, 2.0).toDouble(),
+        standbySpeed: (userPlaybackSpeed * preparation.standbySpeed)
+            .clamp(0.5, 2.0).toDouble(),
+        outgoingProfile: preparation.outgoingProfile,
+        incomingProfile: preparation.incomingProfile,
+        transitionKind: preparation.transitionKind,
+        outgoingStartPosition: preparation.outgoingStartPosition,
+        transitionDurationMs: preparation.transitionDurationMs,
+        incomingBassDuckAmount: preparation.incomingBassDuckAmount,
+        incomingBassDuckDurationMs: preparation.incomingBassDuckDurationMs,
+        transitionSfxTriggerMs: preparation.transitionSfxTriggerMs,
+      );
       await session.preloadNext(
         next,
         queueIndex: nextIndex,
-        startPosition: preparation.incomingStartPosition,
+        startPosition: deckPreparation.incomingStartPosition,
       );
       if (!stillOwnsPreload()) return;
       await session.setDeckPlaybackSpeeds(
-        activeSpeed: preparation.activeSpeed,
-        standbySpeed: preparation.standbySpeed,
+        activeSpeed: deckPreparation.activeSpeed,
+        standbySpeed: deckPreparation.standbySpeed,
       );
       if (!stillOwnsPreload()) return;
-      if (!stillOwnsPreload()) return;
-      _media3DjTransitionPreparation = preparation;
+      _media3DjTransitionPreparation = deckPreparation;
       _preloadedNextSongId = next.id;
       if (repeatSelf) {
         _repeatSelfHandoffArmed = true;
@@ -115,9 +130,9 @@ extension MusicProviderMedia3 on MusicProvider {
         'incomingSongId': next.id,
         'outgoingQueueIndex': outgoingIndex,
         'incomingQueueIndex': nextIndex,
-        'incomingStartMs': preparation.incomingStartPosition.inMilliseconds,
-        'activeSpeed': preparation.activeSpeed,
-        'standbySpeed': preparation.standbySpeed,
+        'incomingStartMs': deckPreparation.incomingStartPosition.inMilliseconds,
+        'activeSpeed': deckPreparation.activeSpeed,
+        'standbySpeed': deckPreparation.standbySpeed,
       });
     } catch (error) {
       if (stillOwnsPreload()) {
@@ -1721,8 +1736,6 @@ extension MusicProviderMedia3 on MusicProvider {
             });
           } catch (_) {}
         }
-        _djStretchSpeedOut = null;
-        _djStretchSpeedIn = null;
         _lastDjIncomingBeatMs = const <int>[];
         _lastDjIncomingBpm = null;
       }

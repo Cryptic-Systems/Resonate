@@ -28,6 +28,8 @@ PlaybackSnapshot _snapshot({
   Duration bufferedPosition = Duration.zero,
   bool buffering = false,
   bool completed = false,
+  bool auxiliarySoundPlaying = false,
+  bool voiceCuePlaying = false,
   String activeDeckId = 'A',
   String crossfadeStatus = 'idle',
   double crossfadeProgress = 0.0,
@@ -59,6 +61,8 @@ PlaybackSnapshot _snapshot({
       bufferedPosition: bufferedPosition,
       isBuffering: buffering,
       isCompleted: completed,
+      auxiliarySoundPlaying: auxiliarySoundPlaying,
+      voiceCuePlaying: voiceCuePlaying,
       duration: const Duration(minutes: 3),
       mediaId: mediaId,
       title: mediaId,
@@ -173,6 +177,8 @@ void main() {
         incomingMediaId: 'incoming',
         incomingReady: true,
         incomingPosition: const Duration(seconds: 12),
+        auxiliarySoundPlaying: true,
+        voiceCuePlaying: true,
       );
       backend.controller.add(backend.value);
       await Future<void>.delayed(Duration.zero);
@@ -182,6 +188,8 @@ void main() {
       expect(bridge.current.incomingMediaId, 'incoming');
       expect(bridge.current.incomingReady, isTrue);
       expect(bridge.current.incomingPosition, const Duration(seconds: 12));
+      expect(bridge.current.auxiliarySoundPlaying, isTrue);
+      expect(bridge.current.voiceCuePlaying, isTrue);
     });
 
     test('projects per-deck scratch diagnostics from the native snapshot', () async {

@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'voice_cue_router.dart';
@@ -40,39 +38,6 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
   static const String _enabledKey = 'resonate_voice_feedback_enabled';
   static const String _assetRoot = 'assets/audio/resonate_voice/';
 
-  AudioPlayer? _player;
-  AudioPlayer get _audioPlayer => _player ??= AudioPlayer(
-        // Voice cues must mix over Media3 without requesting audio focus or
-        // subscribing to interruption handling that can pause the main track.
-        handleAudioSessionActivation: false,
-        handleInterruptions: false,
-        androidApplyAudioAttributes: false,
-      );
-
-  Future<void> _configureVoicePlayer(AudioPlayer player) {
-    final existing = _playerConfiguration;
-    if (existing != null) return existing;
-    final configuration = () async {
-      // Android's shared audio_session configuration is owned by the music
-      // transport. Give the independent cue player explicit speech attributes on the
-      // media output route, without claiming focus or changing Media3's attributes.
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        await player.setAndroidAudioAttributes(
-          const AndroidAudioAttributes(
-            contentType: AndroidAudioContentType.speech,
-            flags: AndroidAudioFlags.none,
-            usage: AndroidAudioUsage.media,
-          ),
-        );
-      }
-      await player.setVolume(1.0);
-    }();
-    _playerConfiguration = configuration;
-    return configuration.catchError((Object error) {
-      _playerConfiguration = null;
-      throw error;
-    });
-  }
 
   void _logBlocked(String cueId, String reason) {
     debugPrint('Resonate voice cue blocked (' + cueId + '): ' + reason);
@@ -99,11 +64,22 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
   WorkspaceLifecycleCoordinator? _workspaceLifecycle;
   VoiceCueOrigin? _speakingOrigin;
   Future<void>? _loading;
-  Future<void>? _playerConfiguration;
+  Future<void> Function(Uri uri)? _playAuxiliaryPlayback;
+  Future<void> Function()? _stopAuxiliaryPlayback;
   Future<void> Function(bool active)? _musicDucking;
 
   void attachMusicDucking(Future<void> Function(bool active) callback) {
     _musicDucking = callback;
+  }
+
+  /// Uses the canonical Media3 auxiliary player for voice clips. The play
+  /// callback completes only after the native clip has finished.
+  void attachAuxiliaryPlayback({
+    required Future<void> Function(Uri uri) play,
+    required Future<void> Function() stop,
+  }) {
+    _playAuxiliaryPlayback = play;
+    _stopAuxiliaryPlayback = stop;
   }
 
   Future<void> _setMusicDucked(bool active) async {
@@ -143,12 +119,9 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
     _workspaceGeneration++;
     final speakingOrigin = _speakingOrigin;
     if (speakingOrigin != null && !_originAllowedInWorkspace(speakingOrigin)) {
-      final player = _player;
-      if (player != null) {
-        try {
-          await player.stop();
-        } catch (_) {}
-      }
+      try {
+        await _stopAuxiliaryPlayback?.call();
+      } catch (_) {}
       _speaking = false;
       _speakingOrigin = null;
       _activePriority = 0;
@@ -185,7 +158,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       if (!enabled) {
         _cancelQueuedCues();
         try {
-          await _player?.stop();
+          await _stopAuxiliaryPlayback?.call();
         } catch (_) {}
         _speaking = false;
         _speakingOrigin = null;
@@ -335,7 +308,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       // Invalidate preparation as well as stop audible playback. Without this
       // token, a cue interrupted while loading its asset could start afterward.
       _cueGeneration++;
-      unawaited(_player?.stop() ?? Future<void>.value());
+      unawaited(_stopAuxiliaryPlayback?.call() ?? Future<void>.value());
     }
     unawaited(_drainQueue());
   }
@@ -513,9 +486,13 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       }
       reservedGroup = group;
 
-      final player = _audioPlayer;
-      await _configureVoicePlayer(player);
-      await player.setAudioSource(AudioSource.asset(assetPath));
+      final playAuxiliary = _playAuxiliaryPlayback;
+      if (playAuxiliary == null) {
+        _router.release(eventId: eventId, semanticGroup: group);
+        reservedGroup = null;
+        _logBlocked(cueId, 'Media3 auxiliary playback is not attached');
+        return false;
+      }
       if (generation != _generation ||
           cueGeneration != _cueGeneration ||
           workspaceGeneration != _workspaceGeneration ||
@@ -525,9 +502,6 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
           !await isEnabled()) {
         _router.release(eventId: eventId, semanticGroup: group);
         reservedGroup = null;
-        try {
-          await player.stop();
-        } catch (_) {}
         _logBlocked(cueId, 'request became stale before native playback started');
         return false;
       }
@@ -553,7 +527,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
       debugPrint('Resonate voice cue starting (' + cueId + ', ' + entry['filename'].toString() + ')');
       final playbackFinished = Completer<void>();
       _activePlaybackFinished = playbackFinished;
-      final playback = player.play();
+      final playback = playAuxiliary(Uri.parse('asset:///flutter_assets/$assetPath'));
       _lastCueSpokenAt[cueId] = now;
       _lastGroupSpokenAt[groupKey] = now;
       unawaited(playback.timeout(const Duration(seconds: 20)).then<void>((_) {
@@ -562,7 +536,7 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
         _router.release(eventId: eventId, semanticGroup: group);
         debugPrint('Resonate voice cue failed or timed out (' + cueId + '): ' + error.toString());
         try {
-          await player.stop();
+          await _stopAuxiliaryPlayback?.call();
         } catch (_) {}
       }).whenComplete(() async {
         _speaking = false;
@@ -628,9 +602,11 @@ class VoiceCueService implements WorkspaceLifecycleParticipant {
     final finished = _activePlaybackFinished;
     if (finished != null && !finished.isCompleted) finished.complete();
     _activePlaybackFinished = null;
-    final player = _player;
-    _player = null;
-    if (player != null) await player.dispose();
+    try {
+      await _stopAuxiliaryPlayback?.call();
+    } catch (_) {}
+    _playAuxiliaryPlayback = null;
+    _stopAuxiliaryPlayback = null;
     await _setMusicDucked(false);
     _musicDucking = null;
     _router.resetSession();

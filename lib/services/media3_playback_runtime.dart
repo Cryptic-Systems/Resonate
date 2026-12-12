@@ -7,9 +7,9 @@ import 'playback_snapshot.dart';
 
 /// Provider-facing Media3 runtime: one backend, one queue, one reconciled state.
 ///
-/// This is deliberately isolated from MusicProvider while the remaining DSP,
-/// focus, and crossfade responsibilities are migrated. It is not enabled in
-/// production until that cutover is complete.
+/// MusicProvider delegates playback to this runtime through the injected
+/// Media3 session. It owns queue reconciliation and the single authoritative
+/// playback snapshot; native Media3 owns physical players and transitions.
 class Media3PlaybackRuntime {
   Media3PlaybackRuntime(this._backend);
 
@@ -1177,6 +1177,25 @@ class Media3PlaybackRuntime {
           startPosition: startPosition,
           endPosition: endPosition,
         );
+      });
+
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) => _run(() async {
+        if (!uri.hasScheme || !volume.isFinite || volume < 0.0 || volume > 1.0) {
+          throw ArgumentError('Voice cue requires a supported URI and volume between 0 and 1.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackVoiceCueBackend) {
+          throw UnsupportedError('The playback backend has no isolated voice-cue capability.');
+        }
+        await (backend as PlaybackVoiceCueBackend).playVoiceCueSound(uri, volume: volume);
+      });
+
+  Future<void> stopVoiceCueSound() => _run(() async {
+        final backend = _backend;
+        if (backend is! PlaybackVoiceCueBackend) {
+          throw UnsupportedError('The playback backend has no isolated voice-cue capability.');
+        }
+        await (backend as PlaybackVoiceCueBackend).stopVoiceCueSound();
       });
 
   Future<void> setAuxiliarySoundVolume(double volume) => _run(() async {
