@@ -7,9 +7,9 @@ import 'playback_snapshot.dart';
 
 /// Provider-facing Media3 runtime: one backend, one queue, one reconciled state.
 ///
-/// This is deliberately isolated from MusicProvider while the remaining DSP,
-/// focus, and crossfade responsibilities are migrated. It is not enabled in
-/// production until that cutover is complete.
+/// MusicProvider delegates playback to this runtime through the injected
+/// Media3 session. It owns queue reconciliation and the single authoritative
+/// playback snapshot; native Media3 owns physical players and transitions.
 class Media3PlaybackRuntime {
   Media3PlaybackRuntime(this._backend);
 

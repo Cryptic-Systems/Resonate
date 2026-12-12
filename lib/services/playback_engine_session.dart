@@ -6,9 +6,9 @@ import 'media3_provider_state_bridge.dart';
 /// A provider-facing playback session.
 ///
 /// Observations and commands belong to the same session so the provider cannot
-/// read state from Media3 while sending transport commands to just_audio (or
-/// vice versa). Production selection requires parity for the responsibilities
-/// routed through this contract; remaining feature-specific cutover gates are
+/// combine state from one playback engine with transport commands sent to
+/// another. Production selection requires parity for the responsibilities
+/// routed through this contract; remaining device-validation requirements are
 /// tracked separately in the Media3 execution plan.
 abstract interface class PlaybackEngineSession
     implements PlaybackObservationSource {

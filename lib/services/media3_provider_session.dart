@@ -140,9 +140,9 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
   @override
   bool get shuffleModeEnabled => current.shuffleModeEnabled;
 
-  /// Compatibility observations for UI consumers that previously subscribed
-  /// directly to just_audio's active-player streams. Values are projected from
-  /// reconciled Media3 snapshots; they never issue playback commands.
+  /// Read-only observation streams retained for UI consumers that need the
+  /// active player's position, duration, and transport state. Values are
+  /// projected from reconciled Media3 snapshots; they never issue commands.
   Stream<T> _observationStream<T>(T Function(Media3ProviderState) select) =>
       Stream<T>.multi((output) {
         // Subscribe first, then publish the current reconciled snapshot. The
