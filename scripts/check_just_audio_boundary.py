@@ -2,9 +2,8 @@
 """Keep the remaining just_audio dependency inside the explicit legacy seam.
 
 This is a temporary migration guard, not an endorsement of the legacy engine.
-As the remaining legacy playback path is migrated out of MusicProvider,
-remove its import from the allowlist, then remove the dependency after its runtime
-and test references have also been migrated.
+As legacy playback paths are removed, keep only the actual remaining importers
+in the allowlist; remove the dependency after runtime and test references are migrated.
 """
 
 from pathlib import Path
@@ -14,8 +13,6 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED_IMPORTERS = {
     Path("lib/providers/music_provider.dart"),
-    Path("lib/services/legacy_audio_deck_pair.dart"),
-    Path("lib/services/legacy_audio_transport.dart"),
 }
 IMPORT_RE = re.compile(
     r"""^\s*(?:import|export)\s+['"]package:just_audio/""",

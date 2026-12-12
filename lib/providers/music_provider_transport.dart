@@ -103,7 +103,7 @@ Future<void> pause({String source = 'normal_player'}) {
           await (active as PlaybackStateRefreshSession).refreshState();
         }
         unawaited(ResonateDiagnostics.record('media3_pause_canonical_only', {
-          'legacyEnginesRetired': _legacyEnginesRetired,
+          'legacyEnginesRetired': true,
           'transportEpoch': _userTransportEpoch,
         }));
         this._reconcileMedia3ProviderSession();
@@ -296,12 +296,10 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
     bool stillOwnsResume([PlaybackEngineSession? session]) =>
         !_disposed &&
         _playbackIntentGate.isCurrent(intentToken) &&
-        (injectedSession == null
-            ? !_legacyEnginesRetired
-            : identical(injectedSession, _media3ProviderSession) &&
-                (session == null ||
-                    (_media3ProviderSessionActive &&
-                        identical(session, injectedSession))));
+        identical(injectedSession, _media3ProviderSession) &&
+        (session == null ||
+            (_media3ProviderSessionActive &&
+                identical(session, injectedSession)));
     _cancelAutomaticPlaybackWork();
     return _serializePlayback(() async {
       try {
