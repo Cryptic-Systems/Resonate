@@ -37,6 +37,7 @@ class Media3PlaybackBridge(
     private val methodChannel = MethodChannel(messenger, "com.aetherion.resonate/media3")
     private val eventChannel = EventChannel(messenger, "com.aetherion.resonate/media3_events")
     private var eventSink: EventChannel.EventSink? = null
+    private var eventStreamGeneration = 0L
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var released = false
@@ -1335,11 +1336,20 @@ class Media3PlaybackBridge(
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+        val generation = ++eventStreamGeneration
         eventSink = events
         if (events != null) {
             ensureConnected { connected ->
+                // Connection can finish after this listener has been cancelled or
+                // replaced. Never deliver an old subscription's result to a new
+                // EventChannel sink.
+                if (released || generation != eventStreamGeneration ||
+                    eventSink !== events
+                ) {
+                    return@ensureConnected
+                }
                 if (connected == null) {
-                    eventSink?.error("MEDIA3_NOT_READY", "Could not connect to the native Media3 session.", null)
+                    events.error("MEDIA3_NOT_READY", "Could not connect to the native Media3 session.", null)
                 } else {
                     publishState()
                     schedulePositionUpdates()
@@ -1349,6 +1359,7 @@ class Media3PlaybackBridge(
     }
 
     override fun onCancel(arguments: Any?) {
+        eventStreamGeneration++
         eventSink = null
         stopPositionUpdates()
     }
@@ -1439,6 +1450,7 @@ class Media3PlaybackBridge(
 
     fun release() {
         released = true
+        eventStreamGeneration++
         stopPositionUpdates()
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
