@@ -202,8 +202,7 @@ class MusicProvider extends ChangeNotifier {
   /// Sleep-timer fade multiplier (1.0 = full, 0.0 = silent). Applied on top of preamp.
   double get _sleepFadeScale => _volumeFacade.sleepFadeScale;
   set _sleepFadeScale(double value) => _volumeFacade.setSleepFadeScale(value);
-  /// Current Android audio session from the active playback backend.
-  /// Consumers must not reach through to a concrete just_audio player to read it.
+  /// Current Android audio session reported by the active Media3 backend.
   int? _activeAndroidAudioSessionId;
   int? get activeAudioSessionId => _activeAndroidAudioSessionId;
 
@@ -859,10 +858,9 @@ class MusicProvider extends ChangeNotifier {
   }
 
   /// Starts the injected Media3 session, restores the provider queue/settings,
-  /// attaches canonical state and audio-session observers, and commits the
-  /// transport/focus handoff after both legacy decks have stopped. The app
-  /// composition root invokes this after provider restoration. A failed start
-  /// leaves the legacy engine authoritative.
+  /// attaches canonical state and audio-session observers, then commits Media3
+  /// as the sole transport and focus owner. The app composition root invokes
+  /// this after provider restoration; startup failure remains fail-closed.
   Future<void> prepareMedia3ProviderSession() {
     if (_media3ProviderSessionActive) return Future<void>.value();
     return _media3HandoffFuture ??= _prepareMedia3ProviderSession();
@@ -941,7 +939,8 @@ class MusicProvider extends ChangeNotifier {
       // A session without pitch support remains usable; retain the preference
       // so a capable production session can apply it on the next startup.
     }
-    // The legacy engine remains the current owner during this migration stage.
+    // Defer native focus handling until the Media3 queue and state observers
+    // are ready; the handoff commit below enables it as the sole focus owner.
     await session.setAudioFocusHandling(false);
     if (_queue.isEmpty) {
       await session.clearQueue();
@@ -3167,8 +3166,8 @@ class MusicProvider extends ChangeNotifier {
 
   /// Explicit play/resume — used by media-session onPlay and as the play half of toggle.
   /// Never toggles; never pauses.
-  /// If the target queue index is already inside the active gapless window,
-  /// seek to that local index instead of rebuilding ConcatenatingAudioSource.
+  /// If the target queue index is already inside the active native gapless
+  /// window, seek to that local index instead of rebuilding the native queue.
   int _pendingNextSteps = 0;
 
 
