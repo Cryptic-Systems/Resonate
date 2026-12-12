@@ -1278,10 +1278,16 @@ class Media3PlaybackBridge(
             return
         }
 
-        val future = controllerFuture ?: MediaController.Builder(
-            context,
-            SessionToken(context, ComponentName(context, Media3PlaybackService::class.java)),
-        ).buildAsync().also { controllerFuture = it }
+        val future = controllerFuture ?: try {
+            MediaController.Builder(
+                context,
+                SessionToken(context, ComponentName(context, Media3PlaybackService::class.java)),
+            ).buildAsync().also { controllerFuture = it }
+        } catch (error: Exception) {
+            android.util.Log.e("ResonateMedia3", "Could not create Media3 controller connection", error)
+            onReady(null)
+            return
+        }
 
         future.addListener({
             if (released) {
