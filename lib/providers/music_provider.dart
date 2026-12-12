@@ -1,7 +1,6 @@
 import 'dart:async';
 import '../services/intelligence_seek_memory.dart';
 import 'dart:math' as math;
-import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -580,8 +579,6 @@ class MusicProvider extends ChangeNotifier {
   final PlayerStreamBinder _playerStreamBinder = PlayerStreamBinder();
   StreamSubscription<int?>? _currentIndexSubscription;
   StreamSubscription<double>? _volumeSubscription;
-  StreamSubscription<AudioInterruptionEvent>? _interruptionSubscription;
-  StreamSubscription<void>? _noisySubscription;
   String? get _lastCrossfadeDurationUnavailableSongId =>
       _crossfadeRuntime.lastDurationUnavailableSongId;
   set _lastCrossfadeDurationUnavailableSongId(String? value) =>
@@ -970,7 +967,6 @@ class MusicProvider extends ChangeNotifier {
         (_media3ProviderSession != null)) return;
     _legacyEngineObserversInitialized = true;
     _bindActivePlayerStreams();
-    unawaited(_configureAudioSession());
   }
 
   /// Starts the injected Media3 session, restores the provider queue/settings,
@@ -1167,10 +1163,6 @@ class MusicProvider extends ChangeNotifier {
     _preloadedNextSongId = null;
     _endOfTrackWatchdog?.cancel();
     _endOfTrackWatchdog = null;
-    try {
-      final audioSession = await AudioSession.instance;
-      await audioSession.setActive(false);
-    } catch (_) {}
     attachMedia3DjOverlaySession(session);
     _media3ProviderSessionPrepared = true;
     _media3ProviderSessionActive = true;
@@ -1782,113 +1774,14 @@ class MusicProvider extends ChangeNotifier {
         return false;
       }
     }
-    try {
-      final session = await AudioSession.instance;
-      // Recheck immediately before requesting focus to close the race between
-      // the initial policy check and asynchronous AudioSession initialization.
-      if (await _isCommunicationActive()) return false;
-      await session.setActive(true);
-      unawaited(ResonateDiagnostics.record('audio_focus_claim', {
-        'reason': reason,
-        'songId': currentSong?.id,
-        'userWantsPlaying': _userWantsPlaying,
-      }));
-      return true;
-    } catch (e) {
-      debugPrint('claimAudioFocus ($reason): $e');
-      return true;
-    }
-  }
-
-  Future<void> _configureAudioSession() async {
-    if (_disposed) return;
-    try {
-      final session = await AudioSession.instance;
-      if (_disposed) return;
-      // Explicit media focus (same base as .music()): exclusive GAIN so other apps
-      // should not mix with us. We soft-duck on duck events; pause+resume on full pause.
-      await session.configure(const AudioSessionConfiguration(
-        avAudioSessionCategory: AVAudioSessionCategory.playback,
-        avAudioSessionMode: AVAudioSessionMode.defaultMode,
-        androidAudioAttributes: AndroidAudioAttributes(
-          contentType: AndroidAudioContentType.music,
-          flags: AndroidAudioFlags.none,
-          usage: AndroidAudioUsage.media,
-        ),
-        androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
-        androidWillPauseWhenDucked: false,
-      ));
-      if (_disposed) return;
-      _interruptionSubscription = session.interruptionEventStream.listen((event) {
-        if (_disposed) return;
-        // Give each focus event an identity. A seek/skip can cancel the volume
-        // fade, but only a newer focus event should cancel final unduck recovery.
-        _focusInterruption.noteFocusEvent();
-        unawaited(ResonateDiagnostics.record('audio_focus_event', {
-          'begin': event.begin,
-          'type': event.type.name,
-          'userWantsPlaying': _userWantsPlaying,
-          'isPlaying': isPlaying,
-          'isDucked': _isDucked,
-          'songId': currentSong?.id,
-        }));
-        if (event.begin) {
-          if (event.type == AudioInterruptionType.pause) {
-            // Calls / exclusive media: pause and invalidate any pending auto-resume.
-            _focusResumeGeneration++;
-            _focusLostAt = DateTime.now();
-            unawaited(this.pause(source: 'system'));
-          } else if (event.type == AudioInterruptionType.duck) {
-            // Notifications / nav / transient: configurable soft duck.
-            if (_audioFocusAutomationEnabled) unawaited(_duckForInterruption());
-          } else {
-            // Unknown transient — prefer duck over a hard stop.
-            unawaited(_duckForInterruption());
-          }
-        } else {
-          if (event.type == AudioInterruptionType.duck) {
-            if (_userWantsPlaying) unawaited(_unduckAfterInterruption());
-          } else if (event.type == AudioInterruptionType.pause) {
-            final lostAt = _focusLostAt;
-            _focusLostAt = null;
-            final lostDuration = lostAt == null
-                ? null
-                : DateTime.now().difference(lostAt);
-            final resumeLimit = _audioFocusLevel == 3
-                ? const Duration(seconds: 30)
-                : _autoResumeMaxFocusLoss;
-            final mayAutoResume = _audioFocusAutomationEnabled && _audioFocusLevel >= 3;
-            final lostLong = lostDuration != null && lostDuration > resumeLimit;
-            if (!mayAutoResume || lostLong) {
-              // Long call: do not surprise-resume; user taps play when ready.
-              _userWantsPlaying = false;
-              unawaited(ResonateDiagnostics.record('audio_focus_event', {
-                'action': mayAutoResume ? 'skip_auto_resume_long_focus_loss' : 'manual_resume_required',
-                'focusLevel': _audioFocusLevel,
-                'automationEnabled': _audioFocusAutomationEnabled,
-                'lostMs': lostDuration?.inMilliseconds,
-              }));
-              return;
-            }
-            if (_userWantsPlaying) {
-              final generation = ++_focusResumeGeneration;
-              unawaited(_resumeAfterSystemFocus(generation: generation));
-            }
-          } else if (_userWantsPlaying && _isDucked) {
-            unawaited(_unduckAfterInterruption());
-          }
-        }
-      });
-      _noisySubscription = session.becomingNoisyEventStream.listen((_) {
-        if (_disposed) return;
-        // Headphones unplugged: treat as user-facing pause (do not auto-resume).
-        if (isPlaying || _userWantsPlaying) {
-          unawaited(this.pause(source: 'becoming_noisy'));
-        }
-      });
-    } catch (e) {
-      debugPrint('Audio session setup failed: $e');
-    }
+    // Playback without the injected Media3 session is intentionally disabled.
+    // Do not fall back to a second Flutter-side audio-focus authority.
+    unawaited(ResonateDiagnostics.record('audio_focus_claim_rejected', {
+      'reason': reason,
+      'songId': currentSong?.id,
+      'backend': 'media3_required',
+    }));
+    return false;
   }
 
   /// Soft-duck both engines so crossfade overlap does not leave one at full level.
@@ -3975,10 +3868,6 @@ class MusicProvider extends ChangeNotifier {
     _currentIndexSubscription?.cancel();
     _currentIndexSubscription = null;
     _volumeSubscription?.cancel();
-    _interruptionSubscription?.cancel();
-    _interruptionSubscription = null;
-    _noisySubscription?.cancel();
-    _noisySubscription = null;
     _media3AudioSessionSub?.cancel();
     _media3AudioSessionSub = null;
     _media3StateSub?.cancel();
