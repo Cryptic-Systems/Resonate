@@ -10,15 +10,6 @@ class LegacyAudioTransport {
     } catch (_) {}
   }
 
-  Stream<PlayerState> playerStateStream(AudioPlayer player) =>
-      player.playerStateStream;
-
-  Stream<int?> currentIndexStream(AudioPlayer player) =>
-      player.currentIndexStream;
-
-  Stream<Duration> positionStream(AudioPlayer player) =>
-      player.positionStream;
-
   ProcessingState processingState(AudioPlayer player) =>
       player.processingState;
 
