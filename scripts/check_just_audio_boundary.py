@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Reject reintroduction of the retired just_audio playback dependency."""
+"""Prevent the retired just_audio dependency and imports from returning."""
 
 from pathlib import Path
 import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-ALLOWED_IMPORTERS: set[Path] = set()
 IMPORT_RE = re.compile(
     r"""^\s*(?:import|export)\s+['"]package:just_audio/""",
     re.MULTILINE,
 )
+DEPENDENCY_RE = re.compile(r"^\s*just_audio\s*:", re.MULTILINE)
 
 
 def main() -> int:
@@ -24,24 +24,33 @@ def main() -> int:
             if IMPORT_RE.search(path.read_text(encoding="utf-8")):
                 importers.add(path.relative_to(ROOT))
 
-    unexpected = sorted(importers - ALLOWED_IMPORTERS)
-    missing = sorted(ALLOWED_IMPORTERS - importers)
-    if unexpected or missing:
-        if unexpected:
-            print("Unexpected just_audio imports:", file=sys.stderr)
-            for path in unexpected:
-                print(f"  {path}", file=sys.stderr)
-        if missing:
-            print("Expected legacy import boundary changed:", file=sys.stderr)
-            for path in missing:
-                print(f"  {path}", file=sys.stderr)
+    pubspec = ROOT / "pubspec.yaml"
+    has_dependency = DEPENDENCY_RE.search(
+        pubspec.read_text(encoding="utf-8")
+    ) is not None
+
+    failed = False
+    if importers:
+        failed = True
+        print("Unexpected just_audio imports:", file=sys.stderr)
+        for path in sorted(importers):
+            print(f"  {path}", file=sys.stderr)
+
+    if has_dependency:
+        failed = True
         print(
-            "The just_audio migration is complete; remove all package imports.",
+            "The retired just_audio dependency is declared in pubspec.yaml.",
+            file=sys.stderr,
+        )
+
+    if failed:
+        print(
+            "Media3 is the playback authority; do not restore just_audio.",
             file=sys.stderr,
         )
         return 1
 
-    print("No just_audio imports remain in lib/ or test/.")
+    print("No just_audio dependency or imports remain.")
     return 0
 
 
