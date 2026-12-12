@@ -61,6 +61,8 @@ class Media3PlaybackBridge(
     // MediaSession.setPlayer() has rebound the controller to the new canonical
     // physical deck. A command must not race ahead and target the retired deck.
     private var playerEventRevision = 0L
+    // Invalidates delayed acknowledgements when a newer queue mutation supersedes them.
+    private var queueLoadGeneration = 0L
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             playerEventRevision++
@@ -74,11 +76,20 @@ class Media3PlaybackBridge(
         expectedItem: MediaItem,
         expectedIndex: Int,
         initialRevision: Long,
+        generation: Long,
         attempt: Int,
         result: MethodChannel.Result,
     ) {
         if (released) {
             result.error("MEDIA3_BRIDGE_RELEASED", "Playback bridge was released during queue selection.", null)
+            return
+        }
+        if (generation != queueLoadGeneration) {
+            result.error(
+                "MEDIA3_QUEUE_LOAD_SUPERSEDED",
+                "A newer queue operation replaced this selection before it was acknowledged.",
+                null,
+            )
             return
         }
         val current = connected.currentMediaItem
@@ -117,6 +128,7 @@ class Media3PlaybackBridge(
                 expectedItem,
                 expectedIndex,
                 initialRevision,
+                generation,
                 attempt + 1,
                 result,
             )
@@ -200,6 +212,7 @@ class Media3PlaybackBridge(
                     // Do not acknowledge loadQueue until the controller emits a new
                     // player event and reports this exact occurrence. MusicProvider
                     // sends seek/play immediately after this future completes.
+                    val generation = ++queueLoadGeneration
                     val initialRevision = playerEventRevision
                     val selectedItem = items[startIndex]
                     val service = Media3PlaybackService.instance
@@ -223,11 +236,13 @@ class Media3PlaybackBridge(
                         selectedItem,
                         startIndex,
                         initialRevision,
+                        generation,
                         0,
                         result,
                     )
                 }
                 "synchronizeQueue" -> {
+                    ++queueLoadGeneration
                     val rawItems = call.argument<List<Map<String, Any?>>>("items")
                     if (rawItems.isNullOrEmpty()) {
                         Media3PlaybackService.instance?.clearPreload("bridge_synchronize_queue_empty")
@@ -324,6 +339,7 @@ class Media3PlaybackBridge(
                     result.success(true)
                 }
                 "clearQueue" -> {
+                    ++queueLoadGeneration
                     Media3PlaybackService.instance?.clearPreload("bridge_clear_queue")
                     connected.stop()
                     connected.clearMediaItems()
@@ -378,6 +394,7 @@ class Media3PlaybackBridge(
                         result.error("INVALID_URI", "A non-empty media URI is required.", null)
                         return
                     }
+                    ++queueLoadGeneration
                     val uri = Uri.parse(source)
                     val title = uri.lastPathSegment?.substringAfterLast('/')
                         ?.takeIf { it.isNotBlank() }
