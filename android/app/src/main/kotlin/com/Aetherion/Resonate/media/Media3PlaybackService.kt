@@ -212,10 +212,10 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     private fun standbyDeckId(): String = if (activeDeckId == "A") "B" else "A"
-    // ExoPlayer focus handling is opt-in at the migration boundary. The legacy
-    // audio_session owner remains untouched until an explicit provider cutover.
-    // Focus is acquired only after an explicit play request. Creating or
-    // connecting the service must never interrupt another app.
+    // Media3 focus handling stays disabled until the provider has restored its
+    // queue and observation streams and explicitly commits the handoff. Focus
+    // is acquired only after a play request; service startup must not interrupt
+    // another app.
     private var media3AudioFocusEnabled = false
 
     // All Media3 output gain changes pass through one policy. Future leveling,

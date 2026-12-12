@@ -339,7 +339,7 @@ class Media3PlaybackState {
 ///
 /// Logical active/standby gain fields are deliberately not compared here:
 /// those roles swap at native promotion and can produce a large apparent
-/// delta even when neither physical AudioPlayer changed its output gain.
+/// delta even when neither physical Media3 decoder changed its output gain.
 class Media3PhysicalGainDiagnostics {
   static const double defaultThreshold = 0.35;
   static const Set<String> _transitionStates = <String>{

@@ -1022,9 +1022,9 @@ class MusicProvider extends ChangeNotifier {
     }, onError: (Object error) {
       debugPrint('Media3 provider state stream error: $error');
     });
-    // Release legacy DJ automation and any Media3 auxiliary sample before
-    // disposing the legacy players. The DJ rack no longer creates independent audio
-    // players, but its queued session effects still need an explicit teardown.
+    // Release queued DJ automation and any Media3 auxiliary sample before the
+    // provider commits the handoff. The DJ rack no longer creates independent
+    // audio players, but its queued session effects still need explicit teardown.
     await _restoreDjTransitionSfx();
 
     // Commit the handoff only after the session has the provider queue,
