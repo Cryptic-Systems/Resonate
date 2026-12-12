@@ -2210,19 +2210,8 @@ class MusicProvider extends ChangeNotifier {
         _repeatSelfHandoffInFlight = false;
         _repeatSelfHandoffArmed = false;
         _repeatSelfTargetSongId = null;
-        // Silence *inactive* only — never stop the active engine (was killing B
-        // after a crossfade commit when B was active → silence / static).
-        unawaited(() async {
-          try {
-            await _pauseLegacyPlayer(inactivePlayer);
-          } catch (_) {}
-          try {
-            await _setLegacyPlayerVolume(inactivePlayer, 0.0);
-          } catch (_) {}
-          try {
-            await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.05, 1.0));
-          } catch (_) {}
-        }());
+        // Media3 owns both physical decks and transition cancellation. Do not
+        // probe the retired Flutter A/B players from watchdog recovery.
       }
 
       final atEnd = !isPlaying ||
@@ -2320,28 +2309,22 @@ class MusicProvider extends ChangeNotifier {
         if (currentSong != null) {
           _resumeStore.clearSong(currentSong!.id);
         }
-        if (_media3ProviderSessionActive) {
-          final session = _media3ProviderSession!;
-          if (!ownsCompletionAdvance()) return;
-          await session.seek(Duration.zero);
-          if (!ownsCompletionAdvance()) return;
-          await session.play();
-          if (!ownsCompletionAdvance()) {
-            await session.pause();
-            return;
-          }
-          currentPosition = session.position;
-          isPlaying = session.isPlaying;
-        } else {
-          try {
-            await _setLegacyPlayerVolume(audioPlayer, _effectiveCrossfadeMaster.clamp(0.05, 1.0));
-          } catch (_) {}
-          if (!ownsCompletionAdvance()) return;
-          await _seekLegacyPlayer(audioPlayer, Duration.zero);
-          if (!ownsCompletionAdvance()) return;
-          _requestLegacyPlaybackStart(audioPlayer);
-          isPlaying = true;
+        final session = _media3ProviderSession;
+        if (!_media3ProviderSessionActive || session == null) {
+          throw StateError(
+            'Repeat-one completion requires an active Media3 playback session.',
+          );
         }
+        if (!ownsCompletionAdvance()) return;
+        await session.seek(Duration.zero);
+        if (!ownsCompletionAdvance()) return;
+        await session.play();
+        if (!ownsCompletionAdvance()) {
+          await session.pause();
+          return;
+        }
+        currentPosition = session.position;
+        isPlaying = session.isPlaying;
         if (!ownsCompletionAdvance()) return;
         await _startHistoryEvent(currentSong!);
         if (!ownsCompletionAdvance()) return;
