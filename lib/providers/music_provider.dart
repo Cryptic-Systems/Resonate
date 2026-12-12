@@ -195,7 +195,6 @@ class MusicProvider extends ChangeNotifier {
   Duration? get _legacyActiveDuration => _legacyTransport.duration(audioPlayer);
   Duration get _legacyActivePosition => _legacyTransport.position(audioPlayer);
   bool get _legacyActiveIsPlaying => _legacyTransport.isPlaying(audioPlayer);
-  double get _legacyActiveVolume => _legacyTransport.volume(audioPlayer);
   Stream<Duration?> get _legacyActiveDurationStream =>
       _legacyTransport.durationStream(audioPlayer);
   /// Completion state from the engine that currently owns canonical playback.
@@ -1680,9 +1679,7 @@ class MusicProvider extends ChangeNotifier {
       }
 
       final vol = (_eqPreampScale * _sleepFadeScale).clamp(0.05, 1.0);
-      if (_legacyActiveVolume < vol * 0.85) {
-        await _setLegacyPlayerVolume(audioPlayer, vol);
-      }
+      await _setLegacyPlayerVolume(audioPlayer, vol);
       if (!stillOwnsAudibleRecovery()) return;
       if (!_legacyActiveIsPlaying) _requestLegacyPlaybackStart(audioPlayer);
     } catch (e) {
