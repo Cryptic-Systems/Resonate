@@ -1186,7 +1186,7 @@ class MusicProvider extends ChangeNotifier {
     _currentIndexSubscription = null;
     _volumeSubscription?.cancel();
     _volumeSubscription = null;
-    await _sessionASub?.cancel();
+
     await _disposeLegacyPlayers();
     await ResonateDiagnostics.record('legacy_just_audio_engines_retired', {
       'disposed': true,
