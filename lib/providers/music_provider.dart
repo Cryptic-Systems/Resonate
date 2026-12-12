@@ -260,16 +260,6 @@ class MusicProvider extends ChangeNotifier {
     return _legacyDecks.playerB;
   }
 
-  AndroidEqualizer get _equalizerA {
-    _ensureLegacyPlayers();
-    return _legacyDecks.equalizerA;
-  }
-
-  AndroidEqualizer get _equalizerB {
-    _ensureLegacyPlayers();
-    return _legacyDecks.equalizerB;
-  }
-
   bool get _activeIsA => _media3ProviderSession != null
       ? (_media3ShadowState?.activeDeckId ?? 'A') != 'B'
       : _legacyActiveIsA;
@@ -281,9 +271,6 @@ class MusicProvider extends ChangeNotifier {
   AudioPlayer get audioPlayer => _activeIsA ? _playerA : _playerB;
   List<AudioPlayer> get audioSessionPlayers => [_playerA, _playerB];
   AudioPlayer get inactivePlayer => _activeIsA ? _playerB : _playerA;
-  AndroidEqualizer get equalizer => _activeIsA ? _equalizerA : _equalizerB;
-  AndroidEqualizer get inactiveEqualizer =>
-      _activeIsA ? _equalizerB : _equalizerA;
 
   Song? currentSong;
   bool isPlaying = false;

@@ -5,8 +5,6 @@ import 'package:just_audio/just_audio.dart';
 class LegacyAudioDeckPair {
   AudioPlayer? _playerA;
   AudioPlayer? _playerB;
-  AndroidEqualizer? _equalizerA;
-  AndroidEqualizer? _equalizerB;
   bool _disposed = false;
 
   bool get isDisposed => _disposed;
@@ -19,31 +17,16 @@ class LegacyAudioDeckPair {
       (throw StateError('Legacy deck A has not been initialized.'));
   AudioPlayer get playerB => _playerB ??
       (throw StateError('Legacy deck B has not been initialized.'));
-  AndroidEqualizer get equalizerA => _equalizerA ??
-      (throw StateError('Legacy deck A equalizer has not been initialized.'));
-  AndroidEqualizer get equalizerB => _equalizerB ??
-      (throw StateError('Legacy deck B equalizer has not been initialized.'));
-
   void ensurePlayers() {
     if (_disposed) {
       throw StateError('Legacy audio decks have already been disposed.');
     }
     if (_playerA != null) return;
 
-    final equalizerA = AndroidEqualizer();
-    final equalizerB = AndroidEqualizer();
-    _equalizerA = equalizerA;
-    _equalizerB = equalizerB;
-    _playerA = AudioPlayer(
-      audioPipeline: AudioPipeline(
-        androidAudioEffects: [equalizerA],
-      ),
-    );
-    _playerB = AudioPlayer(
-      audioPipeline: AudioPipeline(
-        androidAudioEffects: [equalizerB],
-      ),
-    );
+    // Equalizer processing belongs to the Media3 DSP graph. The legacy
+    // compatibility decks must not create a parallel Android effects chain.
+    _playerA = AudioPlayer();
+    _playerB = AudioPlayer();
   }
 
   Future<void> dispose({
@@ -56,8 +39,6 @@ class LegacyAudioDeckPair {
     final playerB = _playerB;
     _playerA = null;
     _playerB = null;
-    _equalizerA = null;
-    _equalizerB = null;
 
     try {
       await stopPlayer(playerA);
