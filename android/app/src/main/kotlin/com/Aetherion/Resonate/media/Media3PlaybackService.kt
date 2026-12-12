@@ -2716,7 +2716,27 @@ class Media3PlaybackService : MediaSessionService() {
         clearDjDeckLoopInternal("A")
         clearDjDeckLoopInternal("B")
         djDualDeckMode = false
-        if (activeDeckId == "A") return true
+        if (activeDeckId == "A") {
+            // clearPreload preserves the standby player while DJ mode is active.
+            // A direct selection can therefore leave physical B alive even though
+            // A is already canonical; retire that deck explicitly on this branch.
+            val retiredStandby = standbyPlayer
+            standbyPlayer = null
+            retiredStandby?.let { retired ->
+                retired.pause()
+                retired.release()
+            }
+            DspEngineRegistry.setDeckTrack("B", null)
+            invalidateScratchPcmWindow("B")
+            DspEngineSinkHook.suspendDeck("B")
+            DspEngineSinkHook.forgetDeck("B")
+            DspEngineRegistry.setActiveDeck("A")
+            DspEngineSinkHook.activateDeck("A")
+            gainPolicy.resetDecks()
+            applyDeckVolumes()
+            crossfadeStatus = "idle"
+            return true
+        }
 
         val outgoing = activePlayer
         // After a DJ promotion, standbyPlayer is the retired physical A player.
@@ -2730,6 +2750,8 @@ class Media3PlaybackService : MediaSessionService() {
         }
         DspEngineRegistry.setDeckTrack("A", null)
         DspEngineRegistry.setDeckTrack("B", null)
+        invalidateScratchPcmWindow("A")
+        invalidateScratchPcmWindow("B")
         DspEngineSinkHook.suspendDeck("A")
         DspEngineSinkHook.forgetDeck("A")
         val primary = newPlayer(
