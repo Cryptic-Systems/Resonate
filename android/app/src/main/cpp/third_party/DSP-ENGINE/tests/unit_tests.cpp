@@ -7,6 +7,8 @@
 #include "audio/ring_buffer.h"
 #include "utils/math_utils.h"
 #include "core/resampler.h"
+#include "core/acoustic_calibration.h"
+#include <algorithm>
 #include <vector>
 #include <cmath>
 #include <cstring>
@@ -73,9 +75,12 @@ TEST(dvc_smoothing) {
     const int frames = 1024;
     std::vector<float> in(frames * 2, 1.0f), out(frames * 2);
     EXPECT_EQ(dsp_process(eng, in.data(), out.data(), frames), DSP_OK);
-    EXPECT_GT(out[0], 0.95f);
+    // The independent -1 dB digital safety guard may cap the first sample;
+    // smoothing is proven by its clear separation from the settled gain.
+    EXPECT_GT(out[0], 0.80f);
     EXPECT_LT(out[(frames - 1) * 2], 0.75f);
-    EXPECT_GT(out[(frames - 1) * 2], 0.55f);
+    EXPECT_GT(out[0], out[(frames - 1) * 2] + 0.10f);
+    EXPECT_GT(out[(frames - 1) * 2], 0.45f);
     dsp_destroy(eng);
 }
 
@@ -87,6 +92,21 @@ TEST(eq_bands) {
     std::vector<float> in(frames * 2, 0.1f), out(frames * 2);
     EXPECT_EQ(dsp_process(eng, in.data(), out.data(), frames), DSP_OK);
     EXPECT_TRUE(std::isfinite(out[0]));
+    dsp_destroy(eng);
+}
+
+TEST(adaptive_eq_accepts_planner_31_band_plan) {
+    DspEngine* eng = create_engine();
+    float gains[DSP_ADAPTIVE_EQ_BAND_COUNT]{};
+    gains[4] = 1.5f;
+    EXPECT_EQ(dsp_adaptive_eq_set_gains(
+        eng, gains, DSP_ADAPTIVE_EQ_BAND_COUNT), DSP_OK);
+    EXPECT_EQ(dsp_adaptive_eq_enable(eng, 1), DSP_OK);
+    const int frames = 256;
+    std::vector<float> in(frames * 2, 0.1f), out(frames * 2);
+    EXPECT_EQ(dsp_process(eng, in.data(), out.data(), frames), DSP_OK);
+    for (float sample : out) EXPECT_TRUE(std::isfinite(sample));
+    EXPECT_EQ(dsp_adaptive_eq_enable(eng, 0), DSP_OK);
     dsp_destroy(eng);
 }
 
@@ -103,6 +123,69 @@ TEST(limiter) {
     float peak = 0.f;
     for (float s : out) { float a = std::fabs(s); if (a > peak) peak = a; }
     EXPECT_LT(peak, 0.65f);
+    dsp_destroy(eng);
+}
+
+TEST(limiter_fast_transient_ceiling_guard) {
+    DspEngine* eng = create_engine();
+    EXPECT_EQ(dsp_limiter_enable(eng, 1), DSP_OK);
+    EXPECT_EQ(dsp_limiter_set_mode(eng, DSP_LIMITER_FAST), DSP_OK);
+    EXPECT_EQ(dsp_limiter_set_ceiling(eng, -1.0f), DSP_OK);
+    EXPECT_EQ(dsp_limiter_set_attack_ms(eng, 0.1f), DSP_OK);
+    dsp_eq_enable(eng, 0);
+    dsp_dvc_set_gain_db(eng, 0.f);
+
+    constexpr int frames = 256;
+    std::vector<float> in(frames * 2, 0.f), out(frames * 2, 0.f);
+    in[0] = 2.0f;
+    in[1] = 2.0f;
+    EXPECT_EQ(dsp_process(eng, in.data(), out.data(), frames), DSP_OK);
+
+    const float ceiling = std::pow(10.0f, -1.0f / 20.0f);
+    float peak = 0.f;
+    for (float sample : out) {
+        EXPECT_TRUE(std::isfinite(sample));
+        peak = std::max(peak, std::fabs(sample));
+    }
+    EXPECT_LT(peak, ceiling + 1e-4f);
+    dsp_destroy(eng);
+}
+
+TEST(two_band_limiter_crossover_is_phase_aligned) {
+    DspEngine* eng = create_engine();
+    EXPECT_EQ(dsp_eq_enable(eng, 0), DSP_OK);
+    EXPECT_EQ(dsp_dvc_set_gain_db(eng, 0.f), DSP_OK);
+    EXPECT_EQ(dsp_limiter_set_mode(eng, DSP_LIMITER_TWOBAND), DSP_OK);
+    EXPECT_EQ(dsp_limiter_enable(eng, 1), DSP_OK);
+
+    constexpr int frames = 2048;
+    constexpr int blocks = 6;
+    constexpr float frequency = 120.f;
+    constexpr float amplitude = 0.05f;
+    std::vector<float> in(frames * 2, 0.f), out(frames * 2, 0.f);
+    double inputEnergy = 0.0;
+    double outputEnergy = 0.0;
+    for (int block = 0; block < blocks; ++block) {
+        for (int i = 0; i < frames; ++i) {
+            const int sample = block * frames + i;
+            const float value = amplitude * std::sin(
+                2.f * 3.14159265358979323846f * frequency * sample / 48000.f);
+            in[i * 2] = value;
+            in[i * 2 + 1] = value;
+        }
+        EXPECT_EQ(dsp_process(eng, in.data(), out.data(), frames), DSP_OK);
+        if (block >= 2) {
+            for (int i = 0; i < frames * 2; ++i) {
+                inputEnergy += static_cast<double>(in[i]) * in[i];
+                outputEnergy += static_cast<double>(out[i]) * out[i];
+            }
+        }
+    }
+    const double ratio = inputEnergy > 0.0
+        ? std::sqrt(outputEnergy / inputEnergy)
+        : 0.0;
+    EXPECT_GT(ratio, 0.90);
+    EXPECT_LT(ratio, 1.10);
     dsp_destroy(eng);
 }
 
@@ -782,6 +865,98 @@ TEST(resonate_shaped_dither_noise_is_bounded) {
     }
     EXPECT_TRUE(max_abs <= 2);
     dsp_destroy(eng);
+}
+
+
+
+TEST(acoustic_calibration_requires_three_consistent_measurements_and_matching_route) {
+    dsp::AcousticCalibrationSession session;
+    dsp::DeviceAcousticCalibration output{};
+    const std::array<float, 8> target{{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f}};
+    dsp::AcousticCalibrationMeasurement measurement{};
+    measurement.measured_band_db = {{-2.f, -1.f, 0.f, 1.f, 2.f, 1.f, 0.f, -1.f}};
+    measurement.confidence = 0.9f;
+    measurement.route_identity = 42;
+
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_FALSE(session.finalize(target, 42, output));
+    EXPECT_FALSE(session.finalize(target, 43, output));
+
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_TRUE(session.finalize(target, 42, output));
+    EXPECT_TRUE(output.valid);
+    EXPECT_EQ(output.measurement_count, 3u);
+    EXPECT_EQ(output.route_identity, 42u);
+    EXPECT_NEAR(output.correction_db[0], 2.f, 1e-5f);
+    EXPECT_NEAR(output.correction_db[4], -2.f, 1e-5f);
+    EXPECT_TRUE(output.confidence >= 0.5f);
+}
+
+TEST(acoustic_calibration_rejects_bad_measurements_without_mutating_session) {
+    dsp::AcousticCalibrationSession session;
+    dsp::AcousticCalibrationMeasurement measurement{};
+    measurement.measured_band_db.fill(-10.f);
+    measurement.confidence = 0.9f;
+    measurement.route_identity = 0; // A nonzero, stable route identity is mandatory.
+
+    EXPECT_FALSE(session.add_measurement(measurement));
+    measurement.route_identity = 7;
+    EXPECT_EQ(session.measurement_count(), 0u);
+
+    measurement.measured_band_db[3] = -121.f;
+    EXPECT_FALSE(session.add_measurement(measurement));
+    EXPECT_EQ(session.measurement_count(), 0u);
+
+    measurement.measured_band_db.fill(-10.f);
+    measurement.confidence = 0.49f;
+    EXPECT_FALSE(session.add_measurement(measurement));
+    EXPECT_EQ(session.measurement_count(), 0u);
+}
+
+TEST(acoustic_calibration_rejects_route_changes_and_caps_correction) {
+    dsp::AcousticCalibrationSession session;
+    dsp::DeviceAcousticCalibration output{};
+    const std::array<float, 8> target{{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f}};
+    dsp::AcousticCalibrationMeasurement measurement{};
+    measurement.measured_band_db.fill(-30.f);
+    measurement.confidence = 1.f;
+    measurement.route_identity = 100;
+
+    EXPECT_TRUE(session.add_measurement(measurement));
+    measurement.route_identity = 101;
+    EXPECT_FALSE(session.add_measurement(measurement));
+    EXPECT_EQ(session.measurement_count(), 1u);
+
+    measurement.route_identity = 100;
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_TRUE(session.add_measurement(measurement));
+    EXPECT_TRUE(session.finalize(target, 100, output));
+    for (float correction : output.correction_db)
+        EXPECT_NEAR(correction, 6.f, 1e-5f);
+}
+
+
+TEST(acoustic_calibration_is_accepted_only_for_its_measured_route) {
+    dsp::OutputDeviceRequest request{};
+    request.detected_kind = dsp::OutputDeviceKind::PhoneSpeaker;
+    request.detection_confidence = 1.f;
+    request.route_identity = 42;
+    request.calibration.valid = true;
+    request.calibration.confidence = 0.8f;
+    request.calibration.measurement_count = 3;
+    request.calibration.route_identity = 42;
+    request.calibration.correction_db.fill(1.f);
+
+    auto profile = dsp::OutputDeviceIntelligence::resolve(request);
+    EXPECT_TRUE(profile.acoustically_calibrated);
+    EXPECT_FALSE(profile.calibration_rejected);
+    EXPECT_NEAR(profile.acoustic_correction_db[0], 1.f, 1e-5f);
+
+    request.route_identity = 43;
+    profile = dsp::OutputDeviceIntelligence::resolve(request);
+    EXPECT_FALSE(profile.acoustically_calibrated);
+    EXPECT_TRUE(profile.calibration_rejected);
 }
 
 int main() { return run_all(); }

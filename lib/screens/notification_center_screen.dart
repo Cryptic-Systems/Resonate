@@ -6,8 +6,8 @@ import '../modes/models/resonate_mode.dart';
 import '../modes/providers/mode_provider.dart';
 import '../ui/resonate_glass.dart';
 
-/// In-app notification surface for context and mode alerts.
-/// Android system-notification delivery remains a separate integration layer.
+/// In-app inbox for Driving-context events. Android playback controls are
+/// published independently by the Media3 media-session service.
 class NotificationCenterScreen extends StatelessWidget {
   const NotificationCenterScreen({super.key});
 
@@ -77,7 +77,7 @@ class NotificationCenterScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'Driving-context alerts are collected in this in-app inbox.',
+                              'This inbox currently records Driving-context events received during this app session.',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -133,7 +133,7 @@ class NotificationCenterScreen extends StatelessWidget {
                       )),
                 const SizedBox(height: 12),
                 Text(
-                  'These are in-app context events. Android notification delivery can be added separately.',
+                  'Playback controls appear in Android’s notification shade while a media session is active. Manage their visibility in Settings → Bluetooth & media controls.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

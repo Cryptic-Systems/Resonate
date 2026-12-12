@@ -13,8 +13,9 @@ import '../models/song.dart';
 import '../navigation/shell_nav.dart';
 import '../services/dj_waveform_range_reader.dart';
 import '../services/dj_cue_point_store.dart';
+import '../services/voice_cue_service.dart';
+import '../services/voice_cue_router.dart';
 import '../services/playback_snapshot.dart';
-import '../services/playback_engine_session.dart';
 import '../providers/dj_mode_provider.dart';
 import '../dj_engine/core/dj_types.dart';
 import '../ui/resonate_glass.dart';
@@ -22,7 +23,8 @@ import 'dj_console_deck_tempo_control.dart';
 import 'dj_console_duration_policy.dart';
 import 'dj_console_tempo_policy.dart';
 import 'dj_console_manual_controls_policy.dart';
-import 'dj_console_jog_seek_policy.dart';
+import 'dj_console_scratch_gesture.dart';
+import 'dj_console_scratch_gesture_command_lane.dart';
 import 'dj_console_overlay_policy.dart';
 import 'dj_console_waveform_status.dart';
 import 'dj_waveform_viewport_policy.dart';
@@ -30,8 +32,9 @@ import 'dj_waveform_viewport_policy.dart';
 /// Landscape-first visual foundation for the future performance console.
 ///
 /// The Console exposes only controls backed by the existing Media3 authority.
-/// Platter gestures publish bounded, coalesced scratch controls to the matching
-/// physical deck; waveform taps remain one-shot Media3 seeks.
+/// Platter gestures render signed velocity through the native Media3 PCM chain.
+/// Release uses the route-bound tail handoff when available, otherwise it rejoins
+/// Media3 at the final platter cursor with one bounded seek.
 class DjConsoleScreen extends StatefulWidget {
   const DjConsoleScreen({super.key});
 
@@ -73,6 +76,12 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
     super.initState();
     SystemChrome.setPreferredOrientations(_landscape);
     unawaited(_loadCuePoints());
+    unawaited(VoiceCueService.instance.speak(
+      cueId: 'deck_console_workspace.console_console_open',
+      origin: VoiceCueOrigin.djManual,
+      eventId: 'manual_console_open_${DateTime.now().microsecondsSinceEpoch}',
+      confirmed: true,
+    ));
   }
 
   @override
@@ -496,6 +505,7 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
             final position = deck?.position ?? Duration.zero;
             return _ConsoleDeck(
                 deck: 'DECK $id',
+                physicalDeckId: id,
                 active: loaded,
                 selected: state?.activeDeckId == id,
                 onAir: DjConsoleManualControlsPolicy.isDeckOnAir(
@@ -506,6 +516,7 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                 ),
                 compact: compact,
                 isPlaying: isPlaying,
+                platterSpeed: deck?.speed ?? 1.0,
                 waveformRevision: djMode.waveformRevision,
                 onEnsureWaveform: song == null
                     ? null
@@ -557,24 +568,51 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                 onFilterChanged: (type, cutoffHz) => music.setDjDeckFilter(
                   deckId: id, type: type, cutoffHz: cutoffHz,
                 ),
-                onJogSeek: (target) => music.seekDjDeck(
+                onJogSeek: (target, mediaId) => music.seekDjDeck(
                   deckId: id,
                   position: target,
-                  expectedMediaId: deck!.mediaId!,
+                  expectedMediaId: mediaId,
                 ),
-                onScratchControl: (active, velocity, anchor) async {
-                  final session = music.media3PlaybackSession;
-                  if (session is! PlaybackDjScratchSession) {
-                    throw UnsupportedError('The active Media3 session does not support platter scratch.');
-                  }
-                  await (session as PlaybackDjScratchSession).setDjScratchControl(
-                    deckId: id,
-                    expectedMediaId: deck!.mediaId!,
-                    active: active,
-                    velocity: velocity,
-                    anchor: anchor,
+                onScratchReady: (mediaId) => music.isDjScratchControlReady(
+                  deckId: id, expectedMediaId: mediaId,
+                ),
+                onScratchAnchor: (mediaId) => music.getDjScratchCursor(
+                  deckId: id, expectedMediaId: mediaId,
+                ),
+                onScratchBeginCapture: (mediaId) => music.beginDjScratchReleaseCapture(
+                  deckId: id, expectedMediaId: mediaId,
+                ),
+                onScratchCommand: (command) async {
+                  await music.setDjScratchControl(
+                    deckId: command.deckId,
+                    expectedMediaId: command.expectedMediaId,
+                    active: command.active,
+                    velocity: command.velocity,
+                    anchor: command.anchor,
                   );
+                  if (!command.active) {
+                    if (command.releaseCaptureStarted) {
+                      await music.transferDjScratchReleaseTail(
+                        deckId: command.deckId,
+                        expectedMediaId: command.expectedMediaId,
+                      );
+                      await music.requestDjScratchRelease(
+                        deckId: command.deckId,
+                        expectedMediaId: command.expectedMediaId,
+                        cursor: command.anchor,
+                      );
+                    } else {
+                      // Live PCM scratching still ran through Media3. Without
+                      // a transferable tail, rejoin at the final platter cursor.
+                      await music.seekDjDeck(
+                        deckId: command.deckId,
+                        position: command.anchor,
+                        expectedMediaId: command.expectedMediaId,
+                      );
+                    }
+                  }
                 },
+                onScratchAbort: music.abortDjScratchReleaseCapture,
                 loopActive: deck?.loopActive == true,
                 loopStart: deck?.loopStart,
                 loopEnd: deck?.loopEnd,
@@ -609,6 +647,9 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
                 duration: duration,
                 profileFuture: _profileFutureFor(context, song?.id),
                 expectedSongId: song?.id ?? deck?.mediaId,
+                // Scratch commands must use Media3's native media ID, not the
+                // library Song.id used by profile and waveform caches.
+                expectedMediaId: deck?.mediaId,
                 waveformSourceKey: song?.filePath,
                 waveformLoader: song == null
                     ? null
@@ -719,9 +760,12 @@ class _DjConsoleScreenState extends State<DjConsoleScreen> {
 
 class _ConsoleDeck extends StatefulWidget {
   const _ConsoleDeck({
-    required this.deck, required this.active, required this.selected, required this.onAir,
+    required this.deck,
+    required this.physicalDeckId,
+    required this.active, required this.selected, required this.onAir,
     required this.compact,
     required this.isPlaying,
+    required this.platterSpeed,
     required this.onEnsureWaveform,
     required this.waveformRevision,
     required this.canPlay,
@@ -742,7 +786,11 @@ class _ConsoleDeck extends StatefulWidget {
     required this.onFilterChanged,
     required this.jogSeekEnabled,
     required this.onJogSeek,
-    required this.onScratchControl,
+    required this.onScratchReady,
+    required this.onScratchAnchor,
+    required this.onScratchBeginCapture,
+    required this.onScratchCommand,
+    required this.onScratchAbort,
     required this.loopActive,
     required this.loopStart,
     required this.loopEnd,
@@ -751,12 +799,14 @@ class _ConsoleDeck extends StatefulWidget {
     required this.status, required this.title, required this.artist, required this.progress,
     required this.position, required this.duration, required this.profileFuture,
     required this.expectedSongId,
+    required this.expectedMediaId,
     required this.waveformSourceKey,
     required this.waveformLoader,
   });
 
-  final String deck, status, title, artist;
+  final String deck, physicalDeckId, status, title, artist;
   final bool active, selected, onAir, compact, isPlaying, canPlay, jogSeekEnabled;
+  final double platterSpeed;
   final VoidCallback? onEnsureWaveform;
   final int waveformRevision;
   final Future<void> Function() onPlayPause;
@@ -773,8 +823,12 @@ class _ConsoleDeck extends StatefulWidget {
   final int filterType;
   final double filterCutoffHz;
   final Future<void> Function(int type, double cutoffHz) onFilterChanged;
-  final Future<void> Function(Duration position) onJogSeek;
-  final Future<void> Function(bool active, double velocity, Duration anchor) onScratchControl;
+  final Future<void> Function(Duration position, String expectedMediaId) onJogSeek;
+  final Future<bool> Function(String expectedMediaId) onScratchReady;
+  final Future<Duration?> Function(String expectedMediaId) onScratchAnchor;
+  final Future<void> Function(String expectedMediaId) onScratchBeginCapture;
+  final Future<void> Function(DjScratchGestureCommand command) onScratchCommand;
+  final Future<void> Function() onScratchAbort;
   final bool loopActive;
   final Duration? loopStart, loopEnd;
   final Future<void> Function(Duration start, Duration end)? onSetLoopRange;
@@ -783,6 +837,7 @@ class _ConsoleDeck extends StatefulWidget {
   final Duration position, duration;
   final Future<DjTrackProfile?>? profileFuture;
   final String? expectedSongId;
+  final String? expectedMediaId;
   final String? waveformSourceKey;
   final Future<List<DjWaveformChunk>> Function(int startMs, int endMs)? waveformLoader;
 
@@ -808,28 +863,41 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   double _filterCutoffHz = 1000.0;
   bool _filterDragging = false;
   final List<bool> _eqDragging = <bool>[false, false, false];
-  double? _jogLastAngle;
-  double _jogAccumulatedRadians = 0;
+  final DjConsoleScratchGesture _scratchGesture = DjConsoleScratchGesture();
+  final Stopwatch _jogClock = Stopwatch();
+  late final DjScratchGestureCommandLane _scratchCommandLane;
+  int _scratchPreparationToken = 0;
+  bool _scratchPreparationPending = false;
+  int? _scratchGeneration;
+  bool _scratchNativeReady = false;
+  bool _scratchReleaseCaptureStarted = false;
+  bool _scratchCommandFailed = false;
+  DjConsoleScratchSample? _latestScratchSample;
   Duration? _jogStartPosition;
   Duration? _jogPreviewPosition;
+  double? _jogStartAngle;
+  double? _jogLatestAngle;
   String? _jogSongId;
-  int _jogLastUpdateUs = 0;
-  final Stopwatch _scratchClock = Stopwatch();
-  Timer? _scratchHoldTimer;
-  Timer? _scratchDispatchTimer;
-  bool _scratchDispatchInFlight = false;
-  ({bool active, double velocity, Duration anchor})? _pendingScratchControl;
+  String? _jogMediaId;
   Duration? _loopInPreview;
   static const _viewportPolicy = DjWaveformViewportPolicy();
 
   @override
   void initState() {
     super.initState();
-    // A 1.8-second revolution approximates a 33⅓ RPM record. Rotation is
-    // decorative during playback; touch-drag is a separate one-shot seek.
+    _scratchCommandLane = DjScratchGestureCommandLane(
+      send: (command) => widget.onScratchCommand(command),
+      onError: (error, stackTrace) {
+        _scratchCommandFailed = true;
+        debugPrint('DJ scratch command failed: $error');
+        unawaited(widget.onScratchAbort());
+      },
+    );
+    // One revolution is 1.8 seconds at 1x and follows the deck's effective
+    // playback speed so the visible platter motor tracks the audio transport.
     _platterRotation = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: djConsolePlatterPeriodForSpeed(widget.platterSpeed),
     );
     _channelGain = widget.channelGain.clamp(0.0, 1.0).toDouble();
     _filterType = widget.filterType;
@@ -846,6 +914,10 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
   @override
   void didUpdateWidget(covariant _ConsoleDeck oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.platterSpeed != widget.platterSpeed) {
+      _platterRotation.duration =
+          djConsolePlatterPeriodForSpeed(widget.platterSpeed);
+    }
     if (oldWidget.filterType != widget.filterType && !_filterDragging) _filterType = widget.filterType;
     if (oldWidget.filterCutoffHz != widget.filterCutoffHz && !_filterDragging) _filterCutoffHz = widget.filterCutoffHz;
     if (oldWidget.eqGains != widget.eqGains &&
@@ -865,12 +937,13 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
         oldWidget.channelGain != widget.channelGain) {
       _channelGain = widget.channelGain.clamp(0.0, 1.0).toDouble();
     }
-    if (_jogStartPosition != null &&
+    if ((_jogStartPosition != null || _scratchNativeReady || _scratchPreparationPending) &&
         (!widget.jogSeekEnabled || !widget.active || !widget.isPlaying ||
             oldWidget.expectedSongId != widget.expectedSongId ||
+            oldWidget.expectedMediaId != widget.expectedMediaId ||
             oldWidget.waveformSourceKey != widget.waveformSourceKey ||
             oldWidget.duration != widget.duration)) {
-      _abortJogScratch();
+      _abortJogGesture();
     }
     if (oldWidget.waveformRevision != widget.waveformRevision) {
       _requestedStartMs = null;
@@ -920,161 +993,262 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
     if (mounted) setState(() => _waveformFuture = next);
   }
 
-  void _beginJog(Offset localPosition, Offset center) {
+  void _beginJog(Offset globalPosition, Offset globalCenter) {
+    final mediaId = widget.expectedMediaId?.trim();
     if (!widget.jogSeekEnabled || !widget.isPlaying || !widget.active ||
-        widget.expectedSongId == null || widget.duration <= Duration.zero) {
-      return;
-    }
-    _jogLastAngle = math.atan2(
-      localPosition.dy - center.dy,
-      localPosition.dx - center.dx,
-    );
-    _jogAccumulatedRadians = 0;
-    _jogStartPosition = widget.position;
-    _jogPreviewPosition = widget.position;
-    _jogSongId = widget.expectedSongId;
-    _scratchClock
-      ..reset()
-      ..start();
-    _jogLastUpdateUs = 0;
-    _queueScratchControl(active: true, velocity: 0, anchor: widget.position);
-    _platterRotation.stop();
-    setState(() {});
-  }
-
-  void _updateJog(Offset localPosition, Offset center) {
-    final previous = _jogLastAngle;
-    final start = _jogStartPosition;
-    if (previous == null || start == null || _jogSongId != widget.expectedSongId) {
+        widget.expectedSongId == null || mediaId == null || mediaId.isEmpty ||
+        widget.duration <= Duration.zero) {
       return;
     }
     final angle = math.atan2(
-      localPosition.dy - center.dy,
-      localPosition.dx - center.dx,
+      globalPosition.dy - globalCenter.dy,
+      globalPosition.dx - globalCenter.dx,
     );
-    final deltaRadians = DjConsoleJogSeekPolicy.normalizedAngleDelta(
-      angle - previous,
-    );
-    _jogAccumulatedRadians += deltaRadians;
-    _jogLastAngle = angle;
-    // One platter revolution represents 1.8 seconds at 33⅓ RPM. The
-    // resulting source/output ratio is the signed scratch velocity.
-    const platterRevolutionUs = 1800000.0;
-    final deltaMediaUs =
-        deltaRadians / (math.pi * 2) * platterRevolutionUs;
-    final elapsedUs = _scratchClock.elapsedMicroseconds;
-    final deltaUs = elapsedUs - _jogLastUpdateUs;
-    _jogLastUpdateUs = elapsedUs;
-    final velocity = deltaUs <= 0
-        ? 0.0
-        : (deltaMediaUs / deltaUs).clamp(-4.0, 4.0).toDouble();
-    final next = DjConsoleJogSeekPolicy.scratchAnchorPosition(
-      start: start,
-      accumulatedRadians: _jogAccumulatedRadians,
+    _jogClock
+      ..reset()
+      ..start();
+    _scratchGesture.begin(
+      angleRadians: angle,
+      timestamp: Duration.zero,
+      position: widget.position,
       duration: widget.duration,
     );
-    _queueScratchControl(active: true, velocity: velocity, anchor: next);
-    _scratchHoldTimer?.cancel();
-    _scratchHoldTimer = Timer(const Duration(milliseconds: 90), () {
-      if (_jogStartPosition != null && mounted) {
-        _queueScratchControl(
-          active: true,
-          velocity: 0,
-          anchor: _jogPreviewPosition ?? start,
-        );
-      }
-    });
-    setState(() => _jogPreviewPosition = next);
+    _jogStartAngle = angle;
+    _jogLatestAngle = angle;
+    _jogStartPosition = widget.position;
+    _jogPreviewPosition = widget.position;
+    _jogSongId = widget.expectedSongId;
+    _jogMediaId = mediaId;
+    _platterRotation.stop();
+    _latestScratchSample = null;
+    final preparationToken = ++_scratchPreparationToken;
+    _scratchPreparationPending = true;
+    unawaited(_prepareNativeScratch(preparationToken, mediaId));
+    setState(() {});
   }
 
-  void _queueScratchControl({
-    required bool active,
-    required double velocity,
-    required Duration anchor,
-  }) {
-    _pendingScratchControl = (
-      active: active,
-      velocity: velocity.clamp(-4.0, 4.0).toDouble(),
-      anchor: anchor,
-    );
-    if (_scratchDispatchInFlight || _scratchDispatchTimer?.isActive == true) return;
-    _scratchDispatchTimer = Timer(
-      const Duration(milliseconds: 32),
-      _flushScratchControl,
-    );
-  }
-
-  Future<void> _flushScratchControl() async {
-    _scratchDispatchTimer = null;
-    if (_scratchDispatchInFlight) return;
-    final command = _pendingScratchControl;
-    if (command == null) return;
-    _pendingScratchControl = null;
-    _scratchDispatchInFlight = true;
+  Future<void> _prepareNativeScratch(int token, String mediaId) async {
+    var captureStarted = false;
     try {
-      await widget.onScratchControl(
-        command.active,
-        command.velocity,
-        command.anchor,
+      final ready = await widget.onScratchReady(mediaId);
+      if (!mounted || token != _scratchPreparationToken) return;
+      if (!ready || _jogMediaId != mediaId ||
+          _jogSongId != widget.expectedSongId || _jogStartPosition == null) {
+        _scratchPreparationPending = false;
+        return;
+      }
+      // The PCM ring is timestamped before output buffering. Anchor the first
+      // platter sample to Media3's audible sink clock, not Flutter's polled
+      // player position, which may sit outside the retained PCM history.
+      final audibleAnchor = await widget.onScratchAnchor(mediaId);
+      if (audibleAnchor == null || audibleAnchor.isNegative ||
+          !mounted || token != _scratchPreparationToken ||
+          _jogMediaId != mediaId || _jogStartPosition == null) {
+        _scratchPreparationPending = false;
+        return;
+      }
+      // Live PCM scratching is independent of the optional release-tail
+      // handoff. Single-deck console sessions may not acquire that handoff,
+      // but must still be allowed to render the platter gesture.
+      try {
+        await widget.onScratchBeginCapture(mediaId);
+        captureStarted = true;
+      } catch (error) {
+        debugPrint('DJ scratch release-tail capture unavailable; using aligned seek recovery: $error');
+      }
+      _scratchReleaseCaptureStarted = captureStarted;
+      _scratchPreparationPending = false;
+      if (!mounted || token != _scratchPreparationToken ||
+          _jogMediaId != mediaId || _jogSongId != widget.expectedSongId ||
+          _jogStartPosition == null) {
+        if (captureStarted) await widget.onScratchAbort();
+        _scratchReleaseCaptureStarted = false;
+        return;
+      }
+      // Rebase the gesture's original touch angle onto the audible sink
+      // clock. Preserve movement made while native readiness was warming so
+      // the first PCM command starts at the actual platter position.
+      final startAngle = _jogStartAngle ?? _jogLatestAngle ?? 0.0;
+      _scratchGesture.begin(
+        angleRadians: startAngle,
+        timestamp: Duration.zero,
+        position: audibleAnchor,
+        duration: widget.duration,
+      );
+      _jogStartPosition = audibleAnchor;
+      _jogPreviewPosition = audibleAnchor;
+      _scratchCommandFailed = false;
+      final generation = _scratchCommandLane.begin(
+        deckId: widget.physicalDeckId, expectedMediaId: mediaId,
+      );
+      _scratchGeneration = generation;
+      _scratchNativeReady = true;
+      final latestAngle = _jogLatestAngle ?? startAngle;
+      final sample = _scratchGesture.update(
+        angleRadians: latestAngle,
+        timestamp: _jogClock.elapsed,
+      );
+      _latestScratchSample = sample;
+      // Touching without moving must still publish an active zero-velocity
+      // command. Otherwise the platter never holds the audio at its anchor.
+      _scratchCommandLane.update(
+        generation: generation,
+        deckId: widget.physicalDeckId,
+        expectedMediaId: mediaId,
+        velocity: sample?.velocity ?? 0.0,
+        anchor: sample?.anchor ?? audibleAnchor,
       );
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Platter scratch was not applied: $error')),
-        );
-      }
-    } finally {
-      _scratchDispatchInFlight = false;
-      if (_pendingScratchControl != null && mounted) {
-        _scratchDispatchTimer = Timer(
-          const Duration(milliseconds: 8),
-          _flushScratchControl,
-        );
-      }
+      debugPrint('Native DJ scratch preparation was rejected: $error');
+      _scratchPreparationPending = false;
+      if (captureStarted) unawaited(widget.onScratchAbort());
     }
   }
 
-  void _releaseJogScratch() {
-    final anchor = _jogPreviewPosition ?? _jogStartPosition ?? widget.position;
-    _scratchHoldTimer?.cancel();
-    _scratchClock.stop();
-    _queueScratchControl(active: false, velocity: 1, anchor: anchor);
+  void _updateJog(Offset globalPosition, Offset globalCenter) {
+    final start = _jogStartPosition;
+    if (start == null || _jogSongId != widget.expectedSongId ||
+        _jogMediaId != widget.expectedMediaId || !_scratchGesture.isActive) {
+      return;
+    }
+    final angle = math.atan2(
+      globalPosition.dy - globalCenter.dy,
+      globalPosition.dx - globalCenter.dx,
+    );
+    _jogLatestAngle = angle;
+    final sample = _scratchGesture.update(
+      angleRadians: angle,
+      timestamp: _jogClock.elapsed,
+    );
+    if (sample == null) return;
+    _latestScratchSample = sample;
+    // While touched, the platter artwork follows the signed finger rotation
+    // instead of remaining frozen at the motor's touch-down angle.
+    final nextPlatterPhase =
+        _platterRotation.value + sample.deltaRadians / (math.pi * 2);
+    _platterRotation.value = nextPlatterPhase - nextPlatterPhase.floorToDouble();
+    final generation = _scratchGeneration;
+    if (_scratchNativeReady && generation != null) {
+      _scratchCommandLane.update(
+        generation: generation,
+        deckId: widget.physicalDeckId,
+        expectedMediaId: _jogMediaId!,
+        velocity: sample.velocity,
+        anchor: sample.anchor,
+      );
+    }
+    // The deterministic signed-velocity mapper supplies the cursor sent to
+    // the native PCM renderer. This value also anchors the release handoff.
+    setState(() => _jogPreviewPosition = sample.anchor);
   }
 
   void _cancelJog() {
     if (_jogStartPosition == null) return;
-    _releaseJogScratch();
     _clearJog();
     _syncPlatterMotion();
     if (mounted) setState(() {});
   }
 
-  void _abortJogScratch() {
-    // Pause, track replacement or transition invalidates the gesture. Drop
-    // debounced controls; native lifecycle/transition barriers retire the
-    // mailbox so a delayed active command cannot restart the old platter.
-    _scratchHoldTimer?.cancel();
-    _scratchDispatchTimer?.cancel();
-    _pendingScratchControl = null;
-    _scratchClock.stop();
+  void _abortJogGesture() {
+    // Pause, track replacement or transition invalidates the preview. Never
+    // commit a seek or leave a delayed platter command behind.
     _clearJog();
   }
 
-  void _clearJog() {
-    _scratchHoldTimer?.cancel();
-    _jogLastAngle = null;
-    _jogAccumulatedRadians = 0;
+  void _invalidateNativeScratch() {
+    unawaited(_invalidateNativeScratchAndWait());
+  }
+
+  Future<void> _invalidateNativeScratchAndWait() async {
+    final shouldAbort = _scratchNativeReady || _scratchGeneration != null ||
+        _scratchPreparationPending || _scratchReleaseCaptureStarted;
+    _scratchPreparationToken++;
+    _scratchPreparationPending = false;
+    _scratchNativeReady = false;
+    _scratchReleaseCaptureStarted = false;
+    _scratchGeneration = null;
+    _latestScratchSample = null;
+    _scratchCommandLane.invalidate();
+    if (shouldAbort) await widget.onScratchAbort();
+  }
+
+  void _clearJog({bool invalidateNative = true}) {
+    if (invalidateNative) _invalidateNativeScratch();
+    _scratchGesture.end();
+    _jogClock.stop();
     _jogStartPosition = null;
     _jogPreviewPosition = null;
     _jogSongId = null;
+    _jogMediaId = null;
+    _jogStartAngle = null;
+    _jogLatestAngle = null;
   }
 
   Future<void> _finishJog() async {
     if (_jogStartPosition == null) return;
-    _releaseJogScratch();
-    _clearJog();
+    final target = _jogPreviewPosition ?? _jogStartPosition!;
+    final expectedSongId = _jogSongId;
+    final expectedMediaId = _jogMediaId;
+    final nativeReady = _scratchNativeReady;
+    final generation = _scratchGeneration;
+    final stillEligible = widget.jogSeekEnabled && widget.isPlaying &&
+        widget.active && expectedSongId != null &&
+        expectedSongId == widget.expectedSongId &&
+        expectedMediaId != null && expectedMediaId == widget.expectedMediaId;
+    _clearJog(invalidateNative: false);
     _syncPlatterMotion();
     if (mounted) setState(() {});
+    if (!stillEligible) {
+      _invalidateNativeScratch();
+      return;
+    }
+    try {
+      if (nativeReady && generation != null && expectedMediaId != null) {
+        _scratchCommandLane.release(
+          generation: generation,
+          deckId: widget.physicalDeckId,
+          expectedMediaId: expectedMediaId,
+          anchor: target,
+          releaseCaptureStarted: _scratchReleaseCaptureStarted,
+        );
+        await _scratchCommandLane.waitUntilIdle();
+        if (_scratchCommandFailed) {
+          throw StateError('Native scratch release command failed.');
+        }
+        _scratchNativeReady = false;
+        _scratchReleaseCaptureStarted = false;
+        _scratchGeneration = null;
+      } else {
+        await _invalidateNativeScratchAndWait();
+        await widget.onJogSeek(target, expectedMediaId);
+      }
+    } catch (error) {
+      // Await native cancellation before seeking. The native abort clears the
+      // scratch mailbox and retires any in-flight release-tail transfer; an
+      // unawaited abort here can otherwise race the recovery seek.
+      try {
+        await _invalidateNativeScratchAndWait();
+      } catch (abortError) {
+        debugPrint('Native scratch abort reported an error before seek recovery: $abortError');
+      }
+      try {
+        if (widget.jogSeekEnabled && widget.isPlaying && widget.active &&
+            expectedSongId != null && expectedSongId == widget.expectedSongId &&
+            expectedMediaId != null && expectedMediaId == widget.expectedMediaId) {
+          await widget.onJogSeek(target, expectedMediaId);
+        }
+      } catch (fallbackError) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Platter handoff and seek recovery failed: $fallbackError')),
+        );
+        return;
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Native platter handoff was cancelled; used the standard seek path.')),
+      );
+    }
   }
 
   String _format(Duration value) {
@@ -1386,9 +1560,8 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
 
   void _syncPlatterMotion() {
     // Eligibility includes the no-transition guard. If a transition starts
-    // during a drag, didUpdateWidget clears the gesture and this stops the
-    // decorative platter; it resumes automatically when the active deck is
-    // eligible again.
+    // during a drag, didUpdateWidget clears the gesture and stops the motor;
+    // it resumes at the current effective deck speed when eligible again.
     if (widget.jogSeekEnabled && widget.isPlaying && widget.active) {
       _platterRotation.repeat();
     } else {
@@ -1398,16 +1571,11 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
 
   @override
   void dispose() {
-    _scratchHoldTimer?.cancel();
-    _scratchDispatchTimer?.cancel();
-    if (_jogStartPosition != null) {
-      unawaited(widget.onScratchControl(
-        false,
-        1,
-        _jogPreviewPosition ?? _jogStartPosition ?? widget.position,
-      ).catchError((Object _) {}));
+    _scratchPreparationToken++;
+    if (_scratchNativeReady || _scratchPreparationPending) {
+      unawaited(widget.onScratchAbort());
     }
-    _scratchClock.stop();
+    _scratchCommandLane.dispose();
     _platterRotation.dispose();
     super.dispose();
   }
@@ -1647,7 +1815,9 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
                                     final target = Duration(
                                       milliseconds: (duration.inMilliseconds * fraction).round(),
                                     );
-                                    unawaited(widget.onJogSeek(target));
+                                    if (widget.expectedMediaId != null) {
+                                       unawaited(widget.onJogSeek(target, widget.expectedMediaId!));
+                                     }
                                   }
                                 : null,
                             child: SizedBox(
@@ -1715,30 +1885,35 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
                     Center(
                       child: SizedBox.square(
                         dimension: diameter,
-                        child: AnimatedBuilder(
-                          animation: _platterRotation,
-                          builder: (context, child) => Transform.rotate(
-                            angle: _platterRotation.value * math.pi * 2,
-                            child: child,
-                          ),
-                          child: LayoutBuilder(
-                            builder: (context, platterConstraints) {
-                              final center = Offset(
-                                platterConstraints.maxWidth / 2,
-                                platterConstraints.maxHeight / 2,
-                              );
-                              return GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onPanStart: widget.jogSeekEnabled
-                                    ? (details) => _beginJog(details.localPosition, center)
-                                    : null,
-                                onPanUpdate: widget.jogSeekEnabled
-                                    ? (details) => _updateJog(details.localPosition, center)
-                                    : null,
-                                onPanEnd: widget.jogSeekEnabled
-                                    ? (_) => _finishJog()
-                                    : null,
-                                onPanCancel: _cancelJog,
+                        child: LayoutBuilder(
+                          builder: (context, platterConstraints) {
+                            final center = Offset(
+                              platterConstraints.maxWidth / 2,
+                              platterConstraints.maxHeight / 2,
+                            );
+                            // The GestureDetector remains outside the rotating
+                            // artwork, so its local coordinate space is stable.
+                            // Use that fixed frame directly; resolving localToGlobal
+                            // during LayoutBuilder's build runs before layout and
+                            // can throw RenderBox-not-laid-out on route entry.
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanStart: widget.jogSeekEnabled
+                                  ? (details) => _beginJog(details.localPosition, center)
+                                  : null,
+                              onPanUpdate: widget.jogSeekEnabled
+                                  ? (details) => _updateJog(details.localPosition, center)
+                                  : null,
+                              onPanEnd: widget.jogSeekEnabled
+                                  ? (_) => _finishJog()
+                                  : null,
+                              onPanCancel: _cancelJog,
+                              child: AnimatedBuilder(
+                                animation: _platterRotation,
+                                builder: (context, child) => Transform.rotate(
+                                  angle: _platterRotation.value * math.pi * 2,
+                                  child: child,
+                                ),
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: [
@@ -1803,9 +1978,9 @@ class _ConsoleDeckState extends State<_ConsoleDeck>
                                     ),
                                   ],
                                 ),
-                              );
-                            },
-                          ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),

@@ -6,6 +6,7 @@ void main() {
 
   DjTrackProfile profile({
     List<DjSilenceRegion> silenceRegions = const [],
+    List<DjEnergyPoint> energyCurve = const [],
   }) {
     return DjTrackProfile(
       songId: 'outgoing',
@@ -17,6 +18,7 @@ void main() {
         spectralFlux: 0.5,
       ),
       silenceRegions: silenceRegions,
+      energyCurve: energyCurve,
       analysisConfidence: 0.92,
     );
   }
@@ -70,6 +72,40 @@ void main() {
     );
 
     expect(risks, isNot(contains(DjRiskType.silenceEvidenceMismatch)));
+  });
+
+  test('does not infer an energy shock from distant unanalysed sections', () {
+    final incomingWithDistantEnergy = DjTrackProfile(
+      songId: 'incoming',
+      durationMs: 220000,
+      beatGrid: const DjBeatGrid(bpm: 128, confidence: 0.92),
+      spectrum: const DjSpectralProfile(
+        bassDensity: 0.5,
+        centroid: 0.5,
+        spectralFlux: 0.5,
+      ),
+      energyCurve: const [
+        DjEnergyPoint(timeMs: 100000, value: 1.0),
+      ],
+      analysisConfidence: 0.92,
+    );
+    final candidate = DjTransitionCandidate(
+      kind: DjTransitionKind.safeCrossfade,
+      outgoingStartMs: 220000,
+      incomingStartMs: 0,
+      durationMs: 8000,
+      score: 0.82,
+      confidence: 0.92,
+    );
+    final risks = riskEngine.evaluate(
+      outgoing: profile(
+        energyCurve: const [DjEnergyPoint(timeMs: 0, value: 0.0)],
+      ),
+      incoming: incomingWithDistantEnergy,
+      candidate: candidate,
+    );
+
+    expect(risks, isNot(contains(DjRiskType.energyShock)));
   });
 
   test('does not flag a quiet mid-track passage as valid silence evidence', () {

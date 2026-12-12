@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup_change_tracker.dart';
+
 /// Per-song / per-artist remembered EQ preset name (local only).
 class EqLeanStore {
   static const _songKey = 'eq_lean_song_v1';
@@ -13,6 +15,7 @@ class EqLeanStore {
     final map = _decode(prefs.getString(_songKey));
     map[songId] = preset;
     await prefs.setString(_songKey, jsonEncode(map));
+    BackupChangeTracker.changed(progress: true);
   }
 
   static Future<void> rememberArtist(String artist, String preset) async {
@@ -22,6 +25,7 @@ class EqLeanStore {
     final map = _decode(prefs.getString(_artistKey));
     map[key] = preset;
     await prefs.setString(_artistKey, jsonEncode(map));
+    BackupChangeTracker.changed(progress: true);
   }
 
   static Future<String?> presetFor({required String songId, String? artist}) async {

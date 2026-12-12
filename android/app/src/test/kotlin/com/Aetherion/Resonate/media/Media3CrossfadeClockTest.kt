@@ -45,6 +45,15 @@ class Media3CrossfadeClockTest {
     }
 
     @Test
+    fun supportsPhraseLengthCrossfadesBeyondFifteenSeconds() {
+        val clock = Media3CrossfadeClock()
+        clock.start(durationMs = 30_000L, nowMs = 1_000L)
+        assertEquals(0.25f, clock.progress(nowMs = 8_500L), 0.0001f)
+        assertEquals(0.5f, clock.progress(nowMs = 16_000L), 0.0001f)
+        assertEquals(1f, clock.progress(nowMs = 31_000L), 0.0001f)
+    }
+
+    @Test
     fun progressClampsAtCompletionAndResetClearsTheClock() {
         val clock = Media3CrossfadeClock()
         clock.start(durationMs = 500L, nowMs = 100L)

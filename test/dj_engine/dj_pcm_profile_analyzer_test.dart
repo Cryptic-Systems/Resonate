@@ -4,8 +4,151 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:resonate/dj_engine/dj_engine.dart';
+import 'package:resonate/services/dj_pcm_features.dart';
+
+class _FixedFeatureAnalyzer extends DjPcmFeatureAnalyzer {
+  final DjPcmFeatures result;
+  const _FixedFeatureAnalyzer(this.result);
+
+  @override
+  DjPcmFeatures analyze(
+    Uint8List pcm,
+    int sampleRate,
+    int channels, {
+    String windowRole = 'start',
+  }) => result;
+}
 
 void main() {
+  test('profile key is usable only with valid root mode and finite confidence', () {
+    const valid = DjTrackProfile(
+      songId: 'valid-key',
+      keyRoot: 9,
+      keyMode: 'minor',
+      keyConfidence: 0.72,
+    );
+    expect(valid.hasKey, isTrue);
+
+    for (final confidence in <double>[
+      0.0,
+      0.34,
+      double.nan,
+      double.infinity,
+      1.01,
+    ]) {
+      final profile = DjTrackProfile(
+        songId: 'invalid-key',
+        keyRoot: 9,
+        keyMode: 'minor',
+        keyConfidence: confidence,
+      );
+      expect(profile.hasKey, isFalse, reason: 'confidence=$confidence');
+    }
+
+    const invalidMode = DjTrackProfile(
+      songId: 'invalid-mode',
+      keyRoot: 9,
+      keyMode: 'unknown',
+      keyConfidence: 0.9,
+    );
+    const invalidRoot = DjTrackProfile(
+      songId: 'invalid-root',
+      keyRoot: 12,
+      keyMode: 'major',
+      keyConfidence: 0.9,
+    );
+    expect(invalidMode.hasKey, isFalse);
+    expect(invalidRoot.hasKey, isFalse);
+  });
+
+  test('section confidence is independent from key confidence', () {
+    const features = _FixedFeatureAnalyzer(DjPcmFeatures(
+      keyRoot: 7,
+      keyMode: 'major',
+      keyConfidence: 0.95,
+      sectionHint: 'drop',
+      bodyEnergy: 4000,
+    ));
+    final profile = DjPcmProfileAnalyzer(features: features).analyze(
+      songId: 'separate-section-confidence',
+      durationMs: 10000,
+      windows: [
+        DjDecodedPcmWindow(
+          pcm: Uint8List(8000 * 2),
+          sampleRate: 8000,
+          channels: 1,
+          startMs: 0,
+          role: 'start',
+        ),
+      ],
+    );
+
+    expect(profile.keyConfidence, closeTo(0.95, 0.001));
+    expect(profile.sections, hasLength(1));
+    expect(profile.sections.single.type, DjSectionType.drop);
+    expect(profile.sections.single.confidence, 0.55);
+  });
+
+  test('beat periodicity alone never fabricates bar or phrase boundaries', () {
+    const features = _FixedFeatureAnalyzer(DjPcmFeatures(
+      beatMs: [0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000],
+      beatConfidence: 0.92,
+      beatPhaseStability: 0.9,
+      // Even an upstream confidence value cannot turn periodic beats into
+      // meter evidence when no independently observed downbeats exist.
+      downbeatConfidence: 0.9,
+    ));
+    final profile = DjPcmProfileAnalyzer(features: features).analyze(
+      songId: 'no-fabricated-phrases',
+      durationMs: 10000,
+      windows: [
+        DjDecodedPcmWindow(
+          pcm: Uint8List(8000 * 2),
+          sampleRate: 8000,
+          channels: 1,
+          startMs: 0,
+          role: 'start',
+        ),
+      ],
+    );
+
+    expect(profile.beatGrid.beatMs, isNotEmpty);
+    expect(profile.beatGrid.downbeatMs, isEmpty);
+    expect(profile.beatGrid.downbeatConfidence, 0);
+    expect(profile.beatGrid.barConfidence, 0);
+    expect(profile.beatGrid.phraseConfidence, 0);
+  });
+
+  test('profile preserves independently measured recurring downbeat evidence', () {
+    const features = _FixedFeatureAnalyzer(DjPcmFeatures(
+      beatMs: [0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000],
+      beatConfidence: 0.92,
+      beatPhaseStability: 0.9,
+      downbeatMs: [0, 2000, 4000],
+      downbeatConfidence: 0.72,
+      barConfidence: 0.70,
+      phraseConfidence: 0.62,
+    ));
+    final profile = DjPcmProfileAnalyzer(features: features).analyze(
+      songId: 'measured-meter',
+      durationMs: 10000,
+      windows: [
+        DjDecodedPcmWindow(
+          pcm: Uint8List(8000 * 2),
+          sampleRate: 8000,
+          channels: 1,
+          startMs: 1000,
+          role: 'start',
+        ),
+      ],
+    );
+
+    expect(profile.beatGrid.downbeatMs, [1000, 3000, 5000]);
+    expect(profile.beatGrid.downbeatConfidence, closeTo(0.72, 0.001));
+    expect(profile.beatGrid.barConfidence, closeTo(0.70, 0.001));
+    expect(profile.beatGrid.phraseConfidence, closeTo(0.62, 0.001));
+  });
+
   test('PCM profile analyzer is codec-agnostic at the decoded PCM boundary', () {
     final analyzer = const DjPcmProfileAnalyzer();
     final profile = analyzer.analyze(

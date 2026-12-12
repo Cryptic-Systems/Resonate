@@ -3,7 +3,9 @@
 
 #include "dsp_engine.h"
 #include "core/track_scan_session.h"
+#include "core/adaptive_eq_planner.h"
 #include "core/track_analysis_cache.h"
+#include "core/acoustic_calibration.h"
 
 #include <algorithm>
 #include <array>
@@ -23,6 +25,8 @@ namespace {
 
 std::mutex gTrackCacheMutex;
 dsp::AdaptiveTrackAnalysisCache gTrackAnalysisCache{512};
+std::mutex gAcousticCalibrationMutex;
+dsp::AcousticCalibrationSession gAcousticCalibrationSession;
 
 constexpr int kMaxFrames = 4096;
 constexpr int kMaxChannels = 2;
@@ -719,6 +723,37 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeSetAnalysisHint(
     }
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_aetherion_resonate_dsp_DspEngineJni_nativeSetAdaptiveEqGains(
+        JNIEnv* env, jclass, jlong value, jfloatArray gainsDb,
+        jboolean enabled, jfloat transitionMs) {
+    auto* handle = fromHandle(value);
+    if (!handle || !handle->engine || !gainsDb ||
+        env->GetArrayLength(gainsDb) != DSP_ADAPTIVE_EQ_BAND_COUNT ||
+        !std::isfinite(transitionMs) || transitionMs < 0.f || transitionMs > 500.f)
+        return JNI_FALSE;
+    jfloat gains[DSP_ADAPTIVE_EQ_BAND_COUNT]{};
+    env->GetFloatArrayRegion(gainsDb, 0, DSP_ADAPTIVE_EQ_BAND_COUNT, gains);
+    for (float gain : gains) {
+        if (!std::isfinite(gain) || gain < -12.f || gain > 12.f)
+            return JNI_FALSE;
+    }
+    if (dsp_adaptive_eq_set_transition_ms(handle->engine, transitionMs) != DSP_OK ||
+        dsp_adaptive_eq_set_gains(handle->engine, gains, DSP_ADAPTIVE_EQ_BAND_COUNT) != DSP_OK ||
+        dsp_adaptive_eq_enable(handle->engine, enabled == JNI_TRUE ? 1 : 0) != DSP_OK)
+        return JNI_FALSE;
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jfloat JNICALL
+Java_com_aetherion_resonate_dsp_DspEngineJni_nativeGetAdaptiveEqHeadroomBudgetDb(
+        JNIEnv*, jclass, jlong value) {
+    auto* handle = fromHandle(value);
+    if (!handle || !handle->engine) return 0.f;
+    const float budget = dsp_adaptive_eq_get_headroom_budget_db(handle->engine);
+    return std::isfinite(budget) ? std::clamp(budget, 0.f, 24.f) : 0.f;
+}
+
 extern "C" JNIEXPORT jfloat JNICALL
 Java_com_aetherion_resonate_dsp_DspEngineJni_nativeProbeMaxBassGainDb(
         JNIEnv* env, jclass, jbyteArray pcm16, jint channels, jfloat sampleRate,
@@ -832,14 +867,24 @@ extern "C" JNIEXPORT jfloatArray JNICALL
 Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
         JNIEnv* env, jclass, jstring stableId, jlong fileSizeBytes,
         jlong modifiedTimeNs, jfloatArray rmsValues, jfloatArray peakValues,
-        jfloatArray bassValues, jfloatArray durations) {
-    if (!stableId || !rmsValues || !peakValues || !bassValues || !durations)
-        return nullptr;
+        jfloatArray bassValues, jfloatArray bandRmsValues, jfloatArray durations,
+        jint detectedDeviceKind, jfloat detectionConfidence,
+        jboolean hasManualOverride, jint manualDeviceKind, jlong routeIdentity,
+        jint mode, jfloat availableHeadroomDb, jfloat safetyMarginDb,
+        jfloat listenerBassDb, jfloat listenerMidsDb,
+        jfloat listenerTrebleDb, jfloat listenerLoudnessDb,
+        jfloat customBassPriority, jfloat customMidsPriority,
+        jfloat customTreblePriority, jfloatArray calibrationCorrections,
+        jfloat calibrationConfidence, jint calibrationMeasurementCount,
+        jlong calibrationRouteIdentity, jboolean calibrationValid) {
+    if (!stableId || !rmsValues || !peakValues || !bassValues ||
+        !bandRmsValues || !durations) return nullptr;
     const jsize count = env->GetArrayLength(rmsValues);
     if (count <= 0 || count > 128 ||
         env->GetArrayLength(peakValues) != count ||
         env->GetArrayLength(bassValues) != count ||
-        env->GetArrayLength(durations) != count) return nullptr;
+        env->GetArrayLength(durations) != count ||
+        env->GetArrayLength(bandRmsValues) != count * 8) return nullptr;
 
     const char* chars = env->GetStringUTFChars(stableId, nullptr);
     if (!chars) return nullptr;
@@ -855,16 +900,17 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
     std::vector<jfloat> rms(static_cast<size_t>(count));
     std::vector<jfloat> peak(static_cast<size_t>(count));
     std::vector<jfloat> bass(static_cast<size_t>(count));
+    std::vector<jfloat> bands(static_cast<size_t>(count) * 8);
     std::vector<jfloat> duration(static_cast<size_t>(count));
     env->GetFloatArrayRegion(rmsValues, 0, count, rms.data());
     env->GetFloatArrayRegion(peakValues, 0, count, peak.data());
     env->GetFloatArrayRegion(bassValues, 0, count, bass.data());
+    env->GetFloatArrayRegion(bandRmsValues, 0, count * 8, bands.data());
     env->GetFloatArrayRegion(durations, 0, count, duration.data());
 
-    // Include measured PCM values in the revision key. This still detects
-    // changed content when MediaStore does not expose filesystem timestamps.
+    // Include every measured feature in the cache revision key.
     uint64_t fingerprint = 1469598103934665603ULL;
-    const std::vector<jfloat>* metricArrays[] = {&rms, &peak, &bass, &duration};
+    const std::vector<jfloat>* metricArrays[] = {&rms, &peak, &bass, &bands, &duration};
     for (const auto* values : metricArrays) {
         const auto* bytes = reinterpret_cast<const unsigned char*>(values->data());
         const size_t byteCount = values->size() * sizeof(jfloat);
@@ -875,11 +921,15 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
     }
     identity.content_fingerprint = std::to_string(fingerprint);
     for (jsize i = 0; i < count; ++i) {
-        if (!std::isfinite(duration[static_cast<size_t>(i)]) ||
-            duration[static_cast<size_t>(i)] <= 0.f ||
-            !std::isfinite(rms[static_cast<size_t>(i)]) ||
-            !std::isfinite(peak[static_cast<size_t>(i)]) ||
-            !std::isfinite(bass[static_cast<size_t>(i)])) return nullptr;
+        const size_t index = static_cast<size_t>(i);
+        if (!std::isfinite(duration[index]) || duration[index] <= 0.f ||
+            !std::isfinite(rms[index]) || !std::isfinite(peak[index]) ||
+            !std::isfinite(bass[index])) return nullptr;
+        for (size_t band = 0; band < 8; ++band) {
+            const float value = bands[index * 8 + band];
+            if (!std::isfinite(value) || value < -120.f || value > 24.f)
+                return nullptr;
+        }
     }
 
     dsp::TrackScanSnapshot snapshot{};
@@ -891,19 +941,17 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
     if (!cacheHit) {
         dsp::AdaptiveTrackScanSession session;
         double expectedSeconds = 0.0;
-        for (jsize i = 0; i < count; ++i) {
-            if (!std::isfinite(duration[static_cast<size_t>(i)]) ||
-                duration[static_cast<size_t>(i)] <= 0.f ||
-                !std::isfinite(rms[static_cast<size_t>(i)]) ||
-                !std::isfinite(peak[static_cast<size_t>(i)]) ||
-                !std::isfinite(bass[static_cast<size_t>(i)])) return nullptr;
+        for (jsize i = 0; i < count; ++i)
             expectedSeconds += duration[static_cast<size_t>(i)];
-        }
         if (!session.begin(expectedSeconds)) return nullptr;
         for (jsize i = 0; i < count; ++i) {
-            if (!session.add_block(rms[static_cast<size_t>(i)],
-                    peak[static_cast<size_t>(i)], bass[static_cast<size_t>(i)],
-                    duration[static_cast<size_t>(i)])) return nullptr;
+            const size_t index = static_cast<size_t>(i);
+            std::array<float, 8> spectral{};
+            for (size_t band = 0; band < 8; ++band)
+                spectral[band] = bands[index * 8 + band];
+            if (!session.add_spectral_block(
+                    rms[index], peak[index], bass[index], spectral,
+                    duration[index])) return nullptr;
         }
         if (!session.finalize()) return nullptr;
         snapshot = session.snapshot();
@@ -913,10 +961,71 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
         }
     }
 
-    // Fixed schema: cacheHit, duration, active, silence, integratedRms,
-    // bassRms, bassProminence, peak, meanCrest, crestP90, loudnessRange,
-    // highCrestRatio, sufficientData, findingCount, then six trait/confidence pairs.
-    jfloat values[26]{};
+    // Advisory only: plan generation never mutates a live DSP engine.
+    dsp::OutputDeviceRequest deviceRequest{};
+    if (detectedDeviceKind >= 0 && detectedDeviceKind <= 10)
+        deviceRequest.detected_kind = static_cast<dsp::OutputDeviceKind>(detectedDeviceKind);
+    deviceRequest.detection_confidence =
+        std::isfinite(detectionConfidence) ? std::clamp(detectionConfidence, 0.f, 1.f) : 0.f;
+    deviceRequest.has_manual_override =
+        hasManualOverride == JNI_TRUE && manualDeviceKind >= 1 && manualDeviceKind <= 10;
+    if (manualDeviceKind >= 0 && manualDeviceKind <= 10)
+        deviceRequest.manual_kind = static_cast<dsp::OutputDeviceKind>(manualDeviceKind);
+    deviceRequest.route_identity = routeIdentity > 0
+        ? static_cast<uint64_t>(routeIdentity) : 0;
+
+    if (calibrationValid == JNI_TRUE && calibrationCorrections &&
+        env->GetArrayLength(calibrationCorrections) == 8 &&
+        calibrationMeasurementCount >= 3 && calibrationMeasurementCount <= 16 &&
+        calibrationRouteIdentity > 0 && std::isfinite(calibrationConfidence) &&
+        calibrationConfidence >= 0.5f && calibrationConfidence <= 1.f) {
+        std::array<jfloat, 8> corrections{};
+        env->GetFloatArrayRegion(calibrationCorrections, 0, 8, corrections.data());
+        bool validCorrections = !env->ExceptionCheck();
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        for (float correction : corrections)
+            validCorrections = validCorrections && std::isfinite(correction) &&
+                correction >= -6.f && correction <= 6.f;
+        if (validCorrections) {
+            deviceRequest.calibration.correction_db = corrections;
+            deviceRequest.calibration.confidence = calibrationConfidence;
+            deviceRequest.calibration.measurement_count =
+                static_cast<uint32_t>(calibrationMeasurementCount);
+            deviceRequest.calibration.route_identity =
+                static_cast<uint64_t>(calibrationRouteIdentity);
+            deviceRequest.calibration.valid = true;
+        }
+    }
+
+    dsp::AdaptiveEqRequest planRequest{};
+    planRequest.analysis = snapshot.analysis;
+    planRequest.device = dsp::OutputDeviceIntelligence::resolve(deviceRequest);
+    planRequest.mode = static_cast<dsp::AdaptiveEqMode>(std::clamp(mode, 0, 5));
+    planRequest.available_headroom_db =
+        std::isfinite(availableHeadroomDb) ? std::clamp(availableHeadroomDb, 0.f, 24.f) : 0.f;
+    planRequest.safety_margin_db =
+        std::isfinite(safetyMarginDb) ? std::clamp(safetyMarginDb, 0.f, 12.f) : 1.f;
+    planRequest.custom_priority = {{
+        std::isfinite(customBassPriority) ? std::clamp(customBassPriority, 0.f, 1.f) : 0.5f,
+        std::isfinite(customMidsPriority) ? std::clamp(customMidsPriority, 0.f, 1.f) : 0.5f,
+        std::isfinite(customTreblePriority) ? std::clamp(customTreblePriority, 0.f, 1.f) : 0.5f,
+    }};
+    planRequest.listener_preferences = dsp::ListenerPreferenceProfile{};
+    planRequest.listener_preferences.bass_db =
+        std::isfinite(listenerBassDb) ? std::clamp(listenerBassDb, -3.f, 3.f) : 0.f;
+    planRequest.listener_preferences.mids_db =
+        std::isfinite(listenerMidsDb) ? std::clamp(listenerMidsDb, -3.f, 3.f) : 0.f;
+    planRequest.listener_preferences.treble_db =
+        std::isfinite(listenerTrebleDb) ? std::clamp(listenerTrebleDb, -3.f, 3.f) : 0.f;
+    planRequest.listener_preferences.loudness_db =
+        std::isfinite(listenerLoudnessDb) ? std::clamp(listenerLoudnessDb, -3.f, 3.f) : 0.f;
+    planRequest.listener_preferences.confidence = 1.f;
+    planRequest.listener_preferences.observations = 1u;
+    const dsp::AdaptiveEqPlan plan = dsp::AdaptiveEqPlanner::plan(planRequest);
+
+    // 26 analysis values + 31 plan gains + confidence, positive sum,
+    // boost budget, status and validity.
+    jfloat values[62]{};
     const auto& a = snapshot.analysis;
     values[0] = cacheHit ? 1.f : 0.f;
     values[1] = static_cast<float>(a.duration_seconds);
@@ -937,9 +1046,16 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
             static_cast<uint32_t>(snapshot.intelligence.findings[i].trait));
         values[15 + i * 2] = snapshot.intelligence.findings[i].confidence;
     }
-    jfloatArray result = env->NewFloatArray(26);
+    for (std::size_t i = 0; i < dsp::AdaptiveEqPlan::kBandCount; ++i)
+        values[26 + i] = plan.gain_db[i];
+    values[57] = plan.confidence;
+    values[58] = plan.positive_gain_sum_db;
+    values[59] = plan.available_boost_budget_db;
+    values[60] = static_cast<float>(plan.status);
+    values[61] = plan.valid ? 1.f : 0.f;
+    jfloatArray result = env->NewFloatArray(62);
     if (!result) return nullptr;
-    env->SetFloatArrayRegion(result, 0, 26, values);
+    env->SetFloatArrayRegion(result, 0, 62, values);
     return result;
 }
 
@@ -959,5 +1075,74 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeGetTrackCacheStats(
     jlongArray result = env->NewLongArray(5);
     if (!result) return nullptr;
     env->SetLongArrayRegion(result, 0, 5, values);
+    return result;
+}
+
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_aetherion_resonate_dsp_DspEngineJni_nativeResetAcousticCalibration(
+        JNIEnv*, jclass) {
+    std::lock_guard<std::mutex> lock(gAcousticCalibrationMutex);
+    gAcousticCalibrationSession.reset();
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAddAcousticCalibrationMeasurement(
+        JNIEnv* env, jclass, jfloatArray measuredBands, jfloat confidence,
+        jlong routeIdentity) {
+    if (!measuredBands || env->GetArrayLength(measuredBands) !=
+            static_cast<jsize>(dsp::AcousticCalibrationSession::kBandCount))
+        return JNI_FALSE;
+    if (routeIdentity <= 0 || !std::isfinite(confidence)) return JNI_FALSE;
+
+    dsp::AcousticCalibrationMeasurement measurement{};
+    env->GetFloatArrayRegion(measuredBands, 0,
+        static_cast<jsize>(measurement.measured_band_db.size()),
+        measurement.measured_band_db.data());
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return JNI_FALSE;
+    }
+    measurement.confidence = confidence;
+    measurement.route_identity = static_cast<uint64_t>(routeIdentity);
+
+    std::lock_guard<std::mutex> lock(gAcousticCalibrationMutex);
+    return gAcousticCalibrationSession.add_measurement(measurement)
+        ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_aetherion_resonate_dsp_DspEngineJni_nativeFinalizeAcousticCalibration(
+        JNIEnv* env, jclass, jfloatArray targetBands, jlong routeIdentity) {
+    if (!targetBands || env->GetArrayLength(targetBands) !=
+            static_cast<jsize>(dsp::AcousticCalibrationSession::kBandCount) ||
+        routeIdentity <= 0)
+        return nullptr;
+
+    std::array<float, dsp::AcousticCalibrationSession::kBandCount> target{};
+    env->GetFloatArrayRegion(targetBands, 0, static_cast<jsize>(target.size()),
+                             target.data());
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return nullptr;
+    }
+
+    dsp::DeviceAcousticCalibration calibration{};
+    {
+        std::lock_guard<std::mutex> lock(gAcousticCalibrationMutex);
+        if (!gAcousticCalibrationSession.finalize(
+                target, static_cast<uint64_t>(routeIdentity), calibration))
+            return nullptr;
+    }
+
+    // Eight corrections, confidence, measurement count, route identity.
+    jfloat values[10]{};
+    for (std::size_t i = 0; i < calibration.correction_db.size(); ++i)
+        values[i] = calibration.correction_db[i];
+    values[8] = calibration.confidence;
+    values[9] = static_cast<float>(calibration.measurement_count);
+    jfloatArray result = env->NewFloatArray(10);
+    if (!result) return nullptr;
+    env->SetFloatArrayRegion(result, 0, 10, values);
     return result;
 }

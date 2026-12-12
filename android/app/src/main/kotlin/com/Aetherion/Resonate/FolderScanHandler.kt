@@ -63,7 +63,9 @@ internal class FolderScanHandler(
                 projectionColumns.add(MediaStore.Audio.Media.RELATIVE_PATH)
             }
             val projection = projectionColumns.toTypedArray()
-            val selection = StringBuilder(if (includeNonMusic && folders.isNotEmpty()) "1=1" else "${MediaStore.Audio.Media.IS_MUSIC} != 0")
+            // includeNonMusic is a classification override, not a folder-only option.
+            // Apply it consistently to whole-library and selected-folder scans.
+            val selection = StringBuilder(if (includeNonMusic) "1=1" else "${MediaStore.Audio.Media.IS_MUSIC} != 0")
             if (minimumDurationMs > 0) selection.append(" AND ${MediaStore.Audio.Media.DURATION} >= ?")
             val selectionArgs = if (minimumDurationMs > 0) arrayOf(minimumDurationMs.toString()) else null
             val songs = mutableListOf<Map<String, Any?>>()

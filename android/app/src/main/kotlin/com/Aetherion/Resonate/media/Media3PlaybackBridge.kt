@@ -37,6 +37,7 @@ class Media3PlaybackBridge(
     private val methodChannel = MethodChannel(messenger, "com.aetherion.resonate/media3")
     private val eventChannel = EventChannel(messenger, "com.aetherion.resonate/media3_events")
     private var eventSink: EventChannel.EventSink? = null
+    private var eventStreamGeneration = 0L
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var released = false
@@ -56,11 +57,82 @@ class Media3PlaybackBridge(
         }
     }
 
+    // Monotonic controller event revision lets queue replacement wait until
+    // MediaSession.setPlayer() has rebound the controller to the new canonical
+    // physical deck. A command must not race ahead and target the retired deck.
+    private var playerEventRevision = 0L
+    // Invalidates delayed acknowledgements when a newer queue mutation supersedes them.
+    private var queueLoadGeneration = 0L
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            playerEventRevision++
             publishState()
             schedulePositionUpdates()
         }
+    }
+
+    private fun acknowledgeQueueLoad(
+        connected: MediaController,
+        expectedItem: MediaItem,
+        expectedIndex: Int,
+        initialRevision: Long,
+        generation: Long,
+        attempt: Int,
+        result: MethodChannel.Result,
+    ) {
+        if (released) {
+            result.error("MEDIA3_BRIDGE_RELEASED", "Playback bridge was released during queue selection.", null)
+            return
+        }
+        if (generation != queueLoadGeneration) {
+            result.error(
+                "MEDIA3_QUEUE_LOAD_SUPERSEDED",
+                "A newer queue operation replaced this selection before it was acknowledged.",
+                null,
+            )
+            return
+        }
+        val current = connected.currentMediaItem
+        val acknowledged = Media3QueueLoadAcknowledgementPolicy.isAcknowledged(
+            initialEventRevision = initialRevision,
+            currentEventRevision = playerEventRevision,
+            currentMediaId = current?.mediaId,
+            expectedMediaId = expectedItem.mediaId,
+            currentUri = current?.localConfiguration?.uri?.toString(),
+            expectedUri = expectedItem.localConfiguration?.uri?.toString(),
+            currentIndex = connected.currentMediaItemIndex,
+            expectedIndex = expectedIndex,
+        )
+        if (acknowledged) {
+            result.success(true)
+            return
+        }
+        if (attempt >= 48) {
+            result.error(
+                "MEDIA3_QUEUE_BIND_TIMEOUT",
+                "The native playback session did not acknowledge the selected track on its canonical deck.",
+                mapOf(
+                    "expectedMediaId" to expectedItem.mediaId,
+                    "expectedIndex" to expectedIndex,
+                    "observedMediaId" to current?.mediaId,
+                    "observedIndex" to connected.currentMediaItemIndex,
+                    "eventRevision" to playerEventRevision,
+                    "initialRevision" to initialRevision,
+                ),
+            )
+            return
+        }
+        mainHandler.postDelayed({
+            acknowledgeQueueLoad(
+                connected,
+                expectedItem,
+                expectedIndex,
+                initialRevision,
+                generation,
+                attempt + 1,
+                result,
+            )
+        }, 50L)
     }
 
     private fun schedulePositionUpdates() {
@@ -137,6 +209,12 @@ class Media3PlaybackBridge(
                     // physical activePlayer. This avoids issuing setMediaItems via a
                     // MediaController that may still be resolving the just-swapped B
                     // player while the MediaSession is being rebound to primary A.
+                    // Do not acknowledge loadQueue until the controller emits a new
+                    // player event and reports this exact occurrence. MusicProvider
+                    // sends seek/play immediately after this future completes.
+                    val generation = ++queueLoadGeneration
+                    val initialRevision = playerEventRevision
+                    val selectedItem = items[startIndex]
                     val service = Media3PlaybackService.instance
                     val loaded = if (service != null) {
                         service.loadNewQueue(items, startIndex)
@@ -153,9 +231,18 @@ class Media3PlaybackBridge(
                         )
                         return
                     }
-                    result.success(true)
+                    acknowledgeQueueLoad(
+                        connected,
+                        selectedItem,
+                        startIndex,
+                        initialRevision,
+                        generation,
+                        0,
+                        result,
+                    )
                 }
                 "synchronizeQueue" -> {
+                    ++queueLoadGeneration
                     val rawItems = call.argument<List<Map<String, Any?>>>("items")
                     if (rawItems.isNullOrEmpty()) {
                         Media3PlaybackService.instance?.clearPreload("bridge_synchronize_queue_empty")
@@ -252,6 +339,7 @@ class Media3PlaybackBridge(
                     result.success(true)
                 }
                 "clearQueue" -> {
+                    ++queueLoadGeneration
                     Media3PlaybackService.instance?.clearPreload("bridge_clear_queue")
                     connected.stop()
                     connected.clearMediaItems()
@@ -306,6 +394,7 @@ class Media3PlaybackBridge(
                         result.error("INVALID_URI", "A non-empty media URI is required.", null)
                         return
                     }
+                    ++queueLoadGeneration
                     val uri = Uri.parse(source)
                     val title = uri.lastPathSegment?.substringAfterLast('/')
                         ?.takeIf { it.isNotBlank() }
@@ -347,6 +436,7 @@ class Media3PlaybackBridge(
                     // deck that may be preparing outside an active fade.
                     Media3PlaybackService.instance?.pauseAllDecks()
                     Media3PlaybackService.instance?.stopAuxiliarySound()
+                    Media3PlaybackService.instance?.stopVoiceCueSound()
                     Media3PlaybackService.instance?.stopTransitionPreview()
                     connected.pause()
                     result.success(true)
@@ -354,6 +444,7 @@ class Media3PlaybackBridge(
                 "stop" -> {
                     Media3PlaybackService.instance?.clearPreload("bridge_stop")
                     Media3PlaybackService.instance?.stopAuxiliarySound()
+                    Media3PlaybackService.instance?.stopVoiceCueSound()
                     Media3PlaybackService.instance?.stopTransitionPreview()
                     connected.stop()
                     result.success(true)
@@ -522,6 +613,41 @@ class Media3PlaybackBridge(
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_DSP_UNAVAILABLE", "DJ deck filter could not be applied.", null)
                 }
+                "setAutomaticDjFx" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    val mode = call.argument<Number>("mode")?.toInt()
+                    val wet = call.argument<Number>("wet")?.toFloat()
+                    val feedback = call.argument<Number>("feedback")?.toFloat()
+                    val delayMs = call.argument<Number>("delayMs")?.toFloat()
+                    val rateHz = call.argument<Number>("rateHz")?.toFloat()
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank() ||
+                        mode == null || mode !in 0..3 ||
+                        wet == null || !wet.isFinite() || wet !in 0f..0.7f ||
+                        feedback == null || !feedback.isFinite() || feedback !in 0f..0.65f ||
+                        delayMs == null || !delayMs.isFinite() || delayMs !in 40f..650f ||
+                        rateHz == null || !rateHz.isFinite() || rateHz !in 0.05f..3f
+                    ) {
+                        result.error("INVALID_AUTOMATIC_DJ_FX", "A physical deck, media identity and bounded PCM effect parameters are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setAutomaticDjFx(
+                        deckId!!, expectedMediaId, mode, wet, feedback, delayMs, rateHz,
+                    ) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_FX_REJECTED", "The deck is not playing the expected track or its PCM effects processor is unavailable.", null)
+                }
+                "clearAutomaticDjFx" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_AUTOMATIC_DJ_FX", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.clearAutomaticDjFx(deckId!!, expectedMediaId) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_FX_REJECTED", "The deck identity changed or its PCM effects processor is unavailable.", null)
+                }
                 "previewTransition" -> {
                     val outRaw = call.argument<String>("outgoingUri")
                     val inRaw = call.argument<String>("incomingUri")
@@ -561,8 +687,12 @@ class Media3PlaybackBridge(
                         return
                     }
                     val accepted = Media3PlaybackService.instance?.playAuxiliarySound(uri, volume, startPositionMs, endPositionMs) == true
-                    if (accepted) result.success(true)
-                    else result.error("MEDIA3_AUXILIARY_UNAVAILABLE", "The auxiliary Media3 player is unavailable.", null)
+                    if (accepted) {
+                        publishState()
+                        result.success(true)
+                    } else {
+                        result.error("MEDIA3_AUXILIARY_UNAVAILABLE", "The auxiliary Media3 player is unavailable.", null)
+                    }
                 }
                 "setAuxiliarySoundVolume" -> {
                     val volume = call.argument<Number>("volume")?.toFloat()
@@ -576,8 +706,39 @@ class Media3PlaybackBridge(
                 }
                 "stopAuxiliarySound" -> {
                     val accepted = Media3PlaybackService.instance?.stopAuxiliarySound() == true
-                    if (accepted) result.success(true)
-                    else result.error("MEDIA3_AUXILIARY_UNAVAILABLE", "The auxiliary Media3 player is unavailable.", null)
+                    if (accepted) {
+                        publishState()
+                        result.success(true)
+                    } else {
+                        result.error("MEDIA3_AUXILIARY_UNAVAILABLE", "The auxiliary Media3 player is unavailable.", null)
+                    }
+                }
+                "playVoiceCueSound" -> {
+                    val source = call.argument<String>("uri")
+                    val volume = call.argument<Number>("volume")?.toFloat() ?: 1f
+                    val uri = source?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
+                    if (uri == null || uri.scheme !in setOf("asset", "file", "content", "http", "https") ||
+                        !volume.isFinite() || volume !in 0f..1f
+                    ) {
+                        result.error("INVALID_VOICE_CUE", "A supported URI and volume from 0 to 1 are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.playVoiceCueSound(uri, volume) == true
+                    if (accepted) {
+                        publishState()
+                        result.success(true)
+                    } else {
+                        result.error("MEDIA3_VOICE_CUE_UNAVAILABLE", "The Media3 voice-cue player is unavailable.", null)
+                    }
+                }
+                "stopVoiceCueSound" -> {
+                    val accepted = Media3PlaybackService.instance?.stopVoiceCueSound() == true
+                    if (accepted) {
+                        publishState()
+                        result.success(true)
+                    } else {
+                        result.error("MEDIA3_VOICE_CUE_UNAVAILABLE", "The Media3 voice cue could not be stopped.", null)
+                    }
                 }
                 "setAudioFocusHandling" -> {
                     val enabled = call.argument<Boolean>("enabled")
@@ -624,6 +785,25 @@ class Media3PlaybackBridge(
                         "The DJ crossfader is unavailable outside DJ mode or during an active handoff.",
                         null,
                     )
+                }
+                "setAutomaticDjPairGains" -> {
+                    val activeGain = call.argument<Number>("activeGain")?.toFloat()
+                    val standbyGain = call.argument<Number>("standbyGain")?.toFloat()
+                    if (activeGain == null || standbyGain == null ||
+                        !activeGain.isFinite() || !standbyGain.isFinite() ||
+                        activeGain !in 0.5f..1.4126f || standbyGain !in 0.5f..1.4126f
+                    ) {
+                        result.error("INVALID_AUTOMATIC_DJ_GAIN", "Pair gains must be finite and between 0.5 and 1.4126.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setAutomaticDjPairGains(activeGain, standbyGain) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_GAIN_REJECTED", "Automatic pair gain is only available for a prepared DJ transition.", null)
+                }
+                "clearAutomaticDjPairGains" -> {
+                    val accepted = Media3PlaybackService.instance?.clearAutomaticDjPairGains() == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_GAIN_CLEAR_REJECTED", "Media3 gain policy is unavailable.", null)
                 }
                 "setDjDeckChannelGain" -> {
                     val deckId = call.argument<String>("deckId")
@@ -720,6 +900,134 @@ class Media3PlaybackBridge(
                     if (accepted) result.success(true)
                     else result.error("DJ_DECK_SEEK_REJECTED", "The deck identity changed or the requested position is invalid.", null)
                 }
+                "abortDjScratchReleaseCapture" -> {
+                    Media3PlaybackService.instance?.abortDjScratchReleaseCapture()
+                    result.success(true)
+                }
+                "beginDjScratchReleaseCapture" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and expected media ID are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance
+                        ?.beginDjScratchReleaseCapture(deckId!!, expectedMediaId) == true
+                    if (accepted) result.success(true)
+                    else result.error("DJ_SCRATCH_RELEASE_REJECTED", "The deck is not eligible for a scratch release capture.", null)
+                }
+                "transferDjScratchReleaseTail" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and expected media ID are required.", null)
+                        return
+                    }
+                    val service = Media3PlaybackService.instance
+                    if (service == null || !service.transferDjScratchReleaseTailAsync(deckId!!, expectedMediaId) { outcome ->
+                            if (outcome == com.aetherion.resonate.dsp.DjScratchReleaseLifecycle.Result.READY_FOR_RELEASE) {
+                                result.success(outcome.name)
+                            } else {
+                                result.error("DJ_SCRATCH_RELEASE_FAILED", outcome.name, null)
+                            }
+                        }
+                    ) {
+                        result.error("DJ_SCRATCH_RELEASE_BUSY", "The scratch release transfer could not be scheduled.", null)
+                    }
+                }
+                "requestDjScratchRelease" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    val cursorMediaTimeUs = call.argument<Number>("cursorMediaTimeUs")?.toLong()
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank() ||
+                        cursorMediaTimeUs == null || cursorMediaTimeUs < 0L
+                    ) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck, media ID and nonnegative cursor time are required.", null)
+                        return
+                    }
+                    val outcome = Media3PlaybackService.instance?.requestDjScratchRelease(
+                        deckId!!, expectedMediaId, cursorMediaTimeUs,
+                    )
+                    if (outcome == null) result.error("DJ_SCRATCH_RELEASE_UNAVAILABLE", "The native release lifecycle is unavailable.", null)
+                    else result.success(outcome.name)
+                }
+                "observeDjScratchReleasePcm" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and expected media ID are required.", null)
+                        return
+                    }
+                    val outcome = Media3PlaybackService.instance?.observeDjScratchReleasePcm(deckId!!, expectedMediaId)
+                    if (outcome == null) result.error("DJ_SCRATCH_RELEASE_UNAVAILABLE", "The native release lifecycle is unavailable.", null)
+                    else result.success(outcome.name)
+                }
+                "advanceDjScratchReleaseCrossfade" -> {
+                    val progress = call.argument<Number>("progress")?.toFloat()
+                    if (progress == null || !progress.isFinite() || progress !in 0f..1f) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE_PROGRESS", "Progress must be finite and between zero and one.", null)
+                        return
+                    }
+                    val outcome = Media3PlaybackService.instance?.advanceDjScratchReleaseCrossfade(progress)
+                    if (outcome == null) result.error("DJ_SCRATCH_RELEASE_UNAVAILABLE", "The native release lifecycle is unavailable.", null)
+                    else result.success(outcome.name)
+                }
+                "isDjScratchControlReady" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error(
+                            "INVALID_DJ_SCRATCH_READINESS_QUERY",
+                            "A physical deck and expected media identity are required.",
+                            null,
+                        )
+                        return
+                    }
+                    result.success(
+                        Media3PlaybackService.instance?.isDjScratchControlReady(
+                            deckId!!, expectedMediaId,
+                        ) == true,
+                    )
+                }
+                "isDjScratchReleaseDrained" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    result.success(
+                        Media3PlaybackService.instance?.isDjScratchReleaseDrained(
+                            deckId!!, expectedMediaId,
+                        ) == true,
+                    )
+                }
+                "isDjScratchReleaseInFlight" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_RELEASE", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    result.success(
+                        Media3PlaybackService.instance?.isDjScratchReleaseInFlight(
+                            deckId!!, expectedMediaId,
+                        ) == true,
+                    )
+                }
+                "getDjScratchCursorMediaTimeUs" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || expectedMediaId.isNullOrBlank()) {
+                        result.error("INVALID_DJ_SCRATCH_CURSOR", "A physical deck and media identity are required.", null)
+                        return
+                    }
+                    result.success(
+                        Media3PlaybackService.instance?.getDjScratchCursorMediaTimeUs(
+                            deckId!!, expectedMediaId,
+                        ),
+                    )
+                }
                 "setDjScratchControl" -> {
                     val deckId = call.argument<String>("deckId")
                     val expectedMediaId = call.argument<String>("expectedMediaId")
@@ -747,6 +1055,27 @@ class Media3PlaybackBridge(
                         "The physical deck is not playing the expected track or DJ scratch control is unavailable.",
                         null,
                     )
+                }
+                "setAutomaticDjLoopRange" -> {
+                    val deckId = call.argument<String>("deckId")
+                    val startMs = call.argument<Number>("startMs")?.toLong()
+                    val endMs = call.argument<Number>("endMs")?.toLong()
+                    val triggerAtMs = call.argument<Number>("triggerAtMs")?.toLong()
+                    val repeatCount = call.argument<Number>("repeatCount")?.toInt()
+                    val expectedMediaId = call.argument<String>("expectedMediaId")
+                    if (deckId !in setOf("A", "B") || startMs == null || endMs == null ||
+                        triggerAtMs == null || repeatCount == null || startMs < 0L ||
+                        endMs <= startMs || triggerAtMs < startMs || triggerAtMs > endMs ||
+                        repeatCount !in 1..2 || expectedMediaId.isNullOrBlank()
+                    ) {
+                        result.error("INVALID_AUTOMATIC_DJ_LOOP", "A physical active deck, ordered loop points, an in-range trigger, one or two repeats and media identity are required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setAutomaticDjLoopRange(
+                        deckId!!, startMs, endMs, triggerAtMs, repeatCount, expectedMediaId,
+                    ) == true
+                    if (accepted) result.success(true)
+                    else result.error("AUTOMATIC_DJ_LOOP_REJECTED", "The active Media3 deck rejected the bounded automatic loop.", null)
                 }
                 "setDjDeckLoopRange" -> {
                     val deckId = call.argument<String>("deckId")
@@ -920,8 +1249,8 @@ class Media3PlaybackBridge(
                 }
                 "crossfade" -> {
                     val durationMs = call.argument<Number>("durationMs")?.toLong()
-                    if (durationMs == null || durationMs !in 250L..15000L) {
-                        result.error("INVALID_CROSSFADE_DURATION", "Crossfade duration must be 250–15000 ms.", null)
+                    if (durationMs == null || durationMs !in 250L..Int.MAX_VALUE.toLong()) {
+                        result.error("INVALID_CROSSFADE_DURATION", "Crossfade duration must be positive and fit the supported millisecond timeline.", null)
                         return
                     }
                     val accepted = Media3PlaybackService.instance?.startCrossfade(durationMs) == true
@@ -945,14 +1274,20 @@ class Media3PlaybackBridge(
             return
         }
         controller?.let {
-            onReady(it)
+            awaitCanonicalDeckBinding(it, 0, onReady)
             return
         }
 
-        val future = controllerFuture ?: MediaController.Builder(
-            context,
-            SessionToken(context, ComponentName(context, Media3PlaybackService::class.java)),
-        ).buildAsync().also { controllerFuture = it }
+        val future = controllerFuture ?: try {
+            MediaController.Builder(
+                context,
+                SessionToken(context, ComponentName(context, Media3PlaybackService::class.java)),
+            ).buildAsync().also { controllerFuture = it }
+        } catch (error: Exception) {
+            android.util.Log.e("ResonateMedia3", "Could not create Media3 controller connection", error)
+            onReady(null)
+            return
+        }
 
         future.addListener({
             if (released) {
@@ -965,8 +1300,10 @@ class Media3PlaybackBridge(
                     controller = connected
                     connected.addListener(listener)
                 }
-                onReady(controller)
-                publishState()
+                awaitCanonicalDeckBinding(controller!!, 0) { canonical ->
+                    if (canonical != null) publishState()
+                    onReady(canonical)
+                }
             } catch (error: Exception) {
                 android.util.Log.e("ResonateMedia3", "Could not connect to Media3 service", error)
                 controllerFuture = null
@@ -975,12 +1312,67 @@ class Media3PlaybackBridge(
         }, mainExecutor)
     }
 
+    /**
+     * MediaSession.setPlayer() can complete before an existing MediaController
+     * has rebound its Player snapshot. Do not dispatch transport commands until
+     * the controller reports the exact physical deck and queue occurrence that
+     * the native service currently owns.
+     */
+    private fun awaitCanonicalDeckBinding(
+        connected: MediaController,
+        attempt: Int,
+        onReady: (MediaController?) -> Unit,
+    ) {
+        if (released) {
+            onReady(null)
+            return
+        }
+        if (controllerMatchesCanonicalDeck(connected)) {
+            onReady(connected)
+            return
+        }
+        val service = Media3PlaybackService.instance
+        val snapshot = service?.crossfadeState().orEmpty()
+        val activeDeckId = snapshot["activeDeckId"] as? String ?: "A"
+        val deckKey = if (activeDeckId == "B") "deckB" else "deckA"
+        val activeDeck = snapshot[deckKey] as? Map<*, *>
+        val expectedMediaId = activeDeck?.get("mediaId") as? String
+        val expectedIndex = (activeDeck?.get("mediaItemIndex") as? Number)?.toInt() ?: -1
+        val current = connected.currentMediaItem
+        if (service == null) {
+            onReady(connected)
+            return
+        }
+        if (attempt >= 48) {
+            android.util.Log.w(
+                "ResonateMedia3",
+                "MediaController did not bind to canonical deck $activeDeckId " +
+                    "(expected=${expectedMediaId}/${expectedIndex}, " +
+                    "observed=${current?.mediaId}/${connected.currentMediaItemIndex})",
+            )
+            onReady(null)
+            return
+        }
+        mainHandler.postDelayed({
+            awaitCanonicalDeckBinding(connected, attempt + 1, onReady)
+        }, 50L)
+    }
+
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+        val generation = ++eventStreamGeneration
         eventSink = events
         if (events != null) {
             ensureConnected { connected ->
+                // Connection can finish after this listener has been cancelled or
+                // replaced. Never deliver an old subscription's result to a new
+                // EventChannel sink.
+                if (released || generation != eventStreamGeneration ||
+                    eventSink !== events
+                ) {
+                    return@ensureConnected
+                }
                 if (connected == null) {
-                    eventSink?.error("MEDIA3_NOT_READY", "Could not connect to the native Media3 session.", null)
+                    events.error("MEDIA3_NOT_READY", "Could not connect to the native Media3 session.", null)
                 } else {
                     publishState()
                     schedulePositionUpdates()
@@ -990,12 +1382,35 @@ class Media3PlaybackBridge(
     }
 
     override fun onCancel(arguments: Any?) {
+        eventStreamGeneration++
         eventSink = null
         stopPositionUpdates()
     }
 
+    private fun controllerMatchesCanonicalDeck(connected: MediaController): Boolean {
+        val service = Media3PlaybackService.instance ?: return true
+        val snapshot = service.crossfadeState()
+        val activeDeckId = snapshot["activeDeckId"] as? String ?: "A"
+        val deckKey = if (activeDeckId == "B") "deckB" else "deckA"
+        val activeDeck = snapshot[deckKey] as? Map<*, *>
+        val current = connected.currentMediaItem
+        return Media3CanonicalDeckBindingPolicy.matches(
+            controllerMediaId = current?.mediaId,
+            controllerUri = current?.localConfiguration?.uri?.toString(),
+            controllerIndex = connected.currentMediaItemIndex,
+            controllerPositionMs = connected.currentPosition.coerceAtLeast(0L),
+            activeDeckMediaId = activeDeck?.get("mediaId") as? String,
+            activeDeckUri = activeDeck?.get("uri") as? String,
+            activeDeckIndex = (activeDeck?.get("mediaItemIndex") as? Number)?.toInt() ?: -1,
+            activeDeckPositionMs = (activeDeck?.get("positionMs") as? Number)?.toLong() ?: 0L,
+        )
+    }
+
     private fun publishState() {
         val player = controller ?: return
+        // Do not publish a mixed snapshot (old MediaController player plus new
+        // native activeDeckId) during the asynchronous MediaSession rebind.
+        if (!controllerMatchesCanonicalDeck(player)) return
         eventSink?.success(stateSnapshot(player))
     }
 
@@ -1026,6 +1441,8 @@ class Media3PlaybackBridge(
         },
         "shuffleModeEnabled" to player.shuffleModeEnabled,
         "volume" to player.volume,
+        "auxiliarySoundPlaying" to (Media3PlaybackService.instance?.isAuxiliarySoundPlaying() == true),
+        "voiceCuePlaying" to (Media3PlaybackService.instance?.isVoiceCueSoundPlaying() == true),
         "audioSessionId" to (Media3PlaybackService.instance?.activeAudioSessionId() ?: 0),
         "standbyAudioSessionId" to (Media3PlaybackService.instance?.standbyAudioSessionId() ?: 0),
         "activeDeckId" to (Media3PlaybackService.instance?.activeDeckId() ?: "A"),
@@ -1056,6 +1473,7 @@ class Media3PlaybackBridge(
 
     fun release() {
         released = true
+        eventStreamGeneration++
         stopPositionUpdates()
         methodChannel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)

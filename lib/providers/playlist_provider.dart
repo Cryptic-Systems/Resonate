@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../models/playlist.dart';
+import '../services/database_helper.dart';
 import '../models/song.dart';
 import '../services/playlist_service.dart';
 
@@ -13,7 +14,17 @@ class PlaylistProvider extends ChangeNotifier {
   bool get isLoading => _loading;
   bool get isSmartRefreshing => _smartRefreshing;
 
-  PlaylistProvider() { loadPlaylists(); }
+  PlaylistProvider() {
+    DatabaseHelper.restoreGeneration.addListener(_onDatabaseRestored);
+    loadPlaylists();
+  }
+
+  void _onDatabaseRestored() {
+    loadPlaylists();
+  }
+
+  /// Reloads restored playlists without recreating the provider.
+  Future<void> reloadAfterBackupRestore() => loadPlaylists();
 
   Future<void> loadPlaylists() async { _loading = true; notifyListeners(); try { _playlists = await _service.getAllPlaylists(); } finally { _loading = false; notifyListeners(); } }
   Future<Playlist?> createPlaylist(String name, {String? description}) async { try { final playlist = await _service.createPlaylist(name, description: description); await loadPlaylists(); return playlist; } catch (e) { debugPrint('Create playlist failed: $e'); return null; } }
@@ -24,6 +35,12 @@ class PlaylistProvider extends ChangeNotifier {
   Future<void> removeSong(String playlistId, String songId) async { try { await _service.removeSong(playlistId, songId); await loadPlaylists(); } catch (e) { debugPrint('Remove playlist song failed: $e'); } }
   Future<void> reorderSong(String playlistId, String songId, int newPosition) async { try { await _service.reorderSong(playlistId, songId, newPosition); await loadPlaylists(); } catch (e) { debugPrint('Reorder playlist song failed: $e'); } }
   Future<List<Song>> songsFor(String playlistId) => _service.getSongs(playlistId);
+
+  @override
+  void dispose() {
+    DatabaseHelper.restoreGeneration.removeListener(_onDatabaseRestored);
+    super.dispose();
+  }
 
   Future<void> refreshSmartPlaylists({required List<Song> recommended, required List<Song> favorites, required List<Song> recent}) async {
     if (_smartRefreshing) return;

@@ -272,6 +272,9 @@ class AudioEffectsProvider extends ChangeNotifier {
     );
   }
 
+  /// Re-read and apply persisted effects after a recovery restore.
+  Future<void> reloadFromSavedSettings() => _load();
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();

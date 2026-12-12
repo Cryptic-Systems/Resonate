@@ -49,6 +49,27 @@ class DjScratchPcmRingBufferTest {
     }
 
     @Test
+    fun protectedScratchFrameCannotBeEvictedByDecoderAheadAppend() {
+        val ring = DjScratchPcmRingBuffer(1_000, 1, 4)
+        assertEquals(4, ring.append(pcm16(1, 2, 3, 4), 0L))
+
+        // This append would move oldestFrame beyond the active cursor.
+        assertEquals(0, ring.append(pcm16(5, 6), 4_000L, protectedFrame = 1L))
+        assertEquals(4L, ring.nextWriteFrame)
+        assertEquals(0L, ring.oldestFrame)
+
+        val sample = ShortArray(1)
+        assertTrue(ring.readFrame(1L, sample))
+        assertEquals(2, sample[0].toInt())
+
+        // Once the cursor advances, the decoder can append again safely.
+        assertEquals(2, ring.append(pcm16(5, 6), 4_000L, protectedFrame = 2L))
+        assertEquals(2L, ring.oldestFrame)
+        assertTrue(ring.readFrame(2L, sample))
+        assertEquals(3, sample[0].toInt())
+    }
+
+    @Test
     fun storesMediaTimePerFrameAcrossDiscontinuousBlocks() {
         val ring = DjScratchPcmRingBuffer(48_000, 1, 16)
         ring.append(pcm16(1, 2, 3), 1_000_000L)
@@ -99,13 +120,73 @@ class DjScratchPcmRingBufferTest {
     }
 
     @Test
+    fun mapsFractionalCursorFrameBackToMediaTime() {
+        val ring = DjScratchPcmRingBuffer(1_000, 1, 8)
+        ring.append(pcm16(0, 1_000, 2_000, 3_000), 10_000L)
+        assertEquals(11_500L, ring.mediaTimeUsAtFramePosition(1.5))
+        assertEquals(13_000L, ring.mediaTimeUsAtFramePosition(3.0))
+        assertNull(ring.mediaTimeUsAtFramePosition(-0.1))
+        assertNull(ring.mediaTimeUsAtFramePosition(3.1))
+    }
+
+    @Test
+    fun rejectsCursorMediaTimeMappingAcrossTimestampGaps() {
+        val ring = DjScratchPcmRingBuffer(1_000, 1, 8)
+        ring.append(pcm16(0, 1_000), 10_000L)
+        ring.append(pcm16(2_000, 3_000), 90_000L)
+        assertNull(ring.mediaTimeUsAtFramePosition(1.5))
+    }
+
+    @Test
     fun rejectsMediaTimeAnchorsThatWouldCrossTimestampGaps() {
         val ring = DjScratchPcmRingBuffer(1_000, 1, 8)
         ring.append(pcm16(0, 1_000, 2_000), 10_000L)
         ring.append(pcm16(3_000, 4_000), 90_000L)
 
+        // Forward gaps do not invalidate later history. The gap itself is not
+        // interpolatable, while exact anchors in the new contiguous segment work.
+        assertTrue(ring.hasMonotonicMediaTimes)
         assertNull(ring.framePositionAtMediaTimeUs(50_000L))
         assertEquals(3.0, ring.framePositionAtMediaTimeUs(90_000L)!!, 0.0)
+        assertEquals(3.5, ring.framePositionAtMediaTimeUs(90_500L)!!, 0.0)
+    }
+
+    @Test
+    fun exposesOnlyNewestContiguousTimestampSegmentForReadiness() {
+        val ring = DjScratchPcmRingBuffer(1_000, 1, 8)
+        ring.append(pcm16(0, 1_000, 2_000), 10_000L)
+        assertEquals(10_000L, ring.latestContiguousSegmentStartMediaTimeUs)
+        assertEquals(12_000L, ring.latestContiguousSegmentEndMediaTimeUs)
+
+        ring.append(pcm16(3_000, 4_000), 90_000L)
+        assertEquals(90_000L, ring.latestContiguousSegmentStartMediaTimeUs)
+        assertEquals(91_000L, ring.latestContiguousSegmentEndMediaTimeUs)
+        assertEquals(2, ring.latestContiguousSegmentAvailableFrames)
+        assertNull(ring.framePositionAtMediaTimeUs(50_000L))
+        assertEquals(3.0, ring.framePositionAtMediaTimeUs(90_000L)!!, 0.0)
+
+        ring.clear()
+        assertNull(ring.latestContiguousSegmentStartMediaTimeUs)
+        ring.append(pcm16(5_000), 120_000L)
+        assertEquals(120_000L, ring.latestContiguousSegmentStartMediaTimeUs)
+    }
+
+    @Test
+    fun rejectedProtectedAppendMakesNextAcceptedBlockDiscontinuous() {
+        val ring = DjScratchPcmRingBuffer(1_000, 1, 4)
+        ring.append(pcm16(1, 2, 3, 4), 0L)
+
+        assertEquals(0, ring.append(pcm16(5, 6), 4_000L, protectedFrame = 1L))
+        assertEquals(2, ring.append(pcm16(7, 8), 6_000L, protectedFrame = 2L))
+        assertTrue(ring.hasMonotonicMediaTimes)
+        assertEquals(4.0, ring.framePositionAtMediaTimeUs(6_000L)!!, 0.0)
+        // The rejected append created a hole; don't interpolate through it.
+        assertNull(ring.mediaTimeUsAtFramePosition(3.5))
+
+        ring.clear()
+        assertEquals(2, ring.append(pcm16(9, 10), 8_000L))
+        assertTrue(ring.hasMonotonicMediaTimes)
+        assertEquals(8_000L, ring.oldestMediaTimeUs)
     }
 
     @Test

@@ -42,8 +42,8 @@ void main() {
       );
     });
 
-    test('scratch anchors preserve sub-millisecond platter movement', () {
-      final result = DjConsoleJogSeekPolicy.scratchAnchorPosition(
+    test('jog seek previews preserve sub-millisecond platter movement', () {
+      final result = DjConsoleJogSeekPolicy.jogSeekPreviewPosition(
         start: const Duration(seconds: 20),
         accumulatedRadians: math.pi / 180,
         duration: const Duration(minutes: 3),
@@ -51,9 +51,9 @@ void main() {
       expect(result.inMicroseconds, 20000000 + 5000);
     });
 
-    test('scratch anchors clamp at exact microsecond track boundaries', () {
+    test('jog seek previews clamp at exact microsecond track boundaries', () {
       expect(
-        DjConsoleJogSeekPolicy.scratchAnchorPosition(
+        DjConsoleJogSeekPolicy.jogSeekPreviewPosition(
           start: const Duration(microseconds: 500),
           accumulatedRadians: -math.pi * 2,
           duration: const Duration(minutes: 1),
@@ -61,7 +61,7 @@ void main() {
         Duration.zero,
       );
       expect(
-        DjConsoleJogSeekPolicy.scratchAnchorPosition(
+        DjConsoleJogSeekPolicy.jogSeekPreviewPosition(
           start: const Duration(seconds: 59),
           accumulatedRadians: math.pi * 2,
           duration: const Duration(minutes: 1),
@@ -74,6 +74,61 @@ void main() {
       expect(
         DjConsoleJogSeekPolicy.normalizedAngleDelta(-math.pi * 1.9),
         closeTo(math.pi * 0.1, 0.000001),
+      );
+    });
+
+
+    test('one revolution per 1.8 seconds maps to forward 1x velocity', () {
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: math.pi * 2,
+          elapsed: const Duration(milliseconds: 1800),
+        ),
+        closeTo(1.0, 0.000001),
+      );
+    });
+
+    test('reverse platter movement maps to negative velocity', () {
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: -math.pi,
+          elapsed: const Duration(milliseconds: 900),
+        ),
+        closeTo(-1.0, 0.000001),
+      );
+    });
+
+    test('faster platter movement preserves signed velocity up to 4x', () {
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: math.pi * 2,
+          elapsed: const Duration(milliseconds: 450),
+        ),
+        closeTo(4.0, 0.000001),
+      );
+    });
+
+    test('invalid timing fails closed and over-range touch speed is bounded', () {
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: math.pi,
+          elapsed: Duration.zero,
+        ),
+        isNull,
+      );
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: math.pi * 2,
+          elapsed: const Duration(milliseconds: 400),
+        ),
+        closeTo(4.0, 0.000001),
+      );
+      expect(
+        DjConsoleJogSeekPolicy.scratchVelocity(
+          deltaRadians: double.infinity,
+          elapsed: const Duration(seconds: 1),
+        ),
+        isNull,
       );
     });
 

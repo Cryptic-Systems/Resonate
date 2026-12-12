@@ -11,7 +11,7 @@ import 'playback_snapshot.dart';
 /// Resonate's Song/queue model into immutable Media3 descriptors and forwards
 /// the native state stream. MusicProvider can migrate its transport boundary
 /// through this facade without exposing Media3 implementation details.
-class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackDjScratchBackend {
+class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAutomaticDjGainBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackAutomaticDjLoopBackend, PlaybackDjScratchBackend, PlaybackDjScratchReleaseBackend, PlaybackDjScratchReadinessBackend {
   Media3MusicProviderAdapter({Media3PlaybackClient? client})
       : _client = client ?? Media3PlaybackClient();
 
@@ -183,6 +183,18 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
       );
 
   @override
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  }) => _client.setAutomaticDjPairGains(
+        activeGain: activeGain,
+        standbyGain: standbyGain,
+      );
+
+  @override
+  Future<void> clearAutomaticDjPairGains() => _client.clearAutomaticDjPairGains();
+
+  @override
   Future<void> setDeckEqOverlay({
     required String deck,
     required List<double> centersHz,
@@ -222,6 +234,13 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
         startPosition: startPosition,
         endPosition: endPosition,
       );
+
+  @override
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) =>
+      _client.playVoiceCueSound(uri, volume: volume);
+
+  @override
+  Future<void> stopVoiceCueSound() => _client.stopVoiceCueSound();
 
   @override
   Future<void> setAuxiliarySoundVolume(double volume) =>
@@ -426,8 +445,113 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
       );
 
   @override
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  }) => _client.setAutomaticDjFx(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+        mode: mode,
+        wet: wet,
+        feedback: feedback,
+        delayMs: delayMs,
+        rateHz: rateHz,
+      );
+
+  @override
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.clearAutomaticDjFx(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<void> setAutomaticDjLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required Duration triggerAt,
+    required int repeatCount,
+    required String expectedMediaId,
+  }) => _client.setAutomaticDjLoopRange(
+        deckId: deckId,
+        start: start,
+        end: end,
+        triggerAt: triggerAt,
+        repeatCount: repeatCount,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
   Future<void> clearDjDeckLoop({required String deckId}) =>
       _client.clearDjDeckLoop(deckId: deckId);
+
+  @override
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.isDjScratchReleaseInFlight(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.getDjScratchCursor(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.beginDjScratchReleaseCapture(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.transferDjScratchReleaseTail(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
+
+  @override
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  }) => _client.requestDjScratchRelease(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+        cursor: cursor,
+      );
+
+  @override
+  Future<void> abortDjScratchReleaseCapture() =>
+      _client.abortDjScratchReleaseCapture();
+
+  @override
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _client.isDjScratchControlReady(
+        deckId: deckId,
+        expectedMediaId: expectedMediaId,
+      );
 
   @override
   Future<void> setDjScratchControl({
@@ -458,6 +582,8 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
         bufferedPosition: state.bufferedPosition,
         isBuffering: state.isBuffering,
         isCompleted: state.isCompleted,
+        auxiliarySoundPlaying: state.auxiliarySoundPlaying,
+        voiceCuePlaying: state.voiceCuePlaying,
         duration: state.duration,
         mediaId: state.mediaId,
         title: state.title,
@@ -486,6 +612,8 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
         deckB: _deckSnapshot(state.deckB),
         audioUnderrunCountA: state.audioUnderrunCountA,
         audioUnderrunCountB: state.audioUnderrunCountB,
+        scratchDiagnosticsA: state.scratchDiagnosticsA,
+        scratchDiagnosticsB: state.scratchDiagnosticsB,
         lastUnderrunDeck: state.lastUnderrunDeck,
         lastUnderrunBufferSizeFrames: state.lastUnderrunBufferSizeFrames,
         lastUnderrunBufferSizeMs: state.lastUnderrunBufferSizeMs,

@@ -7,6 +7,7 @@ import '../models/song.dart';
 import '../navigation/shell_nav.dart';
 
 import '../providers/dj_mode_provider.dart';
+import '../providers/audio_visualization_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
 import '../services/dj_session_coordinator.dart';
@@ -290,6 +291,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                 Object? activeDeckId,
                 Object? incomingMediaId,
                 Object? crossfadeStatus,
+                double crossfadeProgress,
                 Object? incomingReady,
                 Object? incomingPosition,
                 Object? underrunsA,
@@ -317,6 +319,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                 activeDeckId: state?.activeDeckId,
                 incomingMediaId: state?.incomingMediaId,
                 crossfadeStatus: state?.crossfadeStatus,
+                crossfadeProgress: state?.crossfadeProgress ?? 0.0,
                 incomingReady: state?.incomingReady,
                 incomingPosition: state?.incomingPosition,
                 underrunsA: state?.audioUnderrunCountA,
@@ -336,6 +339,10 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
               );
             },
             builder: (context, snapshot, _) {
+          final visualization = context.watch<AudioVisualizationProvider>();
+          final liveSpectrum = visualization.enabled && visualization.hasLiveSpectrum
+              ? visualization.frequencies
+              : null;
           final music = context.read<MusicProvider>();
           final song = music.currentSong;
           final deckState = music.media3ShadowState;
@@ -569,7 +576,10 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                     standbyReady: standbyDeckReady,
                     isPlaying: music.isPlaying,
                     transitionActive: music.transitionInProgress,
-                    liveSpectrum: null,
+                    liveSpectrum: liveSpectrum,
+                    activeGain: activeGain,
+                    standbyGain: standbyGain,
+                    transitionProgress: snapshot.crossfadeProgress,
                   );
                 }
                 if (deckState?.djDualDeckMode == true) {
@@ -609,7 +619,10 @@ margin: EdgeInsets.zero,
                             standbyReady: standbyDeckReady,
                             isPlaying: music.isPlaying,
                             transitionActive: music.transitionInProgress,
-                            liveSpectrum: null,
+                            liveSpectrum: liveSpectrum,
+                            activeGain: activeGain,
+                            standbyGain: standbyGain,
+                            transitionProgress: snapshot.crossfadeProgress,
                           ),
                           const SizedBox(height: 14),
                           Row(
@@ -1266,6 +1279,9 @@ class _DeckPerformancePanel extends StatelessWidget {
     required this.standbyPosition, required this.standbyReady,
     required this.isPlaying, required this.transitionActive,
     required this.liveSpectrum,
+    this.activeGain,
+    this.standbyGain,
+    this.transitionProgress = 0.0,
   });
 
   final Song? activeSong;
@@ -1280,6 +1296,9 @@ class _DeckPerformancePanel extends StatelessWidget {
   final bool isPlaying;
   final bool transitionActive;
   final List<double>? liveSpectrum;
+  final double? activeGain;
+  final double? standbyGain;
+  final double transitionProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -1365,6 +1384,59 @@ class _DeckPerformancePanel extends StatelessWidget {
           },
         ),
         const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _EngineVolumeMeter(
+                label: 'OUTPUT · ${activeDeckId ?? '—'}',
+                gain: activeGain,
+                color: activeColor,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _EngineVolumeMeter(
+                label: 'STANDBY · ${standbyId ?? '—'}',
+                gain: standbyGain,
+                color: standbyColor,
+              ),
+            ),
+          ],
+        ),
+        if (transitionActive) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                'LIVE TRANSITION',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: const Color(0xFFFFD18B),
+                  letterSpacing: 1.0,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${(transitionProgress.clamp(0.0, 1.0) * 100).round()}%',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: const Color(0xFFFFD18B),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: transitionProgress.clamp(0.0, 1.0).toDouble(),
+              minHeight: 7,
+              color: const Color(0xFFFFC56E),
+              backgroundColor: Colors.white.withValues(alpha: 0.10),
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
         Row(children: [
           Icon(Icons.compare_arrows_rounded,
             color: transitionActive ? const Color(0xFFFFC56E) : Colors.white54, size: 18),
@@ -1499,12 +1571,23 @@ class _DeckVisualTile extends StatelessWidget {
           style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white60)),
         const SizedBox(height: 8),
         Text(
-          'SIGNAL GUIDE · PLAYBACK POSITION',
+          isActive && (spectrum?.isNotEmpty ?? false)
+              ? 'LIVE AUDIO SPECTRUM'
+              : 'SIGNAL GUIDE · PLAYBACK POSITION',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: Colors.white38, fontSize: 8, letterSpacing: 0.8)),
         const SizedBox(height: 3),
-        SizedBox(height: 58, width: double.infinity, child: _DeckWaveform(
-          seed: song?.id ?? deckLabel, progress: progress, color: accent)),
+        SizedBox(
+          height: 58,
+          width: double.infinity,
+          child: isActive && (spectrum?.isNotEmpty ?? false)
+              ? _LiveDeckSpectrum(spectrum: spectrum!, color: accent)
+              : _DeckWaveform(
+                  seed: song?.id ?? deckLabel,
+                  progress: progress,
+                  color: accent,
+                ),
+        ),
         const SizedBox(height: 3),
         Row(children: [
           Text(_clock(position),
@@ -1513,6 +1596,58 @@ class _DeckVisualTile extends StatelessWidget {
           Text(_clock(duration), style: const TextStyle(color: Colors.white54, fontSize: 10)),
         ]),
       ]),
+    );
+  }
+}
+
+class _LiveDeckSpectrum extends StatelessWidget {
+  const _LiveDeckSpectrum({required this.spectrum, required this.color});
+
+  final List<double> spectrum;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final bands = spectrum.take(32).toList(growable: false);
+    return RepaintBoundary(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final raw in bands)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    end: raw.isFinite ? raw.clamp(0.035, 1.0).toDouble() : 0.035,
+                  ),
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 85),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, level, _) => FractionallySizedBox(
+                    heightFactor: level,
+                    alignment: Alignment.bottomCenter,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(3),
+                        boxShadow: [
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.22),
+                            blurRadius: 5,
+                          ),
+                        ],
+                      ),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

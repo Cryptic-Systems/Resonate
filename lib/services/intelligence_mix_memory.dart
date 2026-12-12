@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/intelligence_mix.dart';
+import 'backup_change_tracker.dart';
 
 /// Small local memory for generated mixes. Metadata only — never audio bytes.
 class IntelligenceMixMemory {
@@ -39,6 +40,7 @@ class IntelligenceMixMemory {
         }),
       ];
       await prefs.setStringList(_key, updated.take(_maxMixes).toList());
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 
@@ -86,6 +88,7 @@ class IntelligenceMixMemory {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_key);
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 }

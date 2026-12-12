@@ -4,9 +4,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../dj_engine/analysis/dj_pcm_profile_analyzer.dart';
 import '../models/song.dart';
+import 'audio_effects_bridge.dart';
+import 'audio_output_route.dart';
 
 /// Background-only bridge to Psychic's native sampled-window track analyzer/cache.
 /// It consumes the same distributed PCM windows already decoded for DJ
@@ -17,8 +20,10 @@ class PsychicTrackAnalysisBridge {
 
   static Future<Map<String, dynamic>?> analyze(
     Song song,
-    List<DjDecodedPcmWindow> windows,
-  ) async {
+    List<DjDecodedPcmWindow> windows, {
+    int? mode,
+    double? safetyMarginDb,
+  }) async {
     if (!Platform.isAndroid || windows.isEmpty) return null;
     final measured = await compute(
       _measurePsychicWindowsInBackground,
@@ -29,7 +34,41 @@ class PsychicTrackAnalysisBridge {
     final rms = measured['rms'] as List<double>;
     final peak = measured['peak'] as List<double>;
     final bass = measured['bass'] as List<double>;
+    final bandRmsValues = measured['bandRmsValues'] as List<double>;
     final durations = measured['durations'] as List<double>;
+    final analysisFingerprint = measured['fingerprint'] as String;
+
+    final preferences = await SharedPreferences.getInstance();
+    final selectedMode = (mode ?? preferences.getInt('psychic_adaptive_eq_mode') ?? 0)
+        .clamp(0, 5)
+        .toInt();
+    final selectedSafetyMarginDb =
+        (safetyMarginDb ?? preferences.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0)
+            .clamp(0.0, 12.0)
+            .toDouble();
+    final listenerBassDb = (preferences.getDouble('psychic_listener_bass_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+    final listenerMidsDb = (preferences.getDouble('psychic_listener_mids_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+    final listenerTrebleDb = (preferences.getDouble('psychic_listener_treble_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+    final listenerLoudnessDb = (preferences.getDouble('psychic_listener_loudness_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+    final customBassPriority = (preferences.getDouble('psychic_custom_priority_bass') ?? 0.5).clamp(0.0, 1.0).toDouble();
+    final customMidsPriority = (preferences.getDouble('psychic_custom_priority_mids') ?? 0.5).clamp(0.0, 1.0).toDouble();
+    final customTreblePriority = (preferences.getDouble('psychic_custom_priority_treble') ?? 0.5).clamp(0.0, 1.0).toDouble();
+
+    final route = AudioOutputRouteService.instance;
+    await route.start();
+    final routeIdentity = route.psychicRouteIdentity;
+    await AudioEffectsBridge.setLiveDspOutputDeviceContext(
+      routeIdentity,
+      route.psychicEffectiveDeviceKind,
+    );
+    final dspStatus = await AudioEffectsBridge.getLiveDspStatus();
+    final activeDeckId = dspStatus?['activeDeckId'] as String?;
+    final byDeck = dspStatus?['liveMetersByDeck'];
+    final activeDeck = byDeck is Map ? byDeck[activeDeckId] : null;
+    final activeTrackMatches = activeDeck is Map && activeDeck['songId'] == song.id;
+    final availableHeadroomDb = activeTrackMatches
+        ? ((activeDeck['adaptiveEqHeadroomBudgetDb'] as num?)?.toDouble() ?? 0)
+        : 0.0;
 
     var fileSizeBytes = 0;
     var modifiedTimeNs = 0;
@@ -49,16 +88,32 @@ class PsychicTrackAnalysisBridge {
       final raw = await _channel.invokeMethod<List<dynamic>>(
         'psychicAnalyzeTrackMetrics',
         {
-          'stableId': song.id,
+          'stableId': '${song.id}#${analysisFingerprint}',
           'fileSizeBytes': fileSizeBytes,
           'modifiedTimeNs': modifiedTimeNs,
           'rmsValues': rms,
           'peakValues': peak,
           'bassValues': bass,
+          'bandRmsValues': bandRmsValues,
           'durations': durations,
+          'detectedDeviceKind': route.psychicDetectedDeviceKind,
+          'detectionConfidence': route.psychicDetectionConfidence,
+          'hasManualOverride': route.manualPsychicDeviceKind != null,
+          'manualDeviceKind': route.manualPsychicDeviceKind ?? 0,
+          'routeIdentity': routeIdentity,
+          'mode': selectedMode,
+          'availableHeadroomDb': availableHeadroomDb.clamp(0.0, 24.0),
+          'safetyMarginDb': selectedSafetyMarginDb,
+          'listenerBassDb': listenerBassDb,
+          'listenerMidsDb': listenerMidsDb,
+          'listenerTrebleDb': listenerTrebleDb,
+          'listenerLoudnessDb': listenerLoudnessDb,
+          'customBassPriority': customBassPriority,
+          'customMidsPriority': customMidsPriority,
+          'customTreblePriority': customTreblePriority,
         },
       );
-      if (raw == null || raw.length < 26) return null;
+      if (raw == null || raw.length < 62) return null;
       final values = raw.map((value) => (value as num).toDouble()).toList();
       final findings = <Map<String, dynamic>>[];
       final findingCount = values[13].round().clamp(0, 6);
@@ -68,6 +123,27 @@ class PsychicTrackAnalysisBridge {
           'confidence': values[15 + i * 2],
         });
       }
+      const centerFrequenciesHz = <double>[
+        20, 25, 32, 40, 50, 63, 80, 100, 125, 160,
+        200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
+        2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
+      ];
+      final adaptiveEqPlan = <String, dynamic>{
+        'valid': values[61] >= 0.5,
+        'gainsDb': values.sublist(26, 57),
+        'centerFrequenciesHz': centerFrequenciesHz,
+        'confidence': values[57],
+        'positiveGainSumDb': values[58],
+        'availableBoostBudgetDb': values[59],
+        'status': values[60].round(),
+        'routeIdentity': routeIdentity,
+        'deviceKind': route.psychicEffectiveDeviceKind,
+        'mode': selectedMode,
+        'songId': song.id,
+        'analysisFingerprint': analysisFingerprint,
+        'fileSizeBytes': fileSizeBytes,
+        'modifiedTimeNs': modifiedTimeNs,
+      };
       return {
         'engine': 'Psychic',
         'version': '0.6.1',
@@ -85,7 +161,11 @@ class PsychicTrackAnalysisBridge {
         'highCrestSecondsRatio': values[11],
         'sufficientData': values[12] >= 0.5,
         'findings': findings,
+        'adaptiveEqPlan': adaptiveEqPlan,
         'windowCount': rms.length,
+        'analysisFingerprint': analysisFingerprint,
+        'fileSizeBytes': fileSizeBytes,
+        'modifiedTimeNs': modifiedTimeNs,
       };
     } on PlatformException catch (error) {
       debugPrint('Psychic background analysis bridge failed: ${error.code} ${error.message}');
@@ -120,26 +200,90 @@ class PsychicTrackAnalysisBridge {
 
 /// Performs the per-sample Psychic feature reductions off the UI isolate.
 /// The returned primitive lists are passed to the native Psychic cache bridge.
-Map<String, List<double>>? _measurePsychicWindowsInBackground(
+Map<String, dynamic>? _measurePsychicWindowsInBackground(
   List<DjDecodedPcmWindow> windows,
 ) {
   final rms = <double>[];
   final peak = <double>[];
   final bass = <double>[];
+  final bandRmsValues = <double>[];
   final durations = <double>[];
+  const bandCentersHz = <double>[50, 100, 200, 400, 800, 1600, 3200, 6400];
+  const q = 0.7071067811865476;
 
-  for (final window in windows) {
-    if (window.sampleRate < 8000 ||
+  // Windows can overlap (for example, the opening and closing 8-second
+  // samples of a short track). Process them in timeline order and only count
+  // samples not already represented by an earlier window.
+  final orderedWindows = [...windows]
+    ..sort((a, b) => a.startMs.compareTo(b.startMs));
+  var fingerprint = 0x14650fb0739d0383;
+  const fingerprintMask = 0x7fffffffffffffff;
+  void mixFingerprintInt(int value) {
+    for (var shift = 0; shift < 32; shift += 8) {
+      fingerprint = ((fingerprint ^ ((value >> shift) & 0xff)) *
+              0x100000001b3) &
+          fingerprintMask;
+    }
+  }
+  for (final window in orderedWindows) {
+    mixFingerprintInt(window.startMs);
+    mixFingerprintInt(window.sampleRate.round());
+    mixFingerprintInt(window.channels);
+    for (final byte in window.pcm) {
+      fingerprint = ((fingerprint ^ byte) * 0x100000001b3) &
+          fingerprintMask;
+    }
+  }
+  final fingerprintHex = fingerprint.toRadixString(16).padLeft(16, '0');
+  var coveredUntilMs = 0;
+  for (final window in orderedWindows) {
+    // The highest Psychic feature band is centered at 6.4 kHz. Do not
+    // clamp that filter to a lower Nyquist-safe frequency and then label it
+    // as 6.4 kHz: skip windows that cannot represent every requested band.
+    if (window.sampleRate < (6400 / 0.45) ||
         window.channels < 1 ||
-        window.channels > 8) {
+        window.channels > 8 ||
+        window.startMs < 0) {
       continue;
     }
     final frameBytes = window.channels * 2;
     final frames = window.pcm.length ~/ frameBytes;
     if (frames < 4) continue;
+    final uniqueStartMs = math.max(window.startMs, coveredUntilMs);
+    final skippedFrames = ((uniqueStartMs - window.startMs) *
+            window.sampleRate / 1000)
+        .ceil()
+        .clamp(0, frames)
+        .toInt();
+    final uniqueFrames = frames - skippedFrames;
+    if (uniqueFrames <= 0) continue;
     final data = ByteData.sublistView(window.pcm);
     final filterState = List<double>.filled(window.channels, 0);
     final alpha = math.exp(-2 * math.pi * 120 / window.sampleRate);
+    final bandCoefficients = <List<double>>[];
+    for (final requestedHz in bandCentersHz) {
+      final hz = requestedHz;
+      final w = 2 * math.pi * hz / window.sampleRate;
+      final cosine = math.cos(w);
+      final bandAlpha = math.sin(w) / (2 * q);
+      final a0 = 1 + bandAlpha;
+      bandCoefficients.add([
+        bandAlpha / a0,
+        0,
+        -bandAlpha / a0,
+        -2 * cosine / a0,
+        (1 - bandAlpha) / a0,
+      ]);
+    }
+    final bandZ1 = List.generate(
+      bandCentersHz.length,
+      (_) => List<double>.filled(window.channels, 0),
+    );
+    final bandZ2 = List.generate(
+      bandCentersHz.length,
+      (_) => List<double>.filled(window.channels, 0),
+    );
+    final bandSquareSums = List<double>.filled(bandCentersHz.length, 0);
     var squareSum = 0.0;
     var bassSquareSum = 0.0;
     var samplePeak = 0.0;
@@ -152,13 +296,23 @@ Map<String, List<double>>? _measurePsychicWindowsInBackground(
               Endian.little,
             ) /
             32768.0;
-        squareSum += sample * sample;
-        samplePeak = math.max(samplePeak, sample.abs());
         final low =
             (1 - alpha) * sample + alpha * filterState[channel];
         filterState[channel] = low;
-        bassSquareSum += low * low;
-        sampleCount++;
+        for (var band = 0; band < bandCentersHz.length; band++) {
+          final c = bandCoefficients[band];
+          final y = c[0] * sample + bandZ1[band][channel];
+          bandZ1[band][channel] =
+              c[1] * sample - c[3] * y + bandZ2[band][channel];
+          bandZ2[band][channel] = c[2] * sample - c[4] * y;
+          if (frame >= skippedFrames) bandSquareSums[band] += y * y;
+        }
+        if (frame >= skippedFrames) {
+          squareSum += sample * sample;
+          samplePeak = math.max(samplePeak, sample.abs());
+          bassSquareSum += low * low;
+          sampleCount++;
+        }
       }
     }
     if (sampleCount == 0) continue;
@@ -169,8 +323,23 @@ Map<String, List<double>>? _measurePsychicWindowsInBackground(
         ? 20 * math.log(samplePeak) / math.ln10
         : -120);
     bass.add(toDb(bassSquareSum / sampleCount));
-    durations.add(frames / window.sampleRate);
+    for (final sum in bandSquareSums) {
+      bandRmsValues.add(toDb(sum / sampleCount));
+    }
+    final uniqueDuration = uniqueFrames / window.sampleRate;
+    durations.add(uniqueDuration);
+    coveredUntilMs = math.max(
+      coveredUntilMs,
+      window.startMs + (frames * 1000 / window.sampleRate).round(),
+    );
   }
   if (rms.isEmpty) return null;
-  return {'rms': rms, 'peak': peak, 'bass': bass, 'durations': durations};
+  return {
+    'rms': rms,
+    'peak': peak,
+    'bass': bass,
+    'bandRmsValues': bandRmsValues,
+    'durations': durations,
+    'fingerprint': fingerprintHex,
+  };
 }

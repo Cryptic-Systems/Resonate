@@ -153,7 +153,13 @@ private:
         if (!finite_in(s.integrated_rms_db, -120.f, 24.f) ||
             !finite_in(s.bass_rms_db, -120.f, 24.f) ||
             !finite_in(s.bass_prominence_db, -144.f, 144.f) ||
+            !finite_in(s.spectral_confidence, 0.f, 1.f) ||
             !finite_in(s.sample_peak_db, -120.f, 24.f) ||
+            !finite_in(s.sample_peak_safety_ceiling_db, -24.f, 0.f) ||
+            !finite_in(s.required_sample_peak_reduction_db, 0.f, 48.f) ||
+            !finite_in(s.true_peak_db, -120.f, 24.f) ||
+            !finite_in(s.required_true_peak_reduction_db, 0.f, 48.f) ||
+            !finite_in(s.true_peak_confidence, 0.f, 1.f) ||
             !finite_in(s.mean_crest_db, -144.f, 144.f) ||
             !finite_in(s.max_crest_db, 0.f, 144.f) ||
             !finite_in(s.crest_p90_db, 0.f, 36.f) ||
@@ -162,6 +168,11 @@ private:
             !finite_in(s.loudness_p50_db, -120.f, 24.f) ||
             !finite_in(s.loudness_p95_db, -120.f, 24.f) ||
             !finite_in(s.loudness_range_db, 0.f, 144.f)) return false;
+        for (std::size_t i = 0; i < s.band_rms_db.size(); ++i) {
+            if (!finite_in(s.band_rms_db[i], -120.f, 24.f) ||
+                !finite_in(s.band_prominence_db[i], -144.f, 144.f))
+                return false;
+        }
         return s.loudness_p10_db <= s.loudness_p50_db &&
                s.loudness_p50_db <= s.loudness_p95_db;
     }

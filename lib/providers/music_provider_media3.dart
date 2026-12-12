@@ -4,16 +4,31 @@ part of 'music_provider.dart';
 /// Every method here reads and writes the same session; just_audio is not a
 /// fallback once the handoff has been committed.
 extension MusicProviderMedia3 on MusicProvider {
+  // The optional scratch-release backend is deliberately not invoked by normal
+  // transport; jog gestures remain one-shot seeks until audible scratch is validated.
   Future<void> _preloadNextForMedia3Crossfade() async {
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive ||
         !effectiveCrossfadeEnabled || _crossfadePreloadInFlight ||
         (!canCrossfadeNext && !_crossfadeInProgress)) return;
+    // Media3 can keep its native ramp alive while Flutter's Activity is
+    // recreated. Never replace the standby decoder owned by that live fade.
+    if (CrossfadeRuntime.nativeTransitionOwnsDecks(session.crossfadeStatus)) {
+      return;
+    }
     final next = _crossfadeTargetSong;
     final nextIndex = _crossfadeTargetIndex;
     final outgoing = currentSong;
+    final outgoingIndex = _queueIndex;
+    final alreadyPreparedForOccurrence =
+        _preloadedNextSongId == next?.id &&
+        _preloadedNextQueueIndex == nextIndex &&
+        _preloadedNextPath == next?.filePath.trim() &&
+        _preloadedOutgoingSongId == outgoing?.id &&
+        _preloadedOutgoingQueueIndex == outgoingIndex &&
+        _preloadedOutgoingPath == outgoing?.filePath.trim();
     if (next == null || outgoing == null || nextIndex < 0 ||
-        _preloadedNextSongId == next.id) return;
+        alreadyPreparedForOccurrence) return;
 
     final generation = _automaticTransitionGeneration;
     final transportEpoch = _userTransportEpoch;
@@ -24,10 +39,22 @@ extension MusicProviderMedia3 on MusicProvider {
         transportEpoch == _userTransportEpoch &&
         _media3ProviderSessionActive &&
         effectiveCrossfadeEnabled &&
-        _crossfadeTargetSong?.id == next.id;
+        _queueIndex == outgoingIndex &&
+        currentSong?.id == outgoing.id &&
+        currentSong?.filePath.trim() == outgoing.filePath.trim() &&
+        _crossfadeTargetSong?.id == next.id &&
+        _crossfadeTargetSong?.filePath.trim() == next.filePath.trim() &&
+        _crossfadeTargetIndex == nextIndex &&
+        nextIndex < _queue.length &&
+        _queue[nextIndex].id == next.id &&
+        _queue[nextIndex].filePath.trim() == next.filePath.trim();
     _crossfadePreloadInFlight = true;
     try {
-      if (_djAnalysis != null &&
+      final repeatSelf = _repeatMode == PlaybackRepeatMode.one &&
+          next.id == outgoing.id &&
+          nextIndex == outgoingIndex;
+      if (!repeatSelf &&
+          _djAnalysis != null &&
           (_djBeatAlignActive || _djTempoMatchActive || _djSfxActive)) {
         _djAnalysis!.scheduleAnalyze(outgoing);
         _djAnalysis!.scheduleAnalyze(next);
@@ -38,38 +65,59 @@ extension MusicProviderMedia3 on MusicProvider {
         }
       }
 
-      final preparation = await _prepareMedia3DjHandoff(
-        outgoingSong: outgoing,
-        incomingSong: next,
-        outgoingPositionMs: session.position.inMilliseconds,
-      );
+      // A self-loop is a transport continuity operation, not a DJ transition:
+      // start the incoming copy at zero with neutral speed/EQ and no phrase cue.
+      // Deck-speed commands are absolute Media3 playback rates. The DJ
+      // planner returns relative tempo-match factors, so compose those with
+      // the listener's canonical rate instead of replacing (for example) a
+      // 1.3x preference with the planner's default 1.0x during ordinary preload.
+      final userPlaybackSpeed =
+          session.playbackSpeed.clamp(0.5, 2.0).toDouble();
+      final preparation = repeatSelf
+          ? const Media3DjTransitionPreparation()
+          : await _prepareMedia3DjHandoff(
+              outgoingSong: outgoing,
+              incomingSong: next,
+              outgoingPositionMs: session.position.inMilliseconds,
+            );
       if (!stillOwnsPreload()) return;
+      final deckPreparation = Media3DjTransitionPreparation(
+        incomingStartPosition: preparation.incomingStartPosition,
+        activeSpeed: (userPlaybackSpeed * preparation.activeSpeed)
+            .clamp(0.5, 2.0).toDouble(),
+        standbySpeed: (userPlaybackSpeed * preparation.standbySpeed)
+            .clamp(0.5, 2.0).toDouble(),
+        outgoingProfile: preparation.outgoingProfile,
+        incomingProfile: preparation.incomingProfile,
+        transitionKind: preparation.transitionKind,
+        outgoingStartPosition: preparation.outgoingStartPosition,
+        transitionDurationMs: preparation.transitionDurationMs,
+        incomingBassDuckAmount: preparation.incomingBassDuckAmount,
+        incomingBassDuckDurationMs: preparation.incomingBassDuckDurationMs,
+        transitionSfxTriggerMs: preparation.transitionSfxTriggerMs,
+      );
       await session.preloadNext(
         next,
         queueIndex: nextIndex,
-        startPosition: preparation.incomingStartPosition,
+        startPosition: deckPreparation.incomingStartPosition,
       );
       if (!stillOwnsPreload()) return;
       await session.setDeckPlaybackSpeeds(
-        activeSpeed: preparation.activeSpeed,
-        standbySpeed: preparation.standbySpeed,
+        activeSpeed: deckPreparation.activeSpeed,
+        standbySpeed: deckPreparation.standbySpeed,
       );
       if (!stillOwnsPreload()) return;
-      final bassDuckAmount = preparation.incomingBassDuckAmount;
-      if (bassDuckAmount != null && bassDuckAmount > 0 && bassDuckAmount < 1) {
-        // Convert the planner's linear attenuation into a bounded dB overlay
-        // on the incoming deck only. It is removed halfway through the blend.
-        final duckDb = 20 * math.log(1 - bassDuckAmount) / math.ln10;
-        final boundedDuckDb = duckDb.clamp(-6.0, -1.0).toDouble();
-        await session.setDeckEqOverlay(
-          deck: 'standby',
-          centersHz: const [60.0, 90.0, 120.0],
-          gainsDb: List<double>.filled(3, boundedDuckDb),
-        );
-      }
-      if (!stillOwnsPreload()) return;
-      _media3DjTransitionPreparation = preparation;
+      _media3DjTransitionPreparation = deckPreparation;
       _preloadedNextSongId = next.id;
+      if (repeatSelf) {
+        _repeatSelfHandoffArmed = true;
+        _repeatSelfTargetSongId = next.id;
+      }
+      _preloadedNextQueueIndex = nextIndex;
+      _preloadedNextPath = next.filePath.trim();
+      _preloadedOutgoingSongId = outgoing.id;
+      _preloadedOutgoingQueueIndex = outgoingIndex;
+      _preloadedOutgoingPath = outgoing.filePath.trim();
       final activeDeckId = _media3ShadowState?.activeDeckId ?? 'A';
       final standbyDeckId = activeDeckId == 'A' ? 'B' : 'A';
       unawaited(_applyMedia3DspAnalysisHint(
@@ -80,10 +128,11 @@ extension MusicProviderMedia3 on MusicProvider {
       await ResonateDiagnostics.record('media3_crossfade_preloaded', {
         'outgoingSongId': outgoing.id,
         'incomingSongId': next.id,
-        'queueIndex': nextIndex,
-        'incomingStartMs': preparation.incomingStartPosition.inMilliseconds,
-        'activeSpeed': preparation.activeSpeed,
-        'standbySpeed': preparation.standbySpeed,
+        'outgoingQueueIndex': outgoingIndex,
+        'incomingQueueIndex': nextIndex,
+        'incomingStartMs': deckPreparation.incomingStartPosition.inMilliseconds,
+        'activeSpeed': deckPreparation.activeSpeed,
+        'standbySpeed': deckPreparation.standbySpeed,
       });
     } catch (error) {
       if (stillOwnsPreload()) {
@@ -102,13 +151,27 @@ extension MusicProviderMedia3 on MusicProvider {
         if (stillOwnsPreload()) {
           try {
             await session.setDeckPlaybackSpeeds(
-              activeSpeed: 1.0,
-              standbySpeed: 1.0,
+              activeSpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
+              standbySpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
             );
           } catch (cleanupError) {
             cleanupErrors.add('reset_deck_speeds: $cleanupError');
           }
         }
+        await ResonateDiagnostics.record('transition_failed', {
+          'engine': 'media3',
+          'stage': 'preload',
+          'outgoingSongId': outgoing.id,
+          'incomingSongId': next.id,
+          'outgoingQueueIndex': outgoingIndex,
+          'incomingQueueIndex': nextIndex,
+          'queueIndex': _queueIndex,
+          'queueLength': _queue.length,
+          'transitionGeneration': generation,
+          'transportEpoch': transportEpoch,
+          'error': error.toString(),
+          'cleanupErrors': cleanupErrors,
+        });
         await ResonateDiagnostics.record('media3_crossfade_preload_failed', {
           'songId': next.id,
           'error': error.toString(),
@@ -126,6 +189,19 @@ extension MusicProviderMedia3 on MusicProvider {
   Future<void> _runMedia3AutomaticCrossfade() async {
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive) return;
+    // The native service owns a transition that outlived the Flutter Activity.
+    // Let its state stream reconcile the promotion; issuing another crossfade
+    // would cancel/reload the already-playing standby deck.
+    if (CrossfadeRuntime.nativeTransitionOwnsDecks(session.crossfadeStatus)) {
+      unawaited(ResonateDiagnostics.record('media3_crossfade_reconnect_observed', {
+        'crossfadeStatus': session.crossfadeStatus,
+        'activeDeckId': _media3ShadowState?.activeDeckId,
+        'incomingMediaId': _media3ShadowState?.incomingMediaId,
+        'currentSongId': currentSong?.id,
+        'queueIndex': _queueIndex,
+      }));
+      return;
+    }
     if (_transportInFlight || _loadingSource || _userTransportPending) {
       _automaticCrossfadeInFlight = false;
       _crossfadeInProgress = false;
@@ -134,6 +210,7 @@ extension MusicProviderMedia3 on MusicProvider {
       return;
     }
     final outgoingSong = currentSong;
+    final outgoingIndex = _queueIndex;
     final nextSong = _crossfadeTargetSong;
     final nextIndex = _crossfadeTargetIndex;
     if (outgoingSong == null || nextSong == null || nextIndex < 0 ||
@@ -145,6 +222,19 @@ extension MusicProviderMedia3 on MusicProvider {
       return;
     }
 
+    unawaited(ResonateDiagnostics.record('transition_requested', {
+      'engine': 'media3',
+      'outgoingSongId': outgoingSong.id,
+      'incomingSongId': nextSong.id,
+      'outgoingQueueIndex': outgoingIndex,
+      'incomingQueueIndex': nextIndex,
+      'queueLength': _queue.length,
+      'upcomingSongIds': _queue.skip(outgoingIndex + 1).take(5).map((song) => song.id).toList(),
+      'repeatMode': _repeatMode.name,
+      'transportEpoch': _userTransportEpoch,
+      'crossfadeStatus': session.crossfadeStatus,
+    }));
+
     var transitionGeneration = _automaticTransitionGeneration;
     final controlLease = await playbackControlArbiter.acquire(
       owner: 'media3_automatic_crossfade',
@@ -155,6 +245,19 @@ extension MusicProviderMedia3 on MusicProvider {
       ),
     );
     if (controlLease == null) {
+      unawaited(ResonateDiagnostics.record('transition_failed', {
+        'engine': 'media3',
+        'stage': 'control_lease',
+        'reason': 'control_lease_unavailable',
+        'outgoingSongId': outgoingSong.id,
+        'incomingSongId': nextSong.id,
+        'outgoingQueueIndex': outgoingIndex,
+        'incomingQueueIndex': nextIndex,
+        'queueIndex': _queueIndex,
+        'queueLength': _queue.length,
+        'transportEpoch': _userTransportEpoch,
+        'activeOwner': playbackControlArbiter.activeOwner,
+      }));
       _automaticCrossfadeInFlight = false;
       _crossfadeInProgress = false;
       _transitionArmedAt = null;
@@ -164,6 +267,7 @@ extension MusicProviderMedia3 on MusicProvider {
     final generation = _authority.beginAutomatic('media3_automatic_crossfade');
     transitionGeneration = ++_automaticTransitionGeneration;
     final transportEpoch = _userTransportEpoch;
+    final outgoingDeckId = _media3ShadowState?.activeDeckId ?? 'A';
     bool stillOwnsTransition() =>
         controlLease.isCurrent &&
         _media3ProviderSessionActive &&
@@ -175,9 +279,41 @@ extension MusicProviderMedia3 on MusicProvider {
         !_authority.isStale(generation) &&
         !_transportInFlight &&
         !_userTransportPending;
+    bool targetOccurrenceIsCurrent() =>
+        _queueIndex == outgoingIndex &&
+        currentSong?.id == outgoingSong.id &&
+        currentSong?.filePath.trim() == outgoingSong.filePath.trim() &&
+        _crossfadeTargetSong?.id == nextSong.id &&
+        _crossfadeTargetSong?.filePath.trim() == nextSong.filePath.trim() &&
+        _crossfadeTargetIndex == nextIndex &&
+        nextIndex < _queue.length &&
+        _queue[nextIndex].id == nextSong.id &&
+        _queue[nextIndex].filePath.trim() == nextSong.filePath.trim();
+    final repeatSelfHandoff = _repeatMode == PlaybackRepeatMode.one &&
+        outgoingSong.id == nextSong.id &&
+        outgoingIndex == nextIndex;
+    final transitionFeedback = DjActionExecutionFeedback(
+      actionId: 'transition:${outgoingSong.id}:${nextSong.id}:$transitionGeneration',
+      generation: transitionGeneration,
+    );
+    unawaited(ResonateDiagnostics.recordDj(
+      stage: 'media3_transition_execution',
+      outcome: 'planned',
+      reason: repeatSelfHandoff ? 'repeat_one_handoff' : 'automatic_crossfade',
+      songId: nextSong.id,
+      extra: transitionFeedback.toMap(),
+    ));
+    bool preloadMatchesTargetOccurrence() =>
+        _preloadedNextSongId == nextSong.id &&
+        _preloadedNextQueueIndex == nextIndex &&
+        _preloadedNextPath == nextSong.filePath.trim() &&
+        _preloadedOutgoingSongId == outgoingSong.id &&
+        _preloadedOutgoingQueueIndex == outgoingIndex &&
+        _preloadedOutgoingPath == outgoingSong.filePath.trim();
 
     _crossfadeInProgress = true;
     _transitionArmedAt = DateTime.now();
+    Duration? incomingPositionAtPromotion;
     try {
       // A preload can still be decoding when the end-window trigger arrives.
       // Wait for the in-flight session command rather than racing a second
@@ -209,12 +345,12 @@ extension MusicProviderMedia3 on MusicProvider {
         return;
       }
       var preparation = _media3DjTransitionPreparation;
-      if (_preloadedNextSongId != nextSong.id || preparation == null) {
+      if (!preloadMatchesTargetOccurrence() || preparation == null) {
         await _preloadNextForMedia3Crossfade();
         preparation = _media3DjTransitionPreparation;
       }
       if (!stillOwnsTransition()) return;
-      if (_preloadedNextSongId != nextSong.id) {
+      if (!preloadMatchesTargetOccurrence()) {
         // A failed standby decode is not permission to interrupt the active
         // track with a queue reload. Clean up the unused deck and let Media3's
         // canonical queue completion advance gaplessly when the outgoing item
@@ -224,10 +360,18 @@ extension MusicProviderMedia3 on MusicProvider {
         await session.clearDeckEqOverlay(deck: 'standby');
         if (!stillOwnsTransition()) return;
         await session.setDeckPlaybackSpeeds(
-          activeSpeed: 1.0,
-          standbySpeed: 1.0,
+          activeSpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
+          standbySpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
         );
         if (!stillOwnsTransition()) return;
+        _crossfadeRuntime.deferTransition(
+          outgoingSongId: outgoingSong.id,
+          outgoingQueueIndex: outgoingIndex,
+          outgoingPath: outgoingSong.filePath.trim(),
+          incomingSongId: nextSong.id,
+          incomingQueueIndex: nextIndex,
+          incomingPath: nextSong.filePath.trim(),
+        );
         _preloadedNextSongId = null;
         _media3DjTransitionPreparation = null;
         await ResonateDiagnostics.recordDj(
@@ -244,10 +388,13 @@ extension MusicProviderMedia3 on MusicProvider {
         return;
       }
 
-      final djActive = _djHandoffsLive;
-      final plannedDurationMs = preparation?.transitionDurationMs;
-      final plannedCueMs =
-          preparation?.outgoingStartPosition?.inMilliseconds;
+      final djActive = !repeatSelfHandoff && _djHandoffsLive;
+      final plannedDurationMs = repeatSelfHandoff
+          ? null
+          : preparation?.transitionDurationMs;
+      final plannedCueMs = repeatSelfHandoff
+          ? null
+          : preparation?.outgoingStartPosition?.inMilliseconds;
       var hasPlannedCue = false;
 
       // A selected outgoing mix point is a time on the outgoing deck, not permission
@@ -309,7 +456,7 @@ extension MusicProviderMedia3 on MusicProvider {
       final effectivePlannedDurationMs =
           hasPlannedCue ? plannedDurationMs : null;
       final configuredDurationMs = effectivePlannedDurationMs != null
-          ? effectivePlannedDurationMs.clamp(2000, 15000).toInt()
+          ? Media3TransitionDurationPolicy.planned(effectivePlannedDurationMs)
           : (djActive
                   ? (_crossfadeDurationMs + _lastDjCrossfadeBiasMs).clamp(500, 6500)
                   : _crossfadeDurationMs.clamp(500, 12000))
@@ -320,7 +467,17 @@ extension MusicProviderMedia3 on MusicProvider {
       if (remainingMs == null) {
         throw StateError('Media3 crossfade trigger has no validated duration.');
       }
-      if (remainingMs < 1200) {
+      // The native fade clock runs in wall time, while Media3 position is
+      // media time. Convert the remaining window using the active deck speed
+      // so a fast-tempo track cannot end before the crossfade finishes.
+      final activePlaybackSpeed =
+          session.playbackSpeed.clamp(0.5, 2.0).toDouble();
+      final remainingPlaybackMs =
+          _crossfadeRuntime.wallTimeRemainingMilliseconds(
+        mediaTimeRemainingMs: remainingMs,
+        playbackSpeed: activePlaybackSpeed,
+      );
+      if (remainingPlaybackMs < 1200) {
         // A standby deck that finishes preparing too close to the outgoing
         // track's end must not force a queue reload. Let the canonical Media3
         // queue completion path advance naturally; tear down only the unused
@@ -330,10 +487,18 @@ extension MusicProviderMedia3 on MusicProvider {
         await session.clearDeckEqOverlay(deck: 'standby');
         if (!stillOwnsTransition()) return;
         await session.setDeckPlaybackSpeeds(
-          activeSpeed: 1.0,
-          standbySpeed: 1.0,
+          activeSpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
+          standbySpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
         );
         if (!stillOwnsTransition()) return;
+        _crossfadeRuntime.deferTransition(
+          outgoingSongId: outgoingSong.id,
+          outgoingQueueIndex: outgoingIndex,
+          outgoingPath: outgoingSong.filePath.trim(),
+          incomingSongId: nextSong.id,
+          incomingQueueIndex: nextIndex,
+          incomingPath: nextSong.filePath.trim(),
+        );
         _preloadedNextSongId = null;
         _media3DjTransitionPreparation = null;
         await ResonateDiagnostics.recordDj(
@@ -343,12 +508,14 @@ extension MusicProviderMedia3 on MusicProvider {
           songId: nextSong.id,
           extra: {
             'remainingMs': remainingMs,
+            'remainingPlaybackMs': remainingPlaybackMs,
+            'activePlaybackSpeed': activePlaybackSpeed,
             'minimumFadeWindowMs': 1200,
           },
         );
         return;
       }
-      if (!hasPlannedCue && remainingMs > configuredDurationMs + 4500) {
+      if (!hasPlannedCue && remainingPlaybackMs > configuredDurationMs + 4500) {
         if (plannedCueMs != null) {
           // A reviewed cue that is stale or not yet reached must never turn
           // into an immediate queue advance. Leave the outgoing deck playing
@@ -371,13 +538,16 @@ extension MusicProviderMedia3 on MusicProvider {
       // Never let the outgoing deck reach ENDED before the native fade can
       // promote the prepared deck. Keep the small tail guard used by the
       // previous provider-owned crossfade implementation.
-      final durationMs = remainingMs < configuredDurationMs
-          ? (remainingMs - 150).clamp(500, configuredDurationMs).toInt()
+      final durationMs = remainingPlaybackMs < configuredDurationMs
+          ? (remainingPlaybackMs - 150).clamp(500, configuredDurationMs).toInt()
           : configuredDurationMs;
 
-      await session.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
+      // Media3GainPolicy is the only output-gain owner for this session.
+      // Refresh its composed factors from current provider state; never flatten
+      // them into a stale setVolume snapshot around the native fade.
+      await _applyActiveMasterVolume();
       if (!stillOwnsTransition()) return;
-      if (_djSfxActive) {
+      if (!repeatSelfHandoff && _djSfxActive) {
         final plannedSfxMs = preparation?.transitionSfxTriggerMs;
         final sfxDelay = plannedSfxMs == null
             ? Duration.zero
@@ -396,29 +566,564 @@ extension MusicProviderMedia3 on MusicProvider {
         );
       }
       if (!stillOwnsTransition()) return;
+      if (!targetOccurrenceIsCurrent() || !preloadMatchesTargetOccurrence()) {
+        await session.cancelCrossfade();
+        if (!stillOwnsTransition()) return;
+        await session.clearDeckEqOverlay(deck: 'standby');
+        if (!stillOwnsTransition()) return;
+        await session.setDeckPlaybackSpeeds(
+          activeSpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
+          standbySpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
+        );
+        if (!stillOwnsTransition()) return;
+        _preloadedNextSongId = null;
+        _media3DjTransitionPreparation = null;
+        await ResonateDiagnostics.record('media3_crossfade_target_rejected', {
+          'outgoingSongId': outgoingSong.id,
+          'outgoingQueueIndex': outgoingIndex,
+          'incomingSongId': nextSong.id,
+          'incomingQueueIndex': nextIndex,
+          'reason': 'queue_occurrence_changed_before_native_fade',
+        });
+        return;
+      }
 
+      await ResonateDiagnostics.record('transition_started', {
+        'engine': 'media3',
+        'outgoingSongId': outgoingSong.id,
+        'incomingSongId': nextSong.id,
+        'queueIndex': nextIndex,
+        'outgoingQueueIndex': outgoingIndex,
+        'queueLength': _queue.length,
+        'durationMs': durationMs,
+        'remainingMs': remainingMs,
+        'incomingStartMs': preparation?.incomingStartPosition.inMilliseconds ?? 0,
+        'activeSpeed': preparation?.activeSpeed ?? 1.0,
+        'standbySpeed': preparation?.standbySpeed ?? 1.0,
+        'transitionGeneration': transitionGeneration,
+        'transportEpoch': transportEpoch,
+        'activeDeckId': outgoingDeckId,
+      });
       await ResonateDiagnostics.record('media3_crossfade_start', {
         'outgoingSongId': outgoingSong.id,
         'incomingSongId': nextSong.id,
         'queueIndex': nextIndex,
+        'outgoingQueueIndex': outgoingIndex,
         'durationMs': durationMs,
         'remainingMs': remainingMs,
         'incomingStartMs': preparation?.incomingStartPosition.inMilliseconds ?? 0,
         'activeSpeed': preparation?.activeSpeed ?? 1.0,
         'standbySpeed': preparation?.standbySpeed ?? 1.0,
       });
+      if (repeatSelfHandoff) {
+        _repeatSelfHandoffArmed = false;
+        _repeatSelfHandoffInFlight = true;
+        _repeatSelfFadeExecuting = true;
+        _repeatSelfTargetSongId = nextSong.id;
+      }
+      // Pairwise level matching is based on the two cached PCM profiles.
+      // The native Media3 gain composer applies this only to the standby deck;
+      // master volume, track leveling, manual channel gain and crossfade curves
+      // remain independent. Missing/weak measurements simply skip the trim.
+      if (djActive && !repeatSelfHandoff &&
+          session is PlaybackAutomaticDjGainBackend) {
+        final pairMatch = DjAutomaticGainMatch.plan(
+          outgoing: preparation?.outgoingProfile,
+          incoming: preparation?.incomingProfile,
+        );
+        if (pairMatch != null && pairMatch.incomingGainDb.abs() >= 0.1) {
+          try {
+            await (session as PlaybackAutomaticDjGainBackend).setAutomaticDjPairGains(
+              activeGain: 1.0,
+              standbyGain: pairMatch.incomingLinearGain,
+            );
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_gain_match',
+              outcome: 'applied',
+              reason: 'profile_rms_pair_trim',
+              songId: nextSong.id,
+              extra: {
+                'incomingGainDb': pairMatch.incomingGainDb,
+                'incomingGain': pairMatch.incomingLinearGain,
+                'outgoingRmsDbfs': preparation?.outgoingProfile?.dspAnalysis.rmsDb,
+                'incomingRmsDbfs': preparation?.incomingProfile?.dspAnalysis.rmsDb,
+                'incomingTruePeakDbfs': preparation?.incomingProfile?.dspAnalysis.truePeakDb,
+              },
+            ));
+          } catch (error) {
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_gain_match',
+              outcome: 'skipped',
+              reason: error.toString(),
+              songId: nextSong.id,
+            ));
+          }
+        }
+      }
+      if (!targetOccurrenceIsCurrent() || !preloadMatchesTargetOccurrence()) {
+        throw StateError(
+          'Media3 transition target changed immediately before native fade start.',
+        );
+      }
       await session.crossfade(duration: Duration(milliseconds: durationMs));
+      transitionFeedback.accept(transitionGeneration);
+      unawaited(ResonateDiagnostics.recordDj(
+        stage: 'media3_transition_execution',
+        outcome: 'accepted',
+        reason: 'native_crossfade_command_accepted',
+        songId: nextSong.id,
+        extra: transitionFeedback.toMap(),
+      ));
 
-      var elapsedMs = 0;
-      var bassDuckCleared = preparation?.incomingBassDuckAmount == null;
-      final bassDuckReleaseMs = (preparation?.incomingBassDuckDurationMs ??
-              (durationMs ~/ 2))
-          .clamp(1, durationMs)
-          .toInt();
+      // Continuous phase correction is deliberately scoped to this owned
+      // automatic Media3 fade. It samples the two physical deck snapshots and
+      // makes only short, sub-1% standby-speed nudges. No seeks or active-deck
+      // speed changes are issued by this controller.
+      final beatSync = const DjBeatDriftCorrector();
+      final outgoingProfile = preparation?.outgoingProfile;
+      final incomingProfile = preparation?.incomingProfile;
+      final outgoingBeatGrid = outgoingProfile?.beatGrid;
+      final incomingBeatGrid = incomingProfile?.beatGrid;
+      final outgoingBaseSpeed =
+          (preparation?.activeSpeed ?? session.playbackSpeed)
+              .clamp(0.5, 2.0).toDouble();
+      final incomingBaseSpeed =
+          (preparation?.standbySpeed ?? session.playbackSpeed)
+              .clamp(0.5, 2.0).toDouble();
+      var nextBeatSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
+      DateTime? correctionExpiresAt;
+      var correctionApplied = false;
+
+      Future<void> restoreBeatSyncSpeed() async {
+        if (!correctionApplied || !stillOwnsTransition()) return;
+        final live = _media3ShadowState;
+        if (live == null ||
+            live.activeDeckId != outgoingDeckId ||
+            live.incomingMediaId != nextSong.id) {
+          return;
+        }
+        try {
+          await session.setDeckPlaybackSpeeds(
+            activeSpeed: outgoingBaseSpeed,
+            standbySpeed: incomingBaseSpeed,
+          );
+        } catch (error) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_beat_sync',
+            outcome: 'restore_failed',
+            reason: error.toString(),
+            songId: nextSong.id,
+          ));
+          return;
+        }
+        if (!stillOwnsTransition()) return;
+        correctionApplied = false;
+        correctionExpiresAt = null;
+      }
+
+      Future<void> tickAutomaticBeatSync() async {
+        if (repeatSelfHandoff ||
+            outgoingBeatGrid == null ||
+            incomingBeatGrid == null ||
+            !outgoingBeatGrid.usable ||
+            !incomingBeatGrid.usable ||
+            outgoingBeatGrid.confidence < 0.55 ||
+            incomingBeatGrid.confidence < 0.55 ||
+            outgoingBeatGrid.beatMs.length < 3 ||
+            incomingBeatGrid.beatMs.length < 3) {
+          await restoreBeatSyncSpeed();
+          return;
+        }
+        final now = DateTime.now();
+        if (now.isBefore(nextBeatSyncAt)) {
+          if (correctionExpiresAt != null &&
+              !now.isBefore(correctionExpiresAt!)) {
+            await restoreBeatSyncSpeed();
+          }
+          return;
+        }
+        nextBeatSyncAt = now.add(const Duration(milliseconds: 240));
+        if (correctionExpiresAt != null &&
+            !now.isBefore(correctionExpiresAt!)) {
+          await restoreBeatSyncSpeed();
+        }
+        if (correctionApplied) return;
+
+        final live = _media3ShadowState;
+        if (live == null ||
+            live.activeDeckId != outgoingDeckId ||
+            live.incomingMediaId != nextSong.id ||
+            live.crossfadeStatus != 'fading' ||
+            live.crossfadeProgress <= 0.02 ||
+            live.crossfadeProgress >= 0.94) {
+          return;
+        }
+        final incomingDeckId = outgoingDeckId == 'A' ? 'B' : 'A';
+        final outgoingDeck =
+            outgoingDeckId == 'A' ? live.deckA : live.deckB;
+        final incomingDeck =
+            incomingDeckId == 'A' ? live.deckA : live.deckB;
+        if (outgoingDeck == null ||
+            incomingDeck == null ||
+            !outgoingDeck.isPlaying ||
+            !incomingDeck.isPlaying ||
+            outgoingDeck.mediaId != outgoingSong.id ||
+            incomingDeck.mediaId != nextSong.id) {
+          return;
+        }
+        final outgoingSpeed = outgoingDeck.speed;
+        final incomingSpeed = incomingDeck.speed;
+        final driftMs = beatSync.phaseDriftMs(
+          outgoingBeatMs: outgoingBeatGrid.beatMs,
+          incomingBeatMs: incomingBeatGrid.beatMs,
+          outgoingPositionMs: outgoingDeck.position.inMilliseconds,
+          incomingPositionMs: incomingDeck.position.inMilliseconds,
+          outgoingSpeed: outgoingSpeed,
+          incomingSpeed: incomingSpeed,
+        );
+        if (driftMs == null) return;
+        final bpm = incomingBeatGrid.bpm;
+        if (bpm == null) return;
+        final decision = beatSync.decide(
+          driftMs: driftMs,
+          bpm: bpm * incomingSpeed,
+          baseSpeed: incomingBaseSpeed,
+          maxCorrectionPercent: 0.6,
+        );
+        if (decision == null) return;
+        if (!stillOwnsTransition()) return;
+        try {
+          await session.setDeckPlaybackSpeeds(
+            activeSpeed: outgoingBaseSpeed,
+            standbySpeed: decision.speed,
+          );
+        } catch (error) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_beat_sync',
+            outcome: 'correction_rejected',
+            reason: error.toString(),
+            songId: nextSong.id,
+          ));
+          return;
+        }
+        if (!stillOwnsTransition()) return;
+        correctionApplied = true;
+        correctionExpiresAt =
+            DateTime.now().add(Duration(milliseconds: decision.holdMs));
+        unawaited(ResonateDiagnostics.recordDj(
+          stage: 'media3_beat_sync',
+          outcome: 'correction_applied',
+          reason: decision.driftMs > 0 ? 'incoming_ahead' : 'incoming_behind',
+          songId: nextSong.id,
+          bpmB: bpm,
+          extra: {
+            'driftMs': decision.driftMs,
+            'incomingSpeed': decision.speed,
+            'baseIncomingSpeed': incomingBaseSpeed,
+            'outgoingSpeed': outgoingBaseSpeed,
+            'correctionHoldMs': decision.holdMs,
+            'crossfadeProgress': live.crossfadeProgress,
+            'outgoingDeckId': outgoingDeckId,
+            'incomingDeckId': incomingDeckId,
+          },
+        ));
+      }
+
+      var fadeElapsedMs = 0;
+      var activeElapsedMs = 0;
       var lastTick = DateTime.now();
-      while (session.currentSong?.id != nextSong.id ||
-          session.queueIndex != nextIndex) {
+      var lastAutomaticEqTick = DateTime.fromMillisecondsSinceEpoch(0);
+      var lastAutomaticEqProgress = -1.0;
+      var automaticEqAvailable = djActive && !repeatSelfHandoff;
+      var automaticEqFailureRecorded = false;
+      final incomingDeckId = outgoingDeckId == 'A' ? 'B' : 'A';
+      final automaticFxPlan = DjAutomaticFxPlan.plan(
+        transitionKind: preparation?.transitionKind,
+        outgoing: preparation?.outgoingProfile,
+        incoming: preparation?.incomingProfile,
+        enabled: djActive && !repeatSelfHandoff,
+      );
+      final automaticFxFeedback = automaticFxPlan == null
+          ? null
+          : DjActionExecutionFeedback(
+              actionId: 'automatic_fx:${outgoingSong.id}:${nextSong.id}:$transitionGeneration',
+              generation: transitionGeneration,
+            );
+      if (automaticFxFeedback != null) {
+        unawaited(ResonateDiagnostics.recordDj(
+          stage: 'media3_automatic_dj_action',
+          outcome: 'planned',
+          reason: automaticFxPlan!.reason,
+          songId: nextSong.id,
+          extra: automaticFxFeedback.toMap(),
+        ));
+      }
+      final automaticFxSession = session is PlaybackDjDeckSession
+          ? session as PlaybackDjDeckSession
+          : null;
+      final automaticFxDeckId = automaticFxPlan?.onIncomingDeck == true
+          ? incomingDeckId
+          : outgoingDeckId;
+      final automaticFxMediaId = automaticFxPlan?.onIncomingDeck == true
+          ? nextSong.id
+          : outgoingSong.id;
+      var automaticFxApplied = false;
+      var automaticFxFailed = false;
+      var automaticFxFinished = false;
+
+      Future<bool> clearAutomaticFx({bool recovered = false}) async {
+        if (automaticFxPlan == null || !automaticFxApplied ||
+            automaticFxSession == null) return false;
+        try {
+          await automaticFxSession.clearAutomaticDjFx(
+            deckId: automaticFxDeckId,
+            expectedMediaId: automaticFxMediaId,
+          );
+          automaticFxApplied = false;
+          if (recovered) {
+            automaticFxFeedback?.recover(
+              transitionGeneration,
+              'transition_ownership_or_lifecycle_changed',
+            );
+          }
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: recovered ? 'recovered_and_cleared' : 'cleared',
+            reason: automaticFxPlan.reason,
+            songId: nextSong.id,
+            extra: {
+              'deckId': automaticFxDeckId,
+              'mode': automaticFxPlan.mode,
+              if (automaticFxFeedback != null) ...automaticFxFeedback.toMap(),
+            },
+          ));
+          return true;
+        } catch (error) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: 'cleanup_failed',
+            reason: error.toString(),
+            songId: nextSong.id,
+            extra: {'deckId': automaticFxDeckId, 'mode': automaticFxPlan.mode},
+          ));
+          return false;
+        }
+      }
+
+      Future<void> tickAutomaticFx(double progress) async {
+        final plan = automaticFxPlan;
+        if (plan == null || automaticFxFailed || automaticFxFinished ||
+            automaticFxSession == null || !stillOwnsTransition()) return;
+        if (progress >= plan.endProgress) {
+          // Close the window permanently even if clearing needs a retry; do
+          // not re-arm the effect on the next polling tick near fade completion.
+          automaticFxFinished = true;
+          if (automaticFxApplied) {
+            final cleared = await clearAutomaticFx();
+            if (cleared) {
+              automaticFxFeedback?.complete(transitionGeneration);
+            } else {
+              automaticFxFeedback?.noteRecoveryFailure(
+                transitionGeneration,
+                'effect_window_ended_but_native_clear_failed',
+              );
+            }
+          } else {
+            automaticFxFeedback?.cancel(
+              transitionGeneration,
+              'effect_window_passed_before_native_deck_was_ready',
+            );
+          }
+          if (automaticFxFeedback != null) {
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_dj_action',
+              outcome: automaticFxFeedback.status.name,
+              reason: automaticFxFeedback.reason ?? plan.reason,
+              songId: nextSong.id,
+              extra: automaticFxFeedback.toMap(),
+            ));
+          }
+          return;
+        }
+        if (automaticFxApplied) {
+          if (progress >= plan.startProgress && progress < plan.endProgress) {
+            automaticFxFeedback?.observeProgress(transitionGeneration,
+                ((progress - plan.startProgress) /
+                    (plan.endProgress - plan.startProgress))
+                    .clamp(0.0, 1.0)
+                    .toDouble());
+          }
+          return;
+        }
+        if (progress < plan.startProgress ||
+            session.crossfadeStatus != 'fading') return;
+        final live = _media3ShadowState;
+        if (live == null ||
+            live.activeDeckId != outgoingDeckId ||
+            live.incomingMediaId != nextSong.id ||
+            live.crossfadeStatus != 'fading') return;
+        final deck = automaticFxDeckId == 'A' ? live.deckA : live.deckB;
+        if (deck == null || !deck.isPlaying || deck.mediaId != automaticFxMediaId) {
+          return;
+        }
+        try {
+          await automaticFxSession.setAutomaticDjFx(
+            deckId: automaticFxDeckId,
+            expectedMediaId: automaticFxMediaId,
+            mode: plan.mode,
+            wet: plan.wet,
+            feedback: plan.feedback,
+            delayMs: plan.delayMs,
+            rateHz: plan.rateHz,
+          );
+          // Mark immediately after native acceptance so a revoked lease still
+          // runs the identity-checked cleanup instead of leaving FX latched.
+          automaticFxApplied = true;
+          automaticFxFeedback?.accept(transitionGeneration);
+          automaticFxFeedback?.observeProgress(
+            transitionGeneration,
+            ((progress - plan.startProgress) /
+                (plan.endProgress - plan.startProgress))
+                .clamp(0.0, 1.0)
+                .toDouble(),
+          );
+          if (!stillOwnsTransition()) {
+            await clearAutomaticFx(recovered: true);
+            return;
+          }
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: 'applied',
+            reason: plan.reason,
+            songId: nextSong.id,
+            extra: {
+              'deckId': automaticFxDeckId,
+              'mediaId': automaticFxMediaId,
+              'mode': plan.mode,
+              'progress': progress,
+              'wet': plan.wet,
+              'feedback': plan.feedback,
+              'delayMs': plan.delayMs,
+              'rateHz': plan.rateHz,
+            },
+          ));
+        } catch (error) {
+          automaticFxFailed = true;
+          automaticFxFeedback?.reject(transitionGeneration, error.toString());
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: 'skipped',
+            reason: error.toString(),
+            songId: nextSong.id,
+            extra: {'deckId': automaticFxDeckId, 'mode': plan.mode},
+          ));
+        }
+      }
+
+      Future<void> applyAutomaticEqBlend(double progress) async {
+        if (!automaticEqAvailable) return;
+        final amount = preparation?.incomingBassDuckAmount;
+        final duckDb = amount != null && amount > 0.0 && amount < 1.0
+            ? (20 * math.log(1 - amount) / math.ln10).clamp(-6.0, -1.0).toDouble()
+            : -1.2;
+        final blend = DjAutomaticEqBlend.plan(
+          progress: progress.clamp(0.0, 1.0).toDouble(),
+          incomingBassDuckDb: duckDb,
+        );
+        if (blend == null) return;
+        try {
+          await session.setDeckEqOverlay(
+            deck: 'active',
+            centersHz: DjAutomaticEqBlend.centersHz,
+            gainsDb: blend.outgoingGainsDb,
+          );
+          await session.setDeckEqOverlay(
+            deck: 'standby',
+            centersHz: DjAutomaticEqBlend.centersHz,
+            gainsDb: blend.incomingGainsDb,
+          );
+          lastAutomaticEqProgress = progress;
+          lastAutomaticEqTick = DateTime.now();
+        } catch (error) {
+          automaticEqAvailable = false;
+          if (!automaticEqFailureRecorded) {
+            automaticEqFailureRecorded = true;
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_eq',
+              outcome: 'skipped',
+              reason: error.toString(),
+              songId: nextSong.id,
+            ));
+          }
+        }
+      }
+
+      Future<void> clearAutomaticEqBlend() async {
+        if (!automaticEqAvailable && !automaticEqFailureRecorded) return;
+        for (final deck in const ['active', 'standby']) {
+          try {
+            await session.clearDeckEqOverlay(deck: deck);
+          } catch (error) {
+            unawaited(ResonateDiagnostics.recordDj(
+              stage: 'media3_automatic_eq',
+              outcome: 'cleanup_failed',
+              reason: '$deck: $error',
+              songId: nextSong.id,
+            ));
+          }
+        }
+        automaticEqAvailable = false;
+      }
+      Future<void> clearAutomaticTransitionEffects() async {
+        await clearAutomaticEqBlend();
+        final cleared = await clearAutomaticFx(recovered: true);
+        if (cleared && automaticFxFeedback != null) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_action',
+            outcome: automaticFxFeedback.status.name,
+            reason: automaticFxFeedback.reason ?? 'transition_cleanup',
+            songId: nextSong.id,
+            extra: automaticFxFeedback.toMap(),
+          ));
+        } else if (automaticFxFeedback != null &&
+            !automaticFxFeedback.isTerminal &&
+            !automaticFxApplied) {
+          automaticFxFeedback.cancel(
+            transitionGeneration,
+            'transition_ended_before_effect_window',
+          );
+        }
+      }
+
+      while (!_crossfadeRuntime.acknowledgesNativePromotion(
+        crossfadeStatus: session.crossfadeStatus,
+        activeDeckId: _media3ShadowState?.activeDeckId ?? outgoingDeckId,
+        outgoingDeckId: outgoingDeckId,
+        currentSongId: session.currentSong?.id,
+        currentPath: session.currentSong?.filePath,
+        currentQueueIndex: session.queueIndex ?? -1,
+        incomingSongId: nextSong.id,
+        incomingPath: nextSong.filePath,
+        incomingQueueIndex: nextIndex,
+      )) {
         await Future<void>.delayed(const Duration(milliseconds: 36));
+        if (!targetOccurrenceIsCurrent()) {
+          throw StateError(
+            'Media3 transition target occurrence changed during native fade.',
+          );
+        }
+        final liveOwnership = _media3ShadowState;
+        final incomingStandbyFailed =
+            session.crossfadeStatus == 'incoming_error';
+        if (session.crossfadeStatus != 'completed' &&
+            liveOwnership != null &&
+            (liveOwnership.activeDeckId != outgoingDeckId ||
+                (!incomingStandbyFailed &&
+                    liveOwnership.incomingMediaId != nextSong.id))) {
+          throw StateError(
+            'Media3 physical deck ownership changed during native fade.',
+          );
+        }
         if (session.crossfadeStatus == 'incoming_error') {
           throw StateError('Media3 standby deck failed while starting the DJ transition.');
         }
@@ -426,42 +1131,105 @@ extension MusicProviderMedia3 on MusicProvider {
           throw StateError('Media3 crossfade was cancelled before deck promotion.');
         }
         final now = DateTime.now();
+        final tickDeltaMs = now.difference(lastTick).inMilliseconds;
         if (session.isPlaying) {
-          elapsedMs += now.difference(lastTick).inMilliseconds;
+          // This is only a stall watchdog. It must not drive the fade or FX
+          // timeline because the incoming native decoder can buffer alone.
+          activeElapsedMs += tickDeltaMs;
         }
         lastTick = now;
-        if (!stillOwnsTransition()) return;
-        if (!bassDuckCleared && elapsedMs >= bassDuckReleaseMs) {
-          await session.clearDeckEqOverlay(deck: 'standby');
-          // Pause/Stop or a new queue selection can take ownership while the
-          // native overlay clear is in flight. Do not let this stale transition
-          // continue its FX work after that command has superseded it.
-          if (!stillOwnsTransition()) return;
-          bassDuckCleared = true;
+        if (session.crossfadeStatus == 'fading') {
+          final nativeProgress =
+              (_media3ShadowState?.crossfadeProgress ?? 0.0)
+                  .clamp(0.0, 1.0)
+                  .toDouble();
+          transitionFeedback.observeProgress(
+            transitionGeneration,
+            nativeProgress,
+          );
+          fadeElapsedMs = _crossfadeRuntime.elapsedMillisecondsForNativeProgress(
+            progress: nativeProgress,
+            durationMs: durationMs,
+          );
+        } else if (session.crossfadeStatus == 'completed') {
+          transitionFeedback.observeProgress(transitionGeneration, 1.0);
+          fadeElapsedMs = durationMs;
+        } else {
+          // Preparing/starting/paused transitions have not consumed native
+          // fade time yet. Resume and buffering are reflected by native progress.
+          fadeElapsedMs = 0;
+        }
+        if (!stillOwnsTransition()) {
+          await clearAutomaticTransitionEffects();
+          return;
+        }
+        await tickAutomaticBeatSync();
+        if (!stillOwnsTransition()) {
+          await clearAutomaticTransitionEffects();
+          return;
+        }
+        final automaticEqProgress =
+            (fadeElapsedMs / durationMs).clamp(0.0, 1.0).toDouble();
+        if (automaticEqAvailable &&
+            session.crossfadeStatus == 'fading' &&
+            (lastAutomaticEqProgress < 0.0 ||
+                (automaticEqProgress - lastAutomaticEqProgress).abs() >= 0.015) &&
+            now.difference(lastAutomaticEqTick) >= const Duration(milliseconds: 110)) {
+          await applyAutomaticEqBlend(automaticEqProgress);
+          if (!stillOwnsTransition()) {
+            await clearAutomaticTransitionEffects();
+            return;
+          }
+        }
+        await tickAutomaticFx(automaticEqProgress);
+        if (!stillOwnsTransition()) {
+          await clearAutomaticTransitionEffects();
+          return;
         }
         if (_djSfxEngaged) {
           await _tickDjClubFxSweep(
-            (elapsedMs / durationMs).clamp(0.0, 1.0).toDouble(),
+            (fadeElapsedMs / durationMs).clamp(0.0, 1.0).toDouble(),
           );
         }
-        if (elapsedMs > durationMs + 8000) {
+        if (activeElapsedMs > durationMs + 8000) {
           throw TimeoutException('Media3 native crossfade did not promote the incoming deck.');
         }
       }
-      // The native session's current media item/index are the promotion
-      // authority. The polling loop above already waited for this exact
-      // occurrence, so a second event-stream completer would only add a
-      // race where a missed/paused state event could strand the transition.
-      if (session.currentSong?.id != nextSong.id ||
-          session.queueIndex != nextIndex ||
-          !stillOwnsTransition()) return;
+      // The terminal native status plus physical deck change and exact queue
+      // occurrence above form the promotion acknowledgement. Capture the live
+      // incoming position; all recovery below is deliberately transport-neutral.
+      if (!stillOwnsTransition()) {
+        await clearAutomaticTransitionEffects();
+        return;
+      }
+      incomingPositionAtPromotion = session.position;
+      transitionFeedback.complete(transitionGeneration);
+      unawaited(ResonateDiagnostics.recordDj(
+        stage: 'media3_transition_execution',
+        outcome: transitionFeedback.status.name,
+        reason: 'native_promotion_acknowledged',
+        songId: nextSong.id,
+        extra: {
+          ...transitionFeedback.toMap(),
+          'nativeProgress': _media3ShadowState?.crossfadeProgress,
+          'nativeStatus': session.crossfadeStatus,
+          'incomingPositionMs': incomingPositionAtPromotion.inMilliseconds,
+        },
+      ));
 
+      // Both logical roles are cleared: after promotion the role-to-physical-
+      // deck mapping has swapped, but clearing both removes only this temporary
+      // transition layer and preserves persistent Player/DJ EQ.
+      await clearAutomaticTransitionEffects();
+      if (!stillOwnsTransition()) return;
       await session.setDeckPlaybackSpeeds(
-        activeSpeed: 1.0,
-        standbySpeed: 1.0,
+        activeSpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
+        standbySpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
       );
       if (!stillOwnsTransition()) return;
-      await session.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
+      // Recompose from the latest user/settings state after native ownership
+      // transfers. Do not restore the transition's earlier gain snapshot.
+      await _applyActiveMasterVolume();
       if (!stillOwnsTransition()) return;
       await _restoreDjTransitionSfx();
       if (!stillOwnsTransition()) return;
@@ -469,16 +1237,29 @@ extension MusicProviderMedia3 on MusicProvider {
       // delivers its media-item transition. Finalize the outgoing history row
       // explicitly here and start the incoming row after reconciling its position.
       // expectedSongId makes this idempotent if the state stream got there first.
-      unawaited(_finishHistoryEvent(
-        finalPositionMs: _historySession.positionMs,
-        expectedSongId: outgoingSong.id,
-      ));
+      if (repeatSelfHandoff) {
+        // The outgoing and incoming IDs are identical for Repeat One, so
+        // serialize history boundaries to prevent a delayed close from
+        // accidentally closing the newly-created replay event.
+        await _finishHistoryEvent(
+          finalPositionMs: _historySession.positionMs,
+          expectedSongId: outgoingSong.id,
+        );
+        if (!stillOwnsTransition()) return;
+      } else {
+        unawaited(_finishHistoryEvent(
+          finalPositionMs: _historySession.positionMs,
+          expectedSongId: outgoingSong.id,
+        ));
+      }
       _preloadedNextSongId = null;
       _media3DjTransitionPreparation = null;
+      _crossfadeRuntime.clearDeferredTransition();
+      _repeatSelfHandoffArmed = false;
+      _repeatSelfHandoffInFlight = false;
+      _repeatSelfFadeExecuting = false;
+      _repeatSelfTargetSongId = null;
       _repeatSelfDjPreparation = null;
-      _repeatSelfDjPlanSongId = null;
-      _repeatSelfDjPlanAttempted = false;
-      _repeatSelfDjPlanGeneration++;
       _repeatSelfDjPreloadInFlight = false;
       _lastCompletionSongId = null;
       _crossfadeInProgress = false;
@@ -488,46 +1269,181 @@ extension MusicProviderMedia3 on MusicProvider {
       // The shared Media3 master gain now belongs to the promoted track. Apply
       // its cached leveling trim only after the native deck handoff commits.
       await _refreshTrackLevelingFor(nextSong);
-      unawaited(_startHistoryEvent(nextSong));
-      _publishServiceState();
+      if (repeatSelfHandoff) {
+        await _startHistoryEvent(nextSong);
+      } else {
+        unawaited(_startHistoryEvent(nextSong));
+      }
+
       notifyListeners();
-      await ResonateDiagnostics.record('media3_crossfade_committed', {
+      await ResonateDiagnostics.record('transition_committed', {
+        'engine': 'media3',
         'outgoingSongId': outgoingSong.id,
         'incomingSongId': nextSong.id,
+        'outgoingQueueIndex': outgoingIndex,
+        'incomingQueueIndex': nextIndex,
+        'queueIndex': _queueIndex,
+        'queueLength': _queue.length,
+        'positionMs': session.position.inMilliseconds,
+        'playing': session.isPlaying,
+        'transitionGeneration': transitionGeneration,
+        'transportEpoch': transportEpoch,
+        'crossfadeStatus': session.crossfadeStatus,
+      });
+      await ResonateDiagnostics.record('media3_crossfade_committed', {
+        'outgoingSongId': outgoingSong.id,
+        'outgoingQueueIndex': outgoingIndex,
+        'incomingSongId': nextSong.id,
+        'incomingQueueIndex': nextIndex,
         'queueIndex': _queueIndex,
         'positionMs': session.position.inMilliseconds,
         'playing': session.isPlaying,
       });
+      // Only announce a handoff after Media3 has promoted and committed the
+      // incoming track. Use the shared event-aware selector so Media3 and the
+      // regular crossfade path rotate through the same suitable success cues.
+      if (!repeatSelfHandoff) {
+        unawaited(VoiceCueService.instance.speakForEvent(
+        eventType: 'transition_outro_intro',
+        origin: VoiceCueOrigin.playerAuto,
+        eventId: 'media3_auto_crossfade_${transitionGeneration}_${nextSong.id}',
+        semanticGroup: 'transition_feedback',
+        fallbackCueId: 'dj_transition_performance.voice_dj_nice_transition',
+        confirmed: true,
+        ));
+      }
     } catch (error) {
+      if (transitionFeedback.status == DjActionExecutionStatus.planned) {
+        // A bridge can throw after the native service has already accepted the
+        // command. Reconcile native ownership before classifying it as rejected.
+        if (CrossfadeRuntime.nativeTransitionOwnsDecks(
+          session.crossfadeStatus,
+        )) {
+          transitionFeedback.accept(transitionGeneration);
+          transitionFeedback.noteRecoveryFailure(
+            transitionGeneration,
+            'native_transition_started_before_bridge_error: $error',
+          );
+        } else {
+          transitionFeedback.reject(
+            transitionGeneration,
+            'native_crossfade_not_accepted: $error',
+          );
+        }
+      } else {
+        transitionFeedback.noteRecoveryFailure(
+          transitionGeneration,
+          'native_transition_interrupted: $error',
+        );
+      }
+      unawaited(ResonateDiagnostics.recordDj(
+        stage: 'media3_transition_execution',
+        outcome: transitionFeedback.status.name,
+        reason: transitionFeedback.reason ?? error.toString(),
+        songId: nextSong.id,
+        extra: {
+          ...transitionFeedback.toMap(),
+          'nativeStatus': session.crossfadeStatus,
+          'nativeProgress': _media3ShadowState?.crossfadeProgress,
+        },
+      ));
+      await ResonateDiagnostics.record('transition_failed', {
+        'engine': 'media3',
+        'outgoingSongId': outgoingSong.id,
+        'incomingSongId': nextSong.id,
+        'outgoingQueueIndex': outgoingIndex,
+        'incomingQueueIndex': nextIndex,
+        'queueIndex': _queueIndex,
+        'queueLength': _queue.length,
+        'transitionGeneration': transitionGeneration,
+        'currentGeneration': _automaticTransitionGeneration,
+        'transportEpoch': transportEpoch,
+        'currentTransportEpoch': _userTransportEpoch,
+        'crossfadeStatus': session.crossfadeStatus,
+        'currentMediaId': session.currentSong?.id,
+        'currentPositionMs': session.position.inMilliseconds,
+        'playing': session.isPlaying,
+        'error': error.toString(),
+      });
+      var recoveryCleanupFailed = false;
       if (stillOwnsTransition()) {
-        var fallbackStage = 'cancel_crossfade';
+        final incomingIdentityMatches =
+            session.currentSong?.id == nextSong.id &&
+            session.currentSong?.filePath.trim() == nextSong.filePath.trim() &&
+            session.queueIndex == nextIndex;
+        // For Repeat One, outgoing and incoming identities are deliberately
+        // identical. A matching media ID/index therefore cannot prove deck
+        // promotion; require Media3's terminal completion acknowledgement.
+        // Distinct queue occurrences can still be recognized from the
+        // authoritative incoming identity before the terminal status arrives.
+        final incomingAlreadyPromoted = incomingIdentityMatches &&
+            (session.crossfadeStatus == 'completed' ||
+                outgoingSong.id != nextSong.id ||
+                outgoingIndex != nextIndex ||
+                outgoingSong.filePath.trim() != nextSong.filePath.trim());
+        var recoveryStage = incomingAlreadyPromoted
+            ? 'recover_promoted_deck'
+            : 'cancel_unpromoted_transition';
         Future<void> bestEffortCleanup(
           String stage,
           Future<void> Function() action,
         ) async {
-          fallbackStage = stage;
+          recoveryStage = stage;
           try {
             await action();
           } catch (cleanupError) {
+            recoveryCleanupFailed = true;
             await ResonateDiagnostics.record('media3_crossfade_cleanup_failed', {
               'stage': stage,
               'outgoingSongId': outgoingSong.id,
+              'outgoingQueueIndex': outgoingIndex,
               'incomingSongId': nextSong.id,
+              'incomingQueueIndex': nextIndex,
               'error': cleanupError.toString(),
             });
           }
         }
 
         try {
-          // Each cleanup is independent: a native overlay-clear failure must
-          // not prevent playback-rate reset or DJ effect restoration.
-          await bestEffortCleanup(
-            'cancel_crossfade',
-            () => session.cancelCrossfade(),
-          );
+          // A completed native promotion is irreversible here: never reload
+          // its queue item, because that would restart an already-playing track.
+          // Before promotion, cancel only the standby transition and leave the
+          // outgoing active decoder and its current position untouched.
+          final liveOwnership = _media3ShadowState;
+          // Some session implementations do not publish a shadow-deck
+          // snapshot (notably while reporting a standby decode failure).
+          // A missing snapshot is not evidence of changed ownership: the
+          // generation-bound transition lease and exact queue occurrence
+          // checks above remain authoritative. When a snapshot is available,
+          // however, it must match before cleanup may touch either deck.
+          final incomingStandbyFailed =
+              session.crossfadeStatus == 'incoming_error';
+          final nativeDecksStillMatchTarget = incomingAlreadyPromoted ||
+              liveOwnership == null ||
+              (liveOwnership.activeDeckId == outgoingDeckId &&
+                  (incomingStandbyFailed ||
+                      liveOwnership.incomingMediaId == nextSong.id));
+          if (!nativeDecksStillMatchTarget) {
+            await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
+              'stage': recoveryStage,
+              'reason': 'native_deck_ownership_changed',
+              'outgoingSongId': outgoingSong.id,
+              'incomingSongId': nextSong.id,
+              'activeDeckId': liveOwnership?.activeDeckId,
+              'incomingMediaId': liveOwnership?.incomingMediaId,
+              'nativeStatus': session.crossfadeStatus,
+            });
+            return;
+          }
+          if (!incomingAlreadyPromoted) {
+            await bestEffortCleanup(
+              'cancel_crossfade',
+              () => session.cancelCrossfade(),
+            );
+          }
           if (!stillOwnsTransition()) {
-            await ResonateDiagnostics.record('media3_crossfade_fallback_aborted', {
-              'stage': fallbackStage,
+            await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
+              'stage': recoveryStage,
               'reason': 'transport_or_pause_took_ownership',
               'outgoingSongId': outgoingSong.id,
               'incomingSongId': nextSong.id,
@@ -536,12 +1452,15 @@ extension MusicProviderMedia3 on MusicProvider {
           }
 
           await bestEffortCleanup(
-            'clear_standby_overlay',
-            () => session.clearDeckEqOverlay(deck: 'standby'),
+            'clear_transition_eq_overlays',
+            () async {
+              await session.clearDeckEqOverlay(deck: 'active');
+              await session.clearDeckEqOverlay(deck: 'standby');
+            },
           );
           if (!stillOwnsTransition()) {
-            await ResonateDiagnostics.record('media3_crossfade_fallback_aborted', {
-              'stage': fallbackStage,
+            await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
+              'stage': recoveryStage,
               'reason': 'transport_or_pause_took_ownership',
               'outgoingSongId': outgoingSong.id,
               'incomingSongId': nextSong.id,
@@ -552,13 +1471,29 @@ extension MusicProviderMedia3 on MusicProvider {
           await bestEffortCleanup(
             'reset_deck_speeds',
             () => session.setDeckPlaybackSpeeds(
-              activeSpeed: 1.0,
-              standbySpeed: 1.0,
+              activeSpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
+              standbySpeed: session.playbackSpeed.clamp(0.5, 2.0).toDouble(),
             ),
           );
           if (!stillOwnsTransition()) {
-            await ResonateDiagnostics.record('media3_crossfade_fallback_aborted', {
-              'stage': fallbackStage,
+            await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
+              'stage': recoveryStage,
+              'reason': 'transport_or_pause_took_ownership',
+              'outgoingSongId': outgoingSong.id,
+              'incomingSongId': nextSong.id,
+            });
+            return;
+          }
+
+          if (incomingAlreadyPromoted) {
+            await bestEffortCleanup(
+              'restore_composed_gain',
+              () => _applyActiveMasterVolume(),
+            );
+          }
+          if (!stillOwnsTransition()) {
+            await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
+              'stage': recoveryStage,
               'reason': 'transport_or_pause_took_ownership',
               'outgoingSongId': outgoingSong.id,
               'incomingSongId': nextSong.id,
@@ -571,8 +1506,8 @@ extension MusicProviderMedia3 on MusicProvider {
             () => _restoreDjTransitionSfx(),
           );
           if (!stillOwnsTransition()) {
-            await ResonateDiagnostics.record('media3_crossfade_fallback_aborted', {
-              'stage': fallbackStage,
+            await ResonateDiagnostics.record('media3_crossfade_recovery_aborted', {
+              'stage': recoveryStage,
               'reason': 'transport_or_pause_took_ownership',
               'outgoingSongId': outgoingSong.id,
               'incomingSongId': nextSong.id,
@@ -580,398 +1515,229 @@ extension MusicProviderMedia3 on MusicProvider {
             return;
           }
 
-          // Safe same-session fallback: load the selected occurrence into the
-          // active Media3 deck. Never revive either legacy just_audio player.
-          fallbackStage = 'load_selected_queue';
-          await session.loadQueue(_queue, startIndex: nextIndex);
-          if (!stillOwnsTransition()) {
-            await ResonateDiagnostics.record('media3_crossfade_fallback_aborted', {
-              'stage': fallbackStage,
-              'reason': 'transport_or_pause_took_ownership',
-              'outgoingSongId': outgoingSong.id,
-              'incomingSongId': nextSong.id,
-            });
-            return;
-          }
+          if (incomingAlreadyPromoted) {
+            // Promotion is authoritative. Reconcile the current native
+            // position and finalize history without loading or playing again.
+            if (repeatSelfHandoff) {
+              await _finishHistoryEvent(
+                finalPositionMs: _historySession.positionMs,
+                expectedSongId: outgoingSong.id,
+              );
+            } else {
+              unawaited(_finishHistoryEvent(
+                finalPositionMs: _historySession.positionMs,
+                expectedSongId: outgoingSong.id,
+              ));
+            }
+            _reconcileMedia3ProviderSession();
+            _preloadedNextSongId = null;
+            _media3DjTransitionPreparation = null;
+            _crossfadeRuntime.clearDeferredTransition();
+            _repeatSelfDjPreparation = null;
+            _repeatSelfDjPreloadInFlight = false;
+            _lastCompletionSongId = null;
+            _crossfadeInProgress = false;
+            _automaticCrossfadeInFlight = false;
+            _transitionArmedAt = null;
+            await _refreshTrackLevelingFor(nextSong);
+            if (repeatSelfHandoff) {
+              await _startHistoryEvent(nextSong);
+            } else {
+              unawaited(_startHistoryEvent(nextSong));
+            }
 
-          fallbackStage = 'restore_master_volume';
-          await session.setVolume(_effectiveCrossfadeMaster.clamp(0.0, 1.0));
-          if (!stillOwnsTransition()) {
-            await ResonateDiagnostics.record('media3_crossfade_fallback_aborted', {
-              'stage': fallbackStage,
-              'reason': 'transport_or_pause_took_ownership',
+            notifyListeners();
+            await ResonateDiagnostics.record('transition_recovered', {
+              'engine': 'media3',
+              'recovery': 'native_promotion_already_committed',
               'outgoingSongId': outgoingSong.id,
               'incomingSongId': nextSong.id,
+              'queueIndex': _queueIndex,
+              'queueLength': _queue.length,
+              'positionMs': session.position.inMilliseconds,
+              'playing': session.isPlaying,
+              'transitionGeneration': transitionGeneration,
+              'transportEpoch': transportEpoch,
+              'error': error.toString(),
             });
-            return;
-          }
-
-          // Final authorization check immediately before the only operation
-          // capable of restarting audible output.
-          fallbackStage = 'play';
-          if (!stillOwnsTransition()) return;
-          await session.play();
-          if (!stillOwnsTransition()) {
-            await session.pause();
-            await ResonateDiagnostics.record('media3_crossfade_fallback_aborted', {
-              'stage': fallbackStage,
-              'reason': 'pause_arrived_during_play_command',
+            await ResonateDiagnostics.record('media3_crossfade_recovered_after_promotion', {
               'outgoingSongId': outgoingSong.id,
+              'outgoingQueueIndex': outgoingIndex,
               'incomingSongId': nextSong.id,
+              'incomingQueueIndex': nextIndex,
+              'positionMs': session.position.inMilliseconds,
+              'positionAtNativePromotionMs': incomingPositionAtPromotion?.inMilliseconds,
+              'incomingPositionPreserved': incomingPositionAtPromotion == null
+                  ? null
+                  : session.position.inMilliseconds >=
+                      incomingPositionAtPromotion.inMilliseconds - 100,
+              'playing': session.isPlaying,
+              'error': error.toString(),
             });
-            return;
+          } else {
+            // Do not load the next queue entry or call play() here. The active
+            // outgoing deck remains canonical; Media3's normal queue completion
+            // is the only authority allowed to advance after a failed fade.
+            final outgoingStillActive =
+                session.currentSong?.id == outgoingSong.id &&
+                session.currentSong?.filePath.trim() ==
+                    outgoingSong.filePath.trim() &&
+                session.queueIndex == outgoingIndex;
+            if (targetOccurrenceIsCurrent()) {
+              _crossfadeRuntime.deferTransition(
+                outgoingSongId: outgoingSong.id,
+                outgoingQueueIndex: outgoingIndex,
+                outgoingPath: outgoingSong.filePath.trim(),
+                incomingSongId: nextSong.id,
+                incomingQueueIndex: nextIndex,
+                incomingPath: nextSong.filePath.trim(),
+              );
+            } else {
+              _crossfadeRuntime.clearDeferredTransition();
+              await ResonateDiagnostics.record(
+                'media3_crossfade_stale_target_not_deferred',
+                {
+                  'outgoingSongId': outgoingSong.id,
+                  'outgoingQueueIndex': outgoingIndex,
+                  'incomingSongId': nextSong.id,
+                  'incomingQueueIndex': nextIndex,
+                  'currentQueueIndex': _queueIndex,
+                  'currentTargetSongId': _crossfadeTargetSong?.id,
+                  'currentTargetIndex': _crossfadeTargetIndex,
+                  'reason': 'queue_occurrence_changed_before_recovery',
+                },
+              );
+            }
+            _preloadedNextSongId = null;
+            _media3DjTransitionPreparation = null;
+            _crossfadeInProgress = false;
+            _automaticCrossfadeInFlight = false;
+            _transitionArmedAt = null;
+            _reconcileMedia3ProviderSession();
+            await ResonateDiagnostics.record('media3_crossfade_deferred_to_gapless', {
+              'outgoingSongId': outgoingSong.id,
+              'outgoingQueueIndex': outgoingIndex,
+              'incomingSongId': nextSong.id,
+              'incomingQueueIndex': nextIndex,
+              'outgoingStillActive': outgoingStillActive,
+              'outgoingPositionMs': session.position.inMilliseconds,
+              'outgoingPlaying': session.isPlaying,
+              'nativeStatus': session.crossfadeStatus,
+              'reason': 'transition_failed_before_promotion',
+              'error': error.toString(),
+            });
           }
-          _reconcileMedia3ProviderSession();
-          await ResonateDiagnostics.record('media3_crossfade_fallback', {
-            'outgoingSongId': outgoingSong.id,
-            'incomingSongId': nextSong.id,
-            'queueIndex': nextIndex,
-            'error': error.toString(),
-          });
-        } catch (fallbackError) {
+        } catch (recoveryError) {
+          transitionFeedback.noteRecoveryFailure(
+            transitionGeneration,
+            'transition_recovery_failed: $recoveryError',
+          );
           await ResonateDiagnostics.record('media3_crossfade_failed', {
             'outgoingSongId': outgoingSong.id,
+            'outgoingQueueIndex': outgoingIndex,
             'incomingSongId': nextSong.id,
+            'incomingQueueIndex': nextIndex,
             'error': error.toString(),
-            'fallbackStage': fallbackStage,
-            'fallbackError': fallbackError.toString(),
+            'recoveryStage': recoveryStage,
+            'recoveryError': recoveryError.toString(),
           });
+        }
+        if (!transitionFeedback.isTerminal &&
+            stillOwnsTransition()) {
+          if (recoveryCleanupFailed) {
+            transitionFeedback.noteRecoveryFailure(
+              transitionGeneration,
+              'transition_reconciled_with_cleanup_failures',
+            );
+          } else {
+            transitionFeedback.recover(
+              transitionGeneration,
+              'transition_reconciled_after_interruption',
+            );
+          }
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_transition_execution',
+            outcome: transitionFeedback.status.name,
+            reason: transitionFeedback.reason ?? 'recovered',
+            songId: nextSong.id,
+            extra: {
+              ...transitionFeedback.toMap(),
+              'cleanupFailed': recoveryCleanupFailed,
+            },
+          ));
         }
       }
       if (transitionGeneration == _automaticTransitionGeneration &&
           transportEpoch == _userTransportEpoch) {
+        _repeatSelfHandoffArmed = false;
+        _repeatSelfHandoffInFlight = false;
+        _repeatSelfFadeExecuting = false;
+        _repeatSelfTargetSongId = null;
         _preloadedNextSongId = null;
         _media3DjTransitionPreparation = null;
         await _restoreDjTransitionSfx();
       }
     } finally {
+      if (!transitionFeedback.isTerminal) {
+        transitionFeedback.cancel(
+          transitionGeneration,
+          'transition_ownership_ended_before_terminal_acknowledgement',
+        );
+        unawaited(ResonateDiagnostics.recordDj(
+          stage: 'media3_transition_execution',
+          outcome: transitionFeedback.status.name,
+          reason: transitionFeedback.reason ?? 'cancelled',
+          songId: nextSong.id,
+          extra: transitionFeedback.toMap(),
+        ));
+      }
+      // Last-resort identity-bound cleanup covers exceptions and early exits.
+      // Native validation prevents an old transition from clearing FX on a
+      // replacement track loaded into either physical deck.
+      final cleanupSession = session is PlaybackDjDeckSession
+          ? session as PlaybackDjDeckSession
+          : null;
+      final incomingPhysicalDeckId = outgoingDeckId == 'A' ? 'B' : 'A';
+      for (final target in <String, String>{
+        outgoingDeckId: outgoingSong.id,
+        incomingPhysicalDeckId: nextSong.id,
+      }.entries) {
+        try {
+          if (cleanupSession == null) continue;
+          await cleanupSession.clearAutomaticDjFx(
+            deckId: target.key,
+            expectedMediaId: target.value,
+          );
+        } catch (cleanupError) {
+          unawaited(ResonateDiagnostics.recordDj(
+            stage: 'media3_automatic_dj_fx',
+            outcome: 'final_cleanup_failed',
+            reason: cleanupError.toString(),
+            songId: nextSong.id,
+            extra: {'deckId': target.key, 'mediaId': target.value},
+          ));
+        }
+      }
       if (transitionGeneration == _automaticTransitionGeneration) {
+        _repeatSelfHandoffArmed = false;
+        _repeatSelfHandoffInFlight = false;
+        _repeatSelfFadeExecuting = false;
+        _repeatSelfTargetSongId = null;
         _crossfadeInProgress = false;
         _automaticCrossfadeInFlight = false;
         _transitionArmedAt = null;
-        _djStretchSpeedOut = null;
-        _djStretchSpeedIn = null;
+        if (repeatSelfHandoff && _media3ProviderSessionActive) {
+          try {
+            await _repeatModeCommandTail.catchError((Object _) {});
+            await session.setRepeatMode(switch (_repeatMode) {
+              PlaybackRepeatMode.one => PlaybackQueueRepeatMode.one,
+              PlaybackRepeatMode.all => PlaybackQueueRepeatMode.all,
+              PlaybackRepeatMode.off => PlaybackQueueRepeatMode.off,
+            });
+          } catch (_) {}
+        }
         _lastDjIncomingBeatMs = const <int>[];
         _lastDjIncomingBpm = null;
-      }
-      await controlLease.release();
-      _drainPendingMedia3Completion();
-    }
-  }
-
-  Future<void> _preloadMedia3RepeatSelfDjTransition(
-    Song song,
-    Media3DjTransitionPreparation preparation,
-    int generation,
-  ) async {
-    final session = _media3ProviderSession;
-    if (session == null ||
-        !_media3ProviderSessionActive ||
-        _repeatSelfDjPreloadInFlight ||
-        _preloadedNextSongId == song.id) return;
-    final transportEpoch = _userTransportEpoch;
-    _repeatSelfDjPreloadInFlight = true;
-    bool stillOwnsPreload() =>
-        generation == _repeatSelfDjPlanGeneration &&
-        transportEpoch == _userTransportEpoch &&
-        _repeatMode == PlaybackRepeatMode.one &&
-        _repeatSelfDjPlanSongId == song.id &&
-        identical(_repeatSelfDjPreparation, preparation) &&
-        currentSong?.id == song.id &&
-        _media3ProviderSessionActive &&
-        effectiveCrossfadeEnabled;
-    try {
-      await session.preloadNext(
-        song,
-        queueIndex: _queueIndex,
-        startPosition: preparation.incomingStartPosition,
-      );
-      if (!stillOwnsPreload()) return;
-      await session.setDeckPlaybackSpeeds(
-        activeSpeed: preparation.activeSpeed,
-        standbySpeed: preparation.standbySpeed,
-      );
-      if (!stillOwnsPreload()) return;
-      _preloadedNextSongId = song.id;
-      _media3DjTransitionPreparation = preparation;
-      await ResonateDiagnostics.recordDj(
-        stage: 'repeat_self_preload',
-        outcome: 'prepared',
-        reason: 'incoming_intro_cue_ready',
-        songId: song.id,
-        extra: {
-          'incomingCueMs': preparation.incomingStartPosition.inMilliseconds,
-          'outgoingCueMs': preparation.outgoingStartPosition?.inMilliseconds,
-        },
-      );
-    } catch (error) {
-      if (stillOwnsPreload()) {
-        final cleanupErrors = <String>[];
-        try {
-          await session.clearDeckEqOverlay(deck: 'standby');
-        } catch (cleanupError) {
-          cleanupErrors.add('clear_standby_overlay: $cleanupError');
-        }
-        if (stillOwnsPreload()) {
-          try {
-            await session.setDeckPlaybackSpeeds(
-              activeSpeed: 1.0,
-              standbySpeed: 1.0,
-            );
-          } catch (cleanupError) {
-            cleanupErrors.add('reset_deck_speeds: $cleanupError');
-          }
-        }
-        await ResonateDiagnostics.recordDj(
-          stage: 'repeat_self_preload',
-          outcome: 'fallback',
-          reason: 'standby_preload_failed: $error',
-          songId: song.id,
-          extra: {'cleanupErrors': cleanupErrors},
-        );
-      }
-    } finally {
-      if (generation == _repeatSelfDjPlanGeneration) {
-        _repeatSelfDjPreloadInFlight = false;
-      }
-    }
-  }
-
-  /// Same-track repeat-one handoff on the physical standby deck. The queue
-  /// occurrence remains unchanged; an analyzed loop enters at its safe intro.
-  Future<void> _runMedia3RepeatSelfCrossfade({
-    required int loopMs,
-    required int remainingMs,
-    Duration incomingStartPosition = Duration.zero,
-    bool standbyPreloaded = false,
-  }) async {
-    final session = _media3ProviderSession;
-    final song = currentSong;
-    final queueIndex = _queueIndex;
-    if (session == null ||
-        !_media3ProviderSessionActive ||
-        song == null ||
-        queueIndex < 0 ||
-        queueIndex >= _queue.length ||
-        !session.isPlaying) {
-      _repeatSelfHandoffInFlight = false;
-      _automaticCrossfadeInFlight = false;
-      _transitionArmedAt = null;
-      return;
-    }
-
-    var generation = _automaticTransitionGeneration;
-    final controlLease = await playbackControlArbiter.acquire(
-      owner: 'media3_repeat_self_fade',
-      priority: PlaybackControlPriority.automatic,
-      onRevoked: (revocation) => _onPlaybackControlLeaseRevoked(
-        transitionGeneration: generation,
-        revocation: revocation,
-      ),
-    );
-    if (controlLease == null) {
-      _repeatSelfHandoffInFlight = false;
-      _automaticCrossfadeInFlight = false;
-      _transitionArmedAt = null;
-      return;
-    }
-
-    // Claim the repeat-self handoff before issuing native transition commands.
-    _repeatSelfHandoffInFlight = true;
-    generation = ++_automaticTransitionGeneration;
-    final transportEpoch = _userTransportEpoch;
-    final outgoingDeckId = _media3ShadowState?.activeDeckId ?? 'A';
-    final durationMs = math.min(loopMs, remainingMs - 180)
-        .clamp(500, 6500)
-        .toInt();
-    bool stillOwnsTransition() =>
-        controlLease.isCurrent &&
-        _media3ProviderSessionActive &&
-        !_disposed &&
-        generation == _automaticTransitionGeneration &&
-        transportEpoch == _userTransportEpoch &&
-        !_transportInFlight &&
-        !_userTransportPending &&
-        _userWantsPlaying &&
-        effectiveCrossfadeEnabled &&
-        (_repeatMode == PlaybackRepeatMode.one ||
-            (_repeatSelfHandoffInFlight &&
-                (_crossfadeInProgress || _repeatSelfFadeExecuting)));
-
-    StreamSubscription<Media3ProviderState>? promotionSubscription;
-    try {
-      // Keep the user's repeat policy enabled on the outgoing and prepared
-      // incoming decks throughout the handoff. The fade is scheduled to finish
-      // before the outgoing tail guard, so disabling native repeat here is
-      // unnecessary and creates a window where Media3 can advance its playlist
-      // before the promoted deck receives the restored policy.
-      final preparedForCue = standbyPreloaded &&
-          _preloadedNextSongId == song.id &&
-          identical(_media3DjTransitionPreparation, _repeatSelfDjPreparation);
-      if (!preparedForCue) {
-        await session.preloadNext(
-          song,
-          queueIndex: queueIndex,
-          startPosition: incomingStartPosition,
-        );
-      }
-      if (!stillOwnsTransition()) {
-        await session.cancelCrossfade();
-        return;
-      }
-      _preloadedNextSongId = song.id;
-      await session.setDeckPlaybackSpeeds(
-        activeSpeed: 1.0,
-        standbySpeed: 1.0,
-      );
-      if (!stillOwnsTransition()) {
-        await session.cancelCrossfade();
-        return;
-      }
-
-      _crossfadeInProgress = true;
-      final promoted = Completer<Media3ProviderState>();
-      promotionSubscription = session.stateStream.listen((state) {
-        if (!promoted.isCompleted &&
-            state.activeDeckId != outgoingDeckId) {
-          promoted.complete(state);
-        }
-      });
-      // Publish the audible-fade phase before any diagnostic await. The
-      // UI can change Repeat One as soon as the native crossfade is requested;
-      // an intervening async diagnostics write must not leave a cancellation
-      // window in which the provider still classifies this as preload-only.
-      _repeatSelfFadeExecuting = true;
-      unawaited(ResonateDiagnostics.record('media3_repeat_self_crossfade_start', {
-        'songId': song.id,
-        'queueIndex': queueIndex,
-        'fromDeck': outgoingDeckId,
-        'durationMs': durationMs,
-        'remainingMs': remainingMs,
-      }));
-      await session.crossfade(duration: Duration(milliseconds: durationMs));
-      final promotedState = await promoted.future.timeout(
-        Duration(milliseconds: durationMs + 6500),
-        onTimeout: () => throw TimeoutException(
-          'Media3 repeat-one standby deck was not promoted.',
-        ),
-      );
-      if (!stillOwnsTransition()) return;
-
-      await session.setDeckPlaybackSpeeds(
-        activeSpeed: 1.0,
-        standbySpeed: 1.0,
-      );
-      // A Repeat One toggle during an already-running self fade takes
-      // effect on the newly promoted deck; do not force the old mode back.
-      await session.setRepeatMode(switch (_repeatMode) {
-        PlaybackRepeatMode.one => PlaybackQueueRepeatMode.one,
-        PlaybackRepeatMode.all => PlaybackQueueRepeatMode.all,
-        PlaybackRepeatMode.off => PlaybackQueueRepeatMode.off,
-      });
-      _preloadedNextSongId = null;
-      _media3DjTransitionPreparation = null;
-      _repeatSelfDjPreparation = null;
-      _repeatSelfDjPlanSongId = null;
-      _repeatSelfDjPlanAttempted = false;
-      _repeatSelfDjPlanning = false;
-      _repeatSelfDjPlanGeneration++;
-      _repeatSelfDjPreloadInFlight = false;
-      _lastCompletionSongId = null;
-      _reconcileMedia3ProviderSession();
-      _publishServiceState();
-      notifyListeners();
-      await ResonateDiagnostics.record('media3_repeat_self_crossfade_committed', {
-        'songId': song.id,
-        'queueIndex': queueIndex,
-        'fromDeck': outgoingDeckId,
-        'toDeck': promotedState.activeDeckId,
-        'positionMs': promotedState.position.inMilliseconds,
-      });
-    } catch (error) {
-      if (stillOwnsTransition()) {
-        try {
-          await session.cancelCrossfade();
-          await session.setDeckPlaybackSpeeds(
-            activeSpeed: 1.0,
-            standbySpeed: 1.0,
-          );
-          await session.setRepeatMode(switch (_repeatMode) {
-            PlaybackRepeatMode.one => PlaybackQueueRepeatMode.one,
-            PlaybackRepeatMode.all => PlaybackQueueRepeatMode.all,
-            PlaybackRepeatMode.off => PlaybackQueueRepeatMode.off,
-          });
-          await ResonateDiagnostics.record('media3_repeat_self_crossfade_fallback', {
-            'songId': song.id,
-            'queueIndex': queueIndex,
-            'error': error.toString(),
-            'fallback': 'native_repeat_one_on_current_deck',
-          });
-        } catch (recoveryError) {
-          await ResonateDiagnostics.record('media3_repeat_self_recovery_failed', {
-            'songId': song.id,
-            'error': error.toString(),
-            'recoveryError': recoveryError.toString(),
-          });
-        }
-      }
-      if (generation == _automaticTransitionGeneration &&
-          transportEpoch == _userTransportEpoch) {
-        _preloadedNextSongId = null;
-        _media3DjTransitionPreparation = null;
-        _repeatSelfDjPreparation = null;
-        _repeatSelfDjPlanSongId = null;
-        _repeatSelfDjPlanAttempted = false;
-        _repeatSelfDjPlanning = false;
-        _repeatSelfDjPlanGeneration++;
-        _repeatSelfDjPreloadInFlight = false;
-      }
-    } finally {
-      _repeatSelfFadeExecuting = false;
-      if (generation == _automaticTransitionGeneration) {
-        // The audible handoff is over. Release transition ownership before
-        // reconciling repeat policy so a tap during the final native write is
-        // queued behind it instead of being incorrectly deferred as in-fade.
-        _crossfadeInProgress = false;
-        _automaticCrossfadeInFlight = false;
-        _repeatSelfHandoffInFlight = false;
-        _transitionArmedAt = null;
-      }
-      try {
-        await promotionSubscription?.cancel();
-      } catch (_) {}
-
-      // Repeat-mode taps made during the fade may have queued persistence
-      // commands which intentionally skipped native writes. Drain that lane,
-      // then append one final native write using the latest provider value.
-      // Any tap arriving after this append is serialized behind it and wins.
-      if (_media3ProviderSessionActive && !_disposed &&
-          identical(_media3ProviderSession, session)) {
-        final previousRepeatCommand = _repeatModeCommandTail;
-        final reconcileRepeatCommand =
-            previousRepeatCommand.catchError((Object _) {}).then((_) async {
-          if (_disposed ||
-              !controlLease.isCurrent ||
-              !_media3ProviderSessionActive ||
-              !identical(_media3ProviderSession, session)) return;
-          await session.setRepeatMode(switch (_repeatMode) {
-            PlaybackRepeatMode.one => PlaybackQueueRepeatMode.one,
-            PlaybackRepeatMode.all => PlaybackQueueRepeatMode.all,
-            PlaybackRepeatMode.off => PlaybackQueueRepeatMode.off,
-          });
-        });
-        _repeatModeCommandTail = reconcileRepeatCommand;
-        try {
-          if (controlLease.isCurrent) {
-            await reconcileRepeatCommand;
-          }
-        } catch (error) {
-          await ResonateDiagnostics.record('media3_repeat_mode_reconcile_failed', {
-            'songId': song.id,
-            'mode': _repeatMode.name,
-            'error': error.toString(),
-          });
-        }
       }
       await controlLease.release();
       _drainPendingMedia3Completion();
@@ -1002,7 +1768,7 @@ extension MusicProviderMedia3 on MusicProvider {
     if (await _isCommunicationActive()) {
       _userWantsPlaying = false;
       isPlaying = false;
-      _publishServiceState();
+
       notifyListeners();
       return false;
     }
@@ -1148,7 +1914,7 @@ extension MusicProviderMedia3 on MusicProvider {
         unawaited(_startHistoryEvent(selected));
       }
       await _persistQueue();
-      _publishServiceState();
+
       notifyListeners();
       await ResonateDiagnostics.record('media3_provider_play_committed', {
         'songId': selected.id,
@@ -1170,7 +1936,7 @@ extension MusicProviderMedia3 on MusicProvider {
         'songId': song.id,
         'error': error.toString(),
       });
-      _publishServiceState();
+
       notifyListeners();
       return false;
     } finally {
@@ -1295,9 +2061,6 @@ extension MusicProviderMedia3 on MusicProvider {
         _cancelAutomaticPlaybackWork(reason: 'external_repeat_mode_changed');
       }
       final previousMode = _repeatMode;
-      _repeatSelfDjPlanGeneration++;
-      _repeatSelfDjPlanSongId = null;
-      _repeatSelfDjPlanAttempted = false;
       _repeatSelfDjPlanning = false;
       _repeatSelfDjPreloadInFlight = false;
       _repeatSelfDjPreparation = null;
@@ -1333,7 +2096,7 @@ extension MusicProviderMedia3 on MusicProvider {
       // until Media3 confirms the selected occurrence, while still reflecting
       // the authoritative session-level play/pause state immediately.
       isPlaying = state.isPlaying;
-      _publishServiceState(positionOnly: true);
+
       notifyListeners();
       return;
     }
@@ -1355,7 +2118,9 @@ extension MusicProviderMedia3 on MusicProvider {
         _historySession.activeEvent?.songId == currentSong!.id) {
       _historySession.positionMs = state.position.inMilliseconds;
     }
-    if (state.isPlaying && !_crossfadeInProgress) {
+    if (state.isPlaying &&
+        !_crossfadeInProgress &&
+        !CrossfadeRuntime.nativeTransitionOwnsDecks(state.crossfadeStatus)) {
       _maybeStartAutomaticCrossfade(state.position);
     }
     if (!state.isCompleted &&
@@ -1382,12 +2147,18 @@ extension MusicProviderMedia3 on MusicProvider {
         unawaited(_handleMedia3ProviderCompletion(completedId));
       }
     } else if (state.hasError) {
-      unawaited(ResonateDiagnostics.record('media3_provider_state_error', {
-        'songId': currentSong?.id,
-        'error': state.error,
-      }));
+      final errorFingerprint = '${currentSong?.id ?? 'unknown'}|${state.error ?? 'unknown'}';
+      if (_lastMedia3ProviderErrorFingerprint != errorFingerprint) {
+        _lastMedia3ProviderErrorFingerprint = errorFingerprint;
+        unawaited(ResonateDiagnostics.record('media3_provider_state_error', {
+          'songId': currentSong?.id,
+          'error': state.error,
+        }));
+      }
+    } else {
+      _lastMedia3ProviderErrorFingerprint = null;
     }
-    _publishServiceState(positionOnly: true);
+
     notifyListeners();
     _armEndOfTrackWatchdog();
     if (!state.isPlaying &&
@@ -1418,6 +2189,8 @@ extension MusicProviderMedia3 on MusicProvider {
         _dspAnalysisHintGenerations[deckId] == generation &&
         (standby
             ? _preloadedNextSongId == song.id &&
+                _preloadedNextQueueIndex == _crossfadeTargetIndex &&
+                _preloadedNextPath == song.filePath.trim() &&
                 (_media3ShadowState?.activeDeckId ?? 'A') != deckId
             : currentSong?.id == song.id &&
                 (_media3ShadowState?.activeDeckId ?? 'A') == deckId);
@@ -1551,6 +2324,27 @@ extension MusicProviderMedia3 on MusicProvider {
   Future<void> _handleMedia3ProviderCompletion(String completedSongId) async {
     if (!_media3ProviderSessionActive || _disposed) return;
     final completionTransportEpoch = _userTransportEpoch;
+    final completionSession = _media3ProviderSession;
+    await ResonateDiagnostics.record('completion_detected', {
+      'engine': 'media3',
+      'songId': completedSongId,
+      'currentSongId': currentSong?.id,
+      'queueIndex': _queueIndex,
+      'queueLength': _queue.length,
+      'upcomingSongIds': _queue.skip(_queueIndex + 1).take(5).map((song) => song.id).toList(),
+      'repeatMode': _repeatMode.name,
+      'userWantsPlaying': _userWantsPlaying,
+      'crossfadeInProgress': _crossfadeInProgress,
+      'automaticCrossfadeInFlight': _automaticCrossfadeInFlight,
+      'preloadInFlight': _crossfadePreloadInFlight,
+      'crossfadeStatus': completionSession?.crossfadeStatus,
+      'activeDeckId': _media3ShadowState?.activeDeckId,
+      'nativeMediaId': completionSession?.currentSong?.id,
+      'nativeQueueIndex': completionSession?.queueIndex,
+      'nativePositionMs': completionSession?.position.inMilliseconds,
+      'nativeIsPlaying': completionSession?.isPlaying,
+      'transportEpoch': completionTransportEpoch,
+    });
     // A native completion from the outgoing deck is expected during a
     // crossfade. The transition owns advancement until it either commits or
     // performs its same-session fallback.
@@ -1588,7 +2382,7 @@ extension MusicProviderMedia3 on MusicProvider {
       _modes?.onPlaybackCompleted(completedSong);
     }
     currentPosition = currentDuration ?? currentPosition;
-    _publishServiceState();
+
     notifyListeners();
     await ResonateDiagnostics.record('media3_provider_completion_observed', {
       'songId': completedSongId,
@@ -1644,6 +2438,158 @@ extension MusicProviderMedia3 on MusicProvider {
       return;
     }
     unawaited(_handleMedia3ProviderCompletion(songId));
+  }
+
+  /// Recover a completed Media3 item when a transition owner has stopped
+  /// making progress. A native completion is emitted once, so waiting for a
+  /// second state event here can strand the queue indefinitely.
+  Future<void> _recoverMedia3CompletionAfterStalledTransition({
+    required String expectedSongId,
+    required int expectedQueueIndex,
+    required Duration expectedDuration,
+  }) async {
+    final session = _media3ProviderSession;
+    final recoveryEpoch = _userTransportEpoch;
+    if (session == null ||
+        !_media3ProviderSessionActive ||
+        _disposed ||
+        !_userWantsPlaying ||
+        currentSong?.id != expectedSongId ||
+        _queueIndex != expectedQueueIndex) {
+      return;
+    }
+
+    // The native deck identity wins over a stale Flutter shadow snapshot. If
+    // Media3 has already promoted the incoming occurrence, reconcile it rather
+    // than treating the outgoing completion as permission to advance again.
+    final nativeSong = session.currentSong;
+    final nativeIndex = session.queueIndex;
+    if (nativeSong != null &&
+        (nativeSong.id != expectedSongId || nativeIndex != expectedQueueIndex)) {
+      _reconcileMedia3ProviderSession();
+      return;
+    }
+
+    final transitionWasStalled = _crossfadeInProgress ||
+        _automaticCrossfadeInFlight ||
+        _crossfadePreloadInFlight;
+    if (transitionWasStalled) {
+      final invalidatedGeneration = _automaticTransitionGeneration;
+      await ResonateDiagnostics.record(
+        'media3_completion_transition_recovery_started',
+        {
+          'songId': expectedSongId,
+          'queueIndex': expectedQueueIndex,
+          'transitionGeneration': invalidatedGeneration,
+          'crossfadeStatus': session.crossfadeStatus,
+          'preloadInFlight': _crossfadePreloadInFlight,
+        },
+      );
+      if (_disposed ||
+          recoveryEpoch != _userTransportEpoch ||
+          !_userWantsPlaying ||
+          currentSong?.id != expectedSongId ||
+          _queueIndex != expectedQueueIndex) {
+        return;
+      }
+
+      // Revoke the transition's lease before cleanup. Its late Future
+      // continuations will fail their generation check and cannot promote,
+      // restore stale gain, or mutate the next queue item.
+      _automaticTransitionGeneration++;
+      _media3PreloadGeneration++;
+      _crossfadeInProgress = false;
+      _automaticCrossfadeInFlight = false;
+      _crossfadePreloadInFlight = false;
+      _transitionArmedAt = null;
+      _preloadedNextSongId = null;
+      _media3DjTransitionPreparation = null;
+      _crossfadeRuntime.clearDeferredTransition();
+      // The recovery path is now the sole owner of this completion. Remove
+      // only the matching deferred observation so a late transition finally
+      // cannot replay it after the queue has advanced.
+      if (_pendingMedia3CompletionSongId == expectedSongId &&
+          _pendingMedia3CompletionTransportEpoch == recoveryEpoch) {
+        _pendingMedia3CompletionSongId = null;
+        _pendingMedia3CompletionDeckId = null;
+        _pendingMedia3CompletionTransportEpoch = null;
+      }
+
+      try {
+        await session.cancelCrossfade().timeout(
+          const Duration(milliseconds: 1200),
+        );
+      } catch (error) {
+        await ResonateDiagnostics.record(
+          'media3_completion_transition_cancel_failed',
+          {
+            'songId': expectedSongId,
+            'error': error.toString(),
+          },
+        );
+      }
+      if (_disposed ||
+          recoveryEpoch != _userTransportEpoch ||
+          !_userWantsPlaying ||
+          currentSong?.id != expectedSongId ||
+          _queueIndex != expectedQueueIndex) {
+        return;
+      }
+      try {
+        await session.clearDeckEqOverlay(deck: 'standby');
+      } catch (_) {}
+      try {
+        final speed = session.playbackSpeed.clamp(0.5, 2.0).toDouble();
+        await session.setDeckPlaybackSpeeds(
+          activeSpeed: speed,
+          standbySpeed: speed,
+        );
+      } catch (_) {}
+      try {
+        await _restoreDjTransitionSfx();
+      } catch (_) {}
+      _reconcileMedia3ProviderSession();
+      await ResonateDiagnostics.record('transition_recovered', {
+        'engine': 'media3',
+        'recovery': 'stalled_transition_completion',
+        'songId': expectedSongId,
+        'queueIndex': expectedQueueIndex,
+        'queueLength': _queue.length,
+        'upcomingSongIds': _queue.skip(expectedQueueIndex + 1).take(5).map((song) => song.id).toList(),
+        'transitionGeneration': _automaticTransitionGeneration,
+        'transportEpoch': recoveryEpoch,
+        'crossfadeStatus': session.crossfadeStatus,
+        'playing': session.isPlaying,
+        'completed': session.isCompleted,
+      });
+      await ResonateDiagnostics.record(
+        'media3_completion_transition_recovered',
+        {
+          'songId': expectedSongId,
+          'queueIndex': expectedQueueIndex,
+          'transitionGeneration': _automaticTransitionGeneration,
+          'crossfadeStatus': session.crossfadeStatus,
+          'playing': session.isPlaying,
+          'completed': session.isCompleted,
+        },
+      );
+    }
+
+    if (_disposed ||
+        recoveryEpoch != _userTransportEpoch ||
+        !_userWantsPlaying ||
+        currentSong?.id != expectedSongId ||
+        _queueIndex != expectedQueueIndex ||
+        !(session.isCompleted ||
+            (!session.isPlaying &&
+                session.position >=
+                    expectedDuration - const Duration(milliseconds: 400)))) {
+      return;
+    }
+
+    // Re-enter the canonical completion path; it applies repeat-one/repeat-all
+    // and failed-track handling and owns the exactly-once queue advance.
+    await _handleMedia3ProviderCompletion(expectedSongId);
   }
 
   void _recoverMedia3ProviderPlayback() {

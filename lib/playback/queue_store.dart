@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/song.dart';
+import '../services/backup_change_tracker.dart';
 
 /// Owns the play-queue list, current index, shuffle flag, and ID persistence.
 ///
@@ -152,6 +153,7 @@ class QueueStore {
         await prefs.setInt(savedQueueIndexKey, index);
         await prefs.setBool(queueOrderLockedKey, orderLocked);
       }
+      BackupChangeTracker.changed(progress: true);
     });
   }
 

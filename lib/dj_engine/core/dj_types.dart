@@ -8,7 +8,7 @@ enum DjSectionType { unknown, intro, verse, preChorus, chorus, drop, breakdown, 
 
 enum DjTransitionKind { outroIntro, phraseBlend, breakdownDrop, beatBlend, energyBridge, safeCrossfade }
 
-enum DjRiskType { bassCollision, energyShock, harmonicConflict, structureCollision, tempoInstability, lowConfidence, silenceEvidenceMismatch }
+enum DjRiskType { bassCollision, energyShock, harmonicConflict, structureCollision, tempoInstability, lowConfidence, silenceEvidenceMismatch, riskyEntry }
 
 class DjTimePoint {
   final int timeMs;
@@ -250,7 +250,12 @@ class DjTrackProfile {
         psychicAnalysis: psychicAnalysis ?? this.psychicAnalysis,
       );
 
-  bool get hasKey => keyRoot != null && keyRoot! >= 0 && keyRoot! < 12 && keyMode != null;
+  bool get hasKey =>
+      keyRoot != null && keyRoot! >= 0 && keyRoot! <= 11 &&
+      (keyMode == 'major' || keyMode == 'minor') &&
+      keyConfidence.isFinite &&
+      keyConfidence >= 0.35 &&
+      keyConfidence <= 1.0;
   bool get hasTempo => beatGrid.usable;
 
   DjSection? sectionAt(int positionMs) {
@@ -260,18 +265,23 @@ class DjTrackProfile {
     return null;
   }
 
+  /// Energy samples come from short, separated PCM windows. A distant
+  /// sample must not be treated as if it described an unanalysed transition.
+  static const int maximumEnergyEvidenceDistanceMs = 30000;
+
   double energyAt(int positionMs) {
-    if (energyCurve.isEmpty) return 0.5;
     DjEnergyPoint? nearest;
-    var distance = 1 << 60;
+    var distance = maximumEnergyEvidenceDistanceMs + 1;
     for (final point in energyCurve) {
-      final d = (point.timeMs - positionMs).abs();
-      if (d < distance) {
-        distance = d;
+      if (point.timeMs < 0 || !point.value.isFinite ||
+          point.value < 0 || point.value > 1) continue;
+      final candidateDistance = (point.timeMs - positionMs).abs();
+      if (candidateDistance < distance) {
+        distance = candidateDistance;
         nearest = point;
       }
     }
-    return nearest?.value.clamp(0.0, 1.0).toDouble() ?? 0.5;
+    return nearest?.value ?? 0.5;
   }
 }
 

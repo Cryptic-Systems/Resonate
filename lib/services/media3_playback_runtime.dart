@@ -7,9 +7,9 @@ import 'playback_snapshot.dart';
 
 /// Provider-facing Media3 runtime: one backend, one queue, one reconciled state.
 ///
-/// This is deliberately isolated from MusicProvider while the remaining DSP,
-/// focus, and crossfade responsibilities are migrated. It is not enabled in
-/// production until that cutover is complete.
+/// MusicProvider delegates playback to this runtime through the injected
+/// Media3 session. It owns queue reconciliation and the single authoritative
+/// playback snapshot; native Media3 owns physical players and transitions.
 class Media3PlaybackRuntime {
   Media3PlaybackRuntime(this._backend);
 
@@ -696,6 +696,28 @@ class Media3PlaybackRuntime {
         ));
   }
 
+  Future<void> setAutomaticDjPairGains({
+    required double activeGain,
+    required double standbyGain,
+  }) async {
+    _ensureAlive();
+    final backend = _backend;
+    if (backend is! PlaybackAutomaticDjGainBackend) {
+      throw UnsupportedError('The active backend does not support automatic DJ pair gain.');
+    }
+    await _run(() => (backend as PlaybackAutomaticDjGainBackend).setAutomaticDjPairGains(
+          activeGain: activeGain,
+          standbyGain: standbyGain,
+        ));
+  }
+
+  Future<void> clearAutomaticDjPairGains() async {
+    _ensureAlive();
+    final backend = _backend;
+    if (backend is! PlaybackAutomaticDjGainBackend) return;
+    await _run(() => (backend as PlaybackAutomaticDjGainBackend).clearAutomaticDjPairGains());
+  }
+
   Future<void> crossfade({required Duration duration}) async {
     _ensureAlive();
     if (duration < const Duration(milliseconds: 250) ||
@@ -859,6 +881,115 @@ class Media3PlaybackRuntime {
         );
       });
 
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _ensureAlive();
+    if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+      throw ArgumentError('Scratch release state requires a physical deck and media identity.');
+    }
+    final backend = _backend;
+    if (backend is! PlaybackDjScratchReleaseBackend) return false;
+    return (backend as PlaybackDjScratchReleaseBackend).isDjScratchReleaseInFlight(
+      deckId: deckId,
+      expectedMediaId: expectedMediaId,
+    );
+  }
+
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _ensureAlive();
+    if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+      throw ArgumentError('Scratch cursor requires a physical deck and media identity.');
+    }
+    final backend = _backend;
+    if (backend is! PlaybackDjScratchReleaseBackend) return null;
+    return (backend as PlaybackDjScratchReleaseBackend).getDjScratchCursor(
+      deckId: deckId,
+      expectedMediaId: expectedMediaId,
+    );
+  }
+
+  Future<void> beginDjScratchReleaseCapture({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Scratch capture requires a physical deck and track identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjScratchReleaseBackend) {
+          throw UnsupportedError('The active backend does not support scratch release capture.');
+        }
+        await (backend as PlaybackDjScratchReleaseBackend).beginDjScratchReleaseCapture(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+        );
+      });
+
+  Future<void> transferDjScratchReleaseTail({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Scratch transfer requires a physical deck and track identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjScratchReleaseBackend) {
+          throw UnsupportedError('The active backend does not support scratch release transfer.');
+        }
+        await (backend as PlaybackDjScratchReleaseBackend).transferDjScratchReleaseTail(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+        );
+      });
+
+  Future<void> requestDjScratchRelease({
+    required String deckId,
+    required String expectedMediaId,
+    required Duration cursor,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty || cursor.isNegative) {
+          throw ArgumentError('Scratch release requires a physical deck, track identity and nonnegative cursor.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjScratchReleaseBackend) {
+          throw UnsupportedError('The active backend does not support scratch release handoff.');
+        }
+        await (backend as PlaybackDjScratchReleaseBackend).requestDjScratchRelease(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+          cursor: cursor,
+        );
+      });
+
+  Future<void> abortDjScratchReleaseCapture() => _run(() async {
+        final backend = _backend;
+        if (backend is! PlaybackDjScratchReleaseBackend) {
+          throw UnsupportedError('The active backend does not support scratch release abort.');
+        }
+        await (backend as PlaybackDjScratchReleaseBackend).abortDjScratchReleaseCapture();
+      });
+
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    _ensureAlive();
+    if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+      throw ArgumentError('Scratch readiness requires a physical deck and media identity.');
+    }
+    final backend = _backend;
+    if (backend is! PlaybackDjScratchReadinessBackend) return false;
+    return (backend as PlaybackDjScratchReadinessBackend).isDjScratchControlReady(
+      deckId: deckId,
+      expectedMediaId: expectedMediaId,
+    );
+  }
+
   Future<void> setDjScratchControl({
     required String deckId,
     required String expectedMediaId,
@@ -881,6 +1012,81 @@ class Media3PlaybackRuntime {
           active: active,
           velocity: velocity,
           anchor: anchor,
+        );
+      });
+
+  Future<void> setAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+    required int mode,
+    required double wet,
+    required double feedback,
+    required double delayMs,
+    required double rateHz,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty ||
+            mode < 0 || mode > 3 ||
+            !wet.isFinite || wet < 0 || wet > 0.7 ||
+            !feedback.isFinite || feedback < 0 || feedback > 0.65 ||
+            !delayMs.isFinite || delayMs < 40 || delayMs > 650 ||
+            !rateHz.isFinite || rateHz < 0.05 || rateHz > 3) {
+          throw ArgumentError('Automatic DJ FX requires a physical deck, identity and bounded parameters.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjDeckBackend) {
+          throw UnsupportedError('The active backend does not support automatic PCM DJ effects.');
+        }
+        await (backend as PlaybackDjDeckBackend).setAutomaticDjFx(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+          mode: mode,
+          wet: wet,
+          feedback: feedback,
+          delayMs: delayMs,
+          rateHz: rateHz,
+        );
+      });
+
+  Future<void> clearAutomaticDjFx({
+    required String deckId,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Automatic DJ FX clear requires a physical deck and media identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackDjDeckBackend) return;
+        await (backend as PlaybackDjDeckBackend).clearAutomaticDjFx(
+          deckId: deckId,
+          expectedMediaId: expectedMediaId,
+        );
+      });
+
+  Future<void> setAutomaticDjLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required Duration triggerAt,
+    required int repeatCount,
+    required String expectedMediaId,
+  }) => _run(() async {
+        if ((deckId != 'A' && deckId != 'B') || start.isNegative ||
+            end <= start || end - start < const Duration(milliseconds: 120) ||
+            triggerAt < start || triggerAt > end ||
+            repeatCount < 1 || repeatCount > 2 || expectedMediaId.trim().isEmpty) {
+          throw ArgumentError('Automatic DJ loop requires valid points, trigger, bounded repeats and track identity.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackAutomaticDjLoopBackend) {
+          throw UnsupportedError('The active backend does not support automatic Media3 looping.');
+        }
+        await (backend as PlaybackAutomaticDjLoopBackend).setAutomaticDjLoopRange(
+          deckId: deckId,
+          start: start,
+          end: end,
+          triggerAt: triggerAt,
+          repeatCount: repeatCount,
+          expectedMediaId: expectedMediaId,
         );
       });
 
@@ -971,6 +1177,25 @@ class Media3PlaybackRuntime {
           startPosition: startPosition,
           endPosition: endPosition,
         );
+      });
+
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) => _run(() async {
+        if (!uri.hasScheme || !volume.isFinite || volume < 0.0 || volume > 1.0) {
+          throw ArgumentError('Voice cue requires a supported URI and volume between 0 and 1.');
+        }
+        final backend = _backend;
+        if (backend is! PlaybackVoiceCueBackend) {
+          throw UnsupportedError('The playback backend has no isolated voice-cue capability.');
+        }
+        await (backend as PlaybackVoiceCueBackend).playVoiceCueSound(uri, volume: volume);
+      });
+
+  Future<void> stopVoiceCueSound() => _run(() async {
+        final backend = _backend;
+        if (backend is! PlaybackVoiceCueBackend) {
+          throw UnsupportedError('The playback backend has no isolated voice-cue capability.');
+        }
+        await (backend as PlaybackVoiceCueBackend).stopVoiceCueSound();
       });
 
   Future<void> setAuxiliarySoundVolume(double volume) => _run(() async {

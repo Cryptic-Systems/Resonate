@@ -284,6 +284,9 @@ class DjAutoSelectService {
     return (songDuration - analyzedDuration).abs() <= 1500;
   }
 
+  /// Exposed for regression tests of confidence aggregation.
+  static double trackConfidenceForTesting(DjAnalysis a) => _trackConfidence(a);
+
   static double _trackConfidence(DjAnalysis a) {
     var availableWeight = 0.0;
     var confidence = 0.0;
@@ -293,7 +296,7 @@ class DjAutoSelectService {
     }
     if (a.hasUsableKey) {
       availableWeight += 0.25;
-      confidence += 0.25 * 0.70;
+      confidence += 0.25 * a.keyConfidence;
     }
     if (a.hasUsableEnergy) {
       availableWeight += 0.20;
@@ -323,8 +326,12 @@ class DjAutoSelectService {
         b.keyRoot!,
         b.keyMode!,
       );
-      weighted += harmonic * 0.25;
-      weight += 0.25;
+      final keyConfidence = math.min(a.keyConfidence, b.keyConfidence)
+          .clamp(0.0, 1.0)
+          .toDouble();
+      final keyWeight = 0.25 * keyConfidence;
+      weighted += harmonic * keyWeight;
+      weight += keyWeight;
     }
 
     if (a.hasUsableEnergy && b.hasUsableEnergy) {
