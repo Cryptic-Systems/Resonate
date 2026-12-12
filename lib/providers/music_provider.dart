@@ -30,8 +30,6 @@ import '../services/library_visibility_store.dart';
 import '../services/audio_effects_bridge.dart';
 import '../services/dj_sfx_rack.dart';
 import '../services/playback_engine_session.dart';
-import '../services/legacy_audio_deck_pair.dart';
-import '../services/legacy_audio_transport.dart';
 import '../services/media3_provider_state_bridge.dart';
 import '../services/media3_music_provider_adapter.dart';
 import '../services/playback_backend.dart';
@@ -157,15 +155,12 @@ class MusicProvider extends ChangeNotifier {
   /// Returns the prepared operator deck only while its interactive lease is current.
   ManualDjPreparedDeck? get manualDjPreparedDeck =>
       hasPreparedManualDjDeck ? _manualDjPreparedDeck : null;
-  Future<void> _stopLegacyPlayer(AudioPlayer? player) =>
-      _legacyTransport.stop(player);
-
   /// Completion is reported only by the canonical Media3 session. A provider
   /// without that session has no active playback engine to inspect.
   bool get _activePlaybackCompleted =>
       _media3ProviderSession?.isCompleted ?? false;
   @visibleForTesting
-  bool get debugLegacyEngineConstructed => _legacyDecks.isConstructed;
+  bool get debugLegacyEngineConstructed => false;
   @visibleForTesting
   bool get debugActiveEngineIsA => _activeIsA;
   /// The exact session that owns canonical playback after provider handoff.
@@ -177,43 +172,16 @@ class MusicProvider extends ChangeNotifier {
   ModeProvider? _modes;
   Object? _lastObservedMode;
   final LibraryVisibilityStore _visibility = LibraryVisibilityStore.instance;
-  final LegacyAudioDeckPair _legacyDecks = LegacyAudioDeckPair();
-  final LegacyAudioTransport _legacyTransport = LegacyAudioTransport();
-  // Legacy deck selection remains provider state and defaults to deck A
-  // without allocating either concrete player.
-  bool _legacyActiveIsA = true;
-  void _ensureLegacyPlayers() {
-    // Playback is Media3-only. Keep the old deck accessors fail-closed while
-    // the remaining compatibility references are removed in subsequent steps.
-    throw StateError(
-      'Legacy just_audio playback has been retired; an active Media3 session is required.',
-    );
-  }
-
-  Future<void> _disposeLegacyPlayers() =>
-      _legacyDecks.dispose(stopPlayer: _stopLegacyPlayer);
-
-  AudioPlayer get _playerA {
-    _ensureLegacyPlayers();
-    return _legacyDecks.playerA;
-  }
-
-  AudioPlayer get _playerB {
-    _ensureLegacyPlayers();
-    return _legacyDecks.playerB;
-  }
-
-  bool get _activeIsA => _media3ProviderSession != null
-      ? (_media3ShadowState?.activeDeckId ?? 'A') != 'B'
-      : _legacyActiveIsA;
-  set _activeIsA(bool value) {
-    if (_media3ProviderSession == null && !_legacyEnginesRetired) {
-      _legacyActiveIsA = value;
-    }
-  }
-  AudioPlayer get audioPlayer => _activeIsA ? _playerA : _playerB;
-  List<AudioPlayer> get audioSessionPlayers => [_playerA, _playerB];
-  AudioPlayer get inactivePlayer => _activeIsA ? _playerB : _playerA;
+  /// Media3 is the only playback engine. These legacy compatibility accessors
+  /// remain fail-closed until downstream callers are migrated.
+  bool get _activeIsA => (_media3ShadowState?.activeDeckId ?? 'A') != 'B';
+  AudioPlayer get audioPlayer => throw StateError(
+        'Legacy just_audio playback has been retired; use the Media3 session.',
+      );
+  List<AudioPlayer> get audioSessionPlayers => const <AudioPlayer>[];
+  AudioPlayer get inactivePlayer => throw StateError(
+        'Legacy just_audio playback has been retired; use the Media3 session.',
+      );
 
   Song? currentSong;
   bool isPlaying = false;
@@ -252,7 +220,6 @@ class MusicProvider extends ChangeNotifier {
   void Function(int sessionId)? onAndroidSession;
   bool _disposed = false;
   Future<void> _automaticPlaybackCleanup = Future<void>.value();
-  bool _legacyEnginesRetired = false;
   final QueueStore _queueStore = QueueStore();
   /// Compatibility aliases — queue state lives in [_queueStore].
   List<Song> get _queue => _queueStore.songs;
@@ -1074,18 +1041,6 @@ class MusicProvider extends ChangeNotifier {
     // repeat/shuffle/volume policy, and both observation subscriptions.
     // Media3 becomes the sole transport and recovery owner from this point.
     await session.setAudioFocusHandling(true);
-    final legacyPlayerA = _legacyDecks.playerAOrNull;
-    final legacyPlayerB = _legacyDecks.playerBOrNull;
-    if (legacyPlayerA != null && legacyPlayerB != null) {
-      try { await _stopLegacyPlayer(legacyPlayerA); } catch (_) {}
-      try { await _stopLegacyPlayer(legacyPlayerB); } catch (_) {}
-      if (_legacyTransport.isPlaying(legacyPlayerA) || _legacyTransport.isPlaying(legacyPlayerB)) {
-        await session.setAudioFocusHandling(false);
-        throw StateError(
-          'Cannot hand off to Media3 while a legacy playback deck is still active.',
-        );
-      }
-    }
     _crossfadeInProgress = false;
     _automaticCrossfadeInFlight = false;
     _repeatSelfHandoffInFlight = false;
@@ -1098,17 +1053,8 @@ class MusicProvider extends ChangeNotifier {
     _media3ProviderSessionPrepared = true;
     _media3ProviderSessionActive = true;
 
-    // The legacy players are no longer a fallback after this point. Stop
-    // every listener first, then dispose both just_audio players so no delayed
-    // stream-recovery future can keep an independent audio engine alive.
-    _legacyEnginesRetired = true;
-
-    await _disposeLegacyPlayers();
-    await ResonateDiagnostics.record('legacy_just_audio_engines_retired', {
-      'disposed': true,
-      'reason': 'media3_handoff',
-    });
-
+    // No legacy playback decks are allocated by this provider; Media3 is the
+    // sole transport before handoff completion.
     final initialState = _media3ShadowState;
     if (initialState != null) {
       this._acceptMedia3ProviderState(initialState);
@@ -1124,7 +1070,7 @@ class MusicProvider extends ChangeNotifier {
       'focusEnabled': true,
       'transportAuthority': 'media3_provider_session',
       'legacyEnginesStopped': true,
-      'legacyEnginesDisposed': _legacyEnginesRetired,
+      'legacyEnginesDisposed': true,
     }));
   }
 
@@ -3342,7 +3288,6 @@ class MusicProvider extends ChangeNotifier {
         }
       }
     }());
-    unawaited(_disposeLegacyPlayers());
     super.dispose();
   }
 }
