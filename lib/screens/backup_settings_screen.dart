@@ -539,6 +539,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     final playlists = context.read<PlaylistProvider>();
     final listeningHistory = context.read<ListeningHistoryProvider>();
 
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _restoreIncludesProgress = choice == 'full';
