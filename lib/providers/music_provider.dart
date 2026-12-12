@@ -582,8 +582,6 @@ class MusicProvider extends ChangeNotifier {
   StreamSubscription<double>? _volumeSubscription;
   StreamSubscription<AudioInterruptionEvent>? _interruptionSubscription;
   StreamSubscription<void>? _noisySubscription;
-  StreamSubscription<AudioDevicesChangedEvent>? _devicesChangedSubscription;
-  DateTime? _lastRouteRecoverAt;
   String? get _lastCrossfadeDurationUnavailableSongId =>
       _crossfadeRuntime.lastDurationUnavailableSongId;
   set _lastCrossfadeDurationUnavailableSongId(String? value) =>
@@ -1888,102 +1886,9 @@ class MusicProvider extends ChangeNotifier {
           unawaited(this.pause(source: 'becoming_noisy'));
         }
       });
-      // Bluetooth / headset route changes often leave volume or focus stuck silent.
-      try {
-        await _devicesChangedSubscription?.cancel();
-      } catch (_) {}
-      if (_disposed) return;
-      _devicesChangedSubscription =
-          session.devicesChangedEventStream.listen((_) {
-        if (_disposed) return;
-        unawaited(_onAudioRouteChanged());
-      });
     } catch (e) {
       debugPrint('Audio session setup failed: $e');
     }
-  }
-
-  /// BT/headset route change: re-claim session and force audible volume.
-  /// OEMs often take 0.5–3s to settle A2DP; we pulse volume a few times.
-  Future<void> _onAudioRouteChanged() async {
-    if (_disposed) return;
-    final now = DateTime.now();
-    if (_lastRouteRecoverAt != null &&
-        now.difference(_lastRouteRecoverAt!) < const Duration(milliseconds: 800)) {
-      return;
-    }
-    _lastRouteRecoverAt = now;
-    final routeTransportEpoch = _userTransportEpoch;
-    bool stillOwnsRouteRecovery() =>
-        !_disposed &&
-        _userWantsPlaying &&
-        routeTransportEpoch == _userTransportEpoch &&
-        !_crossfadeInProgress &&
-        !_automaticCrossfadeInFlight;
-    try {
-      await ResonateDiagnostics.record('audio_route_changed', {
-        'userWantsPlaying': _userWantsPlaying,
-        'isPlaying': isPlaying,
-        'crossfade': _crossfadeInProgress,
-        'songId': currentSong?.id,
-      });
-    } catch (_) {}
-    if (!stillOwnsRouteRecovery()) return;
-
-    // An injected session is authoritative even before the explicit startup
-    // handoff. Activate it here, then keep every route-recovery operation on
-    // that same session; never fall through to legacy AudioPlayer access.
-    final injectedSession = _media3ProviderSession;
-    if (injectedSession != null) {
-      PlaybackEngineSession session;
-      try {
-        session = (await _ensureMedia3ProviderSessionActive())!;
-        if (!stillOwnsRouteRecovery()) return;
-        if (await _isCommunicationActive()) return;
-        await session.setAudioFocusHandling(true);
-      } catch (error) {
-        await ResonateDiagnostics.record('audio_route_recover_failed', {
-          'engine': 'media3_provider_session',
-          'stage': 'activate',
-          'error': error.toString(),
-        });
-        return;
-      }
-
-      for (final delayMs in <int>[200, 700, 1600, 3200]) {
-        await Future<void>.delayed(Duration(milliseconds: delayMs));
-        if (!stillOwnsRouteRecovery()) return;
-        if (await _isCommunicationActive()) return;
-        try {
-          await session.setGainFactors(
-            trackLevel: _levelingRuntime.composeAdditionalTrackScale(_featureNormalizationScale),
-            preamp: _eqPreampUserScale,
-            sleepFade: _sleepFadeScale,
-            focusDuck: (_isDucked
-                ? (_audioFocusLevel == 1 ? 0.18 : _duckLevel)
-                : 1.0) * _voiceCueDuckScale,
-          );
-          if (!stillOwnsRouteRecovery()) return;
-          if (!session.isPlaying) {
-            await session.play();
-          }
-        } catch (_) {}
-      }
-      await ResonateDiagnostics.record('audio_route_recover_done', {
-        'playing': session.isPlaying,
-        'positionMs': session.position.inMilliseconds,
-        'songId': currentSong?.id,
-        'engine': 'media3_provider_session',
-      });
-      return;
-    }
-
-    // A missing Media3 session is a terminal migration boundary, not a
-    // reason to reactivate the retired A/B transport after a route change.
-    await ResonateDiagnostics.record('audio_route_recover_skipped', {
-      'reason': 'media3_session_unavailable',
-      'songId': currentSong?.id,
-    });
   }
 
   /// Soft-duck both engines so crossfade overlap does not leave one at full level.
@@ -4074,8 +3979,6 @@ class MusicProvider extends ChangeNotifier {
     _interruptionSubscription = null;
     _noisySubscription?.cancel();
     _noisySubscription = null;
-    _devicesChangedSubscription?.cancel();
-    _devicesChangedSubscription = null;
     _media3AudioSessionSub?.cancel();
     _media3AudioSessionSub = null;
     _media3StateSub?.cancel();
