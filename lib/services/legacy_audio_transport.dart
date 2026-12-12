@@ -1,43 +1,12 @@
 import 'package:just_audio/just_audio.dart';
 
-/// Concrete just_audio transport operations retained for the no-Media3
-/// compatibility path. Playback policy and engine ownership stay elsewhere.
+/// Minimal teardown/verification adapter for the retired decks. It cannot
+/// start, seek, pause, or otherwise participate in playback.
 class LegacyAudioTransport {
-  void requestPlaybackStart(AudioPlayer player) {
-    try {
-      // ignore: unawaited_futures
-      player.play();
-    } catch (_) {}
-  }
-
-  ProcessingState processingState(AudioPlayer player) =>
-      player.processingState;
-
-  Duration? duration(AudioPlayer player) => player.duration;
-
-  Duration position(AudioPlayer player) => player.position;
-
   bool isPlaying(AudioPlayer player) => player.playing;
-
-  Stream<Duration?> durationStream(AudioPlayer player) => player.durationStream;
 
   Future<void> stop(AudioPlayer? player) async {
     if (player == null) return;
     await player.stop();
   }
-
-  Future<void> setVolume(AudioPlayer player, double volume) =>
-      player.setVolume(volume);
-
-  Future<void> pause(AudioPlayer player) => player.pause();
-
-  Future<void> seek(
-    AudioPlayer player,
-    Duration position, {
-    int? index,
-  }) => player.seek(position, index: index);
-
-  Future<void> setSpeed(AudioPlayer player, double speed) =>
-      player.setSpeed(speed);
-
 }

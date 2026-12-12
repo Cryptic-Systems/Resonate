@@ -157,45 +157,13 @@ class MusicProvider extends ChangeNotifier {
   /// Returns the prepared operator deck only while its interactive lease is current.
   ManualDjPreparedDeck? get manualDjPreparedDeck =>
       hasPreparedManualDjDeck ? _manualDjPreparedDeck : null;
-  /// Keep legacy player calls behind a narrow transport adapter. The
-  /// provider still owns policy, sequencing, and Media3 authority decisions.
-  void _requestLegacyPlaybackStart(AudioPlayer player) =>
-      _legacyTransport.requestPlaybackStart(player);
-
   Future<void> _stopLegacyPlayer(AudioPlayer? player) =>
       _legacyTransport.stop(player);
 
-  Future<void> _setLegacyPlayerVolume(AudioPlayer player, double volume) =>
-      _legacyTransport.setVolume(player, volume);
-
-  Future<void> _pauseLegacyPlayer(AudioPlayer player) =>
-      _legacyTransport.pause(player);
-
-  Future<void> _seekLegacyPlayer(
-    AudioPlayer player,
-    Duration position, {
-    int? index,
-  }) => _legacyTransport.seek(player, position, index: index);
-
-  Future<void> _setLegacySpeed(AudioPlayer player, double speed) =>
-      _legacyTransport.setSpeed(player, speed);
-
-  Duration get _legacyActivePosition => _legacyTransport.position(audioPlayer);
-  bool get _legacyActiveIsPlaying => _legacyTransport.isPlaying(audioPlayer);
-  Stream<Duration?> get _legacyActiveDurationStream =>
-      _legacyTransport.durationStream(audioPlayer);
-  /// Completion state from the engine that currently owns canonical playback.
-  /// Keep just_audio's ProcessingState interpretation at this compatibility seam;
-  /// Media3 consumers use the engine-neutral session contract instead.
-  bool get _activePlaybackCompleted {
-    final session = _media3ProviderSession;
-    if (session != null) return session.isCompleted;
-    final activeLegacyPlayer = _activeIsA
-        ? _legacyDecks.playerAOrNull
-        : _legacyDecks.playerBOrNull;
-    return activeLegacyPlayer != null &&
-        _legacyTransport.processingState(activeLegacyPlayer) == ProcessingState.completed;
-  }
+  /// Completion is reported only by the canonical Media3 session. A provider
+  /// without that session has no active playback engine to inspect.
+  bool get _activePlaybackCompleted =>
+      _media3ProviderSession?.isCompleted ?? false;
   @visibleForTesting
   bool get debugLegacyEngineConstructed => _legacyDecks.isConstructed;
   @visibleForTesting
@@ -2417,7 +2385,7 @@ class MusicProvider extends ChangeNotifier {
             'failedTrackCount': skippedFailedTracks,
             'playing': _media3ProviderSessionActive
                 ? _media3ProviderSession!.isPlaying
-                : _legacyActiveIsPlaying,
+                : (_media3ProviderSession?.isPlaying ?? false),
           });
           return;
         }
@@ -2899,18 +2867,6 @@ class MusicProvider extends ChangeNotifier {
         source: 'automatic_transition',
       );
 
-  Future<void> _clearDjStretchSpeeds({
-    AudioPlayer? outgoing,
-    AudioPlayer? incoming,
-  }) async {
-        try {
-      if (outgoing != null) await _setLegacySpeed(outgoing, 1.0);
-    } catch (_) {}
-    try {
-      if (incoming != null) await _setLegacySpeed(incoming, 1.0);
-    } catch (_) {}
-  }
-
   Future<void> _tickDjClubFxSweep(double t) async {
     if (!_djSfxEngaged) return;
     final playbackSession = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
@@ -3332,14 +3288,13 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Duration observations come from the canonical playback session when it
-  /// is available. The legacy fallback remains live as well: returning a
-  /// one-shot snapshot here would leave duration-dependent UI stale whenever
-  /// a track changes before a Media3 session is attached.
+  /// Duration observations come from the canonical Media3 session. Before
+  /// that session is attached, expose the provider's restored duration snapshot
+  /// without constructing or observing a retired just_audio player.
   Stream<Duration?> get durationStream {
     final session = _media3ProviderSession;
     if (session != null) return session.durationStream;
-    return _legacyActiveDurationStream;
+    return Stream<Duration?>.value(currentDuration);
   }
   @override
   void dispose() {
