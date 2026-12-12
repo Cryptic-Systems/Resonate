@@ -192,17 +192,23 @@ class AudioOutputRouteService extends ChangeNotifier {
   static AudioOutputRoute _classify(List<AudioDevice> devices) {
     if (devices.isEmpty) return AudioOutputRoute.builtInSpeaker;
 
-    // Prefer explicit types first, then name heuristics on remaining devices.
     bool hasType(bool Function(AudioDeviceType t) pred) =>
         devices.any((d) => pred(d.type));
 
+    // Android's explicit car-audio route is authoritative. Device names are
+    // only considered for Bluetooth endpoints, never for built-in, USB, HDMI,
+    // or unrelated outputs that happen to contain automotive-looking text.
     if (hasType((t) => t == AudioDeviceType.carAudio)) {
       return AudioOutputRoute.car;
     }
 
-    // Name-based car detection (many head units expose only A2DP).
-    for (final d in devices) {
-      if (_looksLikeCar(d.name)) return AudioOutputRoute.car;
+    final bluetoothDevices = devices.where((device) =>
+        device.type == AudioDeviceType.bluetoothA2dp ||
+        device.type == AudioDeviceType.bluetoothSco ||
+        device.type == AudioDeviceType.bluetoothLe);
+    if (bluetoothDevices.any((device) =>
+        _looksLikeCarBluetoothEndpoint(device.name))) {
+      return AudioOutputRoute.car;
     }
 
     if (hasType((t) =>
@@ -216,8 +222,7 @@ class AudioOutputRouteService extends ChangeNotifier {
         t == AudioDeviceType.bluetoothA2dp ||
         t == AudioDeviceType.bluetoothSco ||
         t == AudioDeviceType.bluetoothLe)) {
-      // BT already checked for car names above.
-      for (final d in devices) {
+      for (final d in bluetoothDevices) {
         if (_looksLikeHeadphones(d.name)) return AudioOutputRoute.headphones;
       }
       return AudioOutputRoute.bluetooth;
@@ -230,7 +235,6 @@ class AudioOutputRouteService extends ChangeNotifier {
       return AudioOutputRoute.externalSpeaker;
     }
 
-    // Only built-in listed.
     if (devices.every((d) =>
         d.type == AudioDeviceType.builtInSpeaker ||
         d.type == AudioDeviceType.builtInEarpiece)) {
@@ -240,37 +244,61 @@ class AudioOutputRouteService extends ChangeNotifier {
     return AudioOutputRoute.builtInSpeaker;
   }
 
-  static bool _looksLikeCar(String raw) {
-    final n = raw.toLowerCase();
-    if (n.isEmpty) return false;
-    const keys = [
-      'car',
-      'auto',
-      'vehicle',
+  /// Conservative fallback for head units that expose only a generic
+  /// Bluetooth transport. A brand name or a generic word such as "auto",
+  /// "sync", or "car" inside an arbitrary product name is not sufficient.
+  @visibleForTesting
+  static bool looksLikeCarBluetoothEndpoint(
+    String raw,
+    AudioDeviceType type,
+  ) =>
+      (type == AudioDeviceType.bluetoothA2dp ||
+          type == AudioDeviceType.bluetoothSco ||
+          type == AudioDeviceType.bluetoothLe) &&
+      _looksLikeCarBluetoothEndpoint(raw);
+
+  static bool _looksLikeCarBluetoothEndpoint(String raw) {
+    final normalized = raw
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'\\s+'), ' ');
+    if (normalized.isEmpty) return false;
+
+    const explicitMarkers = [
       'android auto',
+      'androidauto',
       'carplay',
-      'toyota',
-      'honda',
-      'ford',
-      'bmw',
-      'mercedes',
-      'hyundai',
-      'kia',
-      'subaru',
-      'nissan',
-      'mazda',
-      'vw',
-      'volkswagen',
-      'audi',
-      'gm',
-      'chevrolet',
-      'uconnect',
-      'sync',
-      'entune',
-      'mymitra',
       'car audio',
+      'car stereo',
+      'car kit',
+      'car multimedia',
+      'vehicle audio',
+      'vehicle stereo',
+      'uconnect',
+      'entune',
+      'ford sync',
+      'my link',
+      'mylink',
+      'idrive',
     ];
-    return keys.any(n.contains);
+    if (explicitMarkers.any(normalized.contains)) return true;
+
+    // OEM names are useful only when paired with an audio/vehicle descriptor;
+    // "Ford", "Kia", etc. alone can be ordinary Bluetooth device labels.
+    const manufacturers = [
+      'toyota', 'honda', 'ford', 'bmw', 'mercedes', 'hyundai', 'kia',
+      'subaru', 'nissan', 'mazda', 'volkswagen', 'audi', 'chevrolet',
+    ];
+    const vehicleDescriptors = [
+      'audio', 'stereo', 'multimedia', 'handsfree', 'hands free',
+      'bluetooth', 'head unit',
+    ];
+    final hasManufacturer = manufacturers.any((name) =>
+        RegExp('\\\\b${RegExp.escape(name)}\\\\b').hasMatch(normalized));
+    final hasVehicleDescriptor =
+        vehicleDescriptors.any(normalized.contains);
+    return hasManufacturer && hasVehicleDescriptor;
   }
 
   static bool _looksLikeHeadphones(String raw) {
