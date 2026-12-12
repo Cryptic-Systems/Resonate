@@ -227,22 +227,12 @@ class MusicProvider extends ChangeNotifier {
   // Legacy deck selection remains provider state and defaults to deck A
   // without allocating either concrete player.
   bool _legacyActiveIsA = true;
-  bool _legacyEngineObserversInitialized = false;
-
   void _ensureLegacyPlayers() {
-    if (_legacyEnginesRetired ||
-        _legacyDecks.isDisposed ||
-        _media3ProviderSessionActive ||
-        _media3ProviderSession != null) {
-      throw StateError(
-        'Legacy just_audio players are unavailable while Media3 owns or is preparing playback.',
-      );
-    }
-    _legacyDecks.ensurePlayers();
-    // Attach observers only after the first legacy player has been created.
-    if (!_legacyEngineObserversInitialized && !_disposed) {
-      _initializeLegacyEngineObservers();
-    }
+    // Playback is Media3-only. Keep the old deck accessors fail-closed while
+    // the remaining compatibility references are removed in subsequent steps.
+    throw StateError(
+      'Legacy just_audio playback has been retired; an active Media3 session is required.',
+    );
   }
 
   Future<void> _disposeLegacyPlayers() =>
@@ -950,21 +940,12 @@ class MusicProvider extends ChangeNotifier {
        _media3ProviderSession = media3ProviderSession {
     _startupSettingsBarrierInstalled = deferMedia3UntilSettingsReady;
     _startupSettingsReadyComplete = !deferMedia3UntilSettingsReady;
-    // Legacy engines are created lazily on first actual fallback access.
-    // Media3 production providers therefore never allocate a parallel player.
+    // Legacy just_audio allocation is disabled; Media3 is the only playback backend.
     _playbackSettingsLoad = _loadPlaybackSettings();
     unawaited(_playbackSettingsLoad!);
     _systemVolumePollTimer = Timer.periodic(const Duration(milliseconds: 500), (_) => unawaited(_syncSystemVolume()));
     _queueRestore = _restoreQueue();
     unawaited(_queueRestore!);
-  }
-
-  void _initializeLegacyEngineObservers() {
-    if (_legacyEngineObserversInitialized || _disposed ||
-        _legacyEnginesRetired || _media3ProviderSessionActive ||
-        (_media3ProviderSession != null)) return;
-    _legacyEngineObserversInitialized = true;
-    _bindActivePlayerStreams();
   }
 
   /// Starts the injected Media3 session, restores the provider queue/settings,
