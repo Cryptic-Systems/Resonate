@@ -3,7 +3,8 @@
 
 This is a temporary migration guard, not an endorsement of the legacy engine.
 As the remaining legacy playback path is migrated out of MusicProvider,
-remove its import from the allowlist, then remove the dependency and DSP patch.
+remove its import from the allowlist, then remove the dependency after its runtime
+and test references have also been migrated.
 """
 
 from pathlib import Path
