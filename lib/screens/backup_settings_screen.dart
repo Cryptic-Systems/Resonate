@@ -545,6 +545,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       _restoreIncludesProgress = choice == 'full';
       _restoreStatus = 'Checking backup integrity…';
     });
+    var restoreCommitted = false;
     try {
       await ResonateBackupService.restoreSnapshot(
         name,
@@ -553,6 +554,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           if (mounted) setState(() => _restoreStatus = stage);
         },
       );
+      restoreCommitted = true;
       if (mounted) {
         setState(() => _restoreStatus = 'Refreshing live library, playback, settings and progress…');
       }
@@ -604,7 +606,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
             : 'Settings restored and audio settings applied immediately.');
       }
     } catch (error) {
-      if (mounted) _message('Restore could not be completed: $error');
+      if (mounted) {
+        _message(restoreCommitted
+            ? 'Data was restored, but some live views could not refresh: $error'
+            : 'Restore could not be completed: $error');
+      }
     } finally {
       if (mounted) {
         setState(() {
