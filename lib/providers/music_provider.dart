@@ -2224,7 +2224,8 @@ class MusicProvider extends ChangeNotifier {
           'songId': songId,
           'positionMs': position.inMilliseconds,
           'metadataDurationMs': currentDuration?.inMilliseconds,
-          'engine': media3Session.activeDeckId,
+          'engine': 'media3',
+          'activeDeckId': _media3ShadowState?.activeDeckId,
           'playing': media3Session.isPlaying,
           'reason': 'active_engine_duration_unavailable',
         }));
