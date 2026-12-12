@@ -51,7 +51,7 @@ class CrossfadeScreen extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 'Blend one track into the next with two players (A → B). '
-                'With Repeat one on, the same track loops by crossfading into itself. '
+                'Repeat One is a separate single-deck player mode and does not use the second deck. '
                 'DJ Mode can refine next-track handoffs when it is on.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -91,7 +91,7 @@ class CrossfadeScreen extends StatelessWidget {
                     blockedByMode
                         ? 'This mode prioritizes precise speech or chapter playback.'
                         : engineOn
-                            ? 'A/B transition · ${crossfade.getDurationString()} · ${fadeType.replaceAll('_', ' ')} curve'
+                            ? 'Two-deck transition ready · ${fadeType.replaceAll('_', ' ')} curve'
                             : enabled
                                 ? 'The setting is saved, but the current mode or playback state is not applying it.'
                                 : 'Tracks play without an overlap. Turn it on below to blend transitions.',
@@ -103,10 +103,10 @@ class CrossfadeScreen extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: ActionChip(
                   avatar: const Icon(Icons.headphones_rounded, size: 18),
-                  label: const Text('DJ Mode settings'),
+                  label: const Text('Automatic mixing settings'),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => const DjModeSettingsScreen(),
+                      builder: (_) => const DjModeSettingsScreen(playerFacing: true),
                     ),
                   ),
                 ),
@@ -189,7 +189,7 @@ class CrossfadeScreen extends StatelessWidget {
                         ? 'On in settings — blocked by ${modes.mode.label} mode'
                         : enabled
                             ? (engineOn
-                                ? 'Dual-engine transitions · ${crossfade.getDurationString()}'
+                                ? 'Dual-engine transitions are enabled'
                                 : 'Enabled — waiting for engine/duration')
                             : 'Tracks play end-to-end with a hard cut',
                   ),
@@ -199,6 +199,92 @@ class CrossfadeScreen extends StatelessWidget {
               ),
 
               if (enabled) ...[
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        scheme.primary.withValues(alpha: 0.22),
+                        scheme.secondary.withValues(alpha: 0.10),
+                        scheme.surfaceContainerHighest.withValues(alpha: 0.52),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: scheme.primary.withValues(alpha: 0.24),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.swap_horiz_rounded, color: scheme.primary),
+                          const SizedBox(width: 8),
+                          Text(
+                            'TRANSITION DESIGN',
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                  letterSpacing: 1.25,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                          const Spacer(),
+                          Icon(Icons.graphic_eq_rounded,
+                              color: scheme.secondary, size: 20),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _DeckEndpoint(
+                            label: 'A',
+                            caption: 'OUT',
+                            color: scheme.error,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Text(
+                                  crossfade.getDurationString(),
+                                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -1.2,
+                                        color: scheme.onSurface,
+                                      ),
+                                ),
+                                Text(
+                                  'BASELINE LENGTH',
+                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                        letterSpacing: 1.4,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _DeckEndpoint(
+                            label: 'B',
+                            caption: 'IN',
+                            color: scheme.primary,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'The graph previews this baseline curve and length. DJ may adapt a planned handoff to fit its musical cue.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 22),
                 Text('Volume curve', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 6),
@@ -240,8 +326,11 @@ class CrossfadeScreen extends StatelessWidget {
                     _LegendDot(color: scheme.primary, label: 'Incoming'),
                     const Spacer(),
                     Text(
-                      crossfade.getDurationString(),
-                      style: Theme.of(context).textTheme.labelLarge,
+                      'A  →  B',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            letterSpacing: 1.2,
+                          ),
                     ),
                   ],
                 ),
@@ -295,8 +384,9 @@ class CrossfadeScreen extends StatelessWidget {
                     title: const Text('How Resonate does it'),
                     subtitle: const Text(
                       'The next track loads silently, then both sides fade over your duration. '
-                      'Repeat one + crossfade loops the current track the same way. '
-                      'Skip or pause cancels a transition in progress.',
+                      'Repeat One remains a separate Player control and is independent '
+                      'of this two-deck transition setting. Skip or pause cancels '
+                      'a transition in progress.',
                     ),
                   ),
                 ),
@@ -347,6 +437,54 @@ class CrossfadeScreen extends StatelessWidget {
     if (reset == true && context.mounted) {
       await context.read<CrossfadeProvider>().reset();
     }
+  }
+}
+
+class _DeckEndpoint extends StatelessWidget {
+  const _DeckEndpoint({
+    required this.label,
+    required this.caption,
+    required this.color,
+  });
+
+  final String label;
+  final String caption;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color.withValues(alpha: 0.14),
+            border: Border.all(color: color.withValues(alpha: 0.65), width: 1.4),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 19,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          caption,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+        ),
+      ],
+    );
   }
 }
 

@@ -73,6 +73,7 @@ class DjPcmProfileAnalyzer {
       bassEnergyDb: measured.bassEnergyDb,
       maxSafeBassDb: safeBass,
     );
+    final waveformSegments = _buildWaveformSegments(windows, durationMs);
     final detectedSilence = _silenceDetector.detect(
       rmsSamples,
       durationMs: durationMs,
@@ -141,7 +142,7 @@ class DjPcmProfileAnalyzer {
         ? 0.5
         : energy.fold<double>(0, (s, p) => s + p.loudness) / energy.length;
     final spectrum = _aggregateSpectrum(featureSamples);
-    final downbeat = _aggregateDownbeatEvidence(featureSamples, beatPositions);
+    final downbeat = _aggregateDownbeatEvidence(featureSamples);
 
     return DjTrackProfile(
       songId: songId,
@@ -169,9 +170,64 @@ class DjPcmProfileAnalyzer {
       dspAnalysis: dspAnalysis,
       transitions: markers,
       silenceRegions: detectedSilence,
+      waveformSegments: waveformSegments,
       analysisConfidence: confidence,
       analysisVersion: analysisVersion,
     );
+  }
+
+  /// Builds compact peak envelopes from real PCM16 windows only.
+  /// Each window remains a separate segment; unanalysed gaps are never filled.
+  List<DjWaveformSegment> _buildWaveformSegments(
+    List<DjDecodedPcmWindow> windows,
+    int durationMs,
+  ) {
+    const maxBins = 192;
+    final segments = <DjWaveformSegment>[];
+    for (final window in windows) {
+      if (window.sampleRate < 8000 ||
+          window.channels < 1 ||
+          window.channels > 8 ||
+          window.startMs < 0 ||
+          window.startMs >= durationMs) {
+        continue;
+      }
+      final bytesPerFrame = 2 * window.channels;
+      final frameCount = window.pcm.length ~/ bytesPerFrame;
+      if (frameCount < 2) continue;
+      final measuredDurationMs =
+          (frameCount * 1000 / window.sampleRate).floor();
+      final endMs = math.min(
+        durationMs,
+        window.startMs + measuredDurationMs,
+      ).toInt();
+      if (endMs <= window.startMs) continue;
+
+      final binCount = math.min(maxBins, frameCount).toInt();
+      final peaks = List<double>.filled(binCount, 0.0);
+      final data = ByteData.sublistView(window.pcm);
+      for (var frame = 0; frame < frameCount; frame++) {
+        final bin = math.min(
+          binCount - 1,
+          frame * binCount ~/ frameCount,
+        ).toInt();
+        for (var channel = 0; channel < window.channels; channel++) {
+          final sample = data.getInt16(
+            frame * bytesPerFrame + channel * 2,
+            Endian.little,
+          );
+          final magnitude = (sample / 32768.0).abs();
+          if (magnitude > peaks[bin]) peaks[bin] = magnitude;
+        }
+      }
+      segments.add(DjWaveformSegment(
+        startMs: window.startMs,
+        endMs: endMs,
+        peaks: peaks,
+      ));
+    }
+    segments.sort((a, b) => a.startMs.compareTo(b.startMs));
+    return segments;
   }
 
   /// Measures the DSP-ENGINE offline-analysis inputs from actual signed PCM16.
@@ -494,7 +550,13 @@ class DjPcmProfileAnalyzer {
 
     for (final sample in samples) {
       final f = sample.features;
-      if (f.keyRoot == null || f.keyMode == null || f.keyConfidence <= 0) {
+      if (f.keyRoot == null ||
+          f.keyRoot! < 0 ||
+          f.keyRoot! > 11 ||
+          (f.keyMode != 'major' && f.keyMode != 'minor') ||
+          !f.keyConfidence.isFinite ||
+          f.keyConfidence <= 0 ||
+          f.keyConfidence > 1.0) {
         continue;
       }
       final k = '\${f.keyRoot}:\${f.keyMode}';
@@ -561,19 +623,74 @@ class DjPcmProfileAnalyzer {
   }
 
   ({List<int> positions, double downbeatConfidence, double barConfidence, double phraseConfidence})
-      _aggregateDownbeatEvidence(List<_FeatureSample> samples, List<int> globalBeats) {
-    final values = samples.map((s) => s.features.downbeatConfidence).where((v) => v > 0).toList();
-    if (values.isEmpty || globalBeats.length < 8) {
-      return (positions: const <int>[], downbeatConfidence: 0.0, barConfidence: 0.0, phraseConfidence: 0.0);
-    }
-    final confidence = (values.reduce((a, b) => a + b) / values.length).clamp(0.0, 0.9).toDouble();
+      _aggregateDownbeatEvidence(List<_FeatureSample> samples) {
     final positions = <int>[];
-    for (var i = 0; i < globalBeats.length; i += 4) positions.add(globalBeats[i]);
-    return (positions: positions, downbeatConfidence: confidence, barConfidence: confidence, phraseConfidence: (confidence * 0.82).clamp(0.0, 0.85).toDouble());
+    final downbeatValues = <double>[];
+    final barValues = <double>[];
+    final phraseValues = <double>[];
+
+    for (final sample in samples) {
+      final features = sample.features;
+      // Only accept explicitly measured accent positions. Beat periodicity,
+      // key confidence, or section confidence are not substitutes for meter.
+      if (features.downbeatMs.isEmpty ||
+          !features.downbeatConfidence.isFinite ||
+          features.downbeatConfidence < 0.35 ||
+          !features.barConfidence.isFinite ||
+          features.barConfidence < 0.35) {
+        continue;
+      }
+      for (final localMs in features.downbeatMs) {
+        if (localMs < 0) continue;
+        final globalMs = sample.window.startMs + localMs;
+        if (globalMs >= 0) positions.add(globalMs);
+      }
+      downbeatValues.add(features.downbeatConfidence.clamp(0.0, 0.85).toDouble());
+      barValues.add(features.barConfidence.clamp(0.0, 0.85).toDouble());
+      if (features.phraseConfidence.isFinite &&
+          features.phraseConfidence >= 0.35) {
+        phraseValues.add(features.phraseConfidence.clamp(0.0, 0.75).toDouble());
+      }
+    }
+
+    positions.sort();
+    final uniquePositions = <int>[];
+    for (final position in positions) {
+      if (uniquePositions.isEmpty ||
+          position - uniquePositions.last > 80) {
+        uniquePositions.add(position);
+      }
+    }
+    if (uniquePositions.length < 3 || downbeatValues.isEmpty) {
+      return (
+        positions: const <int>[],
+        downbeatConfidence: 0.0,
+        barConfidence: 0.0,
+        phraseConfidence: 0.0,
+      );
+    }
+
+    double mean(List<double> values) =>
+        values.reduce((a, b) => a + b) / values.length;
+    return (
+      positions: uniquePositions,
+      downbeatConfidence: mean(downbeatValues),
+      barConfidence: mean(barValues),
+      phraseConfidence: phraseValues.isEmpty ? 0.0 : mean(phraseValues),
+    );
   }
 
   List<DjTimePoint> _detectHarmonicChanges(List<_FeatureSample> samples) {
-    final ordered = samples.where((s) => s.features.keyRoot != null && s.features.keyConfidence > 0.3).toList()..sort((a, b) => a.window.startMs.compareTo(b.window.startMs));
+    final ordered = samples.where((s) {
+      final f = s.features;
+      return f.keyRoot != null &&
+          f.keyRoot! >= 0 &&
+          f.keyRoot! <= 11 &&
+          (f.keyMode == 'major' || f.keyMode == 'minor') &&
+          f.keyConfidence.isFinite &&
+          f.keyConfidence >= 0.35 &&
+          f.keyConfidence <= 1.0;
+    }).toList()..sort((a, b) => a.window.startMs.compareTo(b.window.startMs));
     if (ordered.length < 2) return const [];
     final changes = <DjTimePoint>[];
     for (var i = 1; i < ordered.length; i++) {
@@ -632,9 +749,10 @@ class DjPcmProfileAnalyzer {
         type: type,
         startMs: start,
         endMs: end,
-        confidence: sample.features.keyConfidence > 0
-            ? sample.features.keyConfidence.clamp(0.0, 0.90).toDouble()
-            : 0.55,
+        // Key confidence describes harmonic evidence, not section
+        // classification. Until section-specific confidence is measured,
+        // keep structural labels deliberately conservative.
+        confidence: 0.55,
         energy: _featureEnergy(sample.features),
       ));
     }

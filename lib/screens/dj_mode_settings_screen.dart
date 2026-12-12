@@ -9,7 +9,10 @@ import 'dj_workspace_screen.dart';
 
 /// Settings surface for optional DJ Mode (Intelligence-style master switch).
 class DjModeSettingsScreen extends StatelessWidget {
-  const DjModeSettingsScreen({super.key});
+  const DjModeSettingsScreen({super.key, this.playerFacing = false});
+
+  /// Player exposes automatic-mix preferences, never DJ Workspace or Console routes.
+  final bool playerFacing;
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +20,7 @@ class DjModeSettingsScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     return ResonateGlassScaffold(
-      title: const Text('DJ Mode'),
+      title: Text(playerFacing ? 'Automatic mixing' : 'DJ Mode'),
       body: Consumer<DjModeProvider>(
         builder: (context, dj, _) {
           final on = dj.isEnabled;
@@ -25,13 +28,15 @@ class DjModeSettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
               Text(
-                'DJ transitions',
+                playerFacing ? 'Automatic transitions' : 'DJ transitions',
                 style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
-                'Optional beat-aware handoffs, harmonic leans, and transition colour '
-                'on top of crossfade. When off, Resonate is a normal offline player — nothing blocked.',
+                playerFacing
+                    ? 'Optional beat-aware handoffs and harmonic blending on top of your normal crossfade. Resonate Player keeps control of playback; these settings only shape its automatic transitions.'
+                    : 'Optional beat-aware handoffs, harmonic leans, and transition colour '
+                        'on top of crossfade. When off, Resonate is a normal offline player — nothing blocked.',
                 style: text.bodyMedium,
               ),
               const SizedBox(height: 20),
@@ -44,9 +49,9 @@ class DjModeSettingsScreen extends StatelessWidget {
                     Icons.headphones_rounded,
                     color: on ? scheme.primary : null,
                   ),
-                  title: const Text(
-                    'DJ Mode',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  title: Text(
+                    playerFacing ? 'Automatic mixing' : 'DJ Mode',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
                     on
@@ -58,6 +63,7 @@ class DjModeSettingsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
+              if (!playerFacing) ...[
               ResonateGlassCard(
                 margin: EdgeInsets.zero,
                 padding: EdgeInsets.zero,
@@ -85,13 +91,16 @@ class DjModeSettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              ],
               const SizedBox(height: 18),
               Text(
                 'Features',
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              _aggressivenessCard(context, dj, on),
+              _aggressivenessCard(context, dj, on, mixing: true),
+              const SizedBox(height: 10),
+              _aggressivenessCard(context, dj, on, mixing: false),
               const SizedBox(height: 12),
               _minConfidenceCard(context, dj, on),
               const SizedBox(height: 16),
@@ -161,7 +170,7 @@ class DjModeSettingsScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Library analysis runs automatically after Resonate scans your music. It builds BPM, beat-grid, energy and transition profiles for DJ features, pauses while music is playing, and resumes when the player is idle or the app returns to the foreground. Android Battery Saver can defer background work.',
+                    'Library scans and waveform work run in small batches while Resonate is open and playback is idle. They pause when music starts or the app backgrounds, then resume when you return. A small deck-priority analysis may run during foreground playback; no DJ analysis is kept alive in the background.',
                     style: text.bodySmall,
                   ),
                 ),
@@ -173,12 +182,28 @@ class DjModeSettingsScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Safe keeps crossfades gentle. Musical leans into phrase and energy '
-                    'blends when analysis is strong. Min confidence skips fancy plans '
-                    'below the threshold — playback never stops. Early skips teach the '
-                    'planner which transitions to avoid next time.',
+                    'Mixing personality and effects behaviour are independent. Safe is conservative, '
+                    'Balanced adapts to the music, and Musical allows more expressive '
+                    'choices. Min confidence still protects uncertain transitions; '
+                    'normal playback continues whenever analysis is unavailable.',
                     style: text.bodySmall,
                   ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: dj.stopLibraryAnalysis,
+                  icon: const Icon(Icons.stop_circle_outlined),
+                  label: const Text('Stop current library analysis'),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  'Stopping takes effect safely after the current track analysis finishes. Playback is not interrupted.',
+                  style: TextStyle(fontSize: 12),
                 ),
               ),
             ],
@@ -191,8 +216,9 @@ class DjModeSettingsScreen extends StatelessWidget {
   Widget _aggressivenessCard(
     BuildContext context,
     DjModeProvider dj,
-    bool on,
-  ) {
+    bool on, {
+    required bool mixing,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return ResonateGlassCard(
       margin: EdgeInsets.zero,
@@ -201,14 +227,24 @@ class DjModeSettingsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Aggressiveness',
+            mixing ? 'Mixing personality' : 'Scratching & DJ effects',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
           ),
           const SizedBox(height: 4),
           Text(
-            dj.aggressiveness.subtitle,
+            mixing
+                ? switch (dj.mixingAggressiveness) {
+                    DjAggressiveness.safe => 'Conservative transitions with stricter confidence and risk gates.',
+                    DjAggressiveness.balanced => 'Adaptive transition choices, balancing musical flow and safety.',
+                    DjAggressiveness.musical => 'More expressive phrase and energy-led transitions when analysis supports them.',
+                  }
+                : switch (dj.effectsAggressiveness) {
+                    DjAggressiveness.safe => 'Effects are rare and restrained; prioritise clean blends.',
+                    DjAggressiveness.balanced => 'Use effects situationally when they support the transition.',
+                    DjAggressiveness.musical => 'Allow more creative scratches and performance effects when they fit.',
+                  },
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 10),
@@ -224,9 +260,15 @@ class DjModeSettingsScreen extends StatelessWidget {
                       label: Text(a.label),
                     ),
                 ],
-                selected: {dj.aggressiveness},
+                selected: {mixing ? dj.mixingAggressiveness : dj.effectsAggressiveness},
                 onSelectionChanged: (s) {
-                  if (s.isNotEmpty) dj.setAggressiveness(s.first);
+                  if (s.isNotEmpty) {
+                    if (mixing) {
+                      dj.setMixingAggressiveness(s.first);
+                    } else {
+                      dj.setEffectsAggressiveness(s.first);
+                    }
+                  }
                 },
                 style: ButtonStyle(
                   visualDensity: VisualDensity.compact,

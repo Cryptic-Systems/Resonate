@@ -12,9 +12,6 @@ dependencies:
   provider: ^6.1.5+1
   shared_preferences: ^2.5.3
   cupertino_icons: ^1.0.8
-  just_audio: ^0.10.5
-  audio_service: ^0.18.19
-  audio_session: ^0.1.25
   flutter_volume_controller: ^2.0.2
   sqflite: ^2.4.2
   path: ^1.9.1
@@ -25,17 +22,32 @@ dependencies:
   url_launcher: ^6.3.2
   sensors_plus: ^6.1.2
   flutter_animate: ^4.5.2
+  cryptography: ^2.7.0
+  audio_session: ^0.1.25
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  sqflite_common_ffi: ^2.3.6
 
 flutter:
   uses-material-design: true
   assets:
+    - LICENSE
+    - PRIVACY_POLICY.md
+    - assets/licenses/
     - assets/branding/resonate_in_app_logo.png
     - assets/branding/resonate_app_icon.png
     - assets/sfx/
+    - assets/audio/resonate_voice/ask_resonate_companion/
+    - assets/audio/resonate_voice/deck_console_workspace/
+    - assets/audio/resonate_voice/dj_transition_performance/
+    - assets/audio/resonate_voice/hype_flavor_personality/
+    - assets/audio/resonate_voice/mode_policy/
+    - assets/audio/resonate_voice/risk_safety_intelligence/
+    - assets/audio/resonate_voice/system_consent_status/
+    - assets/audio/resonate_voice/utility_micro/
+    - assets/audio/resonate_voice/voice_manifest.json
     - assets/Normal_Mode.jpg
     - assets/Running_Mode.jpg
     - assets/Workout_Mode.jpg

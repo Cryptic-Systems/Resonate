@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/intelligence_mix.dart';
+import 'backup_change_tracker.dart';
 
 /// Bounded local memory of long-form listening signals.
 /// Stores section-level metadata only; never stores audio or raw media.
@@ -38,6 +39,7 @@ class IntelligenceLongMixMemory {
         }
       })];
       await prefs.setStringList(_key, updated.take(_maxEntries).toList());
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 
@@ -75,6 +77,7 @@ class IntelligenceLongMixMemory {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_key);
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 }

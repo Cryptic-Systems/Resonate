@@ -4,16 +4,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/backup_change_tracker.dart';
+
 class BluetoothSettings {
   bool enabled;
-  bool showNotification;
   bool resumeOnConnect;
   bool pauseOnDisconnect;
   int mediaButtonBehavior;
 
   BluetoothSettings({
     this.enabled = true,
-    this.showNotification = true,
     this.resumeOnConnect = false,
     this.pauseOnDisconnect = false,
     this.mediaButtonBehavior = 0,
@@ -22,7 +22,6 @@ class BluetoothSettings {
   Map<String, dynamic> toMap() {
     return {
       'enabled': enabled,
-      'showNotification': showNotification,
       'resumeOnConnect': resumeOnConnect,
       'pauseOnDisconnect': pauseOnDisconnect,
       'mediaButtonBehavior': mediaButtonBehavior,
@@ -34,7 +33,6 @@ class BluetoothSettings {
   ) {
     return BluetoothSettings(
       enabled: map['enabled'] ?? true,
-      showNotification: map['showNotification'] ?? true,
       resumeOnConnect: map['resumeOnConnect'] ?? false,
       pauseOnDisconnect: map['pauseOnDisconnect'] ?? false,
       mediaButtonBehavior: map['mediaButtonBehavior'] ?? 0,
@@ -97,8 +95,6 @@ class BluetoothProvider extends ChangeNotifier {
 
   bool get isEnabled => _settings.enabled;
 
-  bool get showNotification => _settings.showNotification;
-
   bool get resumeOnConnect => _settings.resumeOnConnect;
 
   bool get pauseOnDisconnect => _settings.pauseOnDisconnect;
@@ -114,9 +110,6 @@ class BluetoothProvider extends ChangeNotifier {
       final enabled =
           prefs.getBool('bt_enabled') ?? true;
 
-      final showNotification =
-          prefs.getBool('bt_show_notification') ?? true;
-
       final resumeOnConnect =
           prefs.getBool('bt_resume_on_connect') ?? false;
 
@@ -128,7 +121,6 @@ class BluetoothProvider extends ChangeNotifier {
 
       _settings = BluetoothSettings(
         enabled: enabled,
-        showNotification: showNotification,
         resumeOnConnect: resumeOnConnect,
         pauseOnDisconnect: pauseOnDisconnect,
         mediaButtonBehavior: mediaButtonBehavior,
@@ -156,11 +148,6 @@ class BluetoothProvider extends ChangeNotifier {
       );
 
       await prefs.setBool(
-        'bt_show_notification',
-        _settings.showNotification,
-      );
-
-      await prefs.setBool(
         'bt_resume_on_connect',
         _settings.resumeOnConnect,
       );
@@ -174,6 +161,7 @@ class BluetoothProvider extends ChangeNotifier {
         'bt_button_behavior',
         _settings.mediaButtonBehavior,
       );
+      BackupChangeTracker.changed();
     } catch (e) {
       debugPrint(
         'Error saving Bluetooth settings: $e',
@@ -292,16 +280,6 @@ class BluetoothProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> toggleNotification(
-    bool show,
-  ) async {
-    _settings.showNotification = show;
-
-    await _saveBluetoothSettings();
-
-    notifyListeners();
-  }
-
   Future<void> toggleResumeOnConnect(
     bool enabled,
   ) async {
@@ -389,6 +367,7 @@ class BluetoothProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('bt_context_exploration', enabled);
+      BackupChangeTracker.changed();
     } catch (_) {}
     notifyListeners();
   }

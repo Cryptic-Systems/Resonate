@@ -10,6 +10,8 @@ void main() {
         'connected': true,
         'isPlaying': true,
         'playbackState': 3,
+        'auxiliarySoundPlaying': true,
+        'voiceCuePlaying': true,
         'playWhenReady': true,
         'positionMs': 1250,
         'durationMs': 9000,
@@ -22,6 +24,13 @@ void main() {
         'crossfadeProgress': 0.5,
         'activeDeckVolume': 0.7071,
         'standbyDeckVolume': 0.7071,
+        'activeSpeed': 1.04,
+        'activePitch': 1.0,
+        'standbySpeed': 0.97,
+        'standbyPitch': 0.97,
+        'incomingMediaId': 'track-incoming',
+        'incomingReady': true,
+        'incomingPositionMs': 4567,
         'repeatMode': 'all',
         'shuffleModeEnabled': true,
         'hasError': false,
@@ -30,6 +39,8 @@ void main() {
 
       expect(state.connected, isTrue);
       expect(state.isPlaying, isTrue);
+      expect(state.auxiliarySoundPlaying, isTrue);
+      expect(state.voiceCuePlaying, isTrue);
       expect(state.playbackState, 3);
       expect(state.position, const Duration(milliseconds: 1250));
       expect(state.duration, const Duration(milliseconds: 9000));
@@ -42,9 +53,86 @@ void main() {
       expect(state.crossfadeProgress, 0.5);
       expect(state.activeDeckVolume, 0.7071);
       expect(state.standbyDeckVolume, 0.7071);
+      expect(state.activeDeckSpeed, 1.04);
+      expect(state.activeDeckPitch, 1.0);
+      expect(state.standbyDeckSpeed, 0.97);
+      expect(state.standbyDeckPitch, 0.97);
+      expect(state.incomingMediaId, 'track-incoming');
+      expect(state.incomingReady, isTrue);
+      expect(state.incomingPosition, const Duration(milliseconds: 4567));
       expect(state.repeatMode, 'all');
       expect(state.shuffleModeEnabled, isTrue);
       expect(state.hasError, isFalse);
+    });
+
+    test('parses persistent DJ physical deck telemetry and crossfader', () {
+      final state = Media3PlaybackState.fromMap(<Object?, Object?>{
+        'djDualDeckMode': true,
+        'djCrossfaderPosition': 0.25,
+        'deckA': <Object?, Object?>{
+          'mediaId': 'track-a',
+          'title': 'Deck A Track',
+          'artist': 'Artist A',
+          'positionMs': 12500,
+          'durationMs': 240000,
+          'isPlaying': true,
+          'playWhenReady': true,
+          'playbackState': 3,
+          'mediaItemCount': 1,
+          'volume': 0.9,
+          'channelGain': 0.82,
+          'speed': 1.02,
+          'pitch': 1.0,
+          'audioSessionId': 41,
+          'loopActive': true,
+          'loopStartMs': 12000,
+          'loopEndMs': 16000,
+        },
+        'deckB': <Object?, Object?>{
+          'mediaId': 'track-b',
+          'title': 'Deck B Track',
+          'artist': 'Artist B',
+          'positionMs': 3000,
+          'durationMs': 180000,
+          'isPlaying': false,
+          'playWhenReady': false,
+          'playbackState': 2,
+          'mediaItemCount': 1,
+          'volume': 0.2,
+          'speed': 0.98,
+          'pitch': 0.98,
+          'audioSessionId': 42,
+        },
+      });
+
+      expect(state.djDualDeckMode, isTrue);
+      expect(state.djCrossfaderPosition, 0.25);
+      expect(state.deckA?.mediaId, 'track-a');
+      expect(state.deckA?.title, 'Deck A Track');
+      expect(state.deckA?.isPlaying, isTrue);
+      expect(state.deckA?.position, const Duration(milliseconds: 12500));
+      expect(state.deckA?.audioSessionId, 41);
+      expect(state.deckA?.channelGain, 0.82);
+      expect(state.deckA?.loopActive, isTrue);
+      expect(state.deckA?.loopStart, const Duration(milliseconds: 12000));
+      expect(state.deckA?.loopEnd, const Duration(milliseconds: 16000));
+      expect(state.deckB?.mediaId, 'track-b');
+      expect(state.deckB?.isPlaying, isFalse);
+      expect(state.deckB?.speed, 0.98);
+      expect(state.deckB?.volume, 0.2);
+    });
+
+    test('leaves missing or malformed native deck parameters unavailable', () {
+      final state = Media3PlaybackState.fromMap(<Object?, Object?>{
+        'activeSpeed': double.nan,
+        'activePitch': 'unknown',
+        'standbySpeed': double.infinity,
+      });
+
+      expect(state.activeDeckSpeed, isNull);
+      expect(state.activeDeckPitch, isNull);
+      expect(state.standbyDeckSpeed, isNull);
+      expect(state.standbyDeckPitch, isNull);
     });
 
     test('parses native underrun counters and timing context', () {
@@ -58,6 +146,31 @@ void main() {
           'lastUnderrunBufferSizeMs': 84,
           'lastUnderrunElapsedSinceFeedMs': 126,
           'lastUnderrunElapsedRealtimeMs': 987654,
+          'lastUnderrunContext': <String, Object?>{
+            'mediaId': 'track-b',
+            'positionMs': 43210,
+            'bufferedPositionMs': 51000,
+            'playbackState': 3,
+            'isPlaying': true,
+            'playWhenReady': true,
+            'playbackSpeed': 1.04,
+            'audioSessionId': 42,
+            'routeDeviceId': 7,
+            'routeSampleRate': 48000,
+            'routeChannelCount': 2,
+            'activeDeckIdAtEvent': 'A',
+            'isActiveDeck': false,
+          },
+          'scratchDeckA': <String, Object?>{
+            'processorPresent': true,
+            'timestampMatches': 500,
+            'timestampMisses': 2,
+            'renderedBlocks': 120,
+            'activeRenderFallbacks': 3,
+          },
+          'scratchDeckB': <String, Object?>{
+            'processorPresent': false,
+          },
         },
       });
 
@@ -68,6 +181,14 @@ void main() {
       expect(state.lastUnderrunBufferSizeMs, 84);
       expect(state.lastUnderrunElapsedSinceFeedMs, 126);
       expect(state.lastUnderrunElapsedRealtimeMs, 987654);
+      expect(state.lastUnderrunContext['mediaId'], 'track-b');
+      expect(state.lastUnderrunContext['positionMs'], 43210);
+      expect(state.lastUnderrunContext['routeDeviceId'], 7);
+      expect(state.lastUnderrunContext['isActiveDeck'], isFalse);
+      expect(state.scratchDiagnosticsA['processorPresent'], isTrue);
+      expect(state.scratchDiagnosticsA['timestampMatches'], 500);
+      expect(state.scratchDiagnosticsA['activeRenderFallbacks'], 3);
+      expect(state.scratchDiagnosticsB['processorPresent'], isFalse);
     });
 
     test('parses native standby invalidation reason and incoming identity', () {
@@ -185,6 +306,107 @@ void main() {
       expect(state.shuffleModeEnabled, isFalse);
     });
   });
+  group('Media3PhysicalGainDiagnostics', () {
+    Media3PlaybackState state({
+      required String activeDeckId,
+      required String crossfadeStatus,
+      double activeGain = 1,
+      double standbyGain = 0,
+      double deckAGain = 0.2,
+      double deckBGain = 0.8,
+      int deckASession = 41,
+      int deckBSession = 42,
+    }) => Media3PlaybackState.fromMap(<Object?, Object?>{
+      'activeDeckId': activeDeckId,
+      'crossfadeStatus': crossfadeStatus,
+      'crossfadeProgress': 1.0,
+      'activeDeckVolume': activeGain,
+      'standbyDeckVolume': standbyGain,
+      'deckA': <Object?, Object?>{
+        'audioSessionId': deckASession,
+        'volume': deckAGain,
+        'mediaId': 'track-a',
+      },
+      'deckB': <Object?, Object?>{
+        'audioSessionId': deckBSession,
+        'volume': deckBGain,
+        'mediaId': 'track-b',
+      },
+    });
+
+    test('ignores logical active/standby role swap when physical gains are stable', () {
+      final before = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'fading',
+        activeGain: 0.0,
+        standbyGain: 1.0,
+        deckAGain: 0.0,
+        deckBGain: 1.0,
+      );
+      final after = state(
+        activeDeckId: 'B',
+        crossfadeStatus: 'completed',
+        activeGain: 1.0,
+        standbyGain: 0.0,
+        deckAGain: 0.0,
+        deckBGain: 1.0,
+      );
+      expect(Media3PhysicalGainDiagnostics.detect(before, after), isNull);
+    });
+
+    test('reports a real gain jump on the same physical AudioTrack session', () {
+      final before = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'fading',
+        deckAGain: 0.1,
+        deckBGain: 0.8,
+      );
+      final after = state(
+        activeDeckId: 'B',
+        crossfadeStatus: 'completed',
+        deckAGain: 0.9,
+        deckBGain: 0.8,
+      );
+      final diagnostic = Media3PhysicalGainDiagnostics.detect(before, after);
+      expect(diagnostic, isNotNull);
+      final changes = diagnostic!['physicalDeckChanges'] as Map;
+      expect(changes.keys, contains('A'));
+      expect(changes.keys, isNot(contains('B')));
+      expect((changes['A'] as Map)['gainDelta'], closeTo(0.8, 0.0001));
+      expect(diagnostic['activeRoleChanged'], isTrue);
+    });
+
+    test('does not compare physical decks across AudioTrack session replacement', () {
+      final before = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'fading',
+        deckAGain: 0.1,
+        deckASession: 41,
+      );
+      final after = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'completed',
+        deckAGain: 0.9,
+        deckASession: 99,
+      );
+      expect(Media3PhysicalGainDiagnostics.detect(before, after), isNull);
+    });
+
+    test('does not flag large changes outside a crossfade transition', () {
+      final before = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'idle',
+        deckAGain: 0.1,
+      );
+      final after = state(
+        activeDeckId: 'A',
+        crossfadeStatus: 'idle',
+        deckAGain: 0.9,
+      );
+      expect(Media3PhysicalGainDiagnostics.detect(before, after), isNull);
+    });
+  });
+
   group('Media3PlaybackClient native acknowledgements', () {
     const channel = MethodChannel('resonate/media3_test_ack');
     late Media3PlaybackClient client;
@@ -194,12 +416,12 @@ void main() {
     });
 
     tearDown(() {
-      channel.setMockMethodCallHandler(null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     });
 
     test('sends a validated playback pitch to native Media3', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -211,9 +433,40 @@ void main() {
       await expectLater(client.setPlaybackPitch(double.nan), throwsArgumentError);
     });
 
+    test('sends independent deck speed and pitch atomically to native Media3', () async {
+      MethodCall? captured;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        captured = call;
+        return true;
+      });
+      await client.setDeckPlaybackParameters(
+        activeSpeed: 1.04, activePitch: 1.0,
+        standbySpeed: 0.97, standbyPitch: 0.97,
+      );
+      expect(captured?.method, 'setDeckPlaybackParameters');
+      expect(captured?.arguments, {
+        'activeSpeed': 1.04, 'activePitch': 1.0,
+        'standbySpeed': 0.97, 'standbyPitch': 0.97,
+      });
+      await expectLater(
+        client.setDeckPlaybackParameters(
+          activeSpeed: 1.04, activePitch: 2.1,
+          standbySpeed: 1.0, standbyPitch: 1.0,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.setDeckPlaybackParameters(
+          activeSpeed: double.nan, activePitch: 1.0,
+          standbySpeed: 1.0, standbyPitch: 1.0,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('sends validated independent deck speeds to native Media3', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -236,7 +489,7 @@ void main() {
 
     test('sends validated auxiliary sample playback and gain commands', () async {
       final calls = <MethodCall>[];
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
         return true;
       });
@@ -279,7 +532,7 @@ void main() {
 
     test('sends and clears a validated deck EQ overlay', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -336,7 +589,7 @@ void main() {
 
     test('sends a validated playback speed to native Media3', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -349,7 +602,7 @@ void main() {
     });
 
     test('rejects a queue command explicitly refused by native Media3', () async {
-      channel.setMockMethodCallHandler((call) async => false);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => false);
 
       await expectLater(
         client.setQueue(
@@ -373,7 +626,7 @@ void main() {
 
     test('sends live queue reconciliation as a single native command', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -400,7 +653,7 @@ void main() {
 
     test('forwards large live queues without an arbitrary client limit', () async {
       List<Object?>? forwarded;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         forwarded = (call.arguments as Map)['items'] as List<Object?>;
         return true;
       });
@@ -421,7 +674,7 @@ void main() {
     test('forwards large initial and preload queues without arbitrary limits', () async {
       List<Object?>? forwarded;
       String? forwardedMethod;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         forwardedMethod = call.method;
         forwarded = (call.arguments as Map)['items'] as List<Object?>;
         return true;
@@ -448,7 +701,7 @@ void main() {
 
     test('forwards DJ phrase-alignment position to the native preload deck', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         captured = call;
         return true;
       });
@@ -473,8 +726,45 @@ void main() {
       );
     });
 
+    test('forwards guarded standby cue identity and position', () async {
+      MethodCall? captured;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        captured = call;
+        return true;
+      });
+
+      await client.seekStandby(
+        position: const Duration(milliseconds: 12345),
+        expectedMediaId: 'incoming-occurrence-7',
+        expectedQueueIndex: 7,
+      );
+
+      expect(captured?.method, 'seekStandby');
+      final arguments = Map<Object?, Object?>.from(captured!.arguments as Map);
+      expect(arguments['positionMs'], 12345);
+      expect(arguments['expectedMediaId'], 'incoming-occurrence-7');
+      expect(arguments['expectedQueueIndex'], 7);
+
+      await expectLater(
+        client.seekStandby(
+          position: const Duration(milliseconds: -1),
+          expectedMediaId: 'incoming-occurrence-7',
+          expectedQueueIndex: 7,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.seekStandby(
+          position: Duration.zero,
+          expectedMediaId: ' ',
+          expectedQueueIndex: 7,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects a volume command when native gain policy declines it', () async {
-      channel.setMockMethodCallHandler((call) async => false);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => false);
 
       await expectLater(
         client.setVolume(0.5),
@@ -487,7 +777,7 @@ void main() {
     });
 
     test('does not report crossfade cancellation success when service refuses', () async {
-      channel.setMockMethodCallHandler((call) async => false);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => false);
 
       await expectLater(
         client.cancelCrossfade(),
@@ -602,14 +892,268 @@ void main() {
     });
   });
 
+  group('Media3 persistent DJ deck commands', () {
+    const channel = MethodChannel('resonate/media3_test_dj_decks');
+    late Media3PlaybackClient client;
+
+    setUp(() {
+      client = Media3PlaybackClient(methodChannel: channel);
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    });
+
+    test('sends isolated deck queue, transport, cue, tempo and mixer commands', () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return true;
+      });
+      final item = Media3QueueItem(
+        id: 'dj-track-a',
+        uri: Uri.file('/music/dj-track-a.flac'),
+        title: 'DJ Track A',
+        artist: 'Artist',
+      );
+
+      await client.enableDjDualDeckMode();
+      await client.loadDjDeck('A', <Media3QueueItem>[item]);
+      await client.playDjDeck('A');
+      await client.pauseDjDeck('B');
+      await client.seekDjDeck(
+        deckId: 'A',
+        position: const Duration(seconds: 42),
+        expectedMediaId: 'dj-track-a',
+      );
+      await client.setDjDeckPlaybackParameters(
+        deckId: 'B',
+        speed: 1.04,
+        pitch: 1.0,
+      );
+      await client.setDjCrossfader(0.35);
+      await client.setDjDeckChannelGain(deckId: 'A', gain: 0.82);
+      await client.clearDjDeck('B');
+      await client.disableDjDualDeckMode();
+
+      expect(calls.map((call) => call.method).toList(), [
+        'enableDjDualDeckMode',
+        'loadDjDeck',
+        'playDjDeck',
+        'pauseDjDeck',
+        'seekDjDeck',
+        'setDjDeckPlaybackParameters',
+        'setDjCrossfader',
+        'setDjDeckChannelGain',
+        'clearDjDeck',
+        'disableDjDualDeckMode',
+      ]);
+      final loadArgs = Map<Object?, Object?>.from(calls[1].arguments as Map);
+      expect(loadArgs['deckId'], 'A');
+      expect(loadArgs['startIndex'], 0);
+      expect((loadArgs['items'] as List).single['id'], 'dj-track-a');
+      final seekArgs = Map<Object?, Object?>.from(calls[4].arguments as Map);
+      expect(seekArgs['positionMs'], 42000);
+      expect(seekArgs['expectedMediaId'], 'dj-track-a');
+      final tempoArgs = Map<Object?, Object?>.from(calls[5].arguments as Map);
+      expect(tempoArgs['deckId'], 'B');
+      expect(tempoArgs['speed'], 1.04);
+      expect(tempoArgs['pitch'], 1.0);
+      final faderArgs = Map<Object?, Object?>.from(calls[6].arguments as Map);
+      expect(faderArgs['position'], 0.35);
+      final gainArgs = Map<Object?, Object?>.from(calls[7].arguments as Map);
+      expect(gainArgs['deckId'], 'A');
+      expect(gainArgs['gain'], 0.82);
+    });
+
+    test('sends and clears native A/B loop ranges with track identity', () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return true;
+      });
+
+      await client.setDjDeckLoopRange(
+        deckId: 'B',
+        start: const Duration(seconds: 12),
+        end: const Duration(seconds: 16),
+        expectedMediaId: 'track-b',
+      );
+      await client.clearDjDeckLoop(deckId: 'B');
+
+      expect(calls.map((call) => call.method), [
+        'setDjDeckLoopRange',
+        'clearDjDeckLoop',
+      ]);
+      final args = Map<Object?, Object?>.from(calls.first.arguments as Map);
+      expect(args['deckId'], 'B');
+      expect(args['startMs'], 12000);
+      expect(args['endMs'], 16000);
+      expect(args['expectedMediaId'], 'track-b');
+    });
+
+    test('sends scratch release capture, asynchronous transfer and cursor handoff', () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        switch (call.method) {
+          case 'beginDjScratchReleaseCapture':
+            return true;
+          case 'transferDjScratchReleaseTail':
+            return 'READY_FOR_RELEASE';
+          case 'isDjScratchReleaseDrained':
+            return true;
+          case 'requestDjScratchRelease':
+            return 'WAITING_FOR_PCM_ALIGNMENT';
+          default:
+            return false;
+        }
+      });
+
+      await client.beginDjScratchReleaseCapture(
+        deckId: 'A',
+        expectedMediaId: 'scratch-track-a',
+      );
+      await client.transferDjScratchReleaseTail(
+        deckId: 'A',
+        expectedMediaId: 'scratch-track-a',
+      );
+      await client.requestDjScratchRelease(
+        deckId: 'A',
+        expectedMediaId: 'scratch-track-a',
+        cursor: const Duration(milliseconds: 18425),
+      );
+
+      expect(calls.map((call) => call.method), [
+        'beginDjScratchReleaseCapture',
+        'transferDjScratchReleaseTail',
+        'isDjScratchReleaseDrained',
+        'requestDjScratchRelease',
+      ]);
+      final beginArgs = Map<Object?, Object?>.from(calls[0].arguments as Map);
+      expect(beginArgs['deckId'], 'A');
+      expect(beginArgs['expectedMediaId'], 'scratch-track-a');
+      final transferArgs = Map<Object?, Object?>.from(calls[1].arguments as Map);
+      expect(transferArgs['deckId'], 'A');
+      expect(transferArgs['expectedMediaId'], 'scratch-track-a');
+      final releaseArgs = Map<Object?, Object?>.from(calls[3].arguments as Map);
+      expect(releaseArgs['cursorMediaTimeUs'], 18425000);
+      expect(releaseArgs['expectedMediaId'], 'scratch-track-a');
+    });
+
+    test('validates scratch release media identity and cursor before native calls', () async {
+      await expectLater(
+        client.beginDjScratchReleaseCapture(
+          deckId: 'A',
+          expectedMediaId: ' ',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.requestDjScratchRelease(
+          deckId: 'B',
+          expectedMediaId: 'track-b',
+          cursor: const Duration(milliseconds: -1),
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('rejects a failed native scratch release transfer result', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => 'ABORTED');
+      await expectLater(
+        client.transferDjScratchReleaseTail(
+          deckId: 'B',
+          expectedMediaId: 'scratch-track-b',
+        ),
+        throwsA(isA<PlatformException>().having(
+          (error) => error.code,
+          'code',
+          'DJ_SCRATCH_RELEASE_FAILED',
+        )),
+      );
+    });
+
+    test('rejects invalid deck identities, queue indices and mixer values', () async {
+      await expectLater(client.playDjDeck('C'), throwsArgumentError);
+      await expectLater(client.clearDjDeck(''), throwsArgumentError);
+      await expectLater(
+        client.loadDjDeck('A', const <Media3QueueItem>[]),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.loadDjDeck(
+          'B',
+          <Media3QueueItem>[
+            Media3QueueItem(
+              id: 'one',
+              uri: Uri.file('/music/one.mp3'),
+              title: 'One',
+            ),
+          ],
+          startIndex: 1,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(client.setDjCrossfader(double.nan), throwsArgumentError);
+      await expectLater(client.setDjCrossfader(1.01), throwsArgumentError);
+      await expectLater(
+        client.setDjDeckChannelGain(deckId: 'A', gain: double.nan),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.setDjDeckChannelGain(deckId: 'C', gain: 0.8),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.setDjDeckChannelGain(deckId: 'B', gain: 1.01),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.setDjDeckPlaybackParameters(
+          deckId: 'A',
+          speed: 2.01,
+          pitch: 1.0,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.seekDjDeck(
+          deckId: 'B',
+          position: const Duration(milliseconds: -1),
+          expectedMediaId: 'track-b',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.setDjDeckLoopRange(
+          deckId: 'A',
+          start: const Duration(seconds: 2),
+          end: const Duration(seconds: 2),
+          expectedMediaId: 'track-a',
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.setDjDeckLoopRange(
+          deckId: 'C',
+          start: const Duration(seconds: 2),
+          end: const Duration(seconds: 4),
+          expectedMediaId: 'track-a',
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('Media3 isolated transition audition', () {
     const channel = MethodChannel('resonate/media3_test_audition');
     late Media3PlaybackClient client;
     setUp(() { client = Media3PlaybackClient(methodChannel: channel); });
-    tearDown(() { channel.setMockMethodCallHandler(null); });
+    tearDown(() { TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null); });
     test('sends both cues and a bounded blend duration', () async {
       MethodCall? captured;
-      channel.setMockMethodCallHandler((call) async { captured = call; return true; });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async { captured = call; return true; });
       final outUri = Uri.file('/music/outgoing.flac');
       final inUri = Uri.file('/music/incoming.flac');
       await client.previewTransition(

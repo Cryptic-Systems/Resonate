@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:audio_service/audio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,14 +7,15 @@ import 'package:resonate/models/song.dart';
 import 'package:resonate/models/dj_analysis.dart';
 import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/playback/queue_store.dart';
+import 'package:resonate/playback/playback_control_arbiter.dart';
 import 'package:resonate/providers/music_provider.dart';
 import 'package:resonate/providers/crossfade_provider.dart';
 import 'package:resonate/providers/playback_features_provider.dart';
-import 'package:resonate/services/audio_service_handler.dart';
 import 'package:resonate/services/playback_backend.dart';
 import 'package:resonate/services/playback_engine_session.dart';
 import 'package:resonate/services/media3_provider_state_bridge.dart';
 import 'package:resonate/services/dj_analysis_service.dart';
+import 'package:resonate/services/voice_cue_service.dart';
 
 Song _song(String id) => Song(
       id: id,
@@ -44,6 +44,8 @@ Media3ProviderState _state({
   bool playing = false,
   bool buffering = false,
   bool completed = false,
+  bool auxiliarySoundPlaying = false,
+  bool voiceCuePlaying = false,
   bool playWhenReady = false,
   Duration position = Duration.zero,
   String activeDeckId = 'A',
@@ -57,6 +59,8 @@ Media3ProviderState _state({
       bufferedPosition: position,
       isBuffering: buffering,
       isCompleted: completed,
+      auxiliarySoundPlaying: auxiliarySoundPlaying,
+      voiceCuePlaying: voiceCuePlaying,
       duration: song.duration,
       connected: true,
       isReady: true,
@@ -71,7 +75,7 @@ Media3ProviderState _state({
       error: null,
     );
 
-class _FakePlaybackSession implements PlaybackEngineSession {
+class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackDjDeckSession, PlaybackStateRefreshSession, PlaybackNativeQueueSnapshotSession, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend {
   _FakePlaybackSession({bool synchronousStates = false})
       : states = StreamController<Media3ProviderState>.broadcast(
           sync: synchronousStates,
@@ -81,6 +85,8 @@ class _FakePlaybackSession implements PlaybackEngineSession {
       StreamController<int?>.broadcast();
   final List<String> calls = <String>[];
   final StreamController<Media3ProviderState> states;
+  final StreamController<Duration?> durations =
+      StreamController<Duration?>.broadcast();
   List<Song> queue = <Song>[];
   int? loadedIndex;
   PlaybackQueueRepeatMode? repeatModeSet;
@@ -99,10 +105,18 @@ class _FakePlaybackSession implements PlaybackEngineSession {
   Duration? crossfadeDuration;
   (double, double)? deckSpeeds;
   bool disposed = false;
+  String? nativeMediaIdValue;
+  bool hasNativeQueueValue = false;
   bool throwOnCrossfade = false;
+  Completer<void>? djCrossfaderGate;
+  Completer<void>? djDeckCommandGate;
   bool throwOnPreloadNext = false;
   bool throwOnDeckSpeedOnce = false;
+  bool throwOnPromotedDeckSpeedResetOnce = false;
+  int cancelledTransitionSpeedResetCount = 0;
   bool throwOnClearDeckEqOverlay = false;
+  bool throwOnClearDjDeckOnce = false;
+  bool throwOnDisableDjModeOnce = false;
   bool deferLoadQueueState = false;
   Completer<void>? cancelCrossfadeGate;
   Completer<void>? crossfadeGate;
@@ -113,6 +127,8 @@ class _FakePlaybackSession implements PlaybackEngineSession {
   Song? currentSongValue;
   int? queueIndexValue;
   bool playingValue = false;
+  bool stalePauseSnapshotOnPause = false;
+  bool? stalePauseReportedPlayingValue;
   bool readyValue = true;
   bool completedValue = false;
   String crossfadeStatusValue = 'idle';
@@ -121,15 +137,21 @@ class _FakePlaybackSession implements PlaybackEngineSession {
   Duration positionValue = Duration.zero;
   Duration? durationValue;
   double playbackSpeedValue = 1.0;
+  bool djDualDeckModeValue = false;
+  final Map<String, List<Song>> djDeckQueues = <String, List<Song>>{};
 
   @override
   Stream<int?> get audioSessionIdStream => audioSessions.stream;
+  @override
+  String? get nativeMediaId => nativeMediaIdValue;
+  @override
+  bool get hasNativeQueue => hasNativeQueueValue;
   @override
   Song? get currentSong => currentSongValue;
   @override
   int? get queueIndex => queueIndexValue;
   @override
-  bool get isPlaying => playingValue;
+  bool get isPlaying => stalePauseReportedPlayingValue ?? playingValue;
   @override
   Duration get position => positionValue;
   @override
@@ -159,6 +181,38 @@ class _FakePlaybackSession implements PlaybackEngineSession {
 
   @override
   Stream<Media3ProviderState> get stateStream => states.stream;
+  @override
+  Stream<Duration?> get durationStream => durations.stream;
+
+  @override
+  Future<void> playVoiceCueSound(Uri uri, {double volume = 1.0}) async {
+    calls.add('voice:play:${uri.toString()}:$volume');
+  }
+
+  @override
+  Future<void> stopVoiceCueSound() async {
+    calls.add('voice:stop');
+  }
+
+  @override
+  Future<void> playAuxiliarySound(
+    Uri uri, {
+    required double volume,
+    Duration startPosition = Duration.zero,
+    Duration? endPosition,
+  }) async {
+    calls.add('auxiliary:play:${uri.toString()}:$volume');
+  }
+
+  @override
+  Future<void> setAuxiliarySoundVolume(double volume) async {
+    calls.add('auxiliary:volume:$volume');
+  }
+
+  @override
+  Future<void> stopAuxiliarySound() async {
+    calls.add('auxiliary:stop');
+  }
 
   @override
   Future<void> start() async {
@@ -195,7 +249,7 @@ class _FakePlaybackSession implements PlaybackEngineSession {
   }
 
   @override
-  Future<void> play() async { playingValue = true; completedValue = false; calls.add('play'); }
+  Future<void> play() async { playingValue = true; stalePauseReportedPlayingValue = null; completedValue = false; calls.add('play'); }
   @override
   Future<void> setPlaybackSpeed(double speed) async {
     playbackSpeedValue = speed;
@@ -210,10 +264,37 @@ class _FakePlaybackSession implements PlaybackEngineSession {
       calls.add('pause_waiting');
       await gate.future;
     }
+    final wasPlaying = playingValue;
     playingValue = false;
+    if (stalePauseSnapshotOnPause && wasPlaying) {
+      stalePauseReportedPlayingValue = true;
+    } else {
+      stalePauseReportedPlayingValue = null;
+    }
   }
   @override
-  Future<void> stop() async { playingValue = false; calls.add('stop'); }
+  Future<void> refreshState() async {
+    // Only the stale-snapshot scenario needs an explicit native refresh.
+    if (stalePauseReportedPlayingValue == null) return;
+    calls.add('refreshState');
+    stalePauseReportedPlayingValue = null;
+    final song = currentSongValue;
+    final index = queueIndexValue;
+    if (song != null && index != null) {
+      states.add(_state(
+        song: song,
+        queueIndex: index,
+        playing: playingValue,
+        position: positionValue,
+        playWhenReady: playingValue,
+        activeDeckId: activeDeckIdValue,
+        crossfadeStatus: crossfadeStatusValue,
+        repeatMode: repeatModeSet?.nativeValue ?? 'off',
+      ));
+    }
+  }
+  @override
+  Future<void> stop() async { playingValue = false; stalePauseReportedPlayingValue = null; calls.add('stop'); }
   @override
   Future<void> seek(Duration position) async { positionValue = position; calls.add('seek:${position.inMilliseconds}'); }
   @override
@@ -268,6 +349,15 @@ class _FakePlaybackSession implements PlaybackEngineSession {
     required double activeSpeed,
     required double standbySpeed,
   }) async {
+    if (throwOnPromotedDeckSpeedResetOnce &&
+        queueIndexValue == 1 &&
+        activeSpeed == 1.0 &&
+        standbySpeed == 1.0) {
+      throwOnPromotedDeckSpeedResetOnce = false;
+      positionValue = const Duration(seconds: 17);
+      calls.add('deckSpeeds:promoted_reset_failure');
+      throw StateError('simulated post-promotion deck reset failure');
+    }
     if (throwOnDeckSpeedOnce) {
       throwOnDeckSpeedOnce = false;
       // Simulate a native command that partially changes both deck rates
@@ -284,6 +374,11 @@ class _FakePlaybackSession implements PlaybackEngineSession {
       deckSpeedResetGate = null;
       calls.add('deckSpeeds:reset_waiting');
       await gate.future;
+    }
+    if (crossfadeStatusValue == 'cancelled' &&
+        activeSpeed == playbackSpeedValue &&
+        standbySpeed == playbackSpeedValue) {
+      cancelledTransitionSpeedResetCount++;
     }
     deckSpeeds = (activeSpeed, standbySpeed);
     calls.add('deckSpeeds:${activeSpeed}:${standbySpeed}');
@@ -303,6 +398,23 @@ class _FakePlaybackSession implements PlaybackEngineSession {
     preloadedIndex = queueIndex;
     preloadedStartPosition = startPosition;
     await preloadNextGate?.future;
+    calls.add('preloadNext:settled');
+    crossfadeStatusValue = 'ready';
+  }
+
+  @override
+  Future<void> seekStandby({
+    required Duration position,
+    required String expectedMediaId,
+    required int expectedQueueIndex,
+  }) async {
+    calls.add('seekStandby:${position.inMilliseconds}:$expectedMediaId:$expectedQueueIndex');
+    if (crossfadeStatusValue != 'ready' ||
+        preloadedSong?.id != expectedMediaId ||
+        preloadedIndex != expectedQueueIndex) {
+      throw StateError('simulated standby identity mismatch');
+    }
+    preloadedStartPosition = position;
   }
 
   @override
@@ -346,6 +458,7 @@ class _FakePlaybackSession implements PlaybackEngineSession {
       playingValue = true;
       completedValue = false;
       durationValue = currentSongValue?.duration;
+      crossfadeStatusValue = 'completed';
       states.add(_state(
         song: currentSongValue!,
         queueIndex: index,
@@ -353,6 +466,7 @@ class _FakePlaybackSession implements PlaybackEngineSession {
         position: positionValue,
         playWhenReady: true,
         activeDeckId: activeDeckIdValue,
+        crossfadeStatus: crossfadeStatusValue,
       ));
     }
   }
@@ -378,6 +492,7 @@ class _FakePlaybackSession implements PlaybackEngineSession {
   Future<void> cancelCrossfade() async {
     calls.add('cancelCrossfade');
     crossfadeCancelled = true;
+    crossfadeStatusValue = 'cancelled';
     final gate = cancelCrossfadeGate;
     if (gate != null) {
       calls.add('cancelCrossfade_waiting');
@@ -392,12 +507,124 @@ class _FakePlaybackSession implements PlaybackEngineSession {
   }
 
   @override
+  Future<void> enableDjDualDeckMode() async {
+    djDualDeckModeValue = true;
+    calls.add('enableDjDualDeckMode');
+  }
+
+  @override
+  Future<void> disableDjDualDeckMode() async {
+    calls.add('disableDjDualDeckMode');
+    if (throwOnDisableDjModeOnce) {
+      throwOnDisableDjModeOnce = false;
+      throw StateError('simulated DJ mode teardown failure');
+    }
+    djDualDeckModeValue = false;
+  }
+
+  @override
+  Future<void> setDjCrossfader(double position) async {
+    calls.add('setDjCrossfader:$position');
+    final gate = djCrossfaderGate;
+    if (gate != null) {
+      djCrossfaderGate = null;
+      await gate.future;
+    }
+  }
+
+  @override
+  Future<void> setDjDeckChannelGain({required String deckId, required double gain}) async {
+    calls.add('setDjDeckChannelGain:$deckId:$gain');
+  }
+
+  @override
+  Future<void> setDjDeckEq({
+    required String deckId,
+    required List<double> gainsDb,
+  }) async {
+    calls.add('setDjDeckEq:$deckId:${gainsDb.join(',')}');
+  }
+
+  @override
+  Future<void> clearDjDeckEq({required String deckId}) async {
+    calls.add('clearDjDeckEq:$deckId');
+  }
+
+  @override
+  Future<void> loadDjDeck(String deckId, List<Song> songs, {int startIndex = 0}) async {
+    calls.add('loadDjDeck:$deckId');
+    final gate = djDeckCommandGate;
+    if (gate != null) {
+      djDeckCommandGate = null;
+      await gate.future;
+    }
+    djDeckQueues[deckId] = List<Song>.of(songs);
+  }
+
+  @override
+  Future<void> playDjDeck(String deckId) async {
+    calls.add('playDjDeck:$deckId');
+  }
+
+  @override
+  Future<void> pauseDjDeck(String deckId) async {
+    calls.add('pauseDjDeck:$deckId');
+  }
+
+  @override
+  Future<void> clearDjDeck(String deckId) async {
+    calls.add('clearDjDeck:$deckId');
+    if (throwOnClearDjDeckOnce) {
+      throwOnClearDjDeckOnce = false;
+      throw StateError('simulated DJ deck cleanup failure');
+    }
+    djDeckQueues.remove(deckId);
+  }
+
+  @override
+  Future<void> setDjDeckPlaybackParameters({
+    required String deckId,
+    required double speed,
+    required double pitch,
+  }) async {
+    calls.add('setDjDeckPlaybackParameters:$deckId:$speed:$pitch');
+  }
+
+  @override
+  Future<void> seekDjDeck({
+    required String deckId,
+    required Duration position,
+    required String expectedMediaId,
+  }) async {
+    calls.add('seekDjDeck:$deckId:${position.inMilliseconds}:$expectedMediaId');
+  }
+
+  @override
+  Future<void> setDjDeckLoopRange({
+    required String deckId,
+    required Duration start,
+    required Duration end,
+    required String expectedMediaId,
+  }) async {
+    calls.add('setDjDeckLoopRange:$deckId:${start.inMilliseconds}:${end.inMilliseconds}:$expectedMediaId');
+  }
+
+  @override
+  Future<void> clearDjDeckLoop({required String deckId}) async {
+    calls.add('clearDjDeckLoop:$deckId');
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues(<String, Object>{});
+  // These provider tests exercise Media3 transport, not native just_audio
+  // output. Keep optional voice cues disabled so the test isolate does not
+  // attempt to initialize an Android audio plugin it does not register.
+  unawaited(VoiceCueService.instance.setEnabled(false));
 
   group('MusicProvider Media3 session preparation', () {
     setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
@@ -493,18 +720,172 @@ void main() {
       }
     });
 
-    test('saved audio-effect sync does not construct legacy engines for Media3', () async {
+    test('disabling DJ automation preserves the user playback speed', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
 
-      await provider.syncSavedAudioEffects();
+      await provider.setPlaybackSpeedForFeatures(1.3);
+      provider.configureDjMode(
+        beatAlignActive: true,
+        tempoMatchActive: true,
+      );
+      provider.configureDjMode(
+        beatAlignActive: false,
+        tempoMatchActive: false,
+      );
 
-      expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'Media3 owns effect synchronization; the legacy controller must not create just_audio decks.');
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('deckSpeeds:1.3:1.3');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(session.deckSpeeds, (1.3, 1.3),
+          reason: 'DJ recovery must remove temporary tempo offsets without erasing the user speed setting.');
+
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
       await session.audioSessions.close();
       await session.states.close();
+    });
+
+    test('mode policy changes without Media3 do not access retired playback decks', () async {
+      final provider = MusicProvider();
+
+      await provider.setShuffleEnabled(true);
+      expect(provider.shuffleEnabled, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    test('provider has no legacy playback engine ownership', () async {
+      final provider = MusicProvider();
+
+      expect(provider.debugActiveEngineIsA, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.media3PlaybackSession, isNull);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    test('duration stream follows the injected Media3 session', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final observed = <Duration?>[];
+      final subscription = provider.durationStream.listen(observed.add);
+
+      session.durations.add(const Duration(minutes: 3));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(observed, <Duration?>[const Duration(minutes: 3)]);
+
+      await subscription.cancel();
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.durations.close();
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('constructing a Media3 provider does not construct legacy engines', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'An injected Media3 session owns playback and must not allocate legacy just_audio decks.');
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('mode policy changes during Media3 startup never construct legacy engines', () async {
+      final session = _FakePlaybackSession();
+      final startGate = Completer<void>();
+      session.startGate = startGate;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      final preparing = provider.prepareMedia3ProviderSession();
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('start');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(session.calls, contains('start'));
+      expect(provider.media3ProviderSessionActive, isFalse);
+
+      // A Mode boundary triggers native loop/shuffle reconciliation. While
+      // startup is pending, that reconciliation must defer to the injected
+      // session rather than probing lazy legacy AudioPlayer getters.
+      provider.applyModePlaybackPolicy(
+        crossfadeAllowed: false,
+        shuffleAllowed: false,
+        preciseResume: false,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      startGate.complete();
+      await preparing;
+      expect(provider.media3ProviderSessionActive, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(session.calls, contains('shuffle:false'));
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('play pause toggle stays on the injected session while native startup is pending', () async {
+      final session = _FakePlaybackSession();
+      final startGate = Completer<void>();
+      session.startGate = startGate;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      final toggling = provider.togglePlayPause();
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('start');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+
+      expect(session.calls, contains('start'),
+          reason: 'The toggle should activate the injected Media3 session.');
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'A pending native start must never probe or construct just_audio players.');
+
+      startGate.complete();
+      await toggling;
+
+      expect(session.calls, contains('play'));
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'Completing the native start must keep Media3 as the sole transport.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('playback feature settings without Media3 do not construct legacy decks', () async {
+      final provider = MusicProvider();
+
+      await provider.setPlaybackSpeedForFeatures(1.35);
+      await provider.setPlaybackPitchForFeatures(1.1);
+      await provider.setNormalizationForFeatures(
+        targetGainMillibels: -350,
+        enabled: true,
+        trackLevel: 0.82,
+      );
+
+      expect(provider.debugLegacyEngineConstructed, isFalse,
+          reason: 'Restored speed, pitch and normalization preferences must not allocate retired just_audio players.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
     });
 
     test('startup settings barrier holds feature activation until restoration completes', () async {
@@ -560,37 +941,136 @@ void main() {
       await session.states.close();
     });
 
-    test('system position publication reads the injected session before handoff', () async {
-      final session = _FakePlaybackSession();
-      session.positionValue = const Duration(seconds: 42);
-      final handler = AudioServiceHandler();
-      final provider = MusicProvider(
-        audioHandler: handler,
-        media3ProviderSession: session,
-      );
+    test('pause refreshes Media3 state before reconciling the button state', () async {
+      final session = _FakePlaybackSession()
+        ..stalePauseSnapshotOnPause = true;
+      final provider = MusicProvider(media3ProviderSession: session);
+      await provider.prepareMedia3ProviderSession();
+      final song = _song('pause-state-refresh');
+      await provider.playSong(song, queue: <Song>[song]);
+      expect(provider.isPlaying, isTrue);
 
-      // pause publishes synchronously before its serialized command starts
-      // Media3 preparation. The injected session is still the only valid
-      // position source; a legacy EnginePair must not be constructed/read.
-      final pause = provider.pause();
-      expect(handler.playbackState.value.position,
-          const Duration(seconds: 42));
-      expect(provider.debugLegacyEngineConstructed, isFalse);
+      await provider.pause();
 
-      await pause;
+      expect(session.calls, contains('refreshState'));
+      expect(session.isPlaying, isFalse);
+      expect(provider.isPlaying, isFalse);
+
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
       await session.audioSessions.close();
       await session.states.close();
     });
 
-    test('requires an explicitly injected session', () async {
+    test('voice cues play and complete through the Media3 auxiliary backend', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      await provider.prepareMedia3ProviderSession();
+
+      final playback = provider.playVoiceCue(
+        Uri.parse('asset:///flutter_assets/assets/audio/resonate_voice/test.mp3'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(session.calls, contains(startsWith('voice:play:asset:///flutter_assets/')));
+
+      session.states.add(_state(
+        song: _song('voice-cue-test'),
+        queueIndex: 0,
+        voiceCuePlaying: true,
+      ));
+      await Future<void>.delayed(Duration.zero);
+      session.states.add(_state(
+        song: _song('voice-cue-test'),
+        queueIndex: 0,
+        voiceCuePlaying: false,
+      ));
+
+      await expectLater(playback, completes);
+      provider.dispose();
+      await session.states.close();
+      await session.audioSessions.close();
+    });
+
+    test('requires an explicitly injected session without eagerly creating legacy players', () async {
       final provider = MusicProvider();
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'Constructing a provider for policy/state work must not allocate two legacy players.',
+      );
       await expectLater(
         provider.prepareMedia3ProviderSession(),
         throwsStateError,
       );
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'A missing Media3 session must not silently construct the legacy engine.',
+      );
       provider.dispose();
+    });
+
+    test('playback without an injected Media3 session fails closed without creating legacy engines', () async {
+      final provider = MusicProvider();
+
+      final played = await provider.playSong(_song('media3-session-required'));
+
+      expect(played, isFalse);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.isPlaying, isFalse);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    test('manual crossfade without an injected Media3 session fails closed without creating legacy engines', () async {
+      final provider = MusicProvider();
+
+      final crossed = await provider.performTrueCrossfade(
+        milliseconds: 1200,
+      );
+
+      expect(crossed, isFalse);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.isPlaying, isFalse);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    test('reattaches to a live native queue without reloading or seeking to stale position', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final current = _song('native-resume-current');
+      final following = _song('native-resume-following');
+      final session = _FakePlaybackSession()
+        ..nativeMediaIdValue = current.id
+        ..hasNativeQueueValue = true
+        ..currentSongValue = current
+        ..queueIndexValue = 0
+        ..playingValue = true
+        ..positionValue = const Duration(seconds: 73)
+        ..durationValue = current.duration;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      await provider.enqueueSongs(<Song>[current, following]);
+      await provider.prepareMedia3ProviderSession();
+
+      expect(session.calls, contains('synchronizeQueue'));
+      expect(session.calls, isNot(contains('loadQueue')));
+      expect(session.calls, isNot(contains('seek:0')));
+      expect(session.positionValue, const Duration(seconds: 73));
+      expect(session.playingValue, isTrue);
+      expect(provider.currentSong?.id, current.id);
+      expect(provider.queueIndex, 0);
+      expect(
+        session.calls.indexOf('synchronizeQueue'),
+        greaterThan(session.calls.indexOf('start')),
+      );
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.states.close();
+      await session.audioSessions.close();
     });
 
     test('mirrors provider queue and settings before enabling the session handoff', () async {
@@ -631,13 +1111,24 @@ void main() {
           reason: 'Media3 owns audio focus after the provider handoff is committed.');
       expect(provider.media3ProviderSessionActive, isTrue);
       expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'A successful Media3 handoff must not create a just_audio EnginePair.');
+          reason: 'A successful Media3 handoff must not create a legacy just_audio players.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
       expect(session.disposed, isTrue);
       await session.audioSessions.close();
       await session.states.close();
+    });
+
+    test('audible recovery without Media3 fails closed without constructing legacy players', () async {
+      final provider = MusicProvider();
+
+      await provider.ensureAudiblePlayback();
+
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.isPlaying, isFalse);
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
     });
 
     test('rechecks communication mode after Media3 session activation before claiming focus', () async {
@@ -899,7 +1390,7 @@ void main() {
       await session.states.close();
     });
 
-    test('queue edits, playback modes, navigation and seek stay on injected Media3', () async {
+    test('queue edits, playback modes, navigation and repeated seeks stay on injected Media3', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
       final first = _song('pre-handoff-first');
@@ -923,11 +1414,27 @@ void main() {
       expect(session.calls, contains('previous'));
       expect(provider.currentSong?.id, first.id);
 
+      final cancelCountBeforeRepeatedSeeks =
+          session.calls.where((call) => call == 'cancelCrossfade').length;
       await provider.seek(const Duration(seconds: 25));
+      for (var index = 1; index <= 20; index++) {
+        await provider.seek(Duration(seconds: 25 + index));
+      }
       expect(session.calls, contains('seek:25000'));
-      expect(session.positionValue, const Duration(seconds: 25));
+      expect(session.calls, contains('seek:45000'));
+      expect(
+        session.calls.where((call) => call.startsWith('seek:')).length,
+        21,
+        reason: 'Every serialized seek target must be applied to the active Media3 deck.',
+      );
+      expect(session.positionValue, const Duration(seconds: 45));
+      expect(
+        session.calls.where((call) => call == 'cancelCrossfade').length,
+        cancelCountBeforeRepeatedSeeks,
+        reason: 'Manual seeks must not add idle native crossfade teardown calls.',
+      );
       expect(provider.debugLegacyEngineConstructed, isFalse,
-          reason: 'Navigation and seeking must not construct the legacy just_audio EnginePair.');
+          reason: 'Navigation and seeking must not construct the legacy legacy just_audio players.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -1044,6 +1551,51 @@ void main() {
       expect(provider.queueIndex, 0);
       expect(provider.debugLegacyEngineConstructed, isFalse,
           reason: 'Clearing upcoming items must remain on the injected Media3 session.');
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('Media3 preload preserves the user playback speed when DJ tempo matching is inactive', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final first = _song('preload-speed-outgoing');
+      final second = _song('preload-speed-incoming');
+
+      await provider.prepareMedia3ProviderSession();
+      await provider.setPlaybackSpeedForFeatures(1.3);
+      expect(session.playbackSpeedValue, 1.3);
+      expect(await provider.playSong(
+        first,
+        queue: <Song>[first, second],
+      ), isTrue);
+      await provider.setCrossfadeDuration(500);
+
+      session.positionValue = const Duration(milliseconds: 170000);
+      session.states.add(_state(
+        song: first,
+        queueIndex: 0,
+        playing: true,
+        playWhenReady: true,
+        position: session.positionValue,
+      ));
+      for (var attempt = 0;
+          attempt < 100 &&
+              !session.calls.any((call) =>
+                  call.startsWith('preloadNext:preload-speed-incoming:'));
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(
+        session.deckSpeeds,
+        (1.3, 1.3),
+        reason: 'A normal preload must not reset the active or standby deck to the DJ planner default rate.',
+      );
+      expect(provider.debugLegacyEngineConstructed, isFalse);
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -1370,6 +1922,19 @@ void main() {
       ), isTrue);
       expect(session.calls, contains('play'));
       expect(provider.media3ProviderSessionActive, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      // The player control must read and command the canonical Media3 state;
+      // it must not touch either lazy just_audio deck while the session owns
+      // playback, including on repeated Play/Pause toggles.
+      await provider.togglePlayPause();
+      expect(session.calls, contains('pause'));
+      expect(session.playingValue, isFalse);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      await provider.togglePlayPause();
+      expect(session.calls.where((call) => call == 'play').length, 2);
+      expect(session.playingValue, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
 
       await provider.pause();
       expect(session.calls, contains('pause'));
@@ -1768,6 +2333,120 @@ void main() {
         expect(provider.currentSong?.id, second.id);
       } finally {
         crossfade.dispose();
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('Repeat One crossfades the current track across decks when enabled', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final repeated = _song('repeat-one-dual-deck');
+      final following = _song('repeat-one-following');
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(repeated, queue: <Song>[repeated, following]),
+          isTrue,
+        );
+        await provider.setRepeatMode(PlaybackRepeatMode.one);
+        await provider.setCrossfadeDuration(500);
+        await provider.setCrossfadeEnabled(true);
+
+        session.positionValue = const Duration(milliseconds: 170000);
+        session.states.add(_state(
+          song: repeated,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+          repeatMode: 'one',
+        ));
+        for (var attempt = 0;
+            attempt < 100 && session.preloadedSong == null;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        expect(session.preloadedSong?.id, repeated.id);
+        expect(session.preloadedIndex, 0,
+            reason: 'Repeat One must preload the same queue occurrence, not advance.');
+        expect(
+          provider.debugLegacyEngineConstructed,
+          isFalse,
+          reason: 'Media3 must prepare the repeat deck without constructing just_audio engines.',
+        );
+
+        session.positionValue = const Duration(milliseconds: 178000);
+        session.states.add(_state(
+          song: repeated,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+          repeatMode: 'one',
+        ));
+        for (var attempt = 0;
+            attempt < 100 && session.crossfadeDuration == null;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        expect(session.crossfadeDuration, const Duration(milliseconds: 500));
+        expect(session.currentSongValue?.id, repeated.id);
+        expect(session.queueIndexValue, 0);
+        expect(session.activeDeckIdValue, 'B',
+            reason: 'The second copy should become the active physical deck.');
+        expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
+        expect(provider.currentSong?.id, repeated.id);
+        expect(provider.queueIndex, 0);
+        expect(
+          provider.debugLegacyEngineConstructed,
+          isFalse,
+          reason: 'Native dual-deck Repeat One must remain entirely on Media3.',
+        );
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('Repeat One stays on one deck when crossfade is disabled', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final repeated = _song('repeat-one-single-deck');
+      final following = _song('repeat-one-single-deck-following');
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(repeated, queue: <Song>[repeated, following]),
+          isTrue,
+        );
+        await provider.setRepeatMode(PlaybackRepeatMode.one);
+        expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
+
+        session.positionValue = const Duration(milliseconds: 170000);
+        session.states.add(_state(
+          song: repeated,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+          repeatMode: 'one',
+        ));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        expect(session.preloadedSong, isNull);
+        expect(session.crossfadeDuration, isNull);
+        expect(session.calls.where((call) => call.startsWith('preloadNext:')), isEmpty);
+        expect(provider.currentSong?.id, repeated.id);
+      } finally {
         provider.dispose();
         await Future<void>.delayed(Duration.zero);
         await session.audioSessions.close();
@@ -2241,7 +2920,7 @@ void main() {
       await session.states.close();
     });
 
-    test('fails over immediately when the native standby deck reports an error', () async {
+    test('native standby error preserves outgoing playback, selected speed and queue completion ownership', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
         'crossfade_enabled': true,
         'crossfade_duration': 500.0,
@@ -2258,6 +2937,10 @@ void main() {
       final crossfade = CrossfadeProvider(music: provider);
       await crossfade.ready;
       expect(provider.crossfadeEnabled, isTrue);
+      await provider.setPlaybackSpeedForFeatures(1.15);
+      // Ignore the setup-time deck reset; this counter must observe the failed
+      // transition's own cancellation and speed restoration.
+      session.cancelledTransitionSpeedResetCount = 0;
       // Preload belongs to the lead-in window, not the fade-arm window.
       // At 2.4s remaining the ordinary 500ms crossfade is already too late
       // to request a fresh preload, so first place playback 10s from the end.
@@ -2291,13 +2974,37 @@ void main() {
       }
       expect(session.calls, contains('crossfade:incoming_error'));
       for (var attempt = 0;
-          attempt < 100 && session.loadedIndex != 1;
+          attempt < 100 && session.cancelledTransitionSpeedResetCount == 0;
           attempt++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
-      expect(session.loadedIndex, 1,
-          reason: 'A failed standby deck must fall back to the selected queue item without waiting for the transition timeout.');
-      expect(session.calls, contains('play'));
+      expect(session.cancelledTransitionSpeedResetCount, 1);
+      expect(session.deckSpeeds, (1.15, 1.15),
+          reason: 'Both native decks must return to the user-selected playback rate.');
+      expect(session.calls.where((call) => call == 'loadQueue').length, 1,
+          reason: 'A failed native fade must not reload the incoming queue item.');
+      expect(session.calls.where((call) => call == 'play').length, 1,
+          reason: 'Recovery must not restart either deck.');
+      expect(session.currentSongValue?.id, first.id);
+      expect(session.queueIndexValue, 0);
+      expect(session.positionValue, const Duration(milliseconds: 178000));
+      expect(session.playingValue, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      session.positionValue = const Duration(milliseconds: 178500);
+      session.states.add(_state(
+        song: first,
+        queueIndex: 0,
+        playing: true,
+        playWhenReady: true,
+        position: session.positionValue,
+        crossfadeStatus: 'cancelled',
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(
+        session.calls.where((call) => call == 'crossfade:incoming_error').length,
+        1,
+        reason: 'The failed occurrence pair must remain deferred until canonical queue completion.',
+      );
       crossfade.dispose();
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -2347,6 +3054,7 @@ void main() {
         queue: <Song>[first, second],
       ), isTrue);
       await provider.setCrossfadeDuration(500);
+      session.playbackSpeedValue = 1.15;
 
       session.positionValue = const Duration(seconds: 178);
       session.states.add(_state(
@@ -2362,7 +3070,8 @@ void main() {
       expect(session.preloadedIndex, 1);
       expect(session.crossfadeDuration, isNotNull);
       expect(session.calls, contains('crossfade:500'));
-      expect(session.calls, contains('deckSpeeds:1.0:1.0'));
+      expect(session.calls, contains('deckSpeeds:1.15:1.15'));
+      expect(session.deckSpeeds, (1.15, 1.15));
       expect(provider.currentSong?.id, 'fade-in');
       expect(provider.media3ProviderSessionActive, isTrue);
 
@@ -2372,16 +3081,15 @@ void main() {
       await session.states.close();
     });
 
-    test('incoming deck error recovers the selected track on the active Media3 deck', () async {
-      final session = _FakePlaybackSession()
-        ..emitIncomingErrorOnCrossfade = true;
+    test('automatic crossfade promotes the exact next queue occurrence when media IDs repeat', () async {
+      final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
-      final outgoing = _song('incoming-error-outgoing');
-      final incoming = _song('incoming-error-incoming');
+      final outgoing = _song('duplicate-occurrence-out');
+      final repeated = _song('duplicate-occurrence-in');
       await provider.prepareMedia3ProviderSession();
       expect(await provider.playSong(
         outgoing,
-        queue: <Song>[outgoing, incoming],
+        queue: <Song>[outgoing, repeated, repeated],
       ), isTrue);
       await provider.setCrossfadeDuration(500);
 
@@ -2395,30 +3103,80 @@ void main() {
       ));
 
       for (var attempt = 0;
-          attempt < 120 &&
-              session.calls.where((call) => call == 'loadQueue').length < 2;
+          attempt < 120 && provider.queueIndex != 1;
           attempt++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
 
-      expect(session.calls, contains('crossfade:incoming_error'));
-      expect(session.calls, contains('cancelCrossfade'));
-      expect(session.calls, contains('clearDeckEqOverlay:standby'));
-      expect(session.calls, contains('deckSpeeds:1.0:1.0'));
+      expect(session.preloadedSong?.id, repeated.id);
+      expect(session.preloadedIndex, 1);
+      expect(provider.currentSong?.id, repeated.id);
+      expect(provider.queueIndex, 1);
+      expect(
+        session.calls.where((call) => call.startsWith('crossfade:')).length,
+        1,
+        reason: 'The first repeated media occurrence must be promoted once, not confused with the later entry.',
+      );
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('post-promotion recovery preserves incoming position without reloading or replaying', () async {
+      final session = _FakePlaybackSession()
+        ..throwOnPromotedDeckSpeedResetOnce = true;
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('post-promotion-recovery-out');
+      final incoming = _song('post-promotion-recovery-in');
+      await provider.prepareMedia3ProviderSession();
+      expect(await provider.playSong(
+        outgoing,
+        queue: <Song>[outgoing, incoming],
+      ), isTrue);
+      await provider.setCrossfadeDuration(500);
+      final gainFactorCallsBeforeFade =
+          session.calls.where((call) => call == 'gainFactors').length;
+
+      session.positionValue = const Duration(seconds: 178);
+      session.states.add(_state(
+        song: outgoing,
+        queueIndex: 0,
+        playing: true,
+        playWhenReady: true,
+        position: session.positionValue,
+      ));
+
+      for (var attempt = 0;
+          attempt < 120 &&
+              !session.calls.contains('deckSpeeds:promoted_reset_failure');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      for (var attempt = 0;
+          attempt < 120 &&
+              session.calls.where((call) => call == 'gainFactors').length <
+                  gainFactorCallsBeforeFade + 2;
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(session.currentSongValue?.id, incoming.id);
+      expect(session.queueIndexValue, 1);
+      expect(session.positionValue, const Duration(seconds: 17));
       expect(
         session.calls.where((call) => call == 'loadQueue').length,
-        greaterThanOrEqualTo(2),
-        reason: 'An incoming-deck failure must recover through the canonical Media3 queue.',
+        1,
+        reason: 'An already-promoted track must never be loaded again at position zero.',
       );
       expect(
         session.calls.where((call) => call == 'play').length,
-        greaterThanOrEqualTo(2),
-        reason: 'The same-session fallback must resume the selected incoming occurrence.',
+        1,
+        reason: 'Post-promotion recovery must not issue another Play.',
       );
-      expect(provider.currentSong?.id, incoming.id);
-      expect(provider.queueIndex, 1);
-      expect(provider.media3ProviderSessionActive, isTrue);
-      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(session.calls, contains('deckSpeeds:1.0:1.0'));
+      expect(session.calls, contains('volume:1.0'));
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -2428,9 +3186,7 @@ void main() {
 
     test('library selection after crossfade promotion resists delayed outgoing state', () async {
       final session = _FakePlaybackSession();
-      final audioHandler = AudioServiceHandler();
       final provider = MusicProvider(
-        audioHandler: audioHandler,
         media3ProviderSession: session,
       );
       final first = _song('promotion-outgoing');
@@ -2506,13 +3262,7 @@ void main() {
       expect(provider.currentSong?.id, third.id);
       expect(provider.queueIndex, 2);
       expect(provider.currentPosition, Duration.zero);
-      expect(audioHandler.playbackState.value.playing, isFalse);
-      expect(
-        audioHandler.playbackState.value.controls
-            .map((control) => control.action),
-        contains(MediaControl.play.action),
-        reason: 'A stale outgoing timeline must not leave system transport on Pause.',
-      );
+      expect(provider.isPlaying, isFalse);
 
       // The opposite transport edge must also publish without waiting for the
       // selected timeline to catch up.
@@ -2528,13 +3278,7 @@ void main() {
       expect(provider.isPlaying, isTrue);
       expect(provider.currentSong?.id, third.id);
       expect(provider.currentPosition, Duration.zero);
-      expect(audioHandler.playbackState.value.playing, isTrue);
-      expect(
-        audioHandler.playbackState.value.controls
-            .map((control) => control.action),
-        contains(MediaControl.pause.action),
-        reason: 'A stale outgoing timeline must not leave system transport on Play.',
-      );
+      expect(provider.isPlaying, isTrue);
 
       // Once the selected item is published by Media3, its own state becomes
       // canonical again, including position and resumed transport state.
@@ -2599,8 +3343,21 @@ void main() {
         contains('deckSpeeds:1.0:1.0'),
         reason: 'A failed overlay clear must not strand a tempo-matched deck rate.',
       );
-      expect(session.calls, contains('loadQueue'),
-          reason: 'The selected queue fallback remains available after cleanup attempts.');
+      expect(
+        session.calls.where((call) => call == 'loadQueue').length,
+        1,
+        reason: 'Cleanup failure must not turn the failed fade into a queue reload.',
+      );
+      expect(
+        session.calls.where((call) => call == 'play').length,
+        1,
+        reason: 'Cleanup failure must not restart playback.',
+      );
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'A failed native crossfade must recover through Media3, never the legacy just_audio pair.',
+      );
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -2618,6 +3375,7 @@ void main() {
         await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
         isTrue,
       );
+      await provider.setPlaybackSpeedForFeatures(1.15);
       await provider.setCrossfadeDuration(500);
       session.crossfadeGate = Completer<void>();
 
@@ -2654,7 +3412,8 @@ void main() {
       expect(session.playingValue, isFalse);
       expect(session.crossfadeStatus, 'cancelled');
       expect(session.calls, contains('clearDeckEqOverlay:standby'));
-      expect(session.calls, contains('deckSpeeds:1.0:1.0'));
+      expect(session.calls, contains('deckSpeeds:1.15:1.15'),
+          reason: 'Cancelling a fade must preserve the user-selected playback rate.');
       expect(
         session.calls.where((call) => call == 'play').length,
         playCallsBeforePause,
@@ -2777,6 +3536,181 @@ void main() {
         playCallsBeforePause,
         reason: 'A failed crossfade fallback must not restart after Pause.',
       );
+      expect(
+        provider.debugLegacyEngineConstructed,
+        isFalse,
+        reason: 'A failed native crossfade must not fall back to just_audio, even when Pause preempts recovery.',
+      );
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('Media3 completion watchdog recovers a transition that never settles', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('completion-stalled-fade-out');
+      final incoming = _song('completion-stalled-fade-in');
+      final following = _song('completion-stalled-fade-following');
+      final fadeGate = Completer<void>();
+      session.crossfadeGate = fadeGate;
+
+      await provider.prepareMedia3ProviderSession();
+      expect(
+        await provider.playSong(
+          outgoing,
+          queue: <Song>[outgoing, incoming, following],
+        ),
+        isTrue,
+      );
+      await provider.setCrossfadeDuration(500);
+
+      session.positionValue = const Duration(seconds: 178);
+      session.states.add(_state(
+        song: outgoing,
+        queueIndex: 0,
+        playing: true,
+        playWhenReady: true,
+        position: session.positionValue,
+      ));
+      for (var attempt = 0;
+          attempt < 100 &&
+              !session.calls.any((call) => call.startsWith('crossfade:'));
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(session.calls, contains('crossfade:500'));
+
+      // Completion is a one-shot native event. Keep the transition Future
+      // unresolved to reproduce the state where its normal finally/drain path
+      // can never run.
+      session.completedValue = true;
+      session.playingValue = false;
+      session.positionValue = outgoing.duration;
+      session.states.add(_state(
+        song: outgoing,
+        queueIndex: 0,
+        completed: true,
+        playing: false,
+        playWhenReady: true,
+        position: outgoing.duration,
+        crossfadeStatus: 'fading',
+      ));
+
+      // Crossfade-enabled watchdog grace is five seconds at this duration.
+      await Future<void>.delayed(const Duration(milliseconds: 5350));
+      expect(
+        session.calls,
+        contains('cancelCrossfade'),
+        reason: 'The completion watchdog must revoke and cancel a stuck fade.',
+      );
+
+      // Let the cancelled native operation return after recovery has taken
+      // ownership; its stale continuation must not promote or reload a track.
+      if (!fadeGate.isCompleted) fadeGate.complete();
+      for (var attempt = 0;
+          attempt < 160 && provider.currentSong?.id != incoming.id;
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(provider.currentSong?.id, incoming.id);
+      expect(provider.queueIndex, 1);
+      expect(session.currentSongValue?.id, incoming.id);
+      expect(session.playingValue, isTrue);
+      expect(
+        session.calls.where((call) => call == 'loadQueue').length,
+        2,
+        reason: 'A stalled transition must result in exactly one queue advance.',
+      );
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('completion during a cancelled Media3 fade advances the queue once', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('completion-cancelled-fade-out');
+      final incoming = _song('completion-cancelled-fade-in');
+      final following = _song('completion-cancelled-fade-following');
+      final fadeGate = Completer<void>();
+      session.crossfadeGate = fadeGate;
+
+      await provider.prepareMedia3ProviderSession();
+      expect(
+        await provider.playSong(
+          outgoing,
+          queue: <Song>[outgoing, incoming, following],
+        ),
+        isTrue,
+      );
+      await provider.setCrossfadeDuration(500);
+
+      session.positionValue = const Duration(seconds: 178);
+      session.states.add(_state(
+        song: outgoing,
+        queueIndex: 0,
+        playing: true,
+        playWhenReady: true,
+        position: session.positionValue,
+      ));
+      for (var attempt = 0;
+          attempt < 100 &&
+              !session.calls.any((call) => call.startsWith('crossfade:'));
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(session.calls, contains('crossfade:500'));
+      expect(session.currentSongValue?.id, outgoing.id);
+
+      // Native completion arrives while the transition owns queue advancement.
+      session.completedValue = true;
+      session.playingValue = false;
+      session.positionValue = outgoing.duration;
+      session.states.add(_state(
+        song: outgoing,
+        queueIndex: 0,
+        completed: true,
+        playing: false,
+        playWhenReady: true,
+        position: outgoing.duration,
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      // Cancel before promotion. The deferred completion must now be drained
+      // against the still-current outgoing item and advance through the queue.
+      session.crossfadeCancelled = true;
+      session.crossfadeStatusValue = 'cancelled';
+      fadeGate.complete();
+
+      for (var attempt = 0;
+          attempt < 160 && provider.currentSong?.id != incoming.id;
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(
+        provider.currentSong?.id,
+        incoming.id,
+        reason: 'A cancelled fade must hand the deferred completion to queue advancement.',
+      );
+      expect(provider.queueIndex, 1);
+      expect(session.currentSongValue?.id, incoming.id);
+      expect(session.playingValue, isTrue);
+      expect(
+        session.calls.where((call) => call == 'loadQueue').length,
+        2,
+        reason: 'The initial load and exactly one completion advance should load a queue.',
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(provider.currentSong?.id, incoming.id);
+      expect(provider.queueIndex, 1);
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -2850,232 +3784,41 @@ void main() {
       await session.states.close();
     });
 
-    test('repeat-one hands off through the Media3 standby deck and returns to repeat-one', () async {
+    test('manual Repeat One remains enabled for both native DJ decks without automatic self-replay', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
-      final song = _song('repeat-one-deck');
-      await provider.prepareMedia3ProviderSession();
-      expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
-      await provider.setRepeatMode(PlaybackRepeatMode.one);
-      await provider.setCrossfadeDuration(500);
+      try {
+        await provider.prepareMedia3ProviderSession();
+        await provider.enableDjDualDeckMode();
 
-      // Ignore the legitimate Repeat Off setup performed before Repeat One
-      // is selected; this assertion covers only the self-fade handoff window.
-      session.calls.clear();
-      session.positionValue = const Duration(seconds: 178);
-      session.states.add(_state(
-        song: song,
-        queueIndex: 0,
-        playing: true,
-        playWhenReady: true,
-        position: session.positionValue,
-        activeDeckId: 'A',
-        repeatMode: 'one',
-      ));
-      await Future<void>.delayed(const Duration(milliseconds: 240));
+        await provider.setRepeatMode(PlaybackRepeatMode.one);
 
-      expect(session.preloadedSong?.id, song.id);
-      expect(session.preloadedIndex, 0);
-      expect(session.preloadedStartPosition, Duration.zero);
-      expect(session.calls, isNot(contains('repeat:off')),
-          reason: 'Repeat One must remain active while the standby deck is promoted.');
-      expect(session.crossfadeDuration, const Duration(milliseconds: 1600));
-      expect(session.calls, contains('repeat:one'));
-      expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
-      expect(provider.activeEngineLabel, 'B');
-      expect(provider.currentSong?.id, song.id);
-      expect(provider.queueIndex, 0);
+        expect(session.djDualDeckModeValue, isTrue);
+        expect(provider.repeatMode, PlaybackRepeatMode.one);
+        expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
+        expect(session.calls, contains('repeat:one'),
+            reason: 'The manual Repeat One command must reach the native dual-deck session.');
+        expect(provider.canRepeatSelfHandoff, isFalse,
+            reason: 'Repeat One must not schedule the retired automatic DJ self-crossfade.');
+        expect(
+          session.calls.where((call) =>
+              call.startsWith('preloadNext:') || call.startsWith('crossfade:')),
+          isEmpty,
+          reason: 'Selecting Repeat One must not preload or crossfade the same track automatically.',
+        );
 
-      provider.dispose();
-      await Future<void>.delayed(Duration.zero);
-      await session.audioSessions.close();
-      await session.states.close();
-    });
-
-    test('repeat mode changed during self-fade finalization is serialized after native restore', () async {
-      final session = _FakePlaybackSession()
-        ..crossfadeGate = Completer<void>();
-      final provider = MusicProvider(media3ProviderSession: session);
-      final song = _song('repeat-one-finalization-race');
-      await provider.prepareMedia3ProviderSession();
-      expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
-      await provider.setRepeatMode(PlaybackRepeatMode.one);
-      await provider.setCrossfadeDuration(500);
-
-      // Hold the audible fade. Turning Repeat One off here is deferred until
-      // the same-track deck promotion has completed.
-      final repeatGate = Completer<void>();
-      session.repeatModeGate = repeatGate;
-      final finalizationRepeatCall = session.repeatModeCallCount + 2;
-      session.repeatModeGateOnCall = finalizationRepeatCall;
-      session.positionValue = const Duration(seconds: 178);
-      session.states.add(_state(
-        song: song,
-        queueIndex: 0,
-        playing: true,
-        playWhenReady: true,
-        position: session.positionValue,
-        activeDeckId: 'A',
-        repeatMode: 'one',
-      ));
-      for (var attempt = 0;
-          attempt < 100 &&
-              !session.calls.any((call) => call.startsWith('crossfade:'));
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
+        // Native Media3 applies the manual queue repeat mode to both physical
+        // deck players; this is independent of automatic mix scheduling.
+        await provider.setRepeatMode(PlaybackRepeatMode.off);
+        expect(session.repeatModeSet, PlaybackQueueRepeatMode.off);
+        expect(session.calls.lastWhere((call) => call.startsWith('repeat:')),
+            'repeat:off');
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
       }
-      expect(session.calls.any((call) => call.startsWith('crossfade:')), isTrue);
-
-      await provider.setRepeatMode(PlaybackRepeatMode.off);
-      session.crossfadeGate!.complete();
-
-      // The final native restore is the second repeat write in this handoff:
-      // the first is the success-path restore, the second is finalization.
-      for (var attempt = 0;
-          attempt < 100 &&
-              session.repeatModeCallCount < finalizationRepeatCall;
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(session.repeatModeCallCount, greaterThanOrEqualTo(finalizationRepeatCall),
-          reason: 'The finalization repeat write should reach the held test gate.');
-
-      // Re-enable Repeat One while the native Off write is blocked. This newer
-      // command must run after that write, not be swallowed by fade cleanup.
-      final reenable = provider.setRepeatMode(PlaybackRepeatMode.one);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      repeatGate.complete();
-      await reenable;
-
-      expect(provider.repeatMode, PlaybackRepeatMode.one);
-      expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
-      expect(
-        session.calls.lastWhere((call) => call.startsWith('repeat:')),
-        'repeat:one',
-        reason: 'The latest Repeat One selection must win native command ordering.',
-      );
-
-      provider.dispose();
-      await Future<void>.delayed(Duration.zero);
-      await session.audioSessions.close();
-      await session.states.close();
-    });
-
-    test('repeat-one preload failure restores a partially applied deck stretch', () async {
-      final session = _FakePlaybackSession();
-      final provider = MusicProvider(media3ProviderSession: session);
-      final song = _song('repeat-one-speed-recovery');
-      await provider.prepareMedia3ProviderSession();
-      expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
-      await provider.setRepeatMode(PlaybackRepeatMode.one);
-      await provider.setCrossfadeDuration(500);
-
-      // Inject the failure only after initial transport setup, so it belongs
-      // to the repeat-self DJ preload's tempo-match command.
-      session.calls.clear();
-      session.throwOnDeckSpeedOnce = true;
-      session.positionValue = const Duration(seconds: 178);
-      session.states.add(_state(
-        song: song,
-        queueIndex: 0,
-        playing: true,
-        playWhenReady: true,
-        position: session.positionValue,
-        activeDeckId: 'A',
-        repeatMode: 'one',
-      ));
-
-      for (var attempt = 0;
-          attempt < 120 &&
-              !session.calls.contains('deckSpeeds:1.0:1.0');
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-
-      expect(session.calls, contains('deckSpeeds:partial_failure'));
-      expect(session.calls, contains('cancelCrossfade'));
-      expect(
-        session.calls,
-        contains('deckSpeeds:1.0:1.0'),
-        reason: 'A partial repeat-one tempo-match failure must restore both deck rates.',
-      );
-      expect(session.deckSpeeds, (1.0, 1.0));
-
-      provider.dispose();
-      await Future<void>.delayed(Duration.zero);
-      await session.audioSessions.close();
-      await session.states.close();
-    });
-
-    test('turning Repeat One off during a running self fade completes the handoff', () async {
-      final session = _FakePlaybackSession()
-        ..crossfadeGate = Completer<void>();
-      final provider = MusicProvider(media3ProviderSession: session);
-      final song = _song('repeat-one-finish-before-disable');
-      await provider.prepareMedia3ProviderSession();
-      expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
-      // Ignore transport cleanup from initial playSong setup. The assertion
-      // below must observe only calls made after the audible self fade starts.
-      session.calls.clear();
-      await provider.setRepeatMode(PlaybackRepeatMode.one);
-      await provider.setCrossfadeDuration(500);
-
-      session.positionValue = const Duration(seconds: 178);
-      session.states.add(_state(
-        song: song,
-        queueIndex: 0,
-        playing: true,
-        playWhenReady: true,
-        position: session.positionValue,
-        activeDeckId: 'A',
-        repeatMode: 'one',
-      ));
-      for (var attempt = 0;
-          attempt < 120 &&
-              !session.calls.any((call) => call.startsWith('crossfade:'));
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(
-        session.calls.any((call) => call.startsWith('crossfade:')),
-        isTrue,
-        reason: 'The same-track standby fade must have started before changing repeat mode.',
-      );
-
-      final repeatOneWritesBeforeToggle =
-          session.calls.where((call) => call == 'repeat:one').length;
-      await provider.setRepeatMode(PlaybackRepeatMode.off);
-      expect(provider.repeatMode, PlaybackRepeatMode.off);
-      expect(session.repeatModeSet, PlaybackQueueRepeatMode.one,
-          reason: 'Repeat One must remain active until the prepared deck is promoted.');
-      expect(
-        session.calls,
-        isNot(contains('cancelCrossfade')),
-        reason: 'Changing repeat policy must not tear down an audible self fade.',
-      );
-
-      session.crossfadeGate!.complete();
-      for (var attempt = 0;
-          attempt < 120 && session.activeDeckIdValue != 'B';
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-
-      expect(session.activeDeckIdValue, 'B');
-      expect(provider.currentSong?.id, song.id);
-      expect(provider.queueIndex, 0);
-      expect(session.repeatModeSet, PlaybackQueueRepeatMode.off);
-      expect(
-        session.calls.where((call) => call == 'repeat:one').length,
-        repeatOneWritesBeforeToggle,
-        reason: 'The completed handoff must not restore the stale Repeat One policy.',
-      );
-
-      provider.dispose();
-      await Future<void>.delayed(Duration.zero);
-      await session.audioSessions.close();
-      await session.states.close();
     });
 
     test('stale Media3 repeat snapshot cannot overwrite a pending local Repeat Off command', () async {
@@ -3180,237 +3923,6 @@ void main() {
       await session.states.close();
     });
 
-    test('latest Repeat One selection is applied after an active self fade', () async {
-      final session = _FakePlaybackSession()
-        ..crossfadeGate = Completer<void>();
-      final provider = MusicProvider(media3ProviderSession: session);
-      final song = _song('repeat-one-reenable-during-fade');
-      await provider.prepareMedia3ProviderSession();
-      expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
-      session.calls.clear();
-      await provider.setRepeatMode(PlaybackRepeatMode.one);
-      await provider.setCrossfadeDuration(500);
-
-      session.positionValue = const Duration(seconds: 178);
-      session.states.add(_state(
-        song: song,
-        queueIndex: 0,
-        playing: true,
-        playWhenReady: true,
-        position: session.positionValue,
-        activeDeckId: 'A',
-        repeatMode: 'one',
-      ));
-      for (var attempt = 0;
-          attempt < 120 &&
-              !session.calls.any((call) => call.startsWith('crossfade:'));
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(session.calls.any((call) => call.startsWith('crossfade:')), isTrue);
-
-      await provider.setRepeatMode(PlaybackRepeatMode.off);
-      await provider.setRepeatMode(PlaybackRepeatMode.one);
-      expect(provider.repeatMode, PlaybackRepeatMode.one);
-      expect(
-        session.calls,
-        isNot(contains('cancelCrossfade')),
-        reason: 'Changing the desired mode must not cancel an already audible self fade.',
-      );
-      expect(
-        session.calls.where((call) => call == 'repeat:one').length,
-        1,
-        reason: 'Repeat One must not be re-enabled on the outgoing deck mid-fade.',
-      );
-
-      session.crossfadeGate!.complete();
-      for (var attempt = 0;
-          attempt < 120 && session.activeDeckIdValue != 'B';
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-
-      expect(session.activeDeckIdValue, 'B');
-      expect(provider.repeatMode, PlaybackRepeatMode.one);
-      expect(session.repeatModeSet, PlaybackQueueRepeatMode.one);
-      expect(session.calls.lastWhere((call) =>
-          call == 'repeat:off' || call == 'repeat:one'), 'repeat:one');
-
-      provider.dispose();
-      await Future<void>.delayed(Duration.zero);
-      await session.audioSessions.close();
-      await session.states.close();
-    });
-
-    test('manual Pause preempts a running Repeat One self fade without stale promotion', () async {
-      final fadeGate = Completer<void>();
-      final session = _FakePlaybackSession()..crossfadeGate = fadeGate;
-      final provider = MusicProvider(media3ProviderSession: session);
-      final song = _song('repeat-one-pause-preemption');
-      await provider.prepareMedia3ProviderSession();
-      expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
-      session.calls.clear();
-      await provider.setRepeatMode(PlaybackRepeatMode.one);
-      await provider.setCrossfadeDuration(500);
-
-      session.positionValue = const Duration(seconds: 178);
-      session.states.add(_state(
-        song: song,
-        queueIndex: 0,
-        playing: true,
-        playWhenReady: true,
-        position: session.positionValue,
-        activeDeckId: 'A',
-        repeatMode: 'one',
-      ));
-      for (var attempt = 0;
-          attempt < 120 &&
-              !session.calls.any((call) => call.startsWith('crossfade:'));
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(
-        session.calls.any((call) => call.startsWith('crossfade:')),
-        isTrue,
-        reason: 'The repeat-self fade must be running before Pause preempts it.',
-      );
-      expect(
-        provider.playbackControlArbiter.activeOwner,
-        'media3_repeat_self_fade',
-        reason: 'The audible Repeat One handoff must own live output control.',
-      );
-
-      final playCallsBeforePause =
-          session.calls.where((call) => call == 'play').length;
-      final cancelGate = Completer<void>();
-      session.cancelCrossfadeGate = cancelGate;
-      final pauseGate = Completer<void>();
-      session.pauseGate = pauseGate;
-      final pauseFuture = provider.pause();
-      for (var attempt = 0;
-          attempt < 100 &&
-              !session.calls.contains('cancelCrossfade_waiting');
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 2));
-      }
-      expect(session.calls, contains('cancelCrossfade_waiting'));
-      expect(
-        provider.playbackControlArbiter.activeOwner,
-        isNull,
-        reason: 'The old lease must be invalidated while native cleanup is pending.',
-      );
-      expect(
-        session.calls,
-        isNot(contains('pause_waiting')),
-        reason: 'Manual transport must wait until revoked transition cleanup settles.',
-      );
-
-      cancelGate.complete();
-      for (var attempt = 0;
-          attempt < 100 && !session.calls.contains('pause_waiting');
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 2));
-      }
-      expect(session.calls, contains('pause_waiting'));
-      expect(
-        provider.playbackControlArbiter.activeOwner,
-        'user_transport',
-        reason: 'Manual Pause receives the lease only after fade teardown completes.',
-      );
-      pauseGate.complete();
-      await pauseFuture;
-      final playCallsAfterPause =
-          session.calls.where((call) => call == 'play').length;
-      expect(session.calls, contains('cancelCrossfade'));
-      expect(session.playingValue, isFalse);
-      expect(provider.isPlaying, isFalse);
-
-      // Let the abandoned native fade future settle after Pause has taken
-      // transport ownership. Its continuation must not promote or restart.
-      fadeGate.complete();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-
-      expect(session.activeDeckIdValue, 'A');
-      expect(provider.currentSong?.id, song.id);
-      expect(provider.queueIndex, 0);
-      expect(session.playingValue, isFalse);
-      expect(
-        session.calls.where((call) => call == 'play').length,
-        playCallsAfterPause,
-        reason: 'The stale repeat-self continuation must not issue Play after Pause.',
-      );
-      expect(
-        playCallsAfterPause,
-        playCallsBeforePause,
-        reason: 'Pause must not be followed by an automatic restart.',
-      );
-      expect(provider.repeatMode, PlaybackRepeatMode.one);
-      expect(session.repeatModeSet, PlaybackQueueRepeatMode.one,
-          reason: 'Pausing playback must preserve the selected Repeat One policy.');
-
-      provider.dispose();
-      await Future<void>.delayed(Duration.zero);
-      await session.audioSessions.close();
-      await session.states.close();
-    });
-
-    test('turning Repeat One off invalidates a blocked same-track DJ preload', () async {
-      final session = _FakePlaybackSession()
-        ..preloadNextGate = Completer<void>();
-      final provider = MusicProvider(media3ProviderSession: session);
-      final song = _song('repeat-one-cancel-preload');
-      await provider.prepareMedia3ProviderSession();
-      expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
-      await provider.setRepeatMode(PlaybackRepeatMode.one);
-      await provider.setCrossfadeDuration(500);
-
-      session.positionValue = const Duration(milliseconds: 178000);
-      session.states.add(_state(
-        song: song,
-        queueIndex: 0,
-        playing: true,
-        playWhenReady: true,
-        position: session.positionValue,
-        activeDeckId: 'A',
-        repeatMode: 'one',
-      ));
-      for (var attempt = 0;
-          attempt < 100 &&
-              !session.calls.any((call) =>
-                  call.startsWith('preloadNext:repeat-one-cancel-preload:'));
-          attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-      expect(
-        session.calls.any((call) =>
-            call.startsWith('preloadNext:repeat-one-cancel-preload:')),
-        isTrue,
-        reason: 'Repeat One should prepare the same-track standby deck before the loop.',
-      );
-
-      await provider.setRepeatMode(PlaybackRepeatMode.off);
-      expect(provider.repeatMode, PlaybackRepeatMode.off);
-      expect(session.repeatModeSet, PlaybackQueueRepeatMode.off);
-      expect(session.calls, contains('cancelCrossfade'));
-
-      session.preloadNextGate!.complete();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(
-        session.calls.where((call) => call.startsWith('crossfade:')),
-        isEmpty,
-        reason: 'A stale Repeat One preload must not start after Repeat Off.',
-      );
-      expect(session.repeatModeSet, PlaybackQueueRepeatMode.off);
-      expect(provider.currentSong?.id, song.id);
-      expect(provider.queueIndex, 0);
-
-      provider.dispose();
-      await Future<void>.delayed(Duration.zero);
-      await session.audioSessions.close();
-      await session.states.close();
-    });
-
     test('clears an empty shadow queue and forwards Media3 audio-session IDs', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
@@ -3431,20 +3943,17 @@ void main() {
       await session.audioSessions.close();
     });
 
-    test('publishes canonical Media3 position to the system media notification', () async {
-      final handler = AudioServiceHandler();
+    test('keeps provider position and speed aligned with canonical Media3 state', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(
-        audioHandler: handler,
         media3ProviderSession: session,
       );
       final song = _song('notification-track');
       await provider.prepareMedia3ProviderSession();
       expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
 
-      // The legacy compatibility players are idle after handoff. The system
-      // media state must nevertheless follow the progressing Media3 session,
-      // including its actual playback rate.
+      // The legacy compatibility players are idle after handoff. Provider
+      // observation must nevertheless follow the canonical Media3 session.
       session.playbackSpeedValue = 1.5;
       session.positionValue = const Duration(seconds: 42);
       session.states.add(_state(
@@ -3456,11 +3965,10 @@ void main() {
       ));
       await Future<void>.delayed(Duration.zero);
 
-      expect(handler.playbackState.value.updatePosition,
-          const Duration(seconds: 42));
-      expect(handler.playbackState.value.playing, isTrue);
-      expect(handler.playbackState.value.speed, 1.5,
-          reason: 'Media notification must report the active Media3 playback speed.');
+      expect(provider.currentPosition, const Duration(seconds: 42));
+      expect(provider.isPlaying, isTrue);
+      expect(session.playbackSpeedValue, 1.5,
+          reason: 'Provider state must retain the active Media3 playback speed.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -3607,6 +4115,1105 @@ void main() {
       );
       provider.dispose();
     });
+    test('manual DJ handoff maps original queue positions to filtered Media3 positions', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-filtered-outgoing');
+      final filteredMiddle = _song('manual-filtered-middle');
+      final incoming = _song('manual-filtered-incoming');
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(
+            outgoing,
+            queue: <Song>[outgoing, filteredMiddle, incoming],
+          ),
+          isTrue,
+        );
+
+        // Simulate a native queue that omits a provider-queue entry while
+        // retaining the original ordered queue in MusicProvider. Native index
+        // 1 therefore represents UI index 2 for this handoff.
+        expect(provider.queueIndex, 0);
+        session.queue = <Song>[outgoing, incoming];
+        await provider.prepareManualDjDeck(incomingQueueIndex: 2);
+
+        expect(session.preloadedIndex, 1);
+        expect(
+          session.calls,
+          contains('preloadNext:${incoming.id}:1:0'),
+          reason: 'The native preload must use the filtered playable index.',
+        );
+
+        await provider.cuePreparedManualDjDeck(const Duration(seconds: 12));
+        expect(
+          session.calls,
+          contains('seekStandby:12000:${incoming.id}:1'),
+          reason: 'Standby cueing must use the same translated native index.',
+        );
+
+        await provider.crossfadePreparedManualDjDeck(
+          duration: const Duration(seconds: 2),
+        );
+        expect(session.currentSongValue?.id, incoming.id);
+        expect(session.queueIndexValue, 1);
+        expect(provider.currentSong?.id, incoming.id);
+        expect(
+          provider.queueIndex,
+          2,
+          reason: 'The promoted native item must reconcile to its original UI queue occurrence.',
+        );
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+        expect(arbiter.activeOwner, isNull);
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('manual DJ preparation is retired when a queue edit shifts its incoming occurrence', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-queue-edit-outgoing');
+      final incoming = _song('manual-queue-edit-incoming');
+      final inserted = _song('manual-queue-edit-inserted');
+
+      try {
+        expect(
+          await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
+          isTrue,
+        );
+        await provider.prepareManualDjDeck(incomingQueueIndex: 1);
+        expect(provider.hasPreparedManualDjDeck, isTrue);
+        expect(arbiter.activeOwner, 'dj_manual_transition');
+
+        // playNext inserts at index 1, shifting the reviewed incoming
+        // occurrence to index 2 while native standby still reflects the old
+        // queue. The mutation must retire the standby and its retained lease.
+        expect(await provider.playNext(inserted), isTrue);
+        for (var attempt = 0;
+            attempt < 50 && provider.hasPreparedManualDjDeck;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+        expect(arbiter.activeOwner, isNull);
+        expect(session.calls, contains('cancelCrossfade'));
+        expect(session.calls, contains('clearDeckEqOverlay:standby'));
+        expect(provider.currentSong?.id, outgoing.id);
+        expect(provider.queue.map((song) => song.id).toList(),
+            <String>[outgoing.id, inserted.id, incoming.id]);
+      } finally {
+        await provider.cancelPreparedManualDjDeck();
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+        await arbiter.close();
+      }
+    });
+
+    test('manual DJ queue removal invalidates a preload that is still in flight', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-inflight-remove-outgoing');
+      final incoming = _song('manual-inflight-remove-incoming');
+      final tail = _song('manual-inflight-remove-tail');
+      final preloadGate = Completer<void>();
+      session.preloadNextGate = preloadGate;
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(
+            outgoing,
+            queue: <Song>[outgoing, incoming, tail],
+          ),
+          isTrue,
+        );
+
+        final preparation = provider.prepareManualDjDeck(incomingQueueIndex: 1);
+        for (var attempt = 0;
+            attempt < 50 &&
+                !session.calls.any((call) => call.startsWith('preloadNext:'));
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(
+          session.calls.any((call) => call.startsWith('preloadNext:')),
+          isTrue,
+          reason: 'The manual standby preload must be in flight before editing the queue.',
+        );
+        expect(arbiter.activeOwner, 'dj_manual_transition');
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+
+        expect(await provider.removeFromQueue(1), isTrue);
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+        expect(
+          arbiter.activeOwner,
+          'dj_manual_transition',
+          reason: 'The in-flight operation retains authority until it can clean up safely.',
+        );
+        expect(session.calls, contains('cancelCrossfade'));
+
+        preloadGate.complete();
+        await expectLater(preparation, throwsStateError);
+
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+        expect(arbiter.activeOwner, isNull);
+        expect(session.calls, contains('clearDeckEqOverlay:standby'));
+        expect(session.crossfadeCancelled, isTrue);
+        expect(provider.currentSong?.id, outgoing.id);
+        expect(
+          provider.queue.map((song) => song.id).toList(),
+          <String>[outgoing.id, tail.id],
+        );
+      } finally {
+        if (!preloadGate.isCompleted) preloadGate.complete();
+        await provider.cancelPreparedManualDjDeck();
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+        await arbiter.close();
+      }
+    });
+
+    test('user transport waits for a revoked manual preload to settle and clean up', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-preempt-outgoing');
+      final incoming = _song('manual-preempt-incoming');
+      final preloadGate = Completer<void>();
+      session.preloadNextGate = preloadGate;
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(
+            outgoing,
+            queue: <Song>[outgoing, incoming],
+          ),
+          isTrue,
+        );
+
+        final preparation = provider.prepareManualDjDeck(incomingQueueIndex: 1);
+        final preparationExpectation = expectLater(preparation, throwsStateError);
+        for (var attempt = 0;
+            attempt < 50 &&
+                !session.calls.any((call) => call.startsWith('preloadNext:'));
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(
+          session.calls.any((call) => call.startsWith('preloadNext:')),
+          isTrue,
+          reason: 'Manual preload must be blocked before user transport preempts it.',
+        );
+
+        final cancelCountBeforePreemption =
+            session.calls.where((call) => call == 'cancelCrossfade').length;
+        var userLeaseGranted = false;
+        final userLeaseFuture = arbiter.acquire(
+          owner: 'user_transport',
+          priority: PlaybackControlPriority.userTransport,
+        ).then((lease) {
+          userLeaseGranted = lease != null;
+          return lease;
+        });
+
+        for (var attempt = 0;
+            attempt < 50 &&
+                session.calls.where((call) => call == 'cancelCrossfade').length <=
+                    cancelCountBeforePreemption;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(
+          session.calls.where((call) => call == 'cancelCrossfade').length,
+          greaterThan(cancelCountBeforePreemption),
+        );
+        expect(
+          userLeaseGranted,
+          isFalse,
+          reason: 'The arbiter must wait for the dispatched native preload to settle.',
+        );
+        expect(arbiter.activeOwner, isNull);
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+
+        preloadGate.complete();
+        await preparationExpectation;
+        final userLease = await userLeaseFuture;
+
+        expect(userLease, isNotNull);
+        expect(arbiter.activeOwner, 'user_transport');
+        expect(userLeaseGranted, isTrue);
+        final preloadSettledIndex = session.calls.indexOf('preloadNext:settled');
+        expect(preloadSettledIndex, greaterThanOrEqualTo(0));
+        expect(
+          session.calls.lastIndexOf('cancelCrossfade'),
+          greaterThan(preloadSettledIndex),
+          reason: 'A final standby cancellation must run after native preload settles.',
+        );
+        expect(
+          session.calls.lastIndexOf('clearDeckEqOverlay:standby'),
+          greaterThan(preloadSettledIndex),
+          reason: 'The standby overlay must be cleared after native preload settles.',
+        );
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+        expect(provider.currentSong?.id, outgoing.id);
+        await userLease!.release();
+      } finally {
+        if (!preloadGate.isCompleted) preloadGate.complete();
+        await provider.cancelPreparedManualDjDeck();
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+        await arbiter.close();
+      }
+    });
+
+    test('manual DJ preparation is retired when its incoming queue occurrence is removed', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-remove-outgoing');
+      final incoming = _song('manual-remove-incoming');
+      final tail = _song('manual-remove-tail');
+
+      try {
+        expect(
+          await provider.playSong(
+            outgoing,
+            queue: <Song>[outgoing, incoming, tail],
+          ),
+          isTrue,
+        );
+        await provider.prepareManualDjDeck(incomingQueueIndex: 1);
+        expect(provider.hasPreparedManualDjDeck, isTrue);
+        expect(arbiter.activeOwner, 'dj_manual_transition');
+
+        expect(await provider.removeFromQueue(1), isTrue);
+        for (var attempt = 0;
+            attempt < 50 && provider.hasPreparedManualDjDeck;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+        expect(arbiter.activeOwner, isNull);
+        expect(session.calls, contains('cancelCrossfade'));
+        expect(session.calls, contains('clearDeckEqOverlay:standby'));
+        expect(provider.currentSong?.id, outgoing.id);
+        expect(
+          provider.queue.map((song) => song.id).toList(),
+          <String>[outgoing.id, tail.id],
+        );
+      } finally {
+        await provider.cancelPreparedManualDjDeck();
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+        await arbiter.close();
+      }
+    });
+
+    test('manual DJ preparation is retired when its incoming queue occurrence is reordered', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-reorder-outgoing');
+      final incoming = _song('manual-reorder-incoming');
+      final tail = _song('manual-reorder-tail');
+
+      try {
+        expect(
+          await provider.playSong(
+            outgoing,
+            queue: <Song>[outgoing, incoming, tail],
+          ),
+          isTrue,
+        );
+        await provider.prepareManualDjDeck(incomingQueueIndex: 1);
+        expect(provider.hasPreparedManualDjDeck, isTrue);
+        expect(arbiter.activeOwner, 'dj_manual_transition');
+
+        // Move the prepared occurrence behind the tail. Its queue index and
+        // ordering no longer match the reviewed standby identity.
+        expect(await provider.reorderQueue(1, 3), isTrue);
+        for (var attempt = 0;
+            attempt < 50 && provider.hasPreparedManualDjDeck;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+        expect(arbiter.activeOwner, isNull);
+        expect(session.calls, contains('cancelCrossfade'));
+        expect(session.calls, contains('clearDeckEqOverlay:standby'));
+        expect(provider.currentSong?.id, outgoing.id);
+        expect(
+          provider.queue.map((song) => song.id).toList(),
+          <String>[outgoing.id, tail.id, incoming.id],
+        );
+      } finally {
+        await provider.cancelPreparedManualDjDeck();
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+        await arbiter.close();
+      }
+    });
+
+    test('manual standby lease blocks automatic replacement and cleans up on user preemption', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-lease-outgoing');
+      final incoming = _song('manual-lease-incoming');
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
+          isTrue,
+        );
+
+        await provider.prepareManualDjDeck(incomingQueueIndex: 1);
+        expect(provider.hasPreparedManualDjDeck, isTrue);
+        expect(session.crossfadeStatus, 'ready');
+        final playCallsAfterPrepare =
+            session.calls.where((call) => call == 'play').length;
+        // Preparing a manual deck may first cancel a stale/previous preload.
+        // Only cancellations added by the rejected automatic acquisition
+        // would indicate that automatic DJ displaced this prepared deck.
+        final cancelCallsAfterPrepare =
+            session.calls.where((call) => call == 'cancelCrossfade').length;
+
+        final automaticLease = await arbiter.acquire(
+          owner: 'dj_automatic_test',
+          priority: PlaybackControlPriority.automatic,
+        );
+        expect(
+          automaticLease,
+          isNull,
+          reason: 'Automatic DJ must not replace a manually prepared standby deck.',
+        );
+        expect(provider.hasPreparedManualDjDeck, isTrue);
+        expect(
+          session.calls.where((call) => call == 'cancelCrossfade').length,
+          cancelCallsAfterPrepare,
+          reason: 'A denied automatic lease must not cancel the manually prepared standby deck.',
+        );
+
+        final userLease = await arbiter.acquire(
+          owner: 'user_transport_test',
+          priority: PlaybackControlPriority.userTransport,
+        );
+        expect(userLease, isNotNull);
+        expect(
+          provider.hasPreparedManualDjDeck,
+          isFalse,
+          reason: 'User transport must revoke manual standby ownership.',
+        );
+        expect(session.calls, contains('cancelCrossfade'));
+        expect(session.calls, contains('clearDeckEqOverlay:standby'));
+        expect(session.calls, contains('deckSpeeds:1.0:1.0'));
+        expect(
+          session.calls.where((call) => call == 'play').length,
+          playCallsAfterPrepare,
+          reason: 'Revocation cleanup must not start or restart either deck.',
+        );
+        await userLease!.release();
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('stale native queue identity retires manual standby before crossfade', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-stale-outgoing');
+      final incoming = _song('manual-stale-incoming');
+      final replacement = _song('manual-stale-replacement');
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
+          isTrue,
+        );
+        await provider.prepareManualDjDeck(incomingQueueIndex: 1);
+        expect(provider.hasPreparedManualDjDeck, isTrue);
+
+        // Simulate a native queue replacement while the previously prepared
+        // standby remains marked ready. The old queue index is no longer a
+        // valid identity token for the incoming deck.
+        session.queue = <Song>[outgoing, replacement];
+        session.calls.clear();
+
+        await expectLater(
+          provider.crossfadePreparedManualDjDeck(
+            duration: const Duration(seconds: 2),
+          ),
+          throwsStateError,
+        );
+
+        expect(
+          session.calls.where((call) => call.startsWith('crossfade:')),
+          isEmpty,
+          reason: 'A stale prepared occurrence must never start a native fade.',
+        );
+        expect(session.calls, contains('cancelCrossfade'));
+        expect(session.calls, contains('clearDeckEqOverlay:standby'));
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+        expect(arbiter.activeOwner, isNull);
+        expect(session.currentSongValue, same(outgoing));
+        expect(session.queueIndexValue, 0);
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('user transport preemption cancels an in-flight manual crossfade', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-preempt-outgoing');
+      final incoming = _song('manual-preempt-incoming');
+      final fadeGate = Completer<void>();
+      session.crossfadeGate = fadeGate;
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
+          isTrue,
+        );
+        await provider.prepareManualDjDeck(incomingQueueIndex: 1);
+        expect(provider.hasPreparedManualDjDeck, isTrue);
+
+        final transition = provider.crossfadePreparedManualDjDeck(
+          duration: const Duration(seconds: 2),
+        );
+        for (var attempt = 0;
+            attempt < 50 &&
+                !session.calls.any((call) => call.startsWith('crossfade:'));
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(
+          session.calls.any((call) => call.startsWith('crossfade:')),
+          isTrue,
+          reason: 'The manual crossfade must have entered its native operation.',
+        );
+
+        final userLease = await arbiter.acquire(
+          owner: 'user_transport_during_fade_test',
+          priority: PlaybackControlPriority.userTransport,
+        );
+        expect(userLease, isNotNull);
+        expect(
+          session.crossfadeCancelled,
+          isTrue,
+          reason: 'User transport preemption must cancel the in-flight native fade.',
+        );
+        expect(provider.hasPreparedManualDjDeck, isFalse);
+        expect(session.calls, contains('clearDeckEqOverlay:standby'));
+        expect(session.calls, contains('deckSpeeds:1.0:1.0'));
+
+        // Let the fake native call return after cancellation. It must not
+        // promote the incoming track or retain the manual lease.
+        fadeGate.complete();
+        await expectLater(transition, throwsStateError);
+        expect(session.currentSongValue, same(outgoing));
+        expect(session.queueIndexValue, 0);
+        expect(arbiter.activeOwner, 'user_transport_during_fade_test');
+        await userLease!.release();
+        expect(arbiter.activeOwner, isNull);
+      } finally {
+        if (!fadeGate.isCompleted) fadeGate.complete();
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('provider disposal retires manual standby and releases external arbiter lease', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final provider = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final outgoing = _song('manual-dispose-outgoing');
+      final incoming = _song('manual-dispose-incoming');
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
+          isTrue,
+        );
+        await provider.prepareManualDjDeck(incomingQueueIndex: 1);
+
+        expect(provider.hasPreparedManualDjDeck, isTrue);
+        expect(arbiter.activeOwner, 'dj_manual_transition');
+
+        provider.dispose();
+
+        expect(
+          provider.hasPreparedManualDjDeck,
+          isFalse,
+          reason: 'Disposal must synchronously invalidate the UI-facing prepared state.',
+        );
+        for (var attempt = 0; attempt < 50; attempt++) {
+          if (arbiter.activeOwner == null && session.disposed) break;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        expect(session.calls, contains('cancelCrossfade'));
+        expect(session.calls, contains('clearDeckEqOverlay:standby'));
+        expect(session.calls, contains('deckSpeeds:1.0:1.0'));
+        expect(arbiter.activeOwner, isNull);
+        expect(session.disposed, isTrue);
+        expect(
+          arbiter.isClosed,
+          isFalse,
+          reason: 'An injected arbiter remains owned by its caller after provider disposal.',
+        );
+
+        final replacementLease = await arbiter.acquire(
+          owner: 'post_disposal_controller',
+          priority: PlaybackControlPriority.automatic,
+        );
+        expect(replacementLease, isNotNull);
+        await replacementLease!.release();
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('disposed provider rejects a DJ deck command queued for control authority', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final music = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final revocationGate = Completer<void>();
+      final track = _song('dj-command-after-dispose');
+
+      try {
+        await music.prepareMedia3ProviderSession();
+        final backgroundLease = await arbiter.acquire(
+          owner: 'background_dj_test',
+          priority: PlaybackControlPriority.background,
+          onRevoked: (_) async => revocationGate.future,
+        );
+        expect(backgroundLease, isNotNull);
+
+        final load = music.loadDjDeck('A', <Song>[track]);
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          arbiter.activeOwner,
+          isNull,
+          reason: 'The DJ command must be waiting for the current owner cleanup.',
+        );
+
+        // Dispose while the higher-priority DJ acquisition is still queued.
+        // Once the old owner settles, the acquired lease must not dispatch
+        // against the now-disposed provider/session.
+        music.dispose();
+        revocationGate.complete();
+
+        await expectLater(load, throwsStateError);
+        expect(
+          session.calls.where((call) => call == 'loadDjDeck:A'),
+          isEmpty,
+          reason: 'A queued command must not reach native after provider disposal.',
+        );
+        await backgroundLease!.release();
+      } finally {
+        if (!revocationGate.isCompleted) revocationGate.complete();
+        music.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+        await arbiter.close();
+      }
+    });
+
+    test('user transport waits for an accepted native DJ deck command to drain', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final music = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final commandGate = Completer<void>();
+      final track = _song('dj-command-drain');
+      session.djDeckCommandGate = commandGate;
+
+      try {
+        await music.prepareMedia3ProviderSession();
+        await music.enableDjDualDeckMode();
+
+        final load = music.loadDjDeck('A', <Song>[track]);
+        for (var attempt = 0;
+            attempt < 50 && !session.calls.contains('loadDjDeck:A');
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(
+          session.calls,
+          contains('loadDjDeck:A'),
+          reason: 'The DJ deck load must enter its native operation before preemption.',
+        );
+
+        final userLeaseFuture = arbiter.acquire(
+          owner: 'user_transport_during_dj_load',
+          priority: PlaybackControlPriority.userTransport,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          arbiter.activeOwner,
+          isNull,
+          reason: 'User transport must wait while the accepted native deck command drains.',
+        );
+
+        commandGate.complete();
+        await load;
+        final userLease = await userLeaseFuture;
+        expect(userLease, isNotNull);
+        expect(arbiter.activeOwner, 'user_transport_during_dj_load');
+        expect(session.djDeckQueues['A'], <Song>[track]);
+        await userLease!.release();
+        expect(arbiter.activeOwner, isNull);
+      } finally {
+        if (!commandGate.isCompleted) commandGate.complete();
+        music.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+        await arbiter.close();
+      }
+    });
+
+    test('crossfader drag retains authority and drains writes on user preemption', () async {
+      final session = _FakePlaybackSession();
+      final arbiter = PlaybackControlArbiter();
+      final music = MusicProvider(
+        media3ProviderSession: session,
+        playbackControlArbiter: arbiter,
+      );
+      final writeGate = Completer<void>();
+      session.djCrossfaderGate = writeGate;
+
+      try {
+        await music.prepareMedia3ProviderSession();
+        await music.enableDjDualDeckMode();
+        expect(await music.beginDjCrossfaderGesture(), isTrue);
+        expect(arbiter.activeOwner, 'dj_deck_operator');
+
+        final write = music.setDjCrossfader(0.35);
+        for (var attempt = 0;
+            attempt < 50 &&
+                !session.calls.contains('setDjCrossfader:0.35');
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(session.calls, contains('setDjCrossfader:0.35'));
+
+        final userLeaseFuture = arbiter.acquire(
+          owner: 'user_transport',
+          priority: PlaybackControlPriority.userTransport,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          arbiter.activeOwner,
+          isNull,
+          reason: 'User transport must wait while an accepted native write drains.',
+        );
+
+        writeGate.complete();
+        await write;
+        final userLease = await userLeaseFuture;
+        expect(userLease, isNotNull);
+        expect(arbiter.activeOwner, 'user_transport');
+        await userLease!.release();
+
+        await expectLater(
+          music.setDjCrossfader(0.7),
+          throwsStateError,
+          reason: 'A preempted drag must not reacquire authority after transport ends.',
+        );
+        expect(
+          session.calls.where((call) => call.startsWith('setDjCrossfader:')),
+          hasLength(1),
+        );
+
+        expect(await music.beginDjCrossfaderGesture(), isTrue);
+        await music.setDjCrossfader(0.65);
+        expect(session.calls, contains('setDjCrossfader:0.65'));
+        await music.endDjCrossfaderGesture();
+        expect(arbiter.activeOwner, isNull);
+      } finally {
+        await music.endDjCrossfaderGesture();
+        music.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+        await arbiter.close();
+      }
+    });
+
+    test('routes deck loop ranges and clear through the DJ session authority', () async {
+      final session = _FakePlaybackSession();
+      final music = MusicProvider(media3ProviderSession: session);
+
+      try {
+        await music.prepareMedia3ProviderSession();
+        await music.enableDjDualDeckMode();
+        await music.setDjDeckLoopRange(
+          deckId: 'B',
+          start: const Duration(seconds: 12),
+          end: const Duration(seconds: 16),
+          expectedMediaId: 'loop-track-b',
+        );
+        await music.clearDjDeckLoop(deckId: 'B');
+
+        expect(
+          session.calls,
+          contains('setDjDeckLoopRange:B:12000:16000:loop-track-b'),
+        );
+        expect(session.calls, contains('clearDjDeckLoop:B'));
+      } finally {
+        music.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('rejects invalid loop range before sending a deck command', () async {
+      final session = _FakePlaybackSession();
+      final music = MusicProvider(media3ProviderSession: session);
+      try {
+        await music.prepareMedia3ProviderSession();
+        await music.enableDjDualDeckMode();
+        expect(
+          () => music.setDjDeckLoopRange(
+            deckId: 'A',
+            start: const Duration(seconds: 4),
+            end: const Duration(seconds: 4),
+            expectedMediaId: 'loop-track-a',
+          ),
+          throwsArgumentError,
+        );
+        expect(
+          session.calls.where((call) => call.startsWith('setDjDeckLoopRange:')),
+          isEmpty,
+        );
+      } finally {
+        music.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('clearing a physical deck EQ resets its published control state', () async {
+      final session = _FakePlaybackSession();
+      final music = MusicProvider(media3ProviderSession: session);
+
+      try {
+        await music.prepareMedia3ProviderSession();
+        await music.enableDjDualDeckMode();
+        await music.setDjDeckEq(deckId: 'A', gainsDb: const [4.0, -3.0, 1.5]);
+        expect(music.djDeckEqGains('A'), const [4.0, -3.0, 1.5]);
+
+        await music.clearDjDeckEq(deckId: 'A');
+
+        expect(music.djDeckEqGains('A'), const [0.0, 0.0, 0.0]);
+        expect(session.calls, contains('clearDjDeckEq:A'));
+      } finally {
+        music.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('partial DJ session initialization rolls back and restores Player state', () async {
+      final session = _FakePlaybackSession();
+      final music = MusicProvider(media3ProviderSession: session);
+      final first = _song('rollback-first');
+      final second = _song('rollback-second');
+
+      try {
+        await music.prepareMedia3ProviderSession();
+        expect(
+          await music.playSong(second, queue: <Song>[first, second]),
+          isTrue,
+        );
+        session.positionValue = const Duration(seconds: 31);
+        session.playingValue = true;
+        session.throwOnClearDjDeckOnce = true;
+
+        await expectLater(
+          music.beginDjSession(),
+          throwsA(isA<StateError>()),
+        );
+
+        expect(session.djDualDeckModeValue, isFalse,
+            reason: 'A failed partial initialization must disable native DJ mode.');
+        expect(session.djDeckQueues, isEmpty,
+            reason: 'Rollback must clear any partially initialized DJ deck.');
+        expect(session.queue.map((song) => song.id), ['rollback-first', 'rollback-second']);
+        expect(session.loadedIndex, 1);
+        expect(session.currentSongValue?.id, 'rollback-second');
+        expect(session.positionValue, const Duration(seconds: 31));
+        expect(session.playingValue, isFalse,
+            reason: 'Rollback restores Player paused; it must not autoplay.');
+        expect(session.focusHandling, isTrue);
+        expect(session.calls, contains('disableDjDualDeckMode'));
+
+        // The failed attempt must release its lifecycle snapshot so a fresh
+        // DJ session can begin without being blocked by stale recovery state.
+        await music.beginDjSession();
+        expect(session.djDualDeckModeValue, isTrue);
+        await music.endDjSession();
+        expect(session.djDualDeckModeValue, isFalse);
+      } finally {
+        music.dispose();
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('failed DJ teardown retains Player snapshot for a later safe retry', () async {
+      final session = _FakePlaybackSession();
+      final music = MusicProvider(media3ProviderSession: session);
+      final first = _song('retry-first');
+      final second = _song('retry-second');
+
+      try {
+        await music.prepareMedia3ProviderSession();
+        expect(
+          await music.playSong(second, queue: <Song>[first, second]),
+          isTrue,
+        );
+        session.positionValue = const Duration(seconds: 52);
+        await music.beginDjSession();
+        await music.loadDjDeck('A', <Song>[first]);
+        await music.loadDjDeck('B', <Song>[second]);
+        session.throwOnDisableDjModeOnce = true;
+        final loadQueueCallsBeforeTeardown =
+            session.calls.where((call) => call == 'loadQueue').length;
+
+        await expectLater(
+          music.endDjSession(),
+          throwsA(isA<StateError>()),
+        );
+
+        expect(session.djDualDeckModeValue, isTrue,
+            reason: 'Native DJ mode must remain authoritative after failed teardown.');
+        expect(
+          session.calls.where((call) => call == 'loadQueue').length,
+          loadQueueCallsBeforeTeardown,
+          reason: 'Player restoration must not be dispatched while native DJ mode is active.',
+        );
+        expect(session.queue.map((song) => song.id), ['retry-first', 'retry-second'],
+            reason: 'The fake session retains its original Player queue until a restoration load is dispatched.');
+        expect(session.djDeckQueues, isEmpty,
+            reason: 'Deck cleanup may complete, but the mode still blocks Player restoration.');
+
+        await music.endDjSession();
+
+        expect(session.calls.where((call) => call == 'loadQueue').length,
+            loadQueueCallsBeforeTeardown + 1,
+            reason: 'A safe retry must dispatch exactly one Player queue restoration.');
+        expect(session.djDualDeckModeValue, isFalse);
+        expect(session.queue.map((song) => song.id), ['retry-first', 'retry-second']);
+        expect(session.loadedIndex, 1);
+        expect(session.currentSongValue?.id, 'retry-second');
+        expect(session.positionValue, const Duration(seconds: 52));
+        expect(session.playingValue, isFalse);
+        expect(session.focusHandling, isTrue);
+      } finally {
+        music.dispose();
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('DJ session exit restores Player queue, selected occurrence and paused position', () async {
+      final session = _FakePlaybackSession();
+      final music = MusicProvider(media3ProviderSession: session);
+      final first = _song('return-first');
+      final second = _song('return-second');
+
+      try {
+        await music.prepareMedia3ProviderSession();
+        expect(
+          await music.playSong(second, queue: <Song>[first, second]),
+          isTrue,
+        );
+        session.positionValue = const Duration(seconds: 47);
+        session.playingValue = true;
+
+        await music.beginDjSession();
+
+        expect(session.djDualDeckModeValue, isTrue);
+        expect(session.playingValue, isFalse);
+        expect(session.djDeckQueues, isEmpty);
+        expect(music.queue.map((song) => song.id), ['return-first', 'return-second']);
+
+        await music.loadDjDeck('A', <Song>[first]);
+        await music.loadDjDeck('B', <Song>[second]);
+        await music.endDjSession();
+
+        expect(session.djDualDeckModeValue, isFalse);
+        expect(session.queue.map((song) => song.id), ['return-first', 'return-second']);
+        expect(session.loadedIndex, 1);
+        expect(session.currentSongValue?.id, 'return-second');
+        expect(session.positionValue, const Duration(seconds: 47));
+        expect(session.playingValue, isFalse,
+            reason: 'Returning to Player restores its queue paused; it must not autoplay.');
+        expect(session.calls, contains('disableDjDualDeckMode'));
+        expect(session.calls, contains('focus:true'));
+      } finally {
+        music.dispose();
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+
+    test('queue reorder during native fade cancels the retired target without promoting it', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('stale-target-outgoing');
+      final incoming = _song('stale-target-incoming');
+      final replacement = _song('stale-target-replacement');
+      final fadeGate = Completer<void>();
+      session.crossfadeGate = fadeGate;
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(
+            outgoing,
+            queue: <Song>[outgoing, incoming, replacement],
+          ),
+          isTrue,
+        );
+        await provider.setCrossfadeDuration(500);
+
+        session.positionValue = const Duration(seconds: 178);
+        session.states.add(_state(
+          song: outgoing,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+        ));
+        for (var attempt = 0;
+            attempt < 120 &&
+                !session.calls.any((call) => call.startsWith('crossfade:'));
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(session.calls, contains('crossfade:500'));
+        expect(session.currentSongValue?.id, outgoing.id);
+
+        // Move the old target behind a different immediate successor while
+        // the native fade command is still awaiting its completion callback.
+        expect(await provider.reorderQueue(2, 1), isTrue);
+        expect(provider.queue[1].id, replacement.id);
+        for (var attempt = 0;
+            attempt < 80 && !session.calls.contains('cancelCrossfade');
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(
+          session.calls,
+          contains('cancelCrossfade'),
+          reason: 'A queue edit must retire the native fade aimed at the old occurrence.',
+        );
+
+        if (!fadeGate.isCompleted) fadeGate.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        expect(session.currentSongValue?.id, outgoing.id);
+        expect(provider.currentSong?.id, outgoing.id);
+        expect(provider.queueIndex, 0);
+        expect(provider.queue[1].id, replacement.id);
+        expect(session.crossfadeStatus, 'cancelled');
+        expect(
+          session.calls.where((call) => call == 'loadQueue').length,
+          1,
+          reason: 'Stale-target recovery must not reload or promote the retired incoming track.',
+        );
+      } finally {
+        if (!fadeGate.isCompleted) fadeGate.complete();
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
   });
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../models/song.dart';
 import 'media3_playback_runtime.dart';
+import 'playback_snapshot.dart';
 
 /// Projects the serialized Media3 runtime into the small state surface that
 /// MusicProvider and its UI consumers need.
@@ -34,6 +35,11 @@ class Media3ProviderStateBridge {
     _accept(_runtime.current);
   }
 
+  /// Synchronously mirrors the runtime's latest reconciled snapshot after an
+  /// explicit refresh. The broadcast stream is asynchronous, so consumers
+  /// reading [current] immediately after refresh must not see the old value.
+  void refreshFromRuntime() => _accept(_runtime.current);
+
   void _accept(Media3RuntimeState state) {
     if (_disposed) return;
     final snapshot = state.snapshot;
@@ -45,6 +51,8 @@ class Media3ProviderStateBridge {
       bufferedPosition: snapshot?.bufferedPosition ?? Duration.zero,
       isBuffering: snapshot?.isBuffering ?? false,
       isCompleted: snapshot?.isCompleted ?? false,
+      auxiliarySoundPlaying: snapshot?.auxiliarySoundPlaying ?? false,
+      voiceCuePlaying: snapshot?.voiceCuePlaying ?? false,
       duration: state.duration,
       connected: state.connected,
       isReady: snapshot?.isReady ?? false,
@@ -59,6 +67,26 @@ class Media3ProviderStateBridge {
       crossfadeProgress: snapshot?.crossfadeProgress ?? 0.0,
       activeDeckVolume: snapshot?.activeDeckVolume ?? 1.0,
       standbyDeckVolume: snapshot?.standbyDeckVolume ?? 0.0,
+      activeDeckSpeed: snapshot?.activeDeckSpeed,
+      activeDeckPitch: snapshot?.activeDeckPitch,
+      standbyDeckSpeed: snapshot?.standbyDeckSpeed,
+      standbyDeckPitch: snapshot?.standbyDeckPitch,
+      incomingMediaId: snapshot?.incomingMediaId,
+      incomingReady: snapshot?.incomingReady ?? false,
+      incomingPosition: snapshot?.incomingPosition ?? Duration.zero,
+      djDualDeckMode: snapshot?.djDualDeckMode ?? false,
+      djCrossfaderPosition: snapshot?.djCrossfaderPosition ?? 0.5,
+      deckA: snapshot?.deckA,
+      deckB: snapshot?.deckB,
+      audioUnderrunCountA: snapshot?.audioUnderrunCountA ?? 0,
+      audioUnderrunCountB: snapshot?.audioUnderrunCountB ?? 0,
+      scratchDiagnosticsA: snapshot?.scratchDiagnosticsA ?? const <String, Object?>{},
+      scratchDiagnosticsB: snapshot?.scratchDiagnosticsB ?? const <String, Object?>{},
+      lastUnderrunDeck: snapshot?.lastUnderrunDeck,
+      lastUnderrunBufferSizeFrames: snapshot?.lastUnderrunBufferSizeFrames ?? 0,
+      lastUnderrunBufferSizeMs: snapshot?.lastUnderrunBufferSizeMs ?? 0,
+      lastUnderrunElapsedSinceFeedMs: snapshot?.lastUnderrunElapsedSinceFeedMs ?? 0,
+      lastUnderrunElapsedRealtimeMs: snapshot?.lastUnderrunElapsedRealtimeMs ?? 0,
       repeatMode: snapshot?.repeatMode ?? 'off',
       shuffleModeEnabled: snapshot?.shuffleModeEnabled ?? false,
       hasError: state.hasError,
@@ -87,6 +115,8 @@ class Media3ProviderState {
     this.bufferedPosition = Duration.zero,
     this.isBuffering = false,
     this.isCompleted = false,
+    this.auxiliarySoundPlaying = false,
+    this.voiceCuePlaying = false,
     required this.duration,
     required this.connected,
     required this.isReady,
@@ -101,6 +131,26 @@ class Media3ProviderState {
     this.crossfadeProgress = 0.0,
     this.activeDeckVolume = 1.0,
     this.standbyDeckVolume = 0.0,
+    this.activeDeckSpeed,
+    this.activeDeckPitch,
+    this.standbyDeckSpeed,
+    this.standbyDeckPitch,
+    this.incomingMediaId,
+    this.incomingReady = false,
+    this.incomingPosition = Duration.zero,
+    this.djDualDeckMode = false,
+    this.djCrossfaderPosition = 0.5,
+    this.deckA,
+    this.deckB,
+    this.audioUnderrunCountA = 0,
+    this.audioUnderrunCountB = 0,
+    this.scratchDiagnosticsA = const <String, Object?>{},
+    this.scratchDiagnosticsB = const <String, Object?>{},
+    this.lastUnderrunDeck,
+    this.lastUnderrunBufferSizeFrames = 0,
+    this.lastUnderrunBufferSizeMs = 0,
+    this.lastUnderrunElapsedSinceFeedMs = 0,
+    this.lastUnderrunElapsedRealtimeMs = 0,
     this.repeatMode = 'off',
     this.shuffleModeEnabled = false,
     required this.hasError,
@@ -115,6 +165,8 @@ class Media3ProviderState {
         bufferedPosition = Duration.zero,
         isBuffering = false,
         isCompleted = false,
+        auxiliarySoundPlaying = false,
+        voiceCuePlaying = false,
         duration = null,
         connected = false,
         isReady = false,
@@ -129,6 +181,26 @@ class Media3ProviderState {
         crossfadeProgress = 0.0,
         activeDeckVolume = 1.0,
         standbyDeckVolume = 0.0,
+        activeDeckSpeed = null,
+        activeDeckPitch = null,
+        standbyDeckSpeed = null,
+        standbyDeckPitch = null,
+        incomingMediaId = null,
+        incomingReady = false,
+        incomingPosition = Duration.zero,
+        djDualDeckMode = false,
+        djCrossfaderPosition = 0.5,
+        deckA = null,
+        deckB = null,
+        audioUnderrunCountA = 0,
+        audioUnderrunCountB = 0,
+        scratchDiagnosticsA = const <String, Object?>{},
+        scratchDiagnosticsB = const <String, Object?>{},
+        lastUnderrunDeck = null,
+        lastUnderrunBufferSizeFrames = 0,
+        lastUnderrunBufferSizeMs = 0,
+        lastUnderrunElapsedSinceFeedMs = 0,
+        lastUnderrunElapsedRealtimeMs = 0,
         repeatMode = 'off',
         shuffleModeEnabled = false,
         hasError = false,
@@ -141,6 +213,8 @@ class Media3ProviderState {
   final Duration bufferedPosition;
   final bool isBuffering;
   final bool isCompleted;
+  final bool auxiliarySoundPlaying;
+  final bool voiceCuePlaying;
   final Duration? duration;
   final bool connected;
   final bool isReady;
@@ -162,6 +236,27 @@ class Media3ProviderState {
   final double crossfadeProgress;
   final double activeDeckVolume;
   final double standbyDeckVolume;
+  /// Native Media3 parameters; null means not reported by the service.
+  final double? activeDeckSpeed;
+  final double? activeDeckPitch;
+  final double? standbyDeckSpeed;
+  final double? standbyDeckPitch;
+  final String? incomingMediaId;
+  final bool incomingReady;
+  final Duration incomingPosition;
+  final bool djDualDeckMode;
+  final double djCrossfaderPosition;
+  final PlaybackDeckSnapshot? deckA;
+  final PlaybackDeckSnapshot? deckB;
+  final int audioUnderrunCountA;
+  final int audioUnderrunCountB;
+  final Map<String, Object?> scratchDiagnosticsA;
+  final Map<String, Object?> scratchDiagnosticsB;
+  final String? lastUnderrunDeck;
+  final int lastUnderrunBufferSizeFrames;
+  final int lastUnderrunBufferSizeMs;
+  final int lastUnderrunElapsedSinceFeedMs;
+  final int lastUnderrunElapsedRealtimeMs;
 
   final String repeatMode;
   final bool shuffleModeEnabled;

@@ -1,74 +1,76 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:just_audio/just_audio.dart' hide PlaybackEvent;
 
 import '../providers/music_provider.dart';
+import 'media3_provider_state_bridge.dart';
 import 'playback_authority.dart';
 import 'resonate_diagnostics.dart';
+import 'resonate_dsp_pipeline.dart';
 
-/// Watches both app-level MusicProvider state and native just_audio state.
-/// Emphasizes silent-load / auto-next failures: app wants play but native is not playing.
+/// Watches app-level MusicProvider state and the canonical Media3 session.
+/// Emphasizes silent-load / auto-next failures without observing a second player.
 class PlaybackDiagnosticsObserver extends ChangeNotifier {
   final MusicProvider music;
   final PlaybackAuthority authority = PlaybackAuthority.instance;
   Timer? _heartbeat;
-  StreamSubscription<PlayerState>? _playerStateSub;
-  StreamSubscription<dynamic>? _playbackEventSub;
+  StreamSubscription<Media3ProviderState>? _stateSub;
+  Media3ProviderState _lastMedia3State = const Media3ProviderState.empty();
 
   bool _lastAppPlaying = false;
   bool _lastNativePlaying = false;
   String? _lastSongId;
   int _lastQueueIndex = -1;
-  ProcessingState _lastProcessingState = ProcessingState.idle;
+  String _lastProcessingState = 'idle';
   bool _terminalRecoveryInFlight = false;
   DateTime? _lastMismatchAt;
 
   PlaybackDiagnosticsObserver({required this.music}) {
     music.addListener(_observeApp);
-    _bindNativeStreams();
+    _bindMedia3State();
     _heartbeat = Timer.periodic(const Duration(seconds: 4), (_) => _heartbeatTick());
     _observeApp();
   }
 
-  void _bindNativeStreams() {
-    _playerStateSub?.cancel();
-    _playbackEventSub?.cancel();
-    final player = music.audioPlayer;
-    _playerStateSub = player.playerStateStream.listen((state) {
-      _onNativeState(state);
-    }, onError: (Object e, StackTrace st) {
-      unawaited(ResonateDiagnostics.record('player_stream_error', {
-        'stream': 'playerStateStream',
-        'error': e.toString(),
-        'stack': st.toString().length > 500 ? st.toString().substring(0, 500) : st.toString(),
-        'songId': music.currentSong?.id,
-      }));
-    });
-    _playbackEventSub = player.playbackEventStream.listen((event) {
-      // Capture rare but useful native errors / icy metadata gaps.
-      if (event.processingState == ProcessingState.idle && music.currentSong != null) {
-        // ignore routine idle
-      }
-    }, onError: (Object e, StackTrace st) {
-      unawaited(ResonateDiagnostics.record('player_stream_error', {
-        'stream': 'playbackEventStream',
-        'error': e.toString(),
-        'songId': music.currentSong?.id,
-      }));
-    });
+  String _processingState(Media3ProviderState state) {
+    if (state.hasError) return 'error';
+    if (state.isCompleted) return 'completed';
+    if (state.isBuffering) return 'buffering';
+    if (!state.isReady) {
+      return state.currentSong == null ? 'idle' : 'loading';
+    }
+    if (state.currentSong == null) return 'idle';
+    return 'ready';
+  }
+
+  void _bindMedia3State() {
+    final session = music.media3PlaybackSession;
+    if (session == null) return;
+    _stateSub?.cancel();
+    _stateSub = session.stateStream.listen(
+      _onMedia3State,
+      onError: (Object error, StackTrace stack) {
+        unawaited(ResonateDiagnostics.record('media3_state_stream_error', {
+          'error': error.toString(),
+          'stack': stack.toString().length > 500
+              ? stack.toString().substring(0, 500)
+              : stack.toString(),
+          'songId': music.currentSong?.id,
+        }));
+      },
+    );
   }
 
   void _observeApp() {
-    final player = music.audioPlayer;
-    final state = player.playerState;
+    final state = _lastMedia3State;
     final songId = music.currentSong?.id;
-    final nativePlaying = player.playing;
+    final nativePlaying = music.media3PlaybackSession?.isPlaying ?? music.isPlaying;
+    final processingState = _processingState(state);
     final changed = _lastAppPlaying != music.isPlaying ||
         _lastNativePlaying != nativePlaying ||
         _lastSongId != songId ||
         _lastQueueIndex != music.queueIndex ||
-        _lastProcessingState != state.processingState;
+        _lastProcessingState != processingState;
     if (!changed) return;
 
     final previousAppPlaying = _lastAppPlaying;
@@ -79,7 +81,7 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
     _lastNativePlaying = nativePlaying;
     _lastSongId = songId;
     _lastQueueIndex = music.queueIndex;
-    _lastProcessingState = state.processingState;
+    _lastProcessingState = processingState;
 
     unawaited(_writeSnapshot(
       stage: 'app_state_changed',
@@ -95,23 +97,25 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
     _maybeTerminalRecovery(state);
   }
 
-  void _onNativeState(PlayerState state) {
-    final nativePlaying = state.playing;
+  void _onMedia3State(Media3ProviderState state) {
+    _lastMedia3State = state;
+    final nativePlaying = state.isPlaying;
+    final processingState = _processingState(state);
     final changed = _lastNativePlaying != nativePlaying ||
-        _lastProcessingState != state.processingState;
+        _lastProcessingState != processingState;
     if (!changed) return;
 
     final previousNative = _lastNativePlaying;
     final previousProcessing = _lastProcessingState;
     _lastNativePlaying = nativePlaying;
-    _lastProcessingState = state.processingState;
+    _lastProcessingState = processingState;
 
     unawaited(_writeSnapshot(
       stage: 'native_state_changed',
       state: state,
       extra: {
         'previousNativePlaying': previousNative,
-        'previousProcessingState': previousProcessing.name,
+        'previousProcessingState': previousProcessing,
       },
     ));
 
@@ -119,16 +123,19 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
     _maybeTerminalRecovery(state);
   }
 
-  void _maybeFlagMismatch(PlayerState state) {
-    // App or user wants audio, native is silent, and we are not mid-load.
+  void _maybeFlagMismatch(Media3ProviderState state) {
+    // App or user wants audio, Media3 is silent, and the native session is not
+    // loading/buffering or reporting a terminal state.
     final wants = music.isPlaying;
-    final silent = !state.playing &&
-        state.processingState != ProcessingState.loading &&
-        state.processingState != ProcessingState.buffering;
+    final silent = !state.isPlaying &&
+        !state.isBuffering &&
+        state.isReady &&
+        !state.isCompleted;
     if (!wants || !silent || music.currentSong == null) return;
 
     final now = DateTime.now();
-    if (_lastMismatchAt != null && now.difference(_lastMismatchAt!) < const Duration(seconds: 2)) {
+    if (_lastMismatchAt != null &&
+        now.difference(_lastMismatchAt!) < const Duration(seconds: 2)) {
       return;
     }
     _lastMismatchAt = now;
@@ -136,14 +143,14 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
     unawaited(_writeSnapshot(
       stage: 'want_play_native_silent',
       state: state,
-      extra: {
-        'hint': 'app_isPlaying_true_but_native_playing_false',
+      extra: const {
+        'hint': 'app_isPlaying_true_but_media3_is_playing_false',
       },
     ));
   }
 
-  void _maybeTerminalRecovery(PlayerState state) {
-    if (state.processingState != ProcessingState.completed) return;
+  void _maybeTerminalRecovery(Media3ProviderState state) {
+    if (!state.isCompleted) return;
     final upcoming = music.queue.length - music.queueIndex - 1;
     if (upcoming <= 0 && music.repeatMode.name == 'off') return;
 
@@ -151,7 +158,7 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
       expectedSongId: music.currentSong?.id,
       expectedQueueIndex: music.queueIndex,
       expectedIntent: authority.userGeneration,
-      processingState: state.processingState,
+      processingState: _processingState(state),
     );
   }
 
@@ -159,7 +166,7 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
     required String? expectedSongId,
     required int expectedQueueIndex,
     required int expectedIntent,
-    required ProcessingState processingState,
+    required String processingState,
   }) {
     if (_terminalRecoveryInFlight) return;
     _terminalRecoveryInFlight = true;
@@ -171,8 +178,8 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
         if (music.queueIndex != expectedQueueIndex) return;
         final upcoming = music.queue.length - music.queueIndex - 1;
         if (upcoming <= 0 && music.repeatMode.name == 'off') return;
-        // Still stuck on completed track with upcoming songs.
-        if (music.audioPlayer.processingState != ProcessingState.completed) return;
+        // Still stuck on the completed Media3 item with upcoming songs.
+        if (music.media3PlaybackSession?.isCompleted != true) return;
 
         await ResonateDiagnostics.recordPlaybackCheckpoint(
           stage: 'terminal_recovery_attempt',
@@ -183,7 +190,7 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
           positionMs: music.currentPosition.inMilliseconds,
           durationMs: (music.currentDuration ?? music.currentSong?.duration)?.inMilliseconds,
           playing: music.isPlaying,
-          processingState: music.audioPlayer.playerState.processingState.name,
+          processingState: _processingState(_lastMedia3State),
           queueIndex: music.queueIndex,
           queueLength: music.queue.length,
           upcomingCount: upcoming,
@@ -193,7 +200,7 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
           transitionInProgress: music.transitionInProgress,
           engine: authority.engineLabel(music),
           intentToken: expectedIntent,
-          extra: {'reason': processingState.name, 'expectedSongId': expectedSongId},
+          extra: {'reason': processingState, 'expectedSongId': expectedSongId},
         );
 
         await music.nextSong(source: 'diagnostics_recovery');
@@ -207,7 +214,7 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
           positionMs: music.currentPosition.inMilliseconds,
           durationMs: (music.currentDuration ?? music.currentSong?.duration)?.inMilliseconds,
           playing: music.isPlaying,
-          processingState: music.audioPlayer.playerState.processingState.name,
+          processingState: _processingState(_lastMedia3State),
           queueIndex: music.queueIndex,
           queueLength: music.queue.length,
           upcomingCount: music.queue.length - music.queueIndex - 1,
@@ -219,14 +226,14 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
           intentToken: authority.userGeneration,
           extra: {
             'recoveredFromSongId': expectedSongId,
-            'nativePlaying': music.audioPlayer.playing,
+            'nativePlaying': music.media3PlaybackSession?.isPlaying ?? false,
           },
         );
-      } catch (e, stack) {
+      } catch (error, stack) {
         await ResonateDiagnostics.record('terminal_recovery_failed', {
           'songId': expectedSongId,
           'queueIndex': expectedQueueIndex,
-          'error': e.toString(),
+          'error': error.toString(),
           'stack': stack.toString(),
         });
       } finally {
@@ -236,20 +243,29 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
   }
 
   void _heartbeatTick() {
-    final state = music.audioPlayer.playerState;
-    // Always heartbeat when there is a current song or app thinks it is playing.
-    if (music.currentSong == null && !music.isPlaying && state.processingState == ProcessingState.idle) {
+    final state = _lastMedia3State;
+    if (music.currentSong == null &&
+        !music.isPlaying &&
+        _processingState(state) == 'idle') {
       return;
     }
-    unawaited(_writeSnapshot(stage: 'heartbeat', state: state));
+    unawaited(_writeSnapshot(
+      stage: 'heartbeat',
+      state: state,
+      includeDspStatus: true,
+    ));
     _maybeFlagMismatch(state);
   }
 
   Future<void> _writeSnapshot({
     required String stage,
-    required PlayerState state,
+    required Media3ProviderState state,
     Map<String, dynamic> extra = const {},
+    bool includeDspStatus = false,
   }) async {
+    final dspStatus = includeDspStatus
+        ? await ResonateNativeDspBridge.readDiagnosticsStatus()
+        : null;
     final song = music.currentSong;
     await ResonateDiagnostics.recordPlayerSnapshot(
       stage: stage,
@@ -261,20 +277,21 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
       positionMs: music.currentPosition.inMilliseconds,
       durationMs: (music.currentDuration ?? song?.duration)?.inMilliseconds,
       appIsPlaying: music.isPlaying,
-      nativePlaying: state.playing,
-      userWantsPlaying: music.isPlaying, // proxy; detailed flag is inside provider steps
-      processingState: state.processingState.name,
+      nativePlaying: state.isPlaying,
+      userWantsPlaying: music.isPlaying,
+      processingState: _processingState(state),
       queueIndex: music.queueIndex,
       queueLength: music.queue.length,
-      androidAudioSessionId: music.audioPlayer.androidAudioSessionId,
+      androidAudioSessionId: state.audioSessionId,
       intentToken: authority.userGeneration,
       engine: authority.engineLabel(music),
       extra: {
         ...extra,
-        'bufferedPositionMs': music.audioPlayer.bufferedPosition.inMilliseconds,
-        'playerVolume': music.audioPlayer.volume,
+        'bufferedPositionMs': state.bufferedPosition.inMilliseconds,
+        'playerVolume': state.volume,
         'appVolume': music.volume,
-        'activeEngineA': true,
+        'activeDeckId': state.activeDeckId,
+        if (dspStatus != null) 'dspLiveStatus': dspStatus,
       },
     );
   }
@@ -283,8 +300,7 @@ class PlaybackDiagnosticsObserver extends ChangeNotifier {
   void dispose() {
     music.removeListener(_observeApp);
     _heartbeat?.cancel();
-    _playerStateSub?.cancel();
-    _playbackEventSub?.cancel();
+    _stateSub?.cancel();
     super.dispose();
   }
 }

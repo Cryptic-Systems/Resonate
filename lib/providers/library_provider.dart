@@ -4,6 +4,7 @@ import '../models/song.dart';
 import '../services/database_helper.dart';
 import '../services/audio_file_service.dart';
 import '../services/library_visibility_store.dart';
+import '../services/backup_change_tracker.dart';
 
 class LibraryProvider extends ChangeNotifier {
   final DatabaseHelper _db = DatabaseHelper();
@@ -35,7 +36,12 @@ class LibraryProvider extends ChangeNotifier {
 
   LibraryProvider() {
     _visibility.addListener(_onVisibilityChanged);
+    DatabaseHelper.restoreGeneration.addListener(_onDatabaseRestored);
     _initializeLibraryAsync();
+  }
+
+  void _onDatabaseRestored() {
+    unawaitedRefresh();
   }
 
   void _onVisibilityChanged() {
@@ -81,6 +87,18 @@ class LibraryProvider extends ChangeNotifier {
     } catch (e) { debugPrint('LibraryProvider device scan failed: $e'); }
     finally { _isScanning = false; notifyListeners(); }
   }
+  /// Rebuilds all database-backed library projections after a recovery restore.
+  /// This deliberately does not rescan media or request permissions: the restore
+  /// replaces the library database, and the existing folder grants remain local.
+  Future<void> reloadAfterBackupRestore() async {
+    await _loadPreferences();
+    await loadAllSongs();
+    await loadFavoriteSongs();
+    await loadStatistics();
+    _isInitialized = true;
+    notifyListeners();
+  }
+
   Future<void> loadAllSongs() async { try { await _visibility.load(); final songs = await _db.getAllSongs(); _allSongs = _visibility.filter(songs, (song) => song.id); _applyFiltersAndSort(); notifyListeners(); } catch (e) { debugPrint('Error loading all songs: $e'); } }
   Future<void> loadFavoriteSongs() async { try { await _visibility.load(); final favorites = await _db.getFavoriteSongs(); _favoriteSongs = _visibility.filter(favorites, (song) => song.id); _applyFiltersAndSort(); notifyListeners(); } catch (e) { debugPrint('Error loading favorite songs: $e'); } }
   Future<void> loadStatistics() async { try { final raw = await _db.getStatistics(); _statistics = Map<String, dynamic>.from(raw); _statistics['totalSongs'] = _allSongs.length; _statistics['favoriteCount'] = _favoriteSongs.length; notifyListeners(); } catch (e) { debugPrint('Error loading statistics: $e'); } }
@@ -98,15 +116,16 @@ class LibraryProvider extends ChangeNotifier {
   Future<void> deleteSong(String songId) async { try { await _db.deleteSong(songId); await loadAllSongs(); await loadFavoriteSongs(); await loadStatistics(); } catch (e) { debugPrint('Error deleting song: $e'); } }
   void _applyFiltersAndSort() { _filteredSongs = List.from(_allSongs); if (_filterBy == 'favorites') _filteredSongs = _filteredSongs.where((song) => isFavoriteSync(song.id)).toList(); if (_filterBy == 'recent') _filteredSongs.sort((a, b) => b.dateAdded.compareTo(a.dateAdded)); if (_searchQuery.isNotEmpty) { final query = _searchQuery.toLowerCase(); _filteredSongs = _filteredSongs.where((song) => song.title.toLowerCase().contains(query) || song.artist.toLowerCase().contains(query) || song.album.toLowerCase().contains(query)).toList(); } _applySorting(); }
   void _applySorting() { switch (_sortBy) { case 'title': _filteredSongs.sort((a,b)=>a.title.toLowerCase().compareTo(b.title.toLowerCase())); break; case 'artist': _filteredSongs.sort((a,b)=>a.artist.toLowerCase().compareTo(b.artist.toLowerCase())); break; case 'album': _filteredSongs.sort((a,b)=>a.album.toLowerCase().compareTo(b.album.toLowerCase())); break; case 'date_added': _filteredSongs.sort((a,b)=>b.dateAdded.compareTo(a.dateAdded)); break; case 'duration': _filteredSongs.sort((a,b)=>b.duration.compareTo(a.duration)); break; } }
-  Future<void> _saveSortPreference() async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('library_sort_by', _sortBy); }
-  Future<void> _saveFilterPreference() async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('library_filter_by', _filterBy); }
-  Future<void> setAutoScanEnabled(bool enabled) async { _autoScanEnabled = enabled; final prefs = await SharedPreferences.getInstance(); await prefs.setBool('library_auto_scan', enabled); notifyListeners(); }
-  Future<void> setMinimumScanDuration(int milliseconds) async { _minimumScanDurationMs = milliseconds.clamp(0, 3600000).toInt(); final prefs = await SharedPreferences.getInstance(); await prefs.setInt('library_min_duration_ms', _minimumScanDurationMs); notifyListeners(); }
+  Future<void> _saveSortPreference() async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('library_sort_by', _sortBy); BackupChangeTracker.changed(); }
+  Future<void> _saveFilterPreference() async { final prefs = await SharedPreferences.getInstance(); await prefs.setString('library_filter_by', _filterBy); BackupChangeTracker.changed(); }
+  Future<void> setAutoScanEnabled(bool enabled) async { _autoScanEnabled = enabled; final prefs = await SharedPreferences.getInstance(); await prefs.setBool('library_auto_scan', enabled); BackupChangeTracker.changed(); notifyListeners(); }
+  Future<void> setMinimumScanDuration(int milliseconds) async { _minimumScanDurationMs = milliseconds.clamp(0, 3600000).toInt(); final prefs = await SharedPreferences.getInstance(); await prefs.setInt('library_min_duration_ms', _minimumScanDurationMs); BackupChangeTracker.changed(); notifyListeners(); }
   Future<void> _loadPreferences() async { await _visibility.load(); final prefs = await SharedPreferences.getInstance(); _sortBy = prefs.getString('library_sort_by') ?? 'title'; _filterBy = prefs.getString('library_filter_by') ?? 'all'; _autoScanEnabled = prefs.getBool('library_auto_scan') ?? true; _minimumScanDurationMs = prefs.getInt('library_min_duration_ms') ?? 30000; _restrictedSongIds = _visibility.restrictedSongIds; }
 
   @override
   void dispose() {
     _visibility.removeListener(_onVisibilityChanged);
+    DatabaseHelper.restoreGeneration.removeListener(_onDatabaseRestored);
     super.dispose();
   }
 }

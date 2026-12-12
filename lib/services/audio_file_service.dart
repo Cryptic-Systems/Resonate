@@ -2,11 +2,15 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/song.dart';
+import 'resonate_permission_service.dart';
 
 class AudioFileService {
   static const MethodChannel _channel = MethodChannel('com.aetherion.resonate/media_store');
   static const _foldersKey = 'resonate_library_folders';
-  static Future<bool> requestAudioPermission() async { if (!Platform.isAndroid) return true; return await _channel.invokeMethod<bool>('requestAudioPermission') ?? false; }
+  static Future<bool> requestAudioPermission() async {
+    if (!Platform.isAndroid) return true;
+    return ResonatePermissionService.requestAudioLibrary();
+  }
   static Future<List<Map<String, String>>> getSelectedFolders() async { final prefs = await SharedPreferences.getInstance(); final raw = prefs.getStringList(_foldersKey) ?? const []; return raw.map((value) { final parts = value.split('|'); return {'uri': parts.first, 'name': parts.length > 1 ? parts.sublist(1).join('|') : 'Selected folder'}; }).toList(); }
   static Future<Map<String, String>?> pickModeFolder() async { if (!Platform.isAndroid) return null; try { final result = await _channel.invokeMethod<Map<dynamic, dynamic>>('pickFolder'); if (result == null || result['uri'] == null) return null; return {'uri': result['uri'].toString(), 'name': (result['name'] ?? 'Selected folder').toString()}; } catch (e) { print('Mode folder picker failed: $e'); rethrow; } }
   static Future<bool> addFolder() async { if (!Platform.isAndroid) return false; final result = await _channel.invokeMethod<Map<dynamic, dynamic>>('pickFolder'); if (result == null || result['uri'] == null) return false; final uri = result['uri'].toString(); final name = (result['name'] ?? 'Selected folder').toString(); final prefs = await SharedPreferences.getInstance(); final folders = prefs.getStringList(_foldersKey) ?? <String>[]; if (!folders.any((item) => item.split('|').first == uri)) { folders.add('$uri|$name'); await prefs.setStringList(_foldersKey, folders); } return true; }

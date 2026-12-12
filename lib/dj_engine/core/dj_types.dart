@@ -8,7 +8,7 @@ enum DjSectionType { unknown, intro, verse, preChorus, chorus, drop, breakdown, 
 
 enum DjTransitionKind { outroIntro, phraseBlend, breakdownDrop, beatBlend, energyBridge, safeCrossfade }
 
-enum DjRiskType { bassCollision, energyShock, harmonicConflict, structureCollision, tempoInstability, lowConfidence, silenceEvidenceMismatch }
+enum DjRiskType { bassCollision, energyShock, harmonicConflict, structureCollision, tempoInstability, lowConfidence, silenceEvidenceMismatch, riskyEntry }
 
 class DjTimePoint {
   final int timeMs;
@@ -170,6 +170,23 @@ class DspAnalysisMetrics {
           (maxSafeBassDb!.isFinite && maxSafeBassDb! >= 0 && maxSafeBassDb! <= 18));
 }
 
+/// A measured peak-envelope slice from one decoded PCM window.
+/// The interval is track-relative and does not imply coverage outside it.
+class DjWaveformSegment {
+  final int startMs;
+  final int endMs;
+  /// Normalized absolute peak per time bin, in the inclusive range [0, 1].
+  final List<double> peaks;
+
+  const DjWaveformSegment({
+    required this.startMs,
+    required this.endMs,
+    required this.peaks,
+  });
+
+  int get durationMs => (endMs - startMs).clamp(0, 1 << 30);
+}
+
 class DjTrackProfile {
   final String songId;
   final int? durationMs;
@@ -185,8 +202,10 @@ class DjTrackProfile {
   final DspAnalysisMetrics dspAnalysis;
   final DjTransitionMarkers transitions;
   final List<DjSilenceRegion> silenceRegions;
+  final List<DjWaveformSegment> waveformSegments;
   final double analysisConfidence;
   final int analysisVersion;
+  final Map<String, dynamic>? psychicAnalysis;
 
   const DjTrackProfile({
     required this.songId,
@@ -203,11 +222,40 @@ class DjTrackProfile {
     this.dspAnalysis = const DspAnalysisMetrics(),
     this.transitions = const DjTransitionMarkers(),
     this.silenceRegions = const [],
+    this.waveformSegments = const [],
     this.analysisConfidence = 0,
     this.analysisVersion = 1,
+    this.psychicAnalysis,
   });
 
-  bool get hasKey => keyRoot != null && keyRoot! >= 0 && keyRoot! < 12 && keyMode != null;
+  DjTrackProfile copyWith({Map<String, dynamic>? psychicAnalysis}) =>
+      DjTrackProfile(
+        songId: songId,
+        durationMs: durationMs,
+        fingerprint: fingerprint,
+        beatGrid: beatGrid,
+        keyRoot: keyRoot,
+        keyMode: keyMode,
+        keyConfidence: keyConfidence,
+        harmonicChanges: harmonicChanges,
+        sections: sections,
+        energyCurve: energyCurve,
+        spectrum: spectrum,
+        dspAnalysis: dspAnalysis,
+        transitions: transitions,
+        silenceRegions: silenceRegions,
+        waveformSegments: waveformSegments,
+        analysisConfidence: analysisConfidence,
+        analysisVersion: analysisVersion,
+        psychicAnalysis: psychicAnalysis ?? this.psychicAnalysis,
+      );
+
+  bool get hasKey =>
+      keyRoot != null && keyRoot! >= 0 && keyRoot! <= 11 &&
+      (keyMode == 'major' || keyMode == 'minor') &&
+      keyConfidence.isFinite &&
+      keyConfidence >= 0.35 &&
+      keyConfidence <= 1.0;
   bool get hasTempo => beatGrid.usable;
 
   DjSection? sectionAt(int positionMs) {
@@ -217,18 +265,23 @@ class DjTrackProfile {
     return null;
   }
 
+  /// Energy samples come from short, separated PCM windows. A distant
+  /// sample must not be treated as if it described an unanalysed transition.
+  static const int maximumEnergyEvidenceDistanceMs = 30000;
+
   double energyAt(int positionMs) {
-    if (energyCurve.isEmpty) return 0.5;
     DjEnergyPoint? nearest;
-    var distance = 1 << 60;
+    var distance = maximumEnergyEvidenceDistanceMs + 1;
     for (final point in energyCurve) {
-      final d = (point.timeMs - positionMs).abs();
-      if (d < distance) {
-        distance = d;
+      if (point.timeMs < 0 || !point.value.isFinite ||
+          point.value < 0 || point.value > 1) continue;
+      final candidateDistance = (point.timeMs - positionMs).abs();
+      if (candidateDistance < distance) {
+        distance = candidateDistance;
         nearest = point;
       }
     }
-    return nearest?.value.clamp(0.0, 1.0).toDouble() ?? 0.5;
+    return nearest?.value ?? 0.5;
   }
 }
 

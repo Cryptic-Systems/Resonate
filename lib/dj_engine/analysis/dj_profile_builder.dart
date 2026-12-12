@@ -57,7 +57,7 @@ class DjProfileBuilder {
       ),
       keyRoot: a.hasUsableKey ? a.keyRoot : null,
       keyMode: a.hasUsableKey ? a.keyMode : null,
-      keyConfidence: a.hasUsableKey ? 0.70 : 0,
+      keyConfidence: a.hasUsableKey ? a.keyConfidence : 0,
       sections: sections,
       energyCurve: _energyCurve(a, energy, loudness, introMs: intro, outroMs: outroStart),
       spectrum: DjSpectralProfile(

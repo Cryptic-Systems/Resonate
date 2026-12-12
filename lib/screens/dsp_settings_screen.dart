@@ -3,11 +3,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/dsp_settings.dart';
 import '../providers/audio_effects_provider.dart';
 import '../providers/equalizer_provider.dart';
 import '../services/audio_effects_bridge.dart';
+import '../services/psychic_acoustic_calibration_bridge.dart';
 
 class DspSettingsScreen extends StatefulWidget {
   const DspSettingsScreen({super.key});
@@ -22,9 +24,22 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
   bool _loading = true;
   final ValueNotifier<bool> _saving = ValueNotifier<bool>(false);
   Future<void> _commitTail = Future<void>.value();
-  late Future<Map<String, dynamic>?> _statusFuture;
+  final ValueNotifier<Map<String, dynamic>?> _liveStatus = ValueNotifier<Map<String, dynamic>?>(null);
+  bool _statusPollInFlight = false;
   int _localSliderChangeDepth = 0;
   Timer? _meterPoll;
+  int _psychicMode = 0;
+  double _psychicSafetyMarginDb = 1.0;
+  double _psychicTransitionMs = 25.0;
+  double _psychicListenerBassDb = 0.0;
+  double _psychicListenerMidsDb = 0.0;
+  double _psychicListenerTrebleDb = 0.0;
+  double _psychicListenerLoudnessDb = 0.0;
+  double _psychicCustomBassPriority = 0.5;
+  double _psychicCustomMidsPriority = 0.5;
+  double _psychicCustomTreblePriority = 0.5;
+  bool _psychicCalibrationBusy = false;
+  Map<String, dynamic>? _psychicCalibrationProfile;
 
   static const _filterNames = <String>[
     'Peak', 'Low shelf', 'High shelf', 'Low-pass', 'High-pass',
@@ -37,17 +52,123 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _statusFuture = AudioEffectsBridge.getLiveDspStatus();
     _meterPoll = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!mounted || _loading) return;
-      setState(() => _statusFuture = AudioEffectsBridge.getLiveDspStatus());
+      unawaited(_pollLiveStatus());
     });
     _load();
+    _loadPsychicPreferences();
+    _loadPsychicCalibrationProfile();
+  }
+
+  Future<void> _loadPsychicPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _psychicMode = (prefs.getInt('psychic_adaptive_eq_mode') ?? 0).clamp(0, 5).toInt();
+      _psychicSafetyMarginDb = (prefs.getDouble('psychic_adaptive_eq_safety_margin_db') ?? 1.0).clamp(0.0, 12.0).toDouble();
+      _psychicTransitionMs = (prefs.getDouble('psychic_adaptive_eq_transition_ms') ?? 25.0).clamp(5.0, 250.0).toDouble();
+      _psychicListenerBassDb = (prefs.getDouble('psychic_listener_bass_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicListenerMidsDb = (prefs.getDouble('psychic_listener_mids_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicListenerTrebleDb = (prefs.getDouble('psychic_listener_treble_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicListenerLoudnessDb = (prefs.getDouble('psychic_listener_loudness_db') ?? 0.0).clamp(-3.0, 3.0).toDouble();
+      _psychicCustomBassPriority = (prefs.getDouble('psychic_custom_priority_bass') ?? 0.5).clamp(0.0, 1.0).toDouble();
+      _psychicCustomMidsPriority = (prefs.getDouble('psychic_custom_priority_mids') ?? 0.5).clamp(0.0, 1.0).toDouble();
+      _psychicCustomTreblePriority = (prefs.getDouble('psychic_custom_priority_treble') ?? 0.5).clamp(0.0, 1.0).toDouble();
+    });
+  }
+
+  Future<void> _savePsychicPreference(String key, Object value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (value is int) await prefs.setInt(key, value);
+    if (value is double) await prefs.setDouble(key, value);
+  }
+
+
+  Future<void> _loadPsychicCalibrationProfile() async {
+    try {
+      final profile = await PsychicAcousticCalibrationBridge.getProfile();
+      if (mounted) setState(() => _psychicCalibrationProfile = profile);
+    } catch (_) {
+      if (mounted) setState(() => _psychicCalibrationProfile = null);
+    }
+  }
+
+  Future<void> _runPsychicAcousticCalibration() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Calibrate this speaker output?'),
+        content: const Text(
+          'Pause music and other audio first. Keep the phone and microphone position still in a quiet room. Psychic will play a short, quiet series of tones and use the microphone to measure the current speaker route. This is a relative room-and-device correction, not an absolute sound-pressure measurement. Headphones are not suitable for this speaker calibration.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Start calibration'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _psychicCalibrationBusy = true);
+    try {
+      final profile = await PsychicAcousticCalibrationBridge.run();
+      if (!mounted) return;
+      setState(() => _psychicCalibrationProfile = profile);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Calibration saved (${profile['measurementCount']} measurements, ${(profile['confidence'] as num).toStringAsFixed(2)} confidence). Re-analyze the track to review a calibrated plan.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Acoustic calibration failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _psychicCalibrationBusy = false);
+    }
+  }
+
+  Future<void> _clearPsychicAcousticCalibration() async {
+    try {
+      await PsychicAcousticCalibrationBridge.clear();
+      if (mounted) {
+        setState(() => _psychicCalibrationProfile = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Acoustic calibration cleared.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not clear acoustic calibration: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _pollLiveStatus() async {
+    if (!mounted || _loading || _statusPollInFlight) return;
+    _statusPollInFlight = true;
+    try {
+      final status = await AudioEffectsBridge.getLiveDspStatus();
+      if (mounted && status != null) _liveStatus.value = status;
+    } finally {
+      _statusPollInFlight = false;
+    }
   }
 
   @override
   void dispose() {
     _meterPoll?.cancel();
+    _liveStatus.dispose();
     _saving.dispose();
     super.dispose();
   }
@@ -77,8 +198,8 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
       _settings = canonical;
       _bands = bands;
       _loading = false;
-      _statusFuture = AudioEffectsBridge.getLiveDspStatus();
     });
+    unawaited(_pollLiveStatus());
   }
 
   Future<void> _commit({bool pushBands = false, bool pushSpeaker = false}) {
@@ -155,9 +276,7 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
         current,
         pushSpeaker: pushSpeaker,
       );
-      if (mounted) {
-        setState(() => _statusFuture = AudioEffectsBridge.getLiveDspStatus());
-      }
+      if (mounted) unawaited(_pollLiveStatus());
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -244,10 +363,9 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
   }
 
   Widget _statusCard() {
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: _statusFuture,
-      builder: (context, snapshot) {
-        final status = snapshot.data;
+    return ValueListenableBuilder<Map<String, dynamic>?>(
+      valueListenable: _liveStatus,
+      builder: (context, status, _) {
         final engines = (status?['activeEngines'] as num?)?.toInt() ?? 0;
         final calls = (status?['processCalls'] as num?)?.toInt() ?? 0;
         final avgUs = (status?['avgUs'] as num?)?.toDouble() ?? 0;
@@ -292,6 +410,15 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
             _statusRow('Automatic preamp · applied', meter('autoPreampAppliedDb').toStringAsFixed(1) + ' dB'),
             _statusRow('Automatic virtual bass · applied', meter('autoVirtualBassApplied').toStringAsFixed(2)),
             _statusRow('Track analysis hint', activeMeters['analysisHintActive'] == true ? 'Active' : 'Unavailable'),
+            _statusRow('Psychic adaptive EQ', activeMeters['adaptiveEqPlanActive'] == true ? 'Active' : 'Inactive'),
+            _statusRow(
+              'Adaptive EQ confidence',
+              (((activeMeters['adaptiveEqPlanConfidence'] as num?)?.toDouble() ?? 0) * 100).round().toString() + '%',
+            ),
+            _statusRow(
+              'Adaptive EQ headroom budget',
+              ((activeMeters['adaptiveEqHeadroomBudgetDb'] as num?)?.toDouble() ?? 0).toStringAsFixed(1) + ' dB',
+            ),
             if (_settings != null) ...[
               _statusRow('Wanted bass target', _settings!.autoBassTargetDb.toStringAsFixed(1) + ' dB'),
               _statusRow('Wanted loudness target', _settings!.autoGainTargetRmsDb.toStringAsFixed(1) + ' dBFS'),
@@ -302,7 +429,7 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
               padding: EdgeInsets.only(top: 8),
               child: Text('Safety pass-through is active. DSP has been demoted to protect playback.'),
             ),
-          if (snapshot.connectionState == ConnectionState.waiting)
+          if (status == null)
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: LinearProgressIndicator(),
@@ -442,6 +569,197 @@ class _DspSettingsScreenState extends State<DspSettingsScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   children: [
+                    _section(
+                      'Psychic acoustic calibration',
+                      'Measure the current speaker and room response with the microphone. The saved correction is used only when the same output route is active.',
+                      [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.graphic_eq_rounded),
+                          title: Text(
+                            _psychicCalibrationProfile == null
+                                ? 'No calibration for this output'
+                                : 'Measured calibration available',
+                          ),
+                          subtitle: Text(
+                            _psychicCalibrationProfile == null
+                                ? 'Run calibration on a speaker output in a quiet room.'
+                                : '${_psychicCalibrationProfile!['measurementCount']} measurements · ${((_psychicCalibrationProfile!['confidence'] as num?) ?? 0).toStringAsFixed(2)} confidence',
+                          ),
+                        ),
+                        FilledButton.icon(
+                          onPressed: _psychicCalibrationBusy
+                              ? null
+                              : _runPsychicAcousticCalibration,
+                          icon: _psychicCalibrationBusy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.tune_rounded),
+                          label: Text(
+                            _psychicCalibrationBusy
+                                ? 'Measuring speaker response…'
+                                : 'Run acoustic calibration',
+                          ),
+                        ),
+                        if (_psychicCalibrationProfile != null)
+                          TextButton.icon(
+                            onPressed: _psychicCalibrationBusy
+                                ? null
+                                : _clearPsychicAcousticCalibration,
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            label: const Text('Clear saved calibration'),
+                          ),
+                        const Text(
+                          'Calibration uses three repeated sweeps and is rejected if the output route changes or the measurements are inconsistent. The manual EQ controls remain independent.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    _section(
+                      'Psychic adaptive intelligence',
+                      'Choose how Psychic shapes its reviewed 31-band track plan. These settings affect the next analysis; applying a plan still requires your approval on the Equalizer screen.',
+                      [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Adaptive EQ character'),
+                          subtitle: const Text('Balanced is the conservative default.'),
+                          trailing: DropdownButton<int>(
+                            value: _psychicMode,
+                            items: const [
+                              DropdownMenuItem(value: 0, child: Text('Balanced')),
+                              DropdownMenuItem(value: 1, child: Text('Bass focus')),
+                              DropdownMenuItem(value: 2, child: Text('Midrange focus')),
+                              DropdownMenuItem(value: 3, child: Text('Treble focus')),
+                              DropdownMenuItem(value: 4, child: Text('Loudness focus')),
+                              DropdownMenuItem(value: 5, child: Text('Custom priorities')),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() => _psychicMode = value);
+                              unawaited(_savePsychicPreference('psychic_adaptive_eq_mode', value));
+                            },
+                          ),
+                        ),
+                        _valueSlider(
+                          label: 'Psychic safety reserve',
+                          value: _psychicSafetyMarginDb,
+                          min: 0,
+                          max: 12,
+                          suffix: 'dB',
+                          divisions: 48,
+                          onChanged: (value) => setState(() => _psychicSafetyMarginDb = value),
+                          onChangeEnd: (value) => _savePsychicPreference(
+                            'psychic_adaptive_eq_safety_margin_db',
+                            value,
+                          ),
+                        ),
+                        _valueSlider(
+                          label: 'Adaptive EQ transition',
+                          value: _psychicTransitionMs,
+                          min: 5,
+                          max: 250,
+                          suffix: 'ms',
+                          divisions: 49,
+                          onChanged: (value) => setState(() => _psychicTransitionMs = value),
+                          onChangeEnd: (value) => _savePsychicPreference(
+                            'psychic_adaptive_eq_transition_ms',
+                            value,
+                          ),
+                        ),
+                        const Text(
+                          'A larger reserve reduces available EQ boost to leave more peak headroom. This is separate from the automatic-bass safety margin below.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        if (_psychicMode == 5)
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: const Text('Custom band priorities'),
+                            subtitle: const Text('Relative planning emphasis, not EQ gain.'),
+                            children: [
+                              _valueSlider(
+                                label: 'Bass priority',
+                                value: _psychicCustomBassPriority,
+                                min: 0,
+                                max: 1,
+                                suffix: '',
+                                divisions: 20,
+                                onChanged: (v) => setState(() => _psychicCustomBassPriority = v),
+                                onChangeEnd: (v) => _savePsychicPreference('psychic_custom_priority_bass', v),
+                              ),
+                              _valueSlider(
+                                label: 'Midrange priority',
+                                value: _psychicCustomMidsPriority,
+                                min: 0,
+                                max: 1,
+                                suffix: '',
+                                divisions: 20,
+                                onChanged: (v) => setState(() => _psychicCustomMidsPriority = v),
+                                onChangeEnd: (v) => _savePsychicPreference('psychic_custom_priority_mids', v),
+                              ),
+                              _valueSlider(
+                                label: 'Treble priority',
+                                value: _psychicCustomTreblePriority,
+                                min: 0,
+                                max: 1,
+                                suffix: '',
+                                divisions: 20,
+                                onChanged: (v) => setState(() => _psychicCustomTreblePriority = v),
+                                onChangeEnd: (v) => _savePsychicPreference('psychic_custom_priority_treble', v),
+                              ),
+                            ],
+                          ),
+                        ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          title: const Text('Listener preference profile'),
+                          subtitle: const Text('Explicit preferences used as bounded planning hints, never direct gain.'),
+                          children: [
+                            _valueSlider(
+                              label: 'Bass preference',
+                              value: _psychicListenerBassDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerBassDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_bass_db', v),
+                            ),
+                            _valueSlider(
+                              label: 'Midrange preference',
+                              value: _psychicListenerMidsDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerMidsDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_mids_db', v),
+                            ),
+                            _valueSlider(
+                              label: 'Treble preference',
+                              value: _psychicListenerTrebleDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerTrebleDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_treble_db', v),
+                            ),
+                            _valueSlider(
+                              label: 'Loudness preference',
+                              value: _psychicListenerLoudnessDb,
+                              min: -3,
+                              max: 3,
+                              suffix: 'dB',
+                              divisions: 24,
+                              onChanged: (v) => setState(() => _psychicListenerLoudnessDb = v),
+                              onChangeEnd: (v) => _savePsychicPreference('psychic_listener_loudness_db', v),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                     _section(
                       'Everyday controls',
                       'Quick controls for overall level and safe peak handling. Choose a sound profile on the Equalizer screen for the biggest tonal changes.',

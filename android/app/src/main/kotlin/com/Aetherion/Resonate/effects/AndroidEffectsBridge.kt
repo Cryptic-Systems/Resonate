@@ -76,9 +76,15 @@ class AndroidEffectsBridge {
     }
 
     fun refreshVisualizers() {
-        // Sessions can be discovered before Android grants RECORD_AUDIO. Keep
-        // their IDs and retry capture once the user grants visualization access.
-        knownSessionIds.toList().forEach(::attachToSession)
+        // A Visualizer can remain in the registry after Android silently stops
+        // delivering FFT callbacks (for example after a player/session handoff).
+        // attachToSession() intentionally ignores already-registered instances,
+        // so a true refresh must release and recreate each known capture first.
+        // This affects visualization only; playback and DSP ownership are untouched.
+        knownSessionIds.toList().forEach { sessionId ->
+            releaseVisualizer(sessionId)
+            attachToSession(sessionId)
+        }
     }
 
     fun getSpectrum(): List<Double> {

@@ -54,6 +54,9 @@ internal class AudioEffectsChannelHandler {
                     "setLiveDspIntelligenceConfig",
                     "setLiveDspAutoDynamicsConfig",
                     "setLiveDspDeckAnalysisHint",
+                    "setLiveDspDeckAdaptiveEqPlan",
+                    "setLiveDspOutputDeviceContext",
+                    "clearLiveDspAdaptiveEqPlans",
                     "getLiveDspStatus" -> liveDspChannelHandler.handle(call, result)
                     "refreshVisualizers" -> {
                         effectsBridge.refreshVisualizers()

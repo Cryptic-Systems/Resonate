@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../services/dj_analysis_service.dart';
+import '../models/song.dart';
 import '../services/dj_idle_analysis_service.dart';
 import '../services/dj_mode_settings_store.dart';
 import '../dj_engine/core/dj_policy.dart';
@@ -14,10 +15,19 @@ import 'music_provider.dart';
 /// When [isEnabled] is false (default), every feature gate is off and
 /// [MusicProvider] playback / crossfade behavior is unchanged.
 class DjModeProvider extends ChangeNotifier {
+  // Automatic lifecycle scans are small resumable batches. Manual/settings
+  // scans may use a larger explicit budget, but events must not launch a full
+  // library decode pass in one foreground/background session.
+  static const int _eventIdleScanSongBudget = 12;
+
   DjModeProvider({required this.music, DjAnalysisService? analysis})
       : _analysis = analysis ?? DjAnalysisService() {
-    _idle = DjIdleAnalysisService(analysis: _analysis);
+    _idle = DjIdleAnalysisService(
+      analysis: _analysis,
+      onWaveformUpdated: _onWaveformUpdated,
+    );
     _lastObservedPlaying = music.isPlaying;
+    _lastObservedTransition = music.transitionInProgress;
     music.addListener(_onMusicChanged);
     ready = _load();
   }
@@ -33,14 +43,20 @@ class DjModeProvider extends ChangeNotifier {
   int _maxStretchPercent = 6;
   bool _analyzeIdle = true;
   bool _transitionSfx = true;
-  DjAggressiveness _aggressiveness = DjAggressiveness.balanced;
+  DjAggressiveness _mixingAggressiveness = DjAggressiveness.balanced;
+  DjAggressiveness _effectsAggressiveness = DjAggressiveness.balanced;
   double _minConfidence = 0.40;
   bool _loaded = false;
   late final Future<void> ready;
   bool _lastObservedPlaying = false;
+  bool _lastObservedTransition = false;
+  bool _appForeground = false;
+  bool _disposed = false;
+  int _waveformRevision = 0;
   Timer? _eventScanDebounce;
 
   bool get isLoaded => _loaded;
+  int get waveformRevision => _waveformRevision;
   bool get isEnabled => _enabled;
 
   /// Effective gates: always false when master is off (like Intelligence).
@@ -48,14 +64,24 @@ class DjModeProvider extends ChangeNotifier {
   bool get tempoMatchActive => _enabled && _tempoMatch;
   bool get harmonicMixActive => _enabled && _harmonicMix;
   bool get transitionSfx => _transitionSfx;
-  DjAggressiveness get aggressiveness => _aggressiveness;
+  DjAggressiveness get mixingAggressiveness => _mixingAggressiveness;
+  DjAggressiveness get effectsAggressiveness => _effectsAggressiveness;
+  /// Compatibility alias for existing consumers; transition policy only.
+  DjAggressiveness get aggressiveness => _mixingAggressiveness;
   double get minConfidence => _minConfidence;
   DjPolicy get policy => DjPolicy(
-        aggressiveness: _aggressiveness,
+        aggressiveness: _mixingAggressiveness,
         minConfidence: _minConfidence,
         harmonicMix: harmonicMixActive,
       );
   bool get analyzeIdleActive => _analyzeIdle;
+  bool get isLibraryAnalysisRunning => _idle.isAnalysisRunning;
+
+  /// User-facing cancellation for the current bounded background analysis batch.
+  void stopLibraryAnalysis() {
+    _idle.stop();
+    notifyListeners();
+  }
 
   bool get beatAlign => _beatAlign;
   bool get tempoMatch => _tempoMatch;
@@ -64,6 +90,12 @@ class DjModeProvider extends ChangeNotifier {
   bool get analyzeIdle => _analyzeIdle;
 
   DjAnalysisService get analysis => _analysis;
+
+  /// Rehydrates DJ preferences after an imported backup changes SharedPreferences.
+  Future<void> reloadFromSavedSettings() async {
+    await ready;
+    await _load();
+  }
 
   Future<void> _load() async {
     try {
@@ -74,7 +106,9 @@ class DjModeProvider extends ChangeNotifier {
       _maxStretchPercent = await DjModeSettingsStore.maxStretchPercent();
       _analyzeIdle = true; // mandatory library analysis is independent of DJ playback opt-in.
       _transitionSfx = await DjModeSettingsStore.transitionSfx();
-      _aggressiveness = await DjModeSettingsStore.aggressiveness();
+      await DjModeSettingsStore.migrateAggressivenessPreferences();
+      _mixingAggressiveness = await DjModeSettingsStore.mixingAggressiveness();
+      _effectsAggressiveness = await DjModeSettingsStore.effectsAggressiveness();
       _minConfidence = await DjModeSettingsStore.minConfidence();
     } catch (e) {
       debugPrint('DjModeProvider load failed: $e');
@@ -94,6 +128,7 @@ class DjModeProvider extends ChangeNotifier {
         sfxActive: _enabled && _transitionSfx,
         analysis: _analysis,
         policy: policy,
+        effectsAggressiveness: _effectsAggressiveness,
       );
     } catch (e) {
       debugPrint('DjMode sync to music failed: $e');
@@ -149,11 +184,24 @@ class DjModeProvider extends ChangeNotifier {
   }
 
 
-  Future<void> setAggressiveness(DjAggressiveness value) async {
-    _aggressiveness = value;
+  Future<void> setMixingAggressiveness(DjAggressiveness value) async {
+    _mixingAggressiveness = value;
     _syncToMusic();
     notifyListeners();
-    await DjModeSettingsStore.setAggressiveness(value);
+    await DjModeSettingsStore.setMixingAggressiveness(value);
+  }
+
+  Future<void> setEffectsAggressiveness(DjAggressiveness value) async {
+    _effectsAggressiveness = value;
+    _syncToMusic();
+    notifyListeners();
+    await DjModeSettingsStore.setEffectsAggressiveness(value);
+  }
+
+  /// Legacy API: retain the former coupled behaviour for older callers.
+  Future<void> setAggressiveness(DjAggressiveness value) async {
+    await setMixingAggressiveness(value);
+    await setEffectsAggressiveness(value);
   }
 
   Future<void> setMinConfidence(double value) async {
@@ -172,20 +220,84 @@ class DjModeProvider extends ChangeNotifier {
     _maybeStartIdleScan();
   }
 
+  void _onWaveformUpdated() {
+    if (_disposed) return;
+    _waveformRevision++;
+    notifyListeners();
+  }
+
+  /// Prioritizes analysis for a deck-loaded song immediately, including during
+  /// playback. Full waveform chunk decoding remains idle-only.
+  Future<void> ensureTrackWaveform(Song song) async {
+    if (!_loaded || _disposed) return;
+    try {
+      await _idle.ensureTrackAnalysis(
+        song,
+        isSafeToAnalyze: _isDeckAnalysisSafe,
+        isStillIdle: _isAnalysisStillIdle,
+      );
+      await _idle.ensureTrackWaveform(
+        song,
+        isStillIdle: _isAnalysisStillIdle,
+      );
+    } catch (error) {
+      debugPrint('DJ deck analysis deferred for ${song.id}: $error');
+    }
+  }
+
+  bool _isDeckAnalysisSafe() =>
+      !_disposed &&
+      !music.transitionInProgress &&
+      _appForeground;
+
+  void _resumePriorityAnalysis() {
+    if (!_loaded || _disposed || !_isDeckAnalysisSafe()) return;
+    unawaited(_idle.resumePriorityAnalysis(
+      isSafeToAnalyze: _isDeckAnalysisSafe,
+      isStillIdle: _isAnalysisStillIdle,
+    ));
+  }
+
   void _maybeStartIdleScan() {
-    if (!_loaded || music.isPlaying) return;
-    // One resumable pass covers the complete library. Each completed track is
-    // persisted before advancing, so a process stop resumes by skipping it.
-    unawaited(_idle.startIfNeeded(maxSongs: 1 << 30));
+    // Analysis is deliberately foreground-only; Android background work is
+    // reserved for tasks with an approved, deferrable WorkManager design.
+    if (!_loaded || !_appForeground || !_isAnalysisStillIdle()) return;
+    // Keep automatic work to a small resumable batch. Further opportunities
+    // can continue the library scan without monopolizing the process.
+    unawaited(_idle.startIfNeeded(
+      maxSongs: _eventIdleScanSongBudget,
+      maxWaveformChunks: 2,
+      isStillIdle: _isAnalysisStillIdle,
+    ));
+  }
+
+  bool _isAnalysisStillIdle() =>
+      _appForeground && !music.isPlaying && !music.transitionInProgress;
+
+  /// Scans run only while the Activity is foregrounded and resume in bounded
+  /// batches when the user returns to Resonate.
+  /// Console visibility and route changes are not treated as foreground proof.
+  void setAppForeground(bool foreground) {
+    if (_appForeground == foreground) return;
+    _appForeground = foreground;
+    if (!foreground) {
+      _eventScanDebounce?.cancel();
+      _eventScanDebounce = null;
+      // Pause optional CPU-intensive analysis as soon as the app backgrounds.
+      _idle.stop();
+    } else {
+      _maybeStartIdleScan();
+    }
+    _resumePriorityAnalysis();
   }
 
   /// Called by app lifecycle and audio-route events. Work is intentionally
   /// small and rate-limited so unlock/BT event bursts do not start many scans.
   void onAnalysisOpportunity(String reason) {
-    if (!_loaded) return;
+    if (!_loaded || !_appForeground) return;
     _eventScanDebounce?.cancel();
     _eventScanDebounce = Timer(const Duration(seconds: 8), () {
-      if (music.isPlaying || _idle.isRunning) {
+      if (!_isAnalysisStillIdle() || _idle.isRunning) {
         return;
       }
 
@@ -194,24 +306,44 @@ class DjModeProvider extends ChangeNotifier {
         outcome: 'scheduled',
         reason: reason,
       ));
-      unawaited(_idle.startIfNeeded(maxSongs: 1 << 30));
+      unawaited(_idle.startIfNeeded(
+        maxSongs: _eventIdleScanSongBudget,
+        maxWaveformChunks: 2,
+        isStillIdle: _isAnalysisStillIdle,
+      ));
     });
+  }
+
+  /// Android memory pressure is a hard stop for optional library analysis.
+  /// The in-flight native decode is cooperatively cancelled and no new event
+  /// batch is scheduled until a later ordinary analysis opportunity.
+  void onMemoryPressure() {
+    _eventScanDebounce?.cancel();
+    _eventScanDebounce = null;
+    _idle.stop();
   }
 
   void _onMusicChanged() {
     final playing = music.isPlaying;
-    if (playing == _lastObservedPlaying) return;
+    final transitioning = music.transitionInProgress;
+    final playbackChanged = playing != _lastObservedPlaying;
+    final transitionEnded = _lastObservedTransition && !transitioning;
     _lastObservedPlaying = playing;
-    if (playing) {
-      _eventScanDebounce?.cancel();
-      _idle.stop();
-    } else {
-      _maybeStartIdleScan();
+    _lastObservedTransition = transitioning;
+    if (playbackChanged) {
+      if (playing) {
+        _eventScanDebounce?.cancel();
+        _idle.stop();
+      } else {
+        _maybeStartIdleScan();
+      }
     }
+    if (transitionEnded || !transitioning) _resumePriorityAnalysis();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _eventScanDebounce?.cancel();
     music.removeListener(_onMusicChanged);
     _idle.stop();
@@ -220,6 +352,10 @@ class DjModeProvider extends ChangeNotifier {
 
   /// Manual trigger from settings / diagnostics.
   Future<void> runIdleScanNow({int maxSongs = 1 << 30}) async {
-    await _idle.startIfNeeded(maxSongs: maxSongs);
+    await _idle.startIfNeeded(
+      maxSongs: maxSongs,
+      maxWaveformChunks: 2,
+      isStillIdle: _isAnalysisStillIdle,
+    );
   }
 }

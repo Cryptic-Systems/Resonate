@@ -1,19 +1,28 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'resonate_permission_service.dart';
 
 class AudioEffectsBridge {
   static const MethodChannel _channel =
       MethodChannel('com.aetherion.resonate/audio_effects');
-  static const MethodChannel _mediaChannel =
-      MethodChannel('com.aetherion.resonate/media_store');
 
   /// Android Visualizer reads a limited playback spectrum, not microphone
   /// recordings. Request permission only when the user is using visualization.
   static Future<bool> requestVisualizationPermission() async {
     try {
-      return await _mediaChannel.invokeMethod<bool>('requestVisualizationPermission') ?? false;
+      return await ResonatePermissionService.requestMicrophone();
     } catch (e) {
       debugPrint('Visualization permission request failed: $e');
+      return false;
+    }
+  }
+
+  /// Reads the current optional microphone grant without showing a prompt.
+  static Future<bool> hasVisualizationPermission() async {
+    try {
+      return (await ResonatePermissionService.status()).microphone;
+    } catch (e) {
+      debugPrint('Reading visualization permission failed: $e');
       return false;
     }
   }
@@ -329,6 +338,85 @@ class AudioEffectsBridge {
         'reason': 'platform_exception',
         'error': e.toString(),
       };
+    }
+  }
+
+  /// Apply a reviewed Psychic 31-band plan to one physical deck.
+  /// This is deliberately separate from the manual EQ bank and requires an
+  /// exact track + current output-route identity match in the native registry.
+  static Future<Map<String, dynamic>> setLiveDspDeckAdaptiveEqPlan({
+    required String deckId,
+    required String songId,
+    required List<double> gainsDb,
+    required double confidence,
+    required int status,
+    required int routeIdentity,
+    required int deviceKind,
+    double transitionMs = 25,
+  }) async {
+    if (!const {'A', 'B'}.contains(deckId)) {
+      return <String, dynamic>{'ok': false, 'reason': 'invalid_deck'};
+    }
+    if (songId.trim().isEmpty) {
+      return <String, dynamic>{'ok': false, 'reason': 'blank_song_id'};
+    }
+    if (gainsDb.length != 31 ||
+        gainsDb.any((gain) => !gain.isFinite || gain < -12 || gain > 12)) {
+      return <String, dynamic>{'ok': false, 'reason': 'invalid_gains'};
+    }
+    if (!confidence.isFinite || confidence < 0 || confidence > 1 ||
+        status < 0 || (status & 1) != 0 ||
+        routeIdentity <= 0 || deviceKind < 0 || deviceKind > 10 ||
+        !transitionMs.isFinite ||
+        transitionMs < 0 || transitionMs > 500) {
+      return <String, dynamic>{'ok': false, 'reason': 'invalid_or_insufficient_plan'};
+    }
+    try {
+      final raw = await _channel.invokeMethod<dynamic>(
+        'setLiveDspDeckAdaptiveEqPlan',
+        {
+          'deckId': deckId,
+          'songId': songId,
+          'gainsDb': gainsDb,
+          'confidence': confidence,
+          'status': status,
+          'routeIdentity': routeIdentity,
+          'deviceKind': deviceKind,
+          'transitionMs': transitionMs,
+        },
+      );
+      if (raw is Map) return Map<String, dynamic>.from(raw);
+      return <String, dynamic>{'ok': false, 'reason': 'invalid_native_response'};
+    } catch (error) {
+      debugPrint('setLiveDspDeckAdaptiveEqPlan failed: $error');
+      return <String, dynamic>{'ok': false, 'reason': 'platform_exception', 'error': error.toString()};
+    }
+  }
+
+  /// Publish the current physical output identity. A route change invalidates
+  /// plans calculated for the previous device.
+  static Future<void> setLiveDspOutputDeviceContext(
+    int routeIdentity,
+    int deviceKind,
+  ) async {
+    if (routeIdentity <= 0 || deviceKind < 0 || deviceKind > 10) return;
+    try {
+      await _channel.invokeMethod<dynamic>(
+        'setLiveDspOutputDeviceContext',
+        {'routeIdentity': routeIdentity, 'deviceKind': deviceKind},
+      );
+    } catch (error) {
+      debugPrint('setLiveDspOutputDeviceContext failed: $error');
+    }
+  }
+
+  static Future<bool> clearLiveDspAdaptiveEqPlans() async {
+    try {
+      final raw = await _channel.invokeMethod<dynamic>('clearLiveDspAdaptiveEqPlans');
+      return raw is Map && raw['ok'] == true;
+    } catch (error) {
+      debugPrint('clearLiveDspAdaptiveEqPlans failed: $error');
+      return false;
     }
   }
 
