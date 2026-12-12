@@ -2709,14 +2709,29 @@ class Media3PlaybackService : MediaSessionService() {
             !DspEngineRegistry.clearDjDeckFilter("B")) return false
         // A new Player selection exits DJ's persistent pair and restores the
         // ordinary single-user-deck lifecycle before loading its queue.
-        djDualDeckMode = false
         clearPreload("restore_primary_deck_for_new_selection")
         stopTransitionPreview()
+        abortDjScratchReleaseCapture()
+        djScratchMailboxes.values.forEach { it.clear() }
+        clearDjDeckLoopInternal("A")
+        clearDjDeckLoopInternal("B")
+        djDualDeckMode = false
         if (activeDeckId == "A") return true
 
         val outgoing = activePlayer
+        // After a DJ promotion, standbyPlayer is the retired physical A player.
+        // Release it before constructing the replacement A player: both players
+        // cannot safely own the same deck's DSP sink/AudioTrack registration.
+        val retiredPrimary = standbyPlayer
+        standbyPlayer = null
+        retiredPrimary?.let { retired ->
+            retired.pause()
+            retired.release()
+        }
         DspEngineRegistry.setDeckTrack("A", null)
         DspEngineRegistry.setDeckTrack("B", null)
+        DspEngineSinkHook.suspendDeck("A")
+        DspEngineSinkHook.forgetDeck("A")
         val primary = newPlayer(
             handleAudioFocus = media3AudioFocusEnabled,
             deckId = "A",
