@@ -2729,6 +2729,17 @@ class Media3PlaybackService : MediaSessionService() {
         // the newly selected queue into this clean A deck immediately afterward.
         activePlayer = primary
         activeDeckId = "A"
+        // The player was constructed while B was still canonical, so its
+        // initial audio attributes deliberately disabled focus/noisy handling.
+        // Rebind those policies after the canonical role has moved to A.
+        primary.setAudioAttributes(
+            audioAttributes(),
+            AudioOutputPolicy.handlesAudioFocus(
+                isCanonicalActiveDeck = true,
+                focusHandlingEnabled = media3AudioFocusEnabled,
+            ),
+        )
+        primary.setHandleAudioBecomingNoisy(AudioOutputPolicy.handlesBecomingNoisy(true))
         DspEngineRegistry.setActiveDeck("A")
         DspEngineSinkHook.activateDeck("A")
         mediaSession?.setPlayer(primary)
