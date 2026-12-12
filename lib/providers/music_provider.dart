@@ -59,7 +59,6 @@ import '../playback/playback_history_session.dart';
 import '../playback/gapless_window_state.dart';
 import '../playback/mode_playback_policy_state.dart';
 import '../playback/volume_facade.dart';
-import '../playback/player_stream_binder.dart';
 import '../playback/playback_control_arbiter.dart';
 import '../playback/repeat_mode_transition_policy.dart';
 import '../modes/services/audiobook_session_bridge.dart';
@@ -565,9 +564,6 @@ class MusicProvider extends ChangeNotifier {
   String? _pendingMedia3CompletionSongId;
   String? _pendingMedia3CompletionDeckId;
   int? _pendingMedia3CompletionTransportEpoch;
-  final PlayerStreamBinder _playerStreamBinder = PlayerStreamBinder();
-  StreamSubscription<int?>? _currentIndexSubscription;
-  StreamSubscription<double>? _volumeSubscription;
   String? get _lastCrossfadeDurationUnavailableSongId =>
       _crossfadeRuntime.lastDurationUnavailableSongId;
   set _lastCrossfadeDurationUnavailableSongId(String? value) =>
@@ -1150,11 +1146,6 @@ class MusicProvider extends ChangeNotifier {
     // every listener first, then dispose both just_audio players so no delayed
     // stream-recovery future can keep an independent audio engine alive.
     _legacyEnginesRetired = true;
-    _playerStreamBinder.cancel();
-    _currentIndexSubscription?.cancel();
-    _currentIndexSubscription = null;
-    _volumeSubscription?.cancel();
-    _volumeSubscription = null;
 
     await _disposeLegacyPlayers();
     await ResonateDiagnostics.record('legacy_just_audio_engines_retired', {
@@ -1974,196 +1965,6 @@ class MusicProvider extends ChangeNotifier {
     await _queueStore.persist();
   }
 
-
-  void _bindActivePlayerStreams() {
-    // An injected Media3 session is authoritative from construction onward,
-    // including the pre-handoff window. Do not bind compatibility AudioPlayer
-    // streams during that window: their getters are intentionally unavailable,
-    // and their events must never compete with Media3 state observation.
-    if (_media3ProviderSession != null ||
-        _media3ProviderSessionActive ||
-        _legacyEnginesRetired) return;
-    _playerStreamBinder.cancel(); _currentIndexSubscription?.cancel(); _volumeSubscription?.cancel();
-    final player = audioPlayer;
-    _playerStreamBinder.bindPlayerState(_legacyTransport.playerStateStream(player), (state) {
-      if (_disposed || _media3ProviderSessionActive) return;
-      final completed = state.processingState == ProcessingState.completed;
-      final loading = state.processingState == ProcessingState.loading ||
-          state.processingState == ProcessingState.buffering;
-      // Do not force isPlaying=false while loading/buffering after a user play request.
-      // That was the main "loaded but needs resume" bug.
-      if (completed) {
-        // Do not force isPlaying=false here when auto-next is intended.
-        // Clearing it races with _playSongInternal and causes "loaded but needs resume".
-        // Advance / queue-exhaust paths own the final isPlaying value.
-      } else if (state.playing) {
-        // Reflect native play in UI only when the user still wants playback.
-        // Never re-assert _userWantsPlaying here — that made pause feel broken
-        // when a second engine or late stream event flipped intent back on.
-        if (_userWantsPlaying && !isPlaying) {
-          isPlaying = true;
-          notifyListeners();
-
-        }
-      } else if (!loading && !state.playing && !_userWantsPlaying) {
-        if (isPlaying) {
-          isPlaying = false;
-          notifyListeners();
-
-        }
-      } else if (!loading &&
-          !state.playing &&
-          _userWantsPlaying &&
-          !_recentlyUserPaused &&
-          !_loadingSource &&
-          _legacyTransport.hasSource(player)) {
-        // Kick play when a source is loaded and we still want audio.
-        // Shorter throttle so auto-next / library taps recover quickly if the
-        // first play() after setAudioSource did not stick.
-        final now = DateTime.now();
-        final due = _lastPlayKickAt == null ||
-            now.difference(_lastPlayKickAt!) > const Duration(milliseconds: 250);
-        if (due) {
-          _lastPlayKickAt = now;
-          isPlaying = true;
-          final recoveryEpoch = _userTransportEpoch;
-          bool stillOwnsLegacyRecovery() =>
-              !_disposed &&
-              !_legacyEnginesRetired &&
-              !_media3ProviderSessionActive &&
-              _userTransportEpoch == recoveryEpoch &&
-              _userWantsPlaying &&
-              !_recentlyUserPaused &&
-              !_transitionLive &&
-              identical(player, audioPlayer);
-          unawaited(() async {
-            // This listener belongs only to the legacy backend. Recheck after
-            // every await: Media3 handoff or a newer Pause may have happened
-            // while audio focus / seek was pending.
-            if (!stillOwnsLegacyRecovery()) return;
-            if (!await _claimAudioFocus(reason: 'player_stream_recovery')) return;
-            if (!stillOwnsLegacyRecovery()) return;
-            try {
-              await _seekLegacyPlayer(player, _legacyTransport.position(player));
-            } catch (_) {}
-            if (!stillOwnsLegacyRecovery()) return;
-            _requestLegacyPlaybackStart(player);
-          }());
-          notifyListeners();
-
-        }
-      }
-      if (completed) {
-        final completedSongId = currentSong?.id;
-        // just_audio can replay completed while A/B listeners are rebound.
-        // Advance only once per song to prevent competing source loads.
-        if (completedSongId == null || completedSongId == _lastCompletionSongId) return;
-        _lastCompletionSongId = completedSongId;
-
-        // Publish the completion to Modes before transport advances the queue.
-        // The current song is still the completed content at this point, so
-        // Motivation can emit speechCompleted/musicFollowupSuggested without
-        // Modes gaining any authority over queue advancement.
-        final completedSong = currentSong;
-        if (completedSong != null && completedSong.id == completedSongId) {
-          _modes?.onPlaybackCompleted(completedSong);
-        }
-
-        currentPosition = currentDuration ?? currentPosition;
-        // Stay "want playing" so the next track auto-starts (not resume).
-        // Do NOT set isPlaying=false here — that raced with the advance play()
-        // and left the new track loaded but paused.
-        _userWantsPlaying = true;
-        notifyListeners();
-
-        final upcoming = _queueIndex < _queue.length - 1 || _repeatMode == PlaybackRepeatMode.all;
-        unawaited(ResonateDiagnostics.record('completion_detected', {
-          'songId': completedSongId,
-          'queueIndex': _queueIndex,
-          'queueLength': _queue.length,
-          'upcomingCount': upcoming ? _queue.length - _queueIndex - 1 : 0,
-          'repeatMode': _repeatMode.name,
-          'crossfadeInProgress': _crossfadeInProgress,
-          'automaticCrossfadeInFlight': _automaticCrossfadeInFlight,
-        }));
-        if (_crossfadeInProgress ||
-            _automaticCrossfadeInFlight ||
-            _repeatSelfHandoffInFlight) {
-          // Outgoing finished mid-fade. For repeat-one this is expected (self
-          // handoff); for A→B we continue after commit without a second advance.
-          _completionObservedDuringCrossfade = true;
-          _completionObservedSongId = completedSongId;
-          // Completion may be emitted only once. Re-arm the watchdog from this
-          // confirmed event so a timed-out/stale fade cannot strand the queue
-          // merely because no further position tick arrives from the ended deck.
-          _armEndOfTrackWatchdog();
-          unawaited(ResonateDiagnostics.record('completion_transition_recovery_armed', {
-            'songId': completedSongId,
-            'queueIndex': _queueIndex,
-            'crossfadeInProgress': _crossfadeInProgress,
-            'automaticCrossfadeInFlight': _automaticCrossfadeInFlight,
-          }));
-          if (_repeatMode == PlaybackRepeatMode.one ||
-              _repeatSelfHandoffInFlight) {
-            // Do not treat as "need to go to next queue item".
-            _lastCompletionSongId = completedSongId;
-          }
-          // Screen-off / background: keep idle engine silent so completion on
-          // the outgoing does not leave two audible sources.
-          unawaited(_silenceIdleEngine());
-        } else if (!_completionAdvanceInProgress) {
-          unawaited(onTrackEnded(completedSongId));
-        }
-      }
-    });
-    _currentIndexSubscription?.cancel();
-    _currentIndexSubscription = _legacyTransport.currentIndexStream(player).listen((index) {
-      if (_disposed || _media3ProviderSessionActive) return;
-      if (index == null || _crossfadeEnabled || _crossfadeInProgress) return;
-      if (!_gaplessWindow.active || _transportInFlight) return;
-      if (index < 0 || index >= _gaplessWindow.songIds.length) return;
-      final songId = _gaplessWindow.songIds[index];
-      final globalIndex = _queue.indexWhere((s) => s.id == songId);
-      if (globalIndex < 0) return;
-      if (globalIndex == _queueIndex && currentSong?.id == songId) return;
-      _queueIndex = globalIndex;
-      currentSong = _queue[globalIndex];
-      unawaited(_refreshTrackLevelingFor(currentSong));
-      currentDuration = currentSong?.duration ?? _legacyTransport.duration(player);
-      currentPosition = _legacyTransport.position(player);
-      isPlaying = _legacyTransport.isPlaying(player) || _userWantsPlaying;
-      unawaited(_persistQueue());
-      unawaited(_startHistoryEvent(currentSong!));
-
-      notifyListeners();
-      unawaited(ResonateDiagnostics.record('playback_gapless_index', {
-        'localIndex': index,
-        'queueIndex': globalIndex,
-        'windowStart': _gaplessWindow.start,
-        'songId': currentSong?.id,
-      }));
-    });
-
-    _playerStreamBinder.bindPosition(_legacyTransport.positionStream(player), (position) {
-      if (_disposed || _media3ProviderSessionActive) return;
-      if (currentPosition != position) {
-        currentPosition = position;
-      _forceClearStuckTransition(reason: 'position_tick');
-      _maybeRecoverSilentPlayback();
-        if (_historySession.activeEvent != null) {
-          _historySession.positionMs = position.inMilliseconds;
-          _persistResumePosition();
-        }
-        notifyListeners();
-
-      }
-      _maybeStartAutomaticCrossfade(position);
-      _armEndOfTrackWatchdog();
-    });
-    _playerStreamBinder.bindDuration(_legacyTransport.durationStream(player), (duration) { if (_disposed || _media3ProviderSessionActive) return; if (duration != null && currentDuration != duration) { currentDuration = duration; notifyListeners();  } });
-    // App volume is sourced from Android STREAM_MUSIC. Do not mirror the player's
-    // internal gain into _volume or it will overwrite the system-volume value.
-  }
 
   /// Call from app lifecycle (paused/inactive/detached) so position survives process death.
   void onAppBackgrounded() {
@@ -3628,10 +3429,6 @@ class MusicProvider extends ChangeNotifier {
     _systemVolumePollTimer?.cancel();
     _endOfTrackWatchdog?.cancel();
     _modes?.removeListener(_onModesChangedForSessions);
-    _playerStreamBinder.cancel();
-    _currentIndexSubscription?.cancel();
-    _currentIndexSubscription = null;
-    _volumeSubscription?.cancel();
     _media3AudioSessionSub?.cancel();
     _media3AudioSessionSub = null;
     _media3StateSub?.cancel();
