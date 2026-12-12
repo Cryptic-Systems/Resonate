@@ -307,8 +307,6 @@ class MusicProvider extends ChangeNotifier {
 
   /// Optional listener for Android audio session (Resonate native DSP).
   void Function(int sessionId)? onAndroidSession;
-  StreamSubscription<int?>? _sessionASub;
-  StreamSubscription<int?>? _sessionBSub;
   bool _disposed = false;
   Future<void> _automaticPlaybackCleanup = Future<void>.value();
   bool _legacyEnginesRetired = false;
@@ -973,30 +971,6 @@ class MusicProvider extends ChangeNotifier {
         _legacyEnginesRetired || _media3ProviderSessionActive ||
         (_media3ProviderSession != null)) return;
     _legacyEngineObserversInitialized = true;
-    final playerA = _playerA;
-    final playerB = _playerB;
-    _sessionASub = _legacyTransport.androidAudioSessionIdStream(playerA).listen((id) {
-      if (_disposed || _media3ProviderSessionActive || _legacyEnginesRetired) return;
-      try {
-        if (!_activeIsA) return;
-        _activeAndroidAudioSessionId = id != null && id > 0 ? id : null;
-        final sessionId = _activeAndroidAudioSessionId;
-        if (sessionId != null) onAndroidSession?.call(sessionId);
-      } catch (e) {
-        debugPrint('onAndroidSession A failed: $e');
-      }
-    }, onError: (e) => debugPrint('sessionA stream error: $e'));
-    _sessionBSub = _legacyTransport.androidAudioSessionIdStream(playerB).listen((id) {
-      if (_disposed || _media3ProviderSessionActive || _legacyEnginesRetired) return;
-      try {
-        if (_activeIsA) return;
-        _activeAndroidAudioSessionId = id != null && id > 0 ? id : null;
-        final sessionId = _activeAndroidAudioSessionId;
-        if (sessionId != null) onAndroidSession?.call(sessionId);
-      } catch (e) {
-        debugPrint('onAndroidSession B failed: $e');
-      }
-    }, onError: (e) => debugPrint('sessionB stream error: $e'));
     _bindActivePlayerStreams();
     unawaited(_configureAudioSession());
   }
@@ -1213,9 +1187,6 @@ class MusicProvider extends ChangeNotifier {
     _volumeSubscription?.cancel();
     _volumeSubscription = null;
     await _sessionASub?.cancel();
-    _sessionASub = null;
-    await _sessionBSub?.cancel();
-    _sessionBSub = null;
     await _disposeLegacyPlayers();
     await ResonateDiagnostics.record('legacy_just_audio_engines_retired', {
       'disposed': true,
@@ -2440,11 +2411,6 @@ class MusicProvider extends ChangeNotifier {
         _legacyEnginesRetired) return;
     _playerStreamBinder.cancel(); _currentIndexSubscription?.cancel(); _volumeSubscription?.cancel();
     final player = audioPlayer;
-    final legacySessionId = _legacyTransport.androidAudioSessionId(player);
-    _activeAndroidAudioSessionId =
-        legacySessionId != null && legacySessionId > 0 ? legacySessionId : null;
-    final currentSessionId = _activeAndroidAudioSessionId;
-    if (currentSessionId != null) onAndroidSession?.call(currentSessionId);
     _playerStreamBinder.bindPlayerState(_legacyTransport.playerStateStream(player), (state) {
       if (_disposed || _media3ProviderSessionActive) return;
       final completed = state.processingState == ProcessingState.completed;
@@ -4110,10 +4076,6 @@ class MusicProvider extends ChangeNotifier {
     _noisySubscription = null;
     _devicesChangedSubscription?.cancel();
     _devicesChangedSubscription = null;
-    _sessionASub?.cancel();
-    _sessionASub = null;
-    _sessionBSub?.cancel();
-    _sessionBSub = null;
     _media3AudioSessionSub?.cancel();
     _media3AudioSessionSub = null;
     _media3StateSub?.cancel();

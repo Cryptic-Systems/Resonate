@@ -16,14 +16,8 @@ class LegacyAudioTransport {
   Stream<int?> currentIndexStream(AudioPlayer player) =>
       player.currentIndexStream;
 
-  Stream<int?> androidAudioSessionIdStream(AudioPlayer player) =>
-      player.androidAudioSessionIdStream;
-
   Stream<Duration> positionStream(AudioPlayer player) =>
       player.positionStream;
-
-  int? androidAudioSessionId(AudioPlayer player) =>
-      player.androidAudioSessionId;
 
   ProcessingState processingState(AudioPlayer player) =>
       player.processingState;
