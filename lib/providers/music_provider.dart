@@ -1535,57 +1535,15 @@ class MusicProvider extends ChangeNotifier {
   }
 
   /// Reconcile native loop state and stream ownership when Modes changes the
-  /// playback policy. AudioPlayer loop mode persists across Mode boundaries;
-  /// without this, Audiobook's LoopMode.one can leak into Normal mode.
+  /// Reconcile mode policy only through the canonical Media3 session.
+  /// The retired Flutter players no longer own loop or shuffle state.
   Future<void> _synchronizeModePlaybackBoundary() async {
-    final generation = ++_modeBoundaryGeneration;
+    ++_modeBoundaryGeneration;
     final session = _media3ProviderSession;
-    if (session != null) {
-      // The injected session is authoritative from construction, including
-      // while startup is deferred. Never inspect the lazy legacy deck getters.
-      if (!_media3ProviderSessionActive) return;
-      // Repeat mode has its own generation-ordered command queue. Do not
-      // issue a second snapshot write here: it could race a newer user tap.
-      await session.setShuffleMode(effectiveShuffleEnabled);
-      return;
-    }
-    // Policy changes before playback starts have no native deck state to
-    // reconcile. Avoid allocating both legacy AudioPlayers just to update UI
-    // preferences; once a legacy deck exists, retain its boundary behavior.
-    if (!_legacyDecks.isConstructed) return;
-    // A policy update must never pause an engine after a new handoff has
-    // started. Re-check ownership after each await, not only at method exit.
-    if (_crossfadeInProgress ||
-        _automaticCrossfadeInFlight ||
-        _repeatSelfHandoffInFlight) return;
-    final active = audioPlayer;
-    final idle = inactivePlayer;
-    bool ownsBoundary() =>
-        generation == _modeBoundaryGeneration &&
-        identical(active, audioPlayer) &&
-        identical(idle, inactivePlayer) &&
-        !_crossfadeInProgress &&
-        !_automaticCrossfadeInFlight &&
-        !_repeatSelfHandoffInFlight;
-
-    // Repeat One without crossfade remains a native single-deck loop. When
-    // crossfade is enabled, the standby deck is prepared with the same track
-    // and promoted through the normal A/B handoff path.
-    final activeLoop = _legacyLoopModeForRepeat();
-    try { await _pauseLegacyPlayer(idle); } catch (_) {}
-    if (!ownsBoundary()) return;
-    try { await _setLegacyPlayerVolume(idle, 0.0); } catch (_) {}
-    if (!ownsBoundary()) return;
-    try { await _applyLegacyRepeatPolicy(idle, allowRepeatOne: false); } catch (_) {}
-    if (!ownsBoundary()) return;
-    try { await _applyLegacyRepeatPolicy(active, allowRepeatOne: activeLoop == LoopMode.one); } catch (_) {}
-    if (!ownsBoundary()) return;
-    if (!_isDucked) {
-      try { await _setLegacyPlayerVolume(active, _effectiveCrossfadeMaster.clamp(0.0, 1.0)); } catch (_) {}
-    }
-    if (!ownsBoundary()) return;
-    _bindActivePlayerStreams();
-
+    if (session == null || !_media3ProviderSessionActive) return;
+    // Repeat mode has its own generation-ordered command queue. Do not
+    // issue a second snapshot write here: it could race a newer user tap.
+    await session.setShuffleMode(effectiveShuffleEnabled);
   }
 
   Future<void> setCrossfadeEnabled(bool enabled) async {
@@ -2236,19 +2194,11 @@ class MusicProvider extends ChangeNotifier {
     // Resonatix DJ owns both physical decks directly. Player's queue scheduler
     // must never preload or advance either DJ deck behind the operator.
     if (_djDualDeckSessionActive) return;
-    // The injected session is authoritative from construction onward. During
-    // startup it may not own playback yet, so do not fall through to a lazy
-    // just_audio getter while waiting for the Media3 handoff to complete.
-    if (_media3ProviderSession != null && !_media3ProviderSessionActive) return;
-    // The injected Media3 session is authoritative during the prepared
-    // handoff window too. Legacy player getters are unavailable as soon
-    // as Media3 owns or prepares playback.
+    // Automatic crossfade scheduling is Media3-only. No legacy deck state
+    // may arm a transition after the Flutter playback backend was retired.
     final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
-    // An idle provider has no legacy playback state to inspect. In particular,
-    // enabling a preference must not instantiate both just_audio decks merely
-    // to discover that no track is playing.
-    if (media3Session == null && !_legacyDecks.isConstructed) return;
-    final activePlaying = media3Session?.isPlaying ?? _legacyActiveIsPlaying;
+    if (media3Session == null || !_media3ProviderSessionActive) return;
+    final activePlaying = media3Session.isPlaying;
     if (!effectiveCrossfadeEnabled || !activePlaying) return;
     if (_userTransportPending) return;
     // Never arm auto-crossfade while the user is driving transport or loading.
@@ -2265,9 +2215,7 @@ class MusicProvider extends ChangeNotifier {
     // temporarily unavailable during startup/resume. Falling back through
     // audioPlayer here can touch the retired just_audio deck and arm a fade
     // against stale duration/position data.
-    final duration = media3Session != null
-        ? media3Session.duration
-        : _legacyActiveDuration;
+    final duration = media3Session.duration;
     if (duration == null || duration <= Duration.zero) {
       final songId = currentSong?.id;
       if (songId != null && _lastCrossfadeDurationUnavailableSongId != songId) {
@@ -2276,18 +2224,15 @@ class MusicProvider extends ChangeNotifier {
           'songId': songId,
           'positionMs': position.inMilliseconds,
           'metadataDurationMs': currentDuration?.inMilliseconds,
-          'engine': _activeIsA ? 'A' : 'B',
-          'playing': media3Session?.isPlaying ??
-              _legacyTransport.isPlayingOrFalse(
-                _activeIsA ? _legacyDecks.playerAOrNull : _legacyDecks.playerBOrNull,
-              ),
+          'engine': media3Session.activeDeckId,
+          'playing': media3Session.isPlaying,
           'reason': 'active_engine_duration_unavailable',
         }));
       }
       return;
     }
     _lastCrossfadeDurationUnavailableSongId = null;
-    final activePosition = media3Session?.position ?? position;
+    final activePosition = media3Session.position;
     final remaining = duration - activePosition;
     if (remaining <= Duration.zero) return;
 

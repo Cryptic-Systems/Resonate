@@ -748,6 +748,17 @@ void main() {
       await session.states.close();
     });
 
+    test('mode policy changes without Media3 do not access retired playback decks', () async {
+      final provider = MusicProvider();
+
+      await provider.setShuffleEnabled(true);
+      expect(provider.shuffleEnabled, isTrue);
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
     test('legacy deck access fails closed without constructing players', () async {
       final provider = MusicProvider();
 
