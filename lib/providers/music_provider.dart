@@ -1648,9 +1648,11 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Public: re-claim focus and restore volume if playback went silent while UI moved.
+  /// Public: re-claim Media3 focus and restore gain if playback went silent
+  /// while the UI moved. Recovery never falls back to a legacy player.
   Future<void> ensureAudiblePlayback() async {
     final media3Session = _media3ProviderSession;
+    if (media3Session == null) return;
     final transportEpoch = _userTransportEpoch;
     bool stillOwnsAudibleRecovery() =>
         !_disposed &&
@@ -1659,29 +1661,18 @@ class MusicProvider extends ChangeNotifier {
         !_recentlyUserPaused &&
         _sleepFadeScale >= 0.999 &&
         identical(media3Session, _media3ProviderSession) &&
-        (media3Session == null || _media3ProviderSessionActive);
+        _media3ProviderSessionActive;
 
     try {
-      // An injected session blocks legacy fallback even before handoff. Do not
-      // let this best-effort recovery path lazily construct the just_audio pair.
-      if (media3Session != null && !_media3ProviderSessionActive) return;
       if (!stillOwnsAudibleRecovery()) return;
       if (!await _claimAudioFocus(reason: 'ensure_audible')) return;
 
       // Focus acquisition may yield while Pause, Stop, or a track change runs.
-      // Revalidate the transport generation before touching either engine.
+      // Revalidate the transport generation before touching the Media3 session.
       if (!stillOwnsAudibleRecovery()) return;
-      if (media3Session != null) {
-        await _applyActiveMasterVolume();
-        if (!stillOwnsAudibleRecovery()) return;
-        if (!media3Session.isPlaying) await media3Session.play();
-        return;
-      }
-
-      final vol = (_eqPreampScale * _sleepFadeScale).clamp(0.05, 1.0);
-      await _setLegacyPlayerVolume(audioPlayer, vol);
+      await _applyActiveMasterVolume();
       if (!stillOwnsAudibleRecovery()) return;
-      if (!_legacyActiveIsPlaying) _requestLegacyPlaybackStart(audioPlayer);
+      if (!media3Session.isPlaying) await media3Session.play();
     } catch (e) {
       debugPrint('ensureAudiblePlayback: $e');
     }

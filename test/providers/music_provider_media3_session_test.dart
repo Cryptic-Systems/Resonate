@@ -1109,6 +1109,17 @@ void main() {
       await session.states.close();
     });
 
+    test('audible recovery without Media3 fails closed without constructing legacy players', () async {
+      final provider = MusicProvider();
+
+      await provider.ensureAudiblePlayback();
+
+      expect(provider.debugLegacyEngineConstructed, isFalse);
+      expect(provider.isPlaying, isFalse);
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
     test('rechecks communication mode after Media3 session activation before claiming focus', () async {
       var simulateCall = false;
       var communicationChecks = 0;
