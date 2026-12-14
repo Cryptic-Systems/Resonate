@@ -5244,6 +5244,48 @@ void main() {
       }
     });
 
+
+    test('pause does not issue post-disposal native writes when pause is in flight', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final pauseGate = Completer<void>();
+      session.pauseGate = pauseGate;
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(await provider.playSong(_song('pause-disposal-race')), isTrue);
+
+        final pause = provider.pause();
+        for (var attempt = 0;
+            attempt < 50 && !session.calls.contains('pause_waiting');
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(session.calls, contains('pause_waiting'));
+
+        provider.dispose();
+        pauseGate.complete();
+        await pause;
+
+        expect(
+          session.calls.where((call) => call == 'focus:false'),
+          isEmpty,
+          reason: 'A pause continuation must not write focus state after disposal.',
+        );
+        expect(
+          session.calls.where((call) => call == 'refreshState'),
+          isEmpty,
+          reason: 'A pause continuation must not refresh a disposed native session.',
+        );
+      } finally {
+        if (!pauseGate.isCompleted) pauseGate.complete();
+        provider.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
   });
 }
 
