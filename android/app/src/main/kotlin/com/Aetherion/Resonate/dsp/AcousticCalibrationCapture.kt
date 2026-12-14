@@ -105,6 +105,9 @@ internal object AcousticCalibrationCapture {
             track.setVolume(0.15f)
 
             repeat(SWEEP_COUNT) {
+                check(!Thread.currentThread().isInterrupted) {
+                    "Acoustic calibration was cancelled."
+                }
                 check(DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
                     "Output route changed during calibration."
                 }
@@ -112,6 +115,9 @@ internal object AcousticCalibrationCapture {
                 val valid = BooleanArray(measured.size)
                 val confidences = FloatArray(measured.size)
                 AcousticCalibrationSignalProcessor.bandFrequenciesHz.forEachIndexed { index, hz ->
+                    check(!Thread.currentThread().isInterrupted) {
+                        "Acoustic calibration was cancelled."
+                    }
                     check(DspEngineRegistry.isCurrentSpeakerRoute(routeIdentity)) {
                         "Output route changed during calibration."
                     }
@@ -210,15 +216,37 @@ internal object AcousticCalibrationCapture {
                 finished.countDown()
             }
         }, "PsychicCalibrationCapture")
+        // A failed output write or interrupted wait must not strand a blocking
+        // AudioRecord.read thread. Daemonize as a final safeguard for vendor APIs
+        // that fail to unblock promptly when recording is stopped.
+        reader.isDaemon = true
         reader.start()
-        var offset = 0
-        while (offset < tone.size) {
-            val written = track.write(tone, offset, tone.size - offset, AudioTrack.WRITE_BLOCKING)
-            check(written > 0) { "Calibration tone output failed ($written)." }
-            offset += written
+        try {
+            var offset = 0
+            while (offset < tone.size) {
+                check(!Thread.currentThread().isInterrupted) {
+                    "Acoustic calibration was cancelled."
+                }
+                val written = track.write(tone, offset, tone.size - offset, AudioTrack.WRITE_BLOCKING)
+                check(written > 0) { "Calibration tone output failed ($written)." }
+                offset += written
+            }
+            check(finished.await(4, TimeUnit.SECONDS)) { "Microphone capture timed out." }
+            failure.get()?.let {
+                throw IllegalStateException(it.message ?: "Microphone capture failed.", it)
+            }
+            return captured
+        } catch (error: Throwable) {
+            // AudioRecord.read(READ_BLOCKING) is not reliably interruptible.
+            // stop() is the supported way to release the reader on cancellation.
+            runCatching { recorder.stop() }
+            reader.interrupt()
+            try {
+                reader.join(1000L)
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            throw error
         }
-        check(finished.await(4, TimeUnit.SECONDS)) { "Microphone capture timed out." }
-        failure.get()?.let { throw IllegalStateException(it.message ?: "Microphone capture failed.", it) }
-        return captured
     }
 }
