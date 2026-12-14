@@ -445,18 +445,33 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
   }
   Future<void> setQueue(List<Song> songs, {int startIndex = 0}) async {
     if (songs.isEmpty) {
-      await _finishHistoryEvent();
-      _queue = <Song>[];
-      _queueIndex = 0;
-      _queueOrderLocked = false;
-      final session = _media3ProviderSession;
-      if (session != null) {
-        final active = (await _ensureMedia3ProviderSessionActive())!;
-        await active.clearQueue();
-        await active.stop();
-      }
-      await _persistQueue();
-      notifyListeners();
+      // Clearing the queue is a user transport command too. Invalidate any
+      // in-flight preload/fade immediately, before waiting for serialized
+      // native work, so a stale transition cannot promote its standby deck.
+      final intentToken = _playbackIntentGate.issue();
+      _cancelAutomaticPlaybackWork();
+      await _serializePlayback(() async {
+        if (!_playbackIntentGate.isCurrent(intentToken)) return;
+        await _finishHistoryEvent();
+        if (!_playbackIntentGate.isCurrent(intentToken)) return;
+        _queue = <Song>[];
+        _queueIndex = 0;
+        _queueOrderLocked = false;
+        final session = _media3ProviderSession;
+        if (session != null) {
+          final active = (await _ensureMedia3ProviderSessionActive())!;
+          if (!_playbackIntentGate.isCurrent(intentToken)) return;
+          await active.clearQueue();
+          // A newer Play/Next command may have arrived while native queue
+          // clearing was pending. Do not let this older clear stop its audio.
+          if (!_playbackIntentGate.isCurrent(intentToken)) return;
+          await active.stop();
+        }
+        if (!_playbackIntentGate.isCurrent(intentToken)) return;
+        await _persistQueue();
+        notifyListeners();
+      }, command: 'set_queue_empty', source: 'normal_player',
+          userInitiated: true, intentToken: intentToken);
       return;
     }
     final index = startIndex.clamp(0, songs.length - 1).toInt();
