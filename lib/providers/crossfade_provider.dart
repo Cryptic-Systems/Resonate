@@ -14,6 +14,8 @@ class CrossfadeProvider extends ChangeNotifier {
   bool _userChangedSettings = false;
   bool _disposed = false;
   int _loadGeneration = 0;
+  int _settingsRevision = 0;
+  Future<void> _saveTail = Future<void>.value();
   late final Future<void> ready;
 
   void _notifyIfAlive() {
@@ -25,16 +27,20 @@ class CrossfadeProvider extends ChangeNotifier {
   }
 
   Future<void> setDuration(double value) async {
+    if (_disposed) return;
     _userChangedSettings = true;
+    final revision = ++_settingsRevision;
     duration = value.clamp(0.0, 12000.0).toDouble();
     isEnabled = duration > 0;
     await _syncPlayerSettings();
-    await _save();
+    await _save(revision);
     _notifyIfAlive();
   }
 
   Future<void> toggleCrossfade(bool value) async {
+    if (_disposed) return;
     _userChangedSettings = true;
+    final revision = ++_settingsRevision;
     isEnabled = value;
     if (!isEnabled) {
       duration = 0.0;
@@ -42,7 +48,7 @@ class CrossfadeProvider extends ChangeNotifier {
       duration = 3000.0;
     }
     await _syncPlayerSettings();
-    await _save();
+    await _save(revision);
     _notifyIfAlive();
   }
 
@@ -55,22 +61,26 @@ class CrossfadeProvider extends ChangeNotifier {
   }
 
   Future<void> setFadeType(String value) async {
+    if (_disposed) return;
     const validTypes = ['linear', 'ease_in', 'ease_out', 'ease_in_out'];
     if (!validTypes.contains(value)) return;
     _userChangedSettings = true;
+    final revision = ++_settingsRevision;
     fadeType = value;
     await music.setCrossfadeFadeType(value);
-    await _save();
+    await _save(revision);
     _notifyIfAlive();
   }
 
   Future<void> reset() async {
+    if (_disposed) return;
     _userChangedSettings = true;
+    final revision = ++_settingsRevision;
     duration = 0.0;
     isEnabled = false;
     fadeType = 'linear';
     await _syncPlayerSettings();
-    await _save();
+    await _save(revision);
     _notifyIfAlive();
   }
 
@@ -116,16 +126,27 @@ class CrossfadeProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _save() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('crossfade_enabled', isEnabled);
-      await prefs.setDouble('crossfade_duration', duration);
-      await prefs.setString('crossfade_fade_type', fadeType);
-      BackupChangeTracker.changed();
-    } catch (e) {
-      debugPrint('Crossfade settings save failed: $e');
-    }
+  Future<void> _save(int revision) {
+    // Serialize preference writes and discard stale settings operations. Rapid
+    // slider/toggle changes must never let an older async write win last.
+    final enabled = isEnabled;
+    final savedDuration = duration;
+    final savedFadeType = fadeType;
+    final operation = _saveTail.then((_) async {
+      if (_disposed || revision != _settingsRevision) return;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (_disposed || revision != _settingsRevision) return;
+        await prefs.setBool('crossfade_enabled', enabled);
+        await prefs.setDouble('crossfade_duration', savedDuration);
+        await prefs.setString('crossfade_fade_type', savedFadeType);
+        BackupChangeTracker.changed();
+      } catch (e) {
+        debugPrint('Crossfade settings save failed: $e');
+      }
+    });
+    _saveTail = operation;
+    return operation;
   }
 
   @override
