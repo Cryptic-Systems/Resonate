@@ -11,6 +11,7 @@ Future<bool> playSong(
     int? resumeAtMs,
     bool preserveQueueOrder = false,
   }) {
+    if (_disposed) return Future<bool>.value(false);
     // Reject legacy-only providers at the public transport boundary. Keeping
     // this check before coordinator scheduling prevents a superseded or queued
     // source mutation from reporting success for a request that cannot play.
