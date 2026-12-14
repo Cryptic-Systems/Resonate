@@ -1451,10 +1451,19 @@ class MainActivity : FlutterActivity() {
             media3PlaybackBridge = null
         }
         effectsChannelHandler.release()
-        pcmAnalysisHandler.release()
-        folderScanHandler.release()
-        psychicAnalysisExecutor.shutdownNow()
-        psychicCalibrationExecutor.shutdownNow()
+        val preservePendingResults = isChangingConfigurations
+        pcmAnalysisHandler.release(preservePendingResults = preservePendingResults)
+        folderScanHandler.release(preservePendingResults = preservePendingResults)
+        if (preservePendingResults) {
+            // These executors service method-channel calls on the retained
+            // FlutterEngine. Drain accepted work so its Result callbacks are
+            // not lost when the outgoing Activity is recreated.
+            psychicAnalysisExecutor.shutdown()
+            psychicCalibrationExecutor.shutdown()
+        } else {
+            psychicAnalysisExecutor.shutdownNow()
+            psychicCalibrationExecutor.shutdownNow()
+        }
         super.onDestroy()
     }
 }
