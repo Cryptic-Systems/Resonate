@@ -161,6 +161,8 @@ Future<void> nextSong({String source = 'normal_player'}) {
           await session.next();
           if (_disposed || !_playbackIntentGate.isCurrent(intentToken) || !identical(session, _media3ProviderSession)) break;
         }
+        if (_disposed || !_playbackIntentGate.isCurrent(intentToken) ||
+            !identical(session, _media3ProviderSession)) return;
         this._reconcileMedia3ProviderSession();
         isPlaying = session.isPlaying;
         currentPosition = session.position;
@@ -168,7 +170,7 @@ Future<void> nextSong({String source = 'normal_player'}) {
         notifyListeners();
       } finally {
         _transportInFlight = false;
-        unawaited(_refreshTrackLevelingFor(currentSong));
+        if (!_disposed) unawaited(_refreshTrackLevelingFor(currentSong));
       }
     }, command: 'next', source: source, userInitiated: true, intentToken: intentToken);
   }
