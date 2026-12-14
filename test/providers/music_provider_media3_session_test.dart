@@ -839,6 +839,36 @@ void main() {
       await session.states.close();
     });
 
+    test('disposing during Media3 startup aborts the remaining handoff', () async {
+      final session = _FakePlaybackSession();
+      final startGate = Completer<void>();
+      session.startGate = startGate;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      final preparing = provider.prepareMedia3ProviderSession();
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('start');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(session.calls, contains('start'));
+
+      provider.dispose();
+      startGate.complete();
+      await expectLater(preparing, throwsStateError);
+
+      expect(session.calls, isNot(contains('focus:true')),
+          reason: 'A disposed provider must not reclaim audio focus.');
+      expect(session.calls, isNot(contains('shuffle:false')),
+          reason: 'A disposed provider must not continue configuring the handoff.');
+      for (var attempt = 0; attempt < 20 && !session.disposed; attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(session.disposed, isTrue);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
     test('play pause toggle stays on the injected session while native startup is pending', () async {
       final session = _FakePlaybackSession();
       final startGate = Completer<void>();
