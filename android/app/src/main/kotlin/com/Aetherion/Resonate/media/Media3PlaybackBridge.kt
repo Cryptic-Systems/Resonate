@@ -25,9 +25,14 @@ import java.util.concurrent.Executor
  * state snapshots rather than mutable player objects.
  */
 class Media3PlaybackBridge(
-    private val context: Context,
+    context: Context,
     messenger: BinaryMessenger,
 ) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
+
+    // The bridge can outlive an Activity across configuration changes while its
+    // FlutterEngine and BinaryMessenger remain attached. Never retain the
+    // Activity instance through the MediaController connection.
+    private val applicationContext = context.applicationContext
 
     companion object {
         private const val POSITION_UPDATE_INTERVAL_MS = 250L
@@ -1280,8 +1285,8 @@ class Media3PlaybackBridge(
 
         val future = controllerFuture ?: try {
             MediaController.Builder(
-                context,
-                SessionToken(context, ComponentName(context, Media3PlaybackService::class.java)),
+                applicationContext,
+                SessionToken(applicationContext, ComponentName(applicationContext, Media3PlaybackService::class.java)),
             ).buildAsync().also { controllerFuture = it }
         } catch (error: Exception) {
             android.util.Log.e("ResonateMedia3", "Could not create Media3 controller connection", error)
