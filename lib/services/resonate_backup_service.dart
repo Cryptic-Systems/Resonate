@@ -672,7 +672,7 @@ class ResonateBackupService {
       final value = prefs.get(key);
       if (value != null) previousPreferences[key] = value;
     }
-    var databaseRestored = false;
+    var databaseRestoreAttempted = false;
     var databaseFinalized = false;
     var databaseGateHeld = false;
     Object? databaseGateFailure;
@@ -687,6 +687,11 @@ class ResonateBackupService {
         onProgress?.call('Restoring the saved library and analysis database…');
         await DatabaseHelper.closeForRestore();
         databaseGateHeld = true;
+        // The native side may activate the DB even if the method-channel reply
+        // is lost during an activity/process lifecycle transition. Record the
+        // attempt before crossing the channel so the catch path always asks
+        // native code to roll back an ambiguous outcome.
+        databaseRestoreAttempted = true;
         final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
           'treeUri': treeUri,
           'snapshotName': snapshotName,
@@ -694,7 +699,6 @@ class ResonateBackupService {
         if (activated != true) {
           throw StateError('Android did not confirm activation of the restored library database.');
         }
-        databaseRestored = true;
       }
 
     onProgress?.call('Applying playback, appearance, EQ and Intelligence settings…');
@@ -804,7 +808,7 @@ class ResonateBackupService {
         'preferences': previousPreferences,
       }));
       final rollbackErrors = <String>[];
-      if (databaseRestored) {
+      if (databaseRestoreAttempted) {
         try {
           final rolledBack = await _channel.invokeMethod<bool>('rollbackBackupDatabase');
           if (rolledBack != true) {
