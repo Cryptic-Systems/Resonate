@@ -5264,12 +5264,16 @@ void main() {
         expect(session.calls, contains('pause_waiting'));
 
         provider.dispose();
+        // Disposal itself is allowed to disable focus. Capture its teardown
+        // writes so this assertion isolates any stale pause continuation.
+        final focusWritesAtDisposal =
+            session.calls.where((call) => call == 'focus:false').length;
         pauseGate.complete();
         await pause;
 
         expect(
-          session.calls.where((call) => call == 'focus:false'),
-          isEmpty,
+          session.calls.where((call) => call == 'focus:false').length,
+          focusWritesAtDisposal,
           reason: 'A pause continuation must not write focus state after disposal.',
         );
         expect(
