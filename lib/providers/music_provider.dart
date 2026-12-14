@@ -3250,6 +3250,8 @@ class MusicProvider extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    // Invalidate queued and in-flight transport intents before native teardown.
+    _playbackIntentGate.issue();
     _systemVolumePollTimer?.cancel();
     _endOfTrackWatchdog?.cancel();
     _modes?.removeListener(_onModesChangedForSessions);
