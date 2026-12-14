@@ -275,8 +275,15 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
         return requested.coerceIn(64L * 1024L, 24L * 1024L * 1024L).toInt()
     }
 
-    fun release() {
+    fun release(preservePendingResults: Boolean = false) {
+        // A configuration recreation keeps the FlutterEngine and its pending
+        // method-channel calls alive. Drain queued work so every accepted call
+        // still receives a reply; invalidate active PCM decoding cooperatively.
         cancellationGeneration += 1L
-        pcmExecutor.shutdownNow()
+        if (preservePendingResults) {
+            pcmExecutor.shutdown()
+        } else {
+            pcmExecutor.shutdownNow()
+        }
     }
 }
