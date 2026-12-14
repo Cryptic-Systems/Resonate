@@ -70,7 +70,7 @@ class MainActivity : FlutterActivity() {
     private var pendingDiagnosticBytes: ByteArray? = null
     private var pendingDiagnosticMime: String = "application/json"
     private val permissionHelper by lazy { PermissionHelper(this) }
-    private val effectsChannelHandler = AudioEffectsChannelHandler()
+    private val effectsChannelHandler = AudioEffectsChannelHandler.shared
     private var media3PlaybackBridge: Media3PlaybackBridge? = null
     private val pcmAnalysisHandler = PcmAnalysisHandler(this)
     private val folderScanHandler = FolderScanHandler(this) { permissionHelper.hasAudioPermission() }
@@ -1450,8 +1450,10 @@ class MainActivity : FlutterActivity() {
             media3PlaybackBridge?.release()
             media3PlaybackBridge = null
         }
-        effectsChannelHandler.release()
         val preservePendingResults = isChangingConfigurations
+        if (!preservePendingResults) {
+            effectsChannelHandler.release()
+        }
         pcmAnalysisHandler.release(preservePendingResults = preservePendingResults)
         folderScanHandler.release(preservePendingResults = preservePendingResults)
         if (preservePendingResults) {
