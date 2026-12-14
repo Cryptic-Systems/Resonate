@@ -950,6 +950,7 @@ class MusicProvider extends ChangeNotifier {
       // A session without pitch support remains usable; retain the preference
       // so a capable production session can apply it on the next startup.
     }
+    _ensureMedia3HandoffAlive(session);
     // Defer native focus handling until the Media3 queue and state observers
     // are ready; the handoff commit below enables it as the sole focus owner.
     await session.setAudioFocusHandling(false);
