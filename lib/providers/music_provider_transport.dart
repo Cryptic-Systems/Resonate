@@ -193,7 +193,10 @@ Future<void> previousSong({String source = 'normal_player'}) {
         notifyListeners();
       } finally {
         _transportInFlight = false;
-        unawaited(_refreshTrackLevelingFor(currentSong));
+        if (!_disposed && _playbackIntentGate.isCurrent(intentToken) &&
+            identical(session, _media3ProviderSession)) {
+          unawaited(_refreshTrackLevelingFor(currentSong));
+        }
       }
     }, command: 'previous', source: source, userInitiated: true, intentToken: intentToken);
   }
@@ -440,22 +443,33 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
     }
     final intentToken = _playbackIntentGate.issue();
     _cancelAutomaticPlaybackWork();
+    final injectedSession = _media3ProviderSession;
     return _serializePlayback(() async {
-      if (!_playbackIntentGate.isCurrent(intentToken)) return;
+      bool stillOwnsStop([PlaybackEngineSession? active]) =>
+          !_disposed &&
+          _playbackIntentGate.isCurrent(intentToken) &&
+          identical(injectedSession, _media3ProviderSession) &&
+          (active == null ||
+              (_media3ProviderSessionActive &&
+                  identical(active, injectedSession)));
+      if (!stillOwnsStop()) return;
       _userWantsPlaying = false;
       _podcastSession.onStopped(currentPosition);
-    _audiobookSession.onStopped(currentPosition);
+      _audiobookSession.onStopped(currentPosition);
       _modes?.onPlaybackStopped();
       await _finishHistoryEvent();
-      final session = (await _ensureMedia3ProviderSessionActive())!;
-      await session.stop();
-      await session.setAudioFocusHandling(false);
+      if (!stillOwnsStop()) return;
+      final active = await _ensureMedia3ProviderSessionActive();
+      if (active == null || !stillOwnsStop(active)) return;
+      await active.stop();
+      if (!stillOwnsStop(active)) return;
+      await active.setAudioFocusHandling(false);
+      if (!stillOwnsStop(active)) return;
       isPlaying = false;
       currentPosition = Duration.zero;
       // Media3 owns focus and abandons it when native focus handling is disabled.
-
       notifyListeners();
-      await ResonateDiagnostics.record('audio_focus_stop', {'source': source});
+      unawaited(ResonateDiagnostics.record('audio_focus_stop', {'source': source}));
     }, command: 'stop', source: source, userInitiated: true, intentToken: intentToken);
   }
   Future<void> setQueue(List<Song> songs, {int startIndex = 0}) async {
