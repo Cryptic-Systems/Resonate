@@ -65,8 +65,17 @@ class PermissionHelper(private val activity: Activity) {
             result.success(true)
             return
         }
+        if (audioResult != null) {
+            result.error("REQUEST_IN_PROGRESS", "An audio permission request is already pending.", null)
+            return
+        }
         audioResult = result
-        activity.requestPermissions(arrayOf(audioPermission()), AUDIO_REQUEST_CODE)
+        try {
+            activity.requestPermissions(arrayOf(audioPermission()), AUDIO_REQUEST_CODE)
+        } catch (error: Exception) {
+            audioResult = null
+            result.error("PERMISSION_REQUEST_FAILED", error.message, null)
+        }
     }
 
     fun requestVisualizationPermission(result: MethodChannel.Result) {
@@ -74,8 +83,17 @@ class PermissionHelper(private val activity: Activity) {
             result.success(true)
             return
         }
+        if (visualizationResult != null) {
+            result.error("REQUEST_IN_PROGRESS", "A visualization permission request is already pending.", null)
+            return
+        }
         visualizationResult = result
-        activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), VISUALIZATION_REQUEST_CODE)
+        try {
+            activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), VISUALIZATION_REQUEST_CODE)
+        } catch (error: Exception) {
+            visualizationResult = null
+            result.error("PERMISSION_REQUEST_FAILED", error.message, null)
+        }
     }
 
     fun requestNotificationPermission(result: MethodChannel.Result) {
@@ -86,11 +104,20 @@ class PermissionHelper(private val activity: Activity) {
             result.success(true)
             return
         }
+        if (notificationResult != null) {
+            result.error("REQUEST_IN_PROGRESS", "A notification permission request is already pending.", null)
+            return
+        }
         notificationResult = result
-        activity.requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            NOTIFICATION_REQUEST_CODE,
-        )
+        try {
+            activity.requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_REQUEST_CODE,
+            )
+        } catch (error: Exception) {
+            notificationResult = null
+            result.error("PERMISSION_REQUEST_FAILED", error.message, null)
+        }
     }
 
     fun onRequestPermissionsResult(
