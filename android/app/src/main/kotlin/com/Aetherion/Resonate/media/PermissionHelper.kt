@@ -16,11 +16,23 @@ class PermissionHelper(private val activity: Activity) {
         const val AUDIO_REQUEST_CODE = 6167
         const val NOTIFICATION_REQUEST_CODE = 6169
         const val VISUALIZATION_REQUEST_CODE = 6171
+
+        // Permission dialogs can outlive an Activity configuration instance.
+        // Keep their Flutter callbacks until the recreated Activity receives
+        // onRequestPermissionsResult.
+        var audioResult: MethodChannel.Result? = null
+        var notificationResult: MethodChannel.Result? = null
+        var visualizationResult: MethodChannel.Result? = null
     }
 
-    private var audioResult: MethodChannel.Result? = null
-    private var notificationResult: MethodChannel.Result? = null
-    private var visualizationResult: MethodChannel.Result? = null
+    fun failPendingRequests() {
+        audioResult?.error("ACTIVITY_DESTROYED", "The permission request was interrupted because Resonate closed.", null)
+        notificationResult?.error("ACTIVITY_DESTROYED", "The permission request was interrupted because Resonate closed.", null)
+        visualizationResult?.error("ACTIVITY_DESTROYED", "The permission request was interrupted because Resonate closed.", null)
+        audioResult = null
+        notificationResult = null
+        visualizationResult = null
+    }
 
     fun audioPermission(): String =
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
