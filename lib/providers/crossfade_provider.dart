@@ -12,7 +12,13 @@ class CrossfadeProvider extends ChangeNotifier {
   bool isEnabled = false;
   String fadeType = 'linear';
   bool _userChangedSettings = false;
+  bool _disposed = false;
+  int _loadGeneration = 0;
   late final Future<void> ready;
+
+  void _notifyIfAlive() {
+    if (!_disposed) notifyListeners();
+  }
 
   CrossfadeProvider({required this.music}) {
     ready = _load();
@@ -24,7 +30,7 @@ class CrossfadeProvider extends ChangeNotifier {
     isEnabled = duration > 0;
     await _syncPlayerSettings();
     await _save();
-    notifyListeners();
+    _notifyIfAlive();
   }
 
   Future<void> toggleCrossfade(bool value) async {
@@ -37,7 +43,7 @@ class CrossfadeProvider extends ChangeNotifier {
     }
     await _syncPlayerSettings();
     await _save();
-    notifyListeners();
+    _notifyIfAlive();
   }
 
   Future<void> _syncPlayerSettings() async {
@@ -55,7 +61,7 @@ class CrossfadeProvider extends ChangeNotifier {
     fadeType = value;
     await music.setCrossfadeFadeType(value);
     await _save();
-    notifyListeners();
+    _notifyIfAlive();
   }
 
   Future<void> reset() async {
@@ -65,7 +71,7 @@ class CrossfadeProvider extends ChangeNotifier {
     fadeType = 'linear';
     await _syncPlayerSettings();
     await _save();
-    notifyListeners();
+    _notifyIfAlive();
   }
 
   String getDurationString() {
@@ -81,15 +87,17 @@ class CrossfadeProvider extends ChangeNotifier {
 
   /// Re-read crossfade preferences after restoring a portable settings bundle.
   Future<void> reloadFromSavedSettings() async {
+    if (_disposed) return;
     _userChangedSettings = false;
     await _load();
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     try {
       final prefs = await SharedPreferences.getInstance();
       // A quick user interaction must win over a slow initial preferences read.
-      if (_userChangedSettings) return;
+      if (_disposed || generation != _loadGeneration || _userChangedSettings) return;
       isEnabled = prefs.getBool('crossfade_enabled') ?? false;
       duration = prefs.getDouble('crossfade_duration') ?? 0.0;
       fadeType = prefs.getString('crossfade_fade_type') ?? 'linear';
@@ -97,11 +105,12 @@ class CrossfadeProvider extends ChangeNotifier {
         fadeType = 'linear';
       }
       await _syncPlayerSettings();
+      if (_disposed || generation != _loadGeneration) return;
       // Restored settings can arrive after playback has already started. Ask
       // the canonical player to evaluate its current position immediately;
       // do not wait for the next user toggle or track-state event.
       music.onCrossfadeSettingsRestored();
-      notifyListeners();
+      _notifyIfAlive();
     } catch (e) {
       debugPrint('Crossfade settings load failed: $e');
     }
@@ -121,6 +130,8 @@ class CrossfadeProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _loadGeneration++;
     super.dispose();
   }
 }
