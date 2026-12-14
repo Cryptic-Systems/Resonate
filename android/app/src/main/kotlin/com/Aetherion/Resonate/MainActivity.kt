@@ -37,6 +37,15 @@ class MainActivity : FlutterActivity() {
         // Must match DatabaseHelper._databaseVersion in lib/services/database_helper.dart.
         const val MIN_SUPPORTED_RESTORE_DATABASE_VERSION = 1
         const val CURRENT_RESTORE_DATABASE_VERSION = 10
+
+        // FlutterEngine and MethodChannel.Result survive Activity configuration
+        // recreation. Keep outstanding external-picker callbacks with the
+        // process rather than the outgoing Activity instance.
+        var folderResult: MethodChannel.Result? = null
+        var diagnosticFileResult: MethodChannel.Result? = null
+        var backupFolderResult: MethodChannel.Result? = null
+        var pendingDiagnosticBytes: ByteArray? = null
+        var pendingDiagnosticMime: String = "application/json"
     }
 
     /**
@@ -64,11 +73,6 @@ class MainActivity : FlutterActivity() {
     private val folderRequestCode = 6168
     private val diagnosticFileRequestCode = 6170
     private val backupFolderRequestCode = 6171
-    private var folderResult: MethodChannel.Result? = null
-    private var diagnosticFileResult: MethodChannel.Result? = null
-    private var backupFolderResult: MethodChannel.Result? = null
-    private var pendingDiagnosticBytes: ByteArray? = null
-    private var pendingDiagnosticMime: String = "application/json"
     private val permissionHelper by lazy { PermissionHelper(this) }
     private val effectsChannelHandler = AudioEffectsChannelHandler.shared
     private var media3PlaybackBridge: Media3PlaybackBridge? = null
@@ -462,7 +466,12 @@ class MainActivity : FlutterActivity() {
             addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
         }
-        startActivityForResult(intent, folderRequestCode)
+        try {
+            startActivityForResult(intent, folderRequestCode)
+        } catch (error: Throwable) {
+            folderResult = null
+            result.error("FOLDER_PICKER_FAILED", error.message, null)
+        }
     }
 
     private fun pickBackupFolder(result: MethodChannel.Result) {
@@ -1440,6 +1449,16 @@ class MainActivity : FlutterActivity() {
         permissionHelper.onRequestPermissionsResult(requestCode, grantResults)
     }
 
+    private fun failPendingActivityResults() {
+        folderResult?.error("ACTIVITY_DESTROYED", "The folder picker was interrupted because Resonate closed.", null)
+        diagnosticFileResult?.error("ACTIVITY_DESTROYED", "The document picker was interrupted because Resonate closed.", null)
+        backupFolderResult?.error("ACTIVITY_DESTROYED", "The backup folder picker was interrupted because Resonate closed.", null)
+        folderResult = null
+        diagnosticFileResult = null
+        backupFolderResult = null
+        pendingDiagnosticBytes = null
+    }
+
     override fun onDestroy() {
         backupIoExecutor.shutdown()
         // FlutterActivity retains its FlutterEngine during configuration
@@ -1453,6 +1472,8 @@ class MainActivity : FlutterActivity() {
         val preservePendingResults = isChangingConfigurations
         if (!preservePendingResults) {
             effectsChannelHandler.release()
+            failPendingActivityResults()
+            permissionHelper.failPendingRequests()
         }
         pcmAnalysisHandler.release(preservePendingResults = preservePendingResults)
         folderScanHandler.release(preservePendingResults = preservePendingResults)
