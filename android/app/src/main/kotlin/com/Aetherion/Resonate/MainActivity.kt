@@ -1442,8 +1442,14 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         backupIoExecutor.shutdown()
-        media3PlaybackBridge?.release()
-        media3PlaybackBridge = null
+        // FlutterActivity retains its FlutterEngine during configuration
+        // changes. The Media3 bridge is bound to that engine's messenger, so
+        // keep it alive when only this Activity instance is being recreated.
+        // Its application context avoids retaining the outgoing Activity.
+        if (!isChangingConfigurations) {
+            media3PlaybackBridge?.release()
+            media3PlaybackBridge = null
+        }
         effectsChannelHandler.release()
         pcmAnalysisHandler.release()
         folderScanHandler.release()
