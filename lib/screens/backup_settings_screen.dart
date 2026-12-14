@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../services/resonate_backup_service.dart';
 import '../services/database_helper.dart';
-import '../services/database_helper.dart';
 import '../providers/equalizer_provider.dart';
 import '../providers/audio_effects_provider.dart';
 import '../providers/crossfade_provider.dart';
@@ -455,7 +454,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       _backupRequestedAgain = true;
       return;
     }
-    setState(() => _backupRunning = true);
+    if (mounted) setState(() => _backupRunning = true);
     ResonateBackupService.maybeRunScheduledBackup(force: true).then((_) async {
       await _refreshSnapshots();
       if (mounted) _message('Initial recovery backup completed.');
@@ -496,19 +495,20 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         ],
       ),
     );
-    if (choice == null) return;
+    if (!mounted || choice == null) return;
     if (choice == 'full') {
       final confirmed = await _confirm(
         'Replace current library progress?',
         'This is a second confirmation. Resonate will replace the current library database with the selected snapshot, including analysis, playlists, favorites, cues and listening history. A local safety snapshot is created first, but changes made since the selected backup will be replaced. Continue only if this is the recovery point you intend to use.',
       );
-      if (!confirmed) return;
+      if (!mounted || !confirmed) return;
     }
     if (snapshot['encrypted'] == true) {
       final passphrase = await _requestRestorePassphrase();
-      if (passphrase == null) return;
+      if (!mounted || passphrase == null) return;
       try {
         await ResonateBackupService.verifyRecoveryPassphrase(name, passphrase);
+        if (!mounted) return;
         await ResonateBackupService.setRecoveryPassphrase(
           passphrase,
           createInitialBackup: false,
@@ -522,6 +522,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         return;
       }
     }
+    if (!mounted) return;
     // Resolve long-lived application providers before the first restore await.
     // The route may be popped while the transaction is running; looking them up
     // through BuildContext afterwards would throw and skip live-state recovery.
@@ -539,7 +540,6 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     final playlists = context.read<PlaylistProvider>();
     final listeningHistory = context.read<ListeningHistoryProvider>();
 
-    if (!mounted) return;
     setState(() {
       _busy = true;
       _restoreIncludesProgress = choice == 'full';
