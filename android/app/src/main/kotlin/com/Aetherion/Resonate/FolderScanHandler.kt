@@ -226,7 +226,13 @@ internal class FolderScanHandler(
         fun getAudioSize(folders: List<String>): Long =
             querySelectedAudio(folders, includeSize = true) as Long
 
-    fun release() {
-        folderScanExecutor.shutdownNow()
+    fun release(preservePendingResults: Boolean = false) {
+        // Do not discard queued scans while the retained FlutterEngine still
+        // owns their pending MethodChannel.Result callbacks.
+        if (preservePendingResults) {
+            folderScanExecutor.shutdown()
+        } else {
+            folderScanExecutor.shutdownNow()
+        }
     }
 }
