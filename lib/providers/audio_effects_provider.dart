@@ -22,6 +22,7 @@ class AudioEffectsProvider extends ChangeNotifier {
   StreamSubscription<Media3ProviderState>? _media3SessionSubscription;
   final Set<int> _media3SessionIds = <int>{};
   Future<void> _nativeApplyQueue = Future<void>.value();
+  bool _disposed = false;
   late final Future<void> ready;
 
   AudioEffectsProvider({this.playbackSession, this.playbackControlArbiter}) {
@@ -45,6 +46,7 @@ class AudioEffectsProvider extends ChangeNotifier {
       _media3SessionIds.contains(sessionId);
 
   void _onMedia3State(Media3ProviderState state) {
+    if (_disposed) return;
     final nextIds = <int>{
       if (state.audioSessionId != null && state.audioSessionId! > 0)
         state.audioSessionId!,
@@ -114,6 +116,7 @@ class AudioEffectsProvider extends ChangeNotifier {
   }
 
   Future<void> _detachNativeSession(int sessionId) {
+    if (_disposed) return Future<void>.value();
     _nativeApplyQueue = _nativeApplyQueue
         .catchError((_) {})
         .then((_) => AudioEffectsBridge.detachFromSession(sessionId));
@@ -124,6 +127,7 @@ class AudioEffectsProvider extends ChangeNotifier {
     int? sessionIdOverride,
     PlaybackControlPriority priority = PlaybackControlPriority.interactive,
   }) {
+    if (_disposed) return Future<void>.value();
     // AndroidEffectsBridge has a current-session selector, so each attach +
     // apply sequence must be serialized to prevent A/B calls interleaving.
     _nativeApplyQueue = _nativeApplyQueue
@@ -420,10 +424,16 @@ class AudioEffectsProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    // Stop accepting new session work, then release native effects only after
+    // every already-queued attach/apply/detach has completed. Releasing here
+    // synchronously can be undone by an in-flight queue item attaching later.
+    _disposed = true;
     unawaited(_media3SessionSubscription?.cancel());
     _media3SessionSubscription = null;
     _media3SessionIds.clear();
-    AudioEffectsBridge.release();
+    _nativeApplyQueue = _nativeApplyQueue
+        .catchError((_) {})
+        .then((_) => AudioEffectsBridge.release());
     super.dispose();
   }
 }
