@@ -70,6 +70,7 @@ Future<bool> playSong(
   }
 
 Future<void> pause({String source = 'normal_player'}) {
+    if (_disposed) return Future<void>.value();
     final session = _media3ProviderSession;
     if (session == null) {
       if (source != 'system') {
@@ -98,9 +99,12 @@ Future<void> pause({String source = 'normal_player'}) {
         if (!fromSystemFocus) _userWantsPlaying = false;
         final active = (await _ensureMedia3ProviderSessionActive())!;
         await active.pause();
+        if (_disposed || !_playbackIntentGate.isCurrent(intentToken) || !identical(active, _media3ProviderSession)) return;
         await active.setAudioFocusHandling(false);
+        if (_disposed || !_playbackIntentGate.isCurrent(intentToken) || !identical(active, _media3ProviderSession)) return;
         if (active is PlaybackStateRefreshSession) {
           await (active as PlaybackStateRefreshSession).refreshState();
+          if (_disposed || !_playbackIntentGate.isCurrent(intentToken) || !identical(active, _media3ProviderSession)) return;
         }
         unawaited(ResonateDiagnostics.record('media3_pause_canonical_only', {
           'legacyEnginesRetired': true,
@@ -126,6 +130,7 @@ Future<void> pause({String source = 'normal_player'}) {
   }
 
 Future<void> nextSong({String source = 'normal_player'}) {
+    if (_disposed) return Future<void>.value();
     final session = _media3ProviderSession;
     if (session == null) return Future<void>.value();
     if (_transportInFlight || _loadingSource) {
@@ -153,6 +158,7 @@ Future<void> nextSong({String source = 'normal_player'}) {
         for (var i = 0; i < steps.clamp(1, 12); i++) {
           if (!_playbackIntentGate.isCurrent(intentToken)) break;
           await session.next();
+          if (_disposed || !_playbackIntentGate.isCurrent(intentToken) || !identical(session, _media3ProviderSession)) break;
         }
         this._reconcileMedia3ProviderSession();
         isPlaying = session.isPlaying;
@@ -166,6 +172,7 @@ Future<void> nextSong({String source = 'normal_player'}) {
     }, command: 'next', source: source, userInitiated: true, intentToken: intentToken);
   }
 Future<void> previousSong({String source = 'normal_player'}) {
+    if (_disposed) return Future<void>.value();
     final session = _media3ProviderSession;
     if (session == null) return Future<void>.value();
     final intentToken = _playbackIntentGate.issue();
@@ -175,6 +182,7 @@ Future<void> previousSong({String source = 'normal_player'}) {
       try {
         if (!_playbackIntentGate.isCurrent(intentToken)) return;
         await session.previous();
+        if (_disposed || !_playbackIntentGate.isCurrent(intentToken) || !identical(session, _media3ProviderSession)) return;
         this._reconcileMedia3ProviderSession();
         isPlaying = session.isPlaying;
         currentPosition = session.position;
@@ -188,6 +196,7 @@ Future<void> previousSong({String source = 'normal_player'}) {
   }
 
 Future<void> seek(Duration position, {String source = 'normal_player'}) {
+    if (_disposed) return Future<void>.value();
     final intentToken = _playbackIntentGate.issue();
     final injectedSession = _media3ProviderSession;
     if (injectedSession == null) return Future<void>.value();
@@ -245,6 +254,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
 
   /// Remaining public transport operations and queue-aware navigation helpers.
   Future<bool> playQueueIndex(int index) {
+    if (_disposed) return Future<bool>.value(false);
     if (_queue.isEmpty || index < 0 || index >= _queue.length) {
       return Future<bool>.value(false);
     }
@@ -282,6 +292,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
   }
 
   Future<void> resumePlayback({String source = 'normal_player'}) {
+    if (_disposed) return Future<void>.value();
     _podcastSession.onResumed(currentPosition);
     _audiobookSession.onResumed(currentPosition);
     _modes?.onPlaybackResumed(currentSong);
@@ -416,6 +427,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
 
 
   Future<void> stop({String source = 'normal_player'}) {
+    if (_disposed) return Future<void>.value();
     if (_media3ProviderSession == null) {
       _userWantsPlaying = false;
       isPlaying = false;
@@ -444,6 +456,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
     }, command: 'stop', source: source, userInitiated: true, intentToken: intentToken);
   }
   Future<void> setQueue(List<Song> songs, {int startIndex = 0}) async {
+    if (_disposed) return;
     if (songs.isEmpty) {
       // Clearing the queue is a user transport command too. Invalidate any
       // in-flight preload/fade immediately, before waiting for serialized
