@@ -17,7 +17,10 @@ class AndroidEffectsBridge {
     private val reverbs = mutableMapOf<Int, EnvironmentalReverb>()
     private val visualizers = mutableMapOf<Int, Visualizer>()
     private val knownSessionIds = mutableSetOf<Int>()
+    // Monotonic tokens prevent callbacks from a retired session from matching
+    // a later attachment, while the per-session map contains active captures only.
     private val visualizerGenerations = mutableMapOf<Int, Long>()
+    private var nextVisualizerGeneration = 0L
     private val spectra = mutableMapOf<Int, FloatArray>()
     private val lastSpectrumAtMs = mutableMapOf<Int, Long>()
     private val lastRetryAtMs = mutableMapOf<Int, Long>()
@@ -30,13 +33,11 @@ class AndroidEffectsBridge {
         val generation = synchronized(spectrumLock) {
             knownSessionIds.add(sessionId)
             lastSpectrumAtMs.putIfAbsent(sessionId, SystemClock.elapsedRealtime())
-            (visualizerGenerations[sessionId] ?: 0L).also {
-                if (!visualizers.containsKey(sessionId)) {
-                    visualizerGenerations[sessionId] = it + 1L
-                }
-            }.let { visualizerGenerations[sessionId] ?: (it + 1L) }
+            if (visualizers.containsKey(sessionId)) return
+            val next = ++nextVisualizerGeneration
+            visualizerGenerations[sessionId] = next
+            next
         }
-        if (visualizers.containsKey(sessionId)) return
         try {
             val range = Visualizer.getCaptureSizeRange()
             val size = Integer.highestOneBit(range[1].coerceAtMost(1024)).coerceAtLeast(range[0])
@@ -138,7 +139,7 @@ class AndroidEffectsBridge {
         releaseVisualizer(sessionId)
         synchronized(spectrumLock) {
             knownSessionIds.remove(sessionId)
-            visualizerGenerations[sessionId] = (visualizerGenerations[sessionId] ?: 0L) + 1L
+            visualizerGenerations.remove(sessionId)
         }
         if (effectSessionId == sessionId) effectSessionId = 0
     }
@@ -189,9 +190,7 @@ class AndroidEffectsBridge {
         visualizers.keys.toList().forEach(::releaseVisualizer)
         synchronized(spectrumLock) {
             knownSessionIds.clear()
-            visualizerGenerations.keys.toList().forEach { id ->
-                visualizerGenerations[id] = (visualizerGenerations[id] ?: 0L) + 1L
-            }
+            visualizerGenerations.clear()
             spectra.clear()
             lastSpectrumAtMs.clear()
             lastRetryAtMs.clear()
@@ -201,7 +200,7 @@ class AndroidEffectsBridge {
 
     private fun releaseVisualizer(sessionId: Int) {
         synchronized(spectrumLock) {
-            visualizerGenerations[sessionId] = (visualizerGenerations[sessionId] ?: 0L) + 1L
+            visualizerGenerations.remove(sessionId)
         }
         try {
             visualizers.remove(sessionId)?.let {
