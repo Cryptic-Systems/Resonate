@@ -13,6 +13,8 @@ internal object TaskNotificationPublisher {
     private const val CHANNEL_ID = "resonate_task_activity_v1"
     private const val CHANNEL_NAME = "Resonate task activity"
 
+    internal fun notificationId(taskId: String): Int = taskId.hashCode() and 0x7fffffff
+
     fun update(
         context: Context,
         taskId: String,
