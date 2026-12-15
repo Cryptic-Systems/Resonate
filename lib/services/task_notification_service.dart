@@ -23,7 +23,7 @@ class TaskNotificationService {
       await _channel.invokeMethod<bool>('updateTaskNotification', {
         'taskId': taskId,
         'title': title,
-        'detail': detail,
+        'detail': detail.length > 240 ? detail.substring(0, 237) + '…' : detail,
         'status': status,
         'ongoing': ongoing,
         if (progress != null) 'progress': progress,
