@@ -45,6 +45,7 @@ class AudioOutputRouteService extends ChangeNotifier {
   StreamSubscription<AudioDevicesChangedEvent>? _sub;
   bool _started = false;
   Future<void>? _startFuture;
+  Timer? _startRetry;
   Timer? _debounce;
   Timer? _routePoll;
   DateTime? _lastRefreshAt;
@@ -169,6 +170,8 @@ class AudioOutputRouteService extends ChangeNotifier {
       _routePoll = Timer.periodic(const Duration(seconds: 2), (_) {
         unawaited(refresh(session));
       });
+      _startRetry?.cancel();
+      _startRetry = null;
       _started = true;
     } catch (e) {
       _started = false;
@@ -178,7 +181,11 @@ class AudioOutputRouteService extends ChangeNotifier {
       _routePoll = null;
       await _sub?.cancel();
       _sub = null;
-      debugPrint('AudioOutputRouteService.start failed; a later start can retry: $e');
+      debugPrint('AudioOutputRouteService.start failed; retrying shortly: $e');
+      _startRetry ??= Timer(const Duration(seconds: 5), () {
+        _startRetry = null;
+        unawaited(start());
+      });
     }
   }
 
@@ -387,6 +394,7 @@ class AudioOutputRouteService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _startRetry?.cancel();
     _debounce?.cancel();
     _routePoll?.cancel();
     unawaited(_sub?.cancel());
