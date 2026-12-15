@@ -60,9 +60,6 @@ private val ENABLE_DJ_SCRATCH_AUDIO = BuildConfig.ENABLE_DJ_SCRATCH_TESTING
  */
 @OptIn(UnstableApi::class)
 class Media3PlaybackService : MediaSessionService() {
-    companion object {
-        private const val STANDBY_PREPARE_TIMEOUT_MS = 15_000L
-    }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var mediaSession: MediaSession? = null
     private lateinit var activePlayer: ExoPlayer
@@ -3208,6 +3205,8 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        private const val STANDBY_PREPARE_TIMEOUT_MS = 15_000L
+
         @Volatile
         var instance: Media3PlaybackService? = null
             private set
