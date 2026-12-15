@@ -457,10 +457,11 @@ extension MusicProviderMedia3 on MusicProvider {
           hasPlannedCue ? plannedDurationMs : null;
       final configuredDurationMs = effectivePlannedDurationMs != null
           ? Media3TransitionDurationPolicy.planned(effectivePlannedDurationMs)
-          : (djActive
-                  ? (_crossfadeDurationMs + _lastDjCrossfadeBiasMs).clamp(500, 6500)
-                  : _crossfadeDurationMs.clamp(500, 12000))
-              .toInt();
+          : CrossfadeOrchestrator.executionDurationMs(
+              configuredDurationMs: _crossfadeDurationMs,
+              djActive: djActive,
+              djBiasMs: _lastDjCrossfadeBiasMs,
+            );
       final remainingMs = session.duration == null
           ? null
           : session.duration!.inMilliseconds - session.position.inMilliseconds;
@@ -533,7 +534,19 @@ extension MusicProviderMedia3 on MusicProvider {
           );
           return;
         }
-        throw StateError('Media3 crossfade trigger is outside the validated end window.');
+        await ResonateDiagnostics.recordDj(
+          stage: 'media3_crossfade',
+          outcome: 'deferred_early_trigger',
+          reason: 'scheduler_executor_window_mismatch',
+          songId: nextSong.id,
+          extra: {
+            'remainingPlaybackMs': remainingPlaybackMs,
+            'configuredDurationMs': configuredDurationMs,
+            'activePlaybackSpeed': activePlaybackSpeed,
+            'retryOnNextPositionTick': true,
+          },
+        );
+        return;
       }
       // Never let the outgoing deck reach ENDED before the native fade can
       // promote the prepared deck. Keep the small tail guard used by the
@@ -1107,7 +1120,17 @@ extension MusicProviderMedia3 on MusicProvider {
         incomingQueueIndex: nextIndex,
       )) {
         await Future<void>.delayed(const Duration(milliseconds: 36));
-        if (!targetOccurrenceIsCurrent()) {
+        // Native completion can publish the incoming media identity before
+        // the provider's physical-deck snapshot catches up. Once the exact
+        // incoming occurrence is visible in the completed native session,
+        // keep waiting for deck ownership acknowledgement instead of
+        // misclassifying that short publication window as a queue edit.
+        final incomingOccurrencePublished =
+            session.crossfadeStatus == 'completed' &&
+            session.currentSong?.id == nextSong.id &&
+            session.currentSong?.filePath.trim() == nextSong.filePath.trim() &&
+            session.queueIndex == nextIndex;
+        if (!targetOccurrenceIsCurrent() && !incomingOccurrencePublished) {
           throw StateError(
             'Media3 transition target occurrence changed during native fade.',
           );

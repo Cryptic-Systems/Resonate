@@ -56,28 +56,49 @@ class CrossfadeOrchestrator {
   }) =>
       positionMs >= 0 && cueMs >= 0 && positionMs >= cueMs;
 
+  /// Duration used by the native executor for an unplanned transition.
+  /// Keep this policy shared with the scheduler so DJ bias and clamp rules
+  /// cannot make the executor reject a trigger the scheduler considered safe.
+  static int executionDurationMs({
+    required int configuredDurationMs,
+    required bool djActive,
+    int djBiasMs = 0,
+  }) =>
+      djActive
+          ? (configuredDurationMs + djBiasMs).clamp(500, 6500).toInt()
+          : configuredDurationMs.clamp(500, 12000).toInt();
+
   static CrossfadeTiming timing({
     required int configuredDurationMs,
     required bool djActive,
+    int djBiasMs = 0,
+    double playbackSpeed = 1.0,
   }) {
-    final effectiveFadeMs = djActive
-        ? configuredDurationMs.clamp(500, 6500).toInt()
-        : configuredDurationMs;
+    final effectiveFadeMs = executionDurationMs(
+      configuredDurationMs: configuredDurationMs,
+      djActive: djActive,
+      djBiasMs: djBiasMs,
+    );
+    final speed = playbackSpeed.clamp(0.5, 2.0).toDouble();
+    int mediaTime(int wallMs) => (wallMs * speed).ceil();
     final startMarginMs = (1200 + (effectiveFadeMs ~/ 10))
         .clamp(1500, 3000)
         .toInt();
 
     final preloadWindowMs = djActive
-        ? math.max(35000, configuredDurationMs + 10000)
+        ? math.max(35000, effectiveFadeMs + 10000)
             .clamp(10000, 45000)
             .toInt()
-        : (configuredDurationMs + 10000).clamp(10000, 28000).toInt();
+        : (effectiveFadeMs + 10000).clamp(10000, 28000).toInt();
 
     return CrossfadeTiming(
       effectiveFadeMs: effectiveFadeMs,
-      preloadWindowMs: preloadWindowMs,
-      fadeArmWindowMs: configuredDurationMs + 2000,
-      triggerWindowMs: (effectiveFadeMs + startMarginMs).clamp(2000, 16000).toInt(),
+      preloadWindowMs: mediaTime(preloadWindowMs),
+      fadeArmWindowMs: mediaTime(effectiveFadeMs + 2000),
+      // Scheduler positions are media time; the native fade runs in wall time.
+      triggerWindowMs: mediaTime(
+        (effectiveFadeMs + startMarginMs).clamp(2000, 16000).toInt(),
+      ),
     );
   }
 }

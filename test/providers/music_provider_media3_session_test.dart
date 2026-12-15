@@ -9,6 +9,7 @@ import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/playback/queue_store.dart';
 import 'package:resonate/playback/playback_control_arbiter.dart';
 import 'package:resonate/providers/music_provider.dart';
+import 'package:resonate/playback/crossfade_orchestrator.dart';
 import 'package:resonate/providers/crossfade_provider.dart';
 import 'package:resonate/providers/playback_features_provider.dart';
 import 'package:resonate/services/playback_backend.dart';
@@ -126,6 +127,7 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
   Completer<void>? deckSpeedResetGate;
   Completer<void>? preloadNextGate;
   bool crossfadeCancelled = false;
+  bool delayActiveDeckPromotion = false;
   Song? currentSongValue;
   int? queueIndexValue;
   bool playingValue = false;
@@ -473,7 +475,6 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
       crossfadeStatusValue = 'cancelled';
       return;
     }
-    activeDeckIdValue = activeDeckIdValue == 'A' ? 'B' : 'A';
     final index = preloadedIndex;
     if (index != null && index >= 0 && index < queue.length) {
       currentSongValue = queue[index];
@@ -492,6 +493,23 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
         activeDeckId: activeDeckIdValue,
         crossfadeStatus: crossfadeStatusValue,
       ));
+      if (delayActiveDeckPromotion) {
+        // Model native publication ordering: incoming identity can be visible
+        // before the physical active-deck snapshot catches up.
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+      }
+      activeDeckIdValue = activeDeckIdValue == 'A' ? 'B' : 'A';
+      if (delayActiveDeckPromotion) {
+        states.add(_state(
+          song: currentSongValue!,
+          queueIndex: index,
+          playing: true,
+          position: positionValue,
+          playWhenReady: true,
+          activeDeckId: activeDeckIdValue,
+          crossfadeStatus: crossfadeStatusValue,
+        ));
+      }
     }
   }
 
@@ -3176,6 +3194,95 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await session.audioSessions.close();
       await session.states.close();
+    });
+
+    test('crossfade timing shares executor duration and converts wall time at playback speed', () {
+      expect(
+        CrossfadeOrchestrator.executionDurationMs(
+          configuredDurationMs: 4000,
+          djActive: true,
+          djBiasMs: -1000,
+        ),
+        3000,
+      );
+      expect(
+        CrossfadeOrchestrator.executionDurationMs(
+          configuredDurationMs: 4000,
+          djActive: true,
+          djBiasMs: 5000,
+        ),
+        6500,
+      );
+      expect(
+        CrossfadeOrchestrator.executionDurationMs(
+          configuredDurationMs: 20000,
+          djActive: false,
+        ),
+        12000,
+      );
+
+      final slow = CrossfadeOrchestrator.timing(
+        configuredDurationMs: 4000,
+        djActive: true,
+        djBiasMs: -1000,
+        playbackSpeed: 0.5,
+      );
+      final fast = CrossfadeOrchestrator.timing(
+        configuredDurationMs: 4000,
+        djActive: true,
+        djBiasMs: -1000,
+        playbackSpeed: 2.0,
+      );
+      expect(slow.effectiveFadeMs, 3000);
+      expect(fast.effectiveFadeMs, 3000);
+      expect(fast.triggerWindowMs, slow.triggerWindowMs * 4);
+      expect(fast.fadeArmWindowMs, slow.fadeArmWindowMs * 4);
+    });
+
+    test('native promotion tolerates incoming identity arriving before active deck snapshot', () async {
+      final session = _FakePlaybackSession()
+        ..delayActiveDeckPromotion = true;
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('promotion-order-outgoing');
+      final incoming = _song('promotion-order-incoming');
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
+          isTrue,
+        );
+        await provider.setCrossfadeDuration(500);
+        session.positionValue = const Duration(seconds: 178);
+        session.states.add(_state(
+          song: outgoing,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+        ));
+
+        for (var attempt = 0;
+            attempt < 150 && provider.queueIndex != 1;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+
+        expect(session.crossfadeStatusValue, 'completed');
+        expect(session.activeDeckIdValue, 'B');
+        expect(provider.currentSong?.id, incoming.id);
+        expect(provider.queueIndex, 1);
+        expect(
+          session.calls.where((call) => call == 'loadQueue').length,
+          1,
+          reason: 'The publication gap must not trigger stale-target recovery or reload the promoted track.',
+        );
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
     });
 
     test('post-promotion recovery preserves incoming position without reloading or replaying', () async {

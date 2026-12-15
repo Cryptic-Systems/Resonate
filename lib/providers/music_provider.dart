@@ -2025,10 +2025,12 @@ class MusicProvider extends ChangeNotifier {
       }
     }
 
-    final djActive = _djHandoffsLive;
+    final djActive = !repeatSelf && _djHandoffsLive;
     final timing = CrossfadeOrchestrator.timing(
       configuredDurationMs: _crossfadeDurationMs,
       djActive: djActive,
+      djBiasMs: _lastDjCrossfadeBiasMs,
+      playbackSpeed: media3Session.playbackSpeed,
     );
     if (remaining <= Duration(milliseconds: timing.preloadWindowMs) &&
         remaining > Duration(milliseconds: timing.fadeArmWindowMs)) {
