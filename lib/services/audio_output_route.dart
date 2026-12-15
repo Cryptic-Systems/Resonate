@@ -160,14 +160,15 @@ class AudioOutputRouteService extends ChangeNotifier {
     _lastRefreshAt = now;
     try {
       session ??= await AudioSession.instance;
-      final devices =
-          (await session.getDevices(includeInputs: false, includeOutputs: true))
-              .toList();
       // AudioSession.getDevices() reports available outputs, not necessarily
-      // the endpoint currently rendering this Media3 stream. Use the selected
-      // AudioTrack route when resolved; otherwise remain conservative instead
-      // of labelling a merely-connected car kit as the active output.
+      // the endpoint currently rendering this Media3 stream. Query Media3's
+      // selected AudioTrack route first; inspect available outputs only when
+      // Android has not resolved an active track route yet.
       final activeRoute = await AudioEffectsBridge.getActiveAudioOutputRoute();
+      final devices = activeRoute == null
+          ? (await session.getDevices(includeInputs: false, includeOutputs: true))
+              .toList()
+          : const <AudioDevice>[];
       final next = activeRoute == null
           ? _classifyUnresolvedOutputs(devices)
           : _classifyActiveOutputRoute(
@@ -345,41 +346,6 @@ class AudioOutputRouteService extends ChangeNotifier {
       'iem',
     ];
     return keys.any(n.contains);
-  }
-
-  static (int, double) _classifyPsychic(
-    List<AudioDevice> devices,
-    AudioOutputRoute route,
-  ) {
-    bool has(AudioDeviceType type) => devices.any((device) => device.type == type);
-    if (has(AudioDeviceType.carAudio)) return (8, 0.98);
-    if (route == AudioOutputRoute.car) return (8, 0.78);
-    if (has(AudioDeviceType.wiredHeadset) ||
-        has(AudioDeviceType.wiredHeadphones) ||
-        has(AudioDeviceType.hearingAid)) {
-      return (5, 0.98);
-    }
-    if (has(AudioDeviceType.bluetoothA2dp) ||
-        has(AudioDeviceType.bluetoothSco) ||
-        has(AudioDeviceType.bluetoothLe)) {
-      // A Bluetooth transport does not tell us whether the endpoint is a
-      // headphone or a portable speaker. Only explicit headphone naming is
-      // promoted; ambiguous endpoints retain Psychic's conservative policy.
-      for (final device in devices) {
-        if (_looksLikeHeadphones(device.name)) return (6, 0.95);
-      }
-      return (0, 0);
-    }
-    if (has(AudioDeviceType.usbAudio)) return (7, 0.95);
-    if (devices.isEmpty ||
-        devices.every((device) =>
-            device.type == AudioDeviceType.builtInSpeaker ||
-            device.type == AudioDeviceType.builtInEarpiece)) {
-      return (1, devices.isEmpty ? 0.78 : 0.95);
-    }
-    // HDMI/line-out and ambiguous external outputs are deliberately not
-    // promoted to a known acoustic profile without a user override.
-    return (0, 0);
   }
 
   @override
