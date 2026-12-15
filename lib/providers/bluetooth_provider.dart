@@ -366,7 +366,10 @@ class BluetoothProvider extends ChangeNotifier {
 
   /// Suggested exploration offset for Intelligence (-15..+10).
   int get explorationBias {
-    if (!_contextExplorationAdjust || !_bluetoothConnected) return 0;
+    // Context comes from the selected output route. Wired and built-in
+    // speakers are valid listening contexts even though they are not Bluetooth.
+    if (!_contextExplorationAdjust ||
+        _audioContext == BluetoothAudioContext.unknown) return 0;
     return switch (_audioContext) {
       BluetoothAudioContext.car => -12,
       BluetoothAudioContext.speaker => -8,
