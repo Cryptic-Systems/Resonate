@@ -415,6 +415,18 @@ class DatabaseHelper {
     });
   }
 
+  /// A restored library database may contain a scan cursor and discovered-ID
+  /// set from another point in time or device. Never resume that cursor against
+  /// the restored song table; force the next scan to start from MediaStore ID 0.
+  Future<void> resetLibraryScanCheckpoints() async {
+    final db = await database;
+    await _ensureLibraryScanTables(db);
+    await db.transaction((txn) async {
+      await txn.delete(_tableLibraryScanSeen);
+      await txn.delete(_tableLibraryScanState);
+    });
+  }
+
   Future<int> insertSong(Song song) async { try { final id = await (await database).insert(tableSongs, {columnSongId:song.id,columnSongTitle:song.title,columnSongArtist:song.artist,columnSongAlbum:song.album,columnSongFilePath:song.filePath,columnSongDuration:song.duration.inMilliseconds,columnSongDateAdded:song.dateAdded.toIso8601String(),columnSongAlbumArt:song.albumArt,columnSongPlayCount:0,columnSongLastPlayed:null}, conflictAlgorithm: ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(progress: true); return id; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error inserting song: $e'); return -1; } }
   Future<int> insertSongs(List<Song> songs) async { final db=await database; var count=0; for(final song in songs){try{await db.insert(tableSongs,{columnSongId:song.id,columnSongTitle:song.title,columnSongArtist:song.artist,columnSongAlbum:song.album,columnSongFilePath:song.filePath,columnSongDuration:song.duration.inMilliseconds,columnSongDateAdded:song.dateAdded.toIso8601String(),columnSongAlbumArt:song.albumArt,columnSongPlayCount:0,columnSongLastPlayed:null},conflictAlgorithm:ConflictAlgorithm.ignore);count++;}catch(e){_markDatabaseFailure('database_operation',e);print('Error inserting song ${song.title}: $e');}} if (count > 0) BackupChangeTracker.changed(progress: true); return count; }
   Future<List<Song>> getAllSongs() async { try { return (await (await database).query(tableSongs,orderBy:'$columnSongTitle ASC')).map(_songFromMap).toList(); } catch(e){_markDatabaseFailure('database_operation',e);print('Error fetching all songs: $e');return [];} }
