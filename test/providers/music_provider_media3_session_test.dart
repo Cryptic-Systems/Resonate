@@ -376,6 +376,7 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
     required double standbySpeed,
   }) async {
     if (throwOnPromotedDeckSpeedResetOnce &&
+        crossfadeStatusValue == 'completed' &&
         queueIndexValue == 1 &&
         activeSpeed == 1.0 &&
         standbySpeed == 1.0) {
@@ -394,6 +395,7 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
     }
     if (activeSpeed == 1.0 &&
         standbySpeed == 1.0 &&
+        crossfadeStatusValue == 'completed' &&
         queueIndexValue == 1 &&
         deckSpeedResetGate != null) {
       final gate = deckSpeedResetGate!;
