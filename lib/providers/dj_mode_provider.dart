@@ -25,6 +25,7 @@ class DjModeProvider extends ChangeNotifier {
     _idle = DjIdleAnalysisService(
       analysis: _analysis,
       onWaveformUpdated: _onWaveformUpdated,
+      onActivityChanged: _onAnalysisActivityChanged,
     );
     _lastObservedPlaying = music.isPlaying;
     _lastObservedTransition = music.transitionInProgress;
@@ -51,6 +52,7 @@ class DjModeProvider extends ChangeNotifier {
   bool _lastObservedPlaying = false;
   bool _lastObservedTransition = false;
   bool _appForeground = false;
+  bool _analysisPausedForBackground = false;
   bool _disposed = false;
   int _waveformRevision = 0;
   Timer? _eventScanDebounce;
@@ -76,6 +78,10 @@ class DjModeProvider extends ChangeNotifier {
       );
   bool get analyzeIdleActive => _analyzeIdle;
   bool get isLibraryAnalysisRunning => _idle.isAnalysisRunning;
+  bool get isAnalysisPausedForBackground => _analysisPausedForBackground;
+  int get analysisScanned => _idle.scanned;
+  int get analysisUpdated => _idle.updated;
+  int get analysisFailed => _idle.failed;
 
   /// User-facing cancellation for the current bounded background analysis batch.
   void stopLibraryAnalysis() {
@@ -220,6 +226,10 @@ class DjModeProvider extends ChangeNotifier {
     _maybeStartIdleScan();
   }
 
+  void _onAnalysisActivityChanged() {
+    if (!_disposed) notifyListeners();
+  }
+
   void _onWaveformUpdated() {
     if (_disposed) return;
     _waveformRevision++;
@@ -281,11 +291,13 @@ class DjModeProvider extends ChangeNotifier {
     if (_appForeground == foreground) return;
     _appForeground = foreground;
     if (!foreground) {
+      if (_idle.isAnalysisRunning) _analysisPausedForBackground = true;
       _eventScanDebounce?.cancel();
       _eventScanDebounce = null;
       // Pause optional CPU-intensive analysis as soon as the app backgrounds.
       _idle.stop();
     } else {
+      _analysisPausedForBackground = false;
       _maybeStartIdleScan();
     }
     _resumePriorityAnalysis();
