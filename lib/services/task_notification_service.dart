@@ -33,6 +33,8 @@ class TaskNotificationService {
       debugPrint('Could not publish $taskId task notification: ${error.message}');
     } on MissingPluginException {
       // Non-Android platforms and tests do not have the native publisher.
+    } catch (error) {
+      debugPrint('Task notification update failed for $taskId: $error');
     }
   }
 
@@ -45,6 +47,8 @@ class TaskNotificationService {
       debugPrint('Could not cancel $taskId task notification: ${error.message}');
     } on MissingPluginException {
       // Non-Android platforms and tests do not have the native publisher.
+    } catch (error) {
+      debugPrint('Task notification cancellation failed for $taskId: $error');
     }
   }
 }
