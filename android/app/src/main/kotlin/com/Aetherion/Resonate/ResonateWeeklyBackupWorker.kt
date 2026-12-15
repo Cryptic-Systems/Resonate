@@ -303,7 +303,6 @@ class ResonateWeeklyBackupWorker(
             if (!pending.renameTo(snapshotName)) {
                 throw IOException("Android could not publish the completed recovery snapshot.")
             }
-            }
             published = true
             prefs.edit().putString(LAST_BACKUP, iso).commit()
             pruneSnapshots(backups)
