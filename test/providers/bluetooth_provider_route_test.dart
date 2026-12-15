@@ -9,6 +9,10 @@ void main() {
         BluetoothAudioContext.car,
       );
       expect(
+        BluetoothProvider.classifyDeviceName('Ford   Sync'),
+        BluetoothAudioContext.car,
+      );
+      expect(
         BluetoothProvider.classifyDeviceName('Toyota Car Audio'),
         BluetoothAudioContext.car,
       );
