@@ -261,9 +261,13 @@ class ResonateBackupService {
       if (finalized != true) {
         throw StateError('Android could not finalize the committed database restore.');
       }
-      // A committed progress restore may contain a stale incremental-scan
-      // cursor. Reset it before normal providers can resume that scan.
-      await DatabaseHelper().resetLibraryScanCheckpoints();
+      // Only progress restores replace the library database. A settings-only
+      // restore must not open or mutate the library database during recovery.
+      // Older journals without this marker are treated conservatively: they
+      // cannot prove that a database replacement occurred.
+      if (decoded['includeProgress'] == true) {
+        await DatabaseHelper().resetLibraryScanCheckpoints();
+      }
       await prefs.remove(_restoreJournalKey);
       DatabaseHelper.clearRestoreFailure();
       return;
@@ -785,6 +789,7 @@ class ResonateBackupService {
       // rather than reverting a restore that had already completed logically.
       await prefs.setString(_restoreJournalKey, jsonEncode({
         'phase': 'committed',
+        'includeProgress': includeProgress,
         'preferences': previousPreferences,
       }));
       if (includeProgress) {
