@@ -87,10 +87,11 @@ internal class DjScratchAudioTrackRoute {
     /** Scratch consumers require a narrower PCM contract than route detection. */
     fun snapshot(): Snapshot? = outputSnapshot()?.takeIf { it.isUsableForScratch() }
 
-    @androidx.annotation.VisibleForTesting
-    internal fun routeTypeNameForTest(type: Int): String = routeTypeName(type)
+    companion object {
+        @androidx.annotation.VisibleForTesting
+        internal fun routeTypeNameForTest(type: Int): String = routeTypeName(type)
 
-    private fun routeTypeName(type: Int): String = when (type) {
+        private fun routeTypeName(type: Int): String = when (type) {
         android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "built_in_speaker"
         android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "built_in_earpiece"
         android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wired_headset"
@@ -110,6 +111,7 @@ internal class DjScratchAudioTrackRoute {
         android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL -> "line_analog"
         android.media.AudioDeviceInfo.TYPE_DOCK -> "external_speaker"
         else -> "unknown"
+        }
     }
 
     /** Invalidates route identity before a sink flush/reset/reconfiguration. */
