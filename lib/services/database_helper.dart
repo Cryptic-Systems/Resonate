@@ -314,6 +314,105 @@ class DatabaseHelper {
   Future<Map<String, dynamic>> getListeningHistoryStatistics() async { try { final db = await database; final rows = await db.rawQuery('SELECT COUNT(*) AS events, COALESCE(SUM($columnEventDurationPlayedMs),0) AS played_ms, COALESCE(SUM(CASE WHEN $columnEventCompleted = 1 THEN 1 ELSE 0 END),0) AS completed, COALESCE(SUM(CASE WHEN $columnEventSkipped = 1 THEN 1 ELSE 0 END),0) AS skipped FROM $tableListeningEvents'); final r = rows.first; return {'events': (r['events'] as num?)?.toInt() ?? 0, 'playedMs': (r['played_ms'] as num?)?.toInt() ?? 0, 'completed': (r['completed'] as num?)?.toInt() ?? 0, 'skipped': (r['skipped'] as num?)?.toInt() ?? 0}; } catch (e) { _markDatabaseFailure('database_operation', e); return {'events': 0, 'playedMs': 0, 'completed': 0, 'skipped': 0}; } }
   Future<int> clearListeningHistory() async { try { final count = await (await database).delete(tableListeningEvents); if (count > 0) BackupChangeTracker.changed(progress: true); return count; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error clearing listening history: $e'); return -1; } }
   Future<List<Map<String, dynamic>>> getTransitionCounts(String songId) async { try { return await (await database).rawQuery('SELECT $columnEventSongId AS next_song_id, COUNT(*) AS transition_count FROM $tableListeningEvents WHERE $columnEventPreviousSongId = ? GROUP BY $columnEventSongId ORDER BY transition_count DESC', [songId]); } catch (e) { _markDatabaseFailure('database_operation', e); return []; } }
+
+  static const String _tableLibraryScanState = 'library_scan_state_v1';
+  static const String _tableLibraryScanSeen = 'library_scan_seen_v1';
+
+  Future<void> _ensureLibraryScanTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_tableLibraryScanState (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        fingerprint TEXT NOT NULL,
+        last_media_id INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_tableLibraryScanSeen (
+        fingerprint TEXT NOT NULL,
+        song_id TEXT NOT NULL,
+        PRIMARY KEY (fingerprint, song_id)
+      )
+    ''');
+  }
+
+  Future<int> prepareLibraryScan(String fingerprint) async {
+    final db = await database;
+    await _ensureLibraryScanTables(db);
+    return db.transaction((txn) async {
+      final rows = await txn.query(_tableLibraryScanState, where: 'id = 1', limit: 1);
+      if (rows.isEmpty || rows.first['fingerprint'] != fingerprint) {
+        await txn.delete(_tableLibraryScanSeen);
+        await txn.delete(_tableLibraryScanState);
+        await txn.insert(_tableLibraryScanState, {
+          'id': 1,
+          'fingerprint': fingerprint,
+          'last_media_id': 0,
+        });
+        return 0;
+      }
+      return (rows.first['last_media_id'] as num).toInt();
+    });
+  }
+
+  Future<int> commitLibraryScanBatch({
+    required String fingerprint,
+    required int lastMediaId,
+    required List<Song> songs,
+  }) async {
+    final db = await database;
+    await _ensureLibraryScanTables(db);
+    return db.transaction((txn) async {
+      var inserted = 0;
+      for (final song in songs) {
+        final rowId = await txn.insert(tableSongs, {
+          columnSongId: song.id,
+          columnSongTitle: song.title,
+          columnSongArtist: song.artist,
+          columnSongAlbum: song.album,
+          columnSongFilePath: song.filePath,
+          columnSongDuration: song.duration.inMilliseconds,
+          columnSongDateAdded: song.dateAdded.toIso8601String(),
+          columnSongAlbumArt: song.albumArt,
+          columnSongPlayCount: 0,
+          columnSongLastPlayed: null,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        if (rowId > 0) inserted++;
+        await txn.insert(_tableLibraryScanSeen, {
+          'fingerprint': fingerprint,
+          'song_id': song.id,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+      await txn.update(
+        _tableLibraryScanState,
+        {'last_media_id': lastMediaId},
+        where: 'id = 1 AND fingerprint = ?',
+        whereArgs: [fingerprint],
+      );
+      return inserted;
+    });
+  }
+
+  Future<Set<String>> getLibraryScanDiscoveredSongIds(String fingerprint) async {
+    final db = await database;
+    await _ensureLibraryScanTables(db);
+    final rows = await db.query(
+      _tableLibraryScanSeen,
+      columns: ['song_id'],
+      where: 'fingerprint = ?',
+      whereArgs: [fingerprint],
+    );
+    return rows.map((row) => row['song_id'] as String).toSet();
+  }
+
+  Future<void> clearLibraryScanCheckpoint(String fingerprint) async {
+    final db = await database;
+    await _ensureLibraryScanTables(db);
+    await db.transaction((txn) async {
+      await txn.delete(_tableLibraryScanSeen, where: 'fingerprint = ?', whereArgs: [fingerprint]);
+      await txn.delete(_tableLibraryScanState, where: 'id = 1 AND fingerprint = ?', whereArgs: [fingerprint]);
+    });
+  }
+
   Future<int> insertSong(Song song) async { try { final id = await (await database).insert(tableSongs, {columnSongId:song.id,columnSongTitle:song.title,columnSongArtist:song.artist,columnSongAlbum:song.album,columnSongFilePath:song.filePath,columnSongDuration:song.duration.inMilliseconds,columnSongDateAdded:song.dateAdded.toIso8601String(),columnSongAlbumArt:song.albumArt,columnSongPlayCount:0,columnSongLastPlayed:null}, conflictAlgorithm: ConflictAlgorithm.ignore); if (id > 0) BackupChangeTracker.changed(progress: true); return id; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error inserting song: $e'); return -1; } }
   Future<int> insertSongs(List<Song> songs) async { final db=await database; var count=0; for(final song in songs){try{await db.insert(tableSongs,{columnSongId:song.id,columnSongTitle:song.title,columnSongArtist:song.artist,columnSongAlbum:song.album,columnSongFilePath:song.filePath,columnSongDuration:song.duration.inMilliseconds,columnSongDateAdded:song.dateAdded.toIso8601String(),columnSongAlbumArt:song.albumArt,columnSongPlayCount:0,columnSongLastPlayed:null},conflictAlgorithm:ConflictAlgorithm.ignore);count++;}catch(e){_markDatabaseFailure('database_operation',e);print('Error inserting song ${song.title}: $e');}} if (count > 0) BackupChangeTracker.changed(progress: true); return count; }
   Future<List<Song>> getAllSongs() async { try { return (await (await database).query(tableSongs,orderBy:'$columnSongTitle ASC')).map(_songFromMap).toList(); } catch(e){_markDatabaseFailure('database_operation',e);print('Error fetching all songs: $e');return [];} }

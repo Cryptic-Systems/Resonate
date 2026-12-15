@@ -15,6 +15,66 @@ class AudioFileService {
   static Future<Map<String, String>?> pickModeFolder() async { if (!Platform.isAndroid) return null; try { final result = await _channel.invokeMethod<Map<dynamic, dynamic>>('pickFolder'); if (result == null || result['uri'] == null) return null; return {'uri': result['uri'].toString(), 'name': (result['name'] ?? 'Selected folder').toString()}; } catch (e) { print('Mode folder picker failed: $e'); rethrow; } }
   static Future<bool> addFolder() async { if (!Platform.isAndroid) return false; final result = await _channel.invokeMethod<Map<dynamic, dynamic>>('pickFolder'); if (result == null || result['uri'] == null) return false; final uri = result['uri'].toString(); final name = (result['name'] ?? 'Selected folder').toString(); final prefs = await SharedPreferences.getInstance(); final folders = prefs.getStringList(_foldersKey) ?? <String>[]; if (!folders.any((item) => item.split('|').first == uri)) { folders.add('$uri|$name'); await prefs.setStringList(_foldersKey, folders); } return true; }
   static Future<void> removeFolder(String uri) async { final prefs = await SharedPreferences.getInstance(); final folders = prefs.getStringList(_foldersKey) ?? <String>[]; folders.removeWhere((item) => item.split('|').first == uri); await prefs.setStringList(_foldersKey, folders); }
+  static Song _songFromNativeMap(Map<String, dynamic> map) {
+    final uri = (map['filePath'] ?? map['uri'] ?? map['path'] ?? '').toString();
+    final added = _toInt(map['dateAdded']);
+    final durationMs = _toInt(map['duration'] ?? map['durationMs']);
+    return Song(
+      id: uri,
+      title: _text(map['title'], 'Unknown Title'),
+      artist: _text(map['artist'], 'Unknown Artist'),
+      album: _text(map['album'], 'Unknown Album'),
+      filePath: uri,
+      duration: Duration(milliseconds: durationMs),
+      dateAdded: added > 0
+          ? DateTime.fromMillisecondsSinceEpoch(added * 1000)
+          : DateTime.now(),
+      albumArt: null,
+    );
+  }
+
+  static Future<Map<String, dynamic>> scanAudioPage({
+    required List<String> folderUris,
+    required int minimumDurationMs,
+    required int afterId,
+    int pageSize = 200,
+    bool includeNonMusic = false,
+  }) async {
+    if (!await requestAudioPermission()) {
+      throw StateError('Audio library permission was not granted.');
+    }
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'scanAudioPage',
+      {
+        'folders': folderUris,
+        'minimumDurationMs': minimumDurationMs,
+        'afterId': afterId,
+        'pageSize': pageSize,
+        'includeNonMusic': includeNonMusic,
+      },
+    );
+    if (result == null || result['songs'] is! List) {
+      throw StateError('The native library scan returned an invalid page.');
+    }
+    final songs = <Song>[];
+    for (final raw in result['songs'] as List) {
+      if (raw is Map) {
+        final song = _songFromNativeMap(Map<String, dynamic>.from(raw));
+        if (song.id.isNotEmpty) songs.add(song);
+      }
+    }
+    final nextAfterId = _toInt(result['nextAfterId']);
+    final hasMore = result['hasMore'] == true;
+    if (hasMore && nextAfterId <= afterId) {
+      throw StateError('The native library scan did not advance its checkpoint.');
+    }
+    return {
+      'songs': songs,
+      'nextAfterId': nextAfterId,
+      'hasMore': hasMore,
+    };
+  }
+
   static Future<List<Song>> scanAudioFiles({
     List<String>? folderUris,
     int minimumDurationMs = 30000,

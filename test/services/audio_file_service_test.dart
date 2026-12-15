@@ -44,4 +44,62 @@ void main() {
       ),
     );
   });
+
+  test('paged scan returns a parsed batch and its durable cursor', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'scanAudioPage');
+      expect(call.arguments, {
+        'folders': <String>[],
+        'minimumDurationMs': 30000,
+        'afterId': 12,
+        'pageSize': 2,
+        'includeNonMusic': false,
+      });
+      return {
+        'songs': [
+          {
+            'filePath': 'content://media/external/audio/media/13',
+            'title': 'Track 13',
+            'artist': 'Artist',
+            'album': 'Album',
+            'duration': 180000,
+            'dateAdded': 1700000000,
+          },
+        ],
+        'nextAfterId': 13,
+        'hasMore': true,
+      };
+    });
+
+    final page = await AudioFileService.scanAudioPage(
+      folderUris: [],
+      minimumDurationMs: 30000,
+      afterId: 12,
+      pageSize: 2,
+    );
+
+    expect((page['songs'] as List).single.id,
+        'content://media/external/audio/media/13');
+    expect(page['nextAfterId'], 13);
+    expect(page['hasMore'], isTrue);
+  });
+
+  test('paged scan rejects a non-advancing cursor', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async => {
+              'songs': <dynamic>[],
+              'nextAfterId': 12,
+              'hasMore': true,
+            });
+
+    await expectLater(
+      AudioFileService.scanAudioPage(
+        folderUris: [],
+        minimumDurationMs: 30000,
+        afterId: 12,
+      ),
+      throwsA(isA<StateError>()),
+    );
+  });
 }

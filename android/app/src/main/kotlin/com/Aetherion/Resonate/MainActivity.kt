@@ -230,6 +230,7 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("sourcePath") ?: "",
                     backupResult,
                 ) }
+                "scanAudioPage" -> folderScanHandler.scanAudioPageAsync(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Long>("afterId") ?: 0L, call.argument<Int>("pageSize") ?: 200, call.argument<Boolean>("includeNonMusic") ?: false, result)
                 "scanAudio" -> result.success(folderScanHandler.scanAudio(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Boolean>("includeNonMusic") ?: false))
                 "scanModeFolder" -> folderScanHandler.scanModeFolderAsync(call.argument<String>("folderUri") ?: "", result)
                 "getAudioSize" -> result.success(folderScanHandler.getAudioSize(call.argument<List<String>>("folders") ?: emptyList()))
