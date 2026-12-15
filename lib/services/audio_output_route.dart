@@ -26,10 +26,11 @@ enum AudioOutputRoute {
   unknown,
 }
 
-/// Watches [AudioSession] devices and classifies the active output route.
+/// Tracks the selected Media3 AudioTrack output route.
 ///
-/// Classification is conservative for speaker protection and uses device-name
-/// heuristics so car kits that report as generic A2DP still map to [car].
+/// AudioSession exposes available outputs, which can include connected but
+/// inactive endpoints. The selected AudioTrack route is authoritative; when it
+/// is unresolved, classification stays conservative.
 class AudioOutputRouteService extends ChangeNotifier {
   AudioOutputRouteService._();
   static final AudioOutputRouteService instance = AudioOutputRouteService._();
@@ -42,6 +43,7 @@ class AudioOutputRouteService extends ChangeNotifier {
   StreamSubscription<AudioDevicesChangedEvent>? _sub;
   bool _started = false;
   Timer? _debounce;
+  Timer? _routePoll;
   DateTime? _lastRefreshAt;
 
   AudioOutputRoute get route => _route;
@@ -145,6 +147,13 @@ class AudioOutputRouteService extends ChangeNotifier {
         _debounce = Timer(const Duration(milliseconds: 280), () {
           unawaited(refresh(session));
         });
+      });
+      // Device-availability callbacks do not cover every route-selection
+      // change between already-connected endpoints. Poll the actual Media3
+      // AudioTrack route so switching between two paired outputs is observed.
+      _routePoll?.cancel();
+      _routePoll = Timer.periodic(const Duration(seconds: 2), (_) {
+        unawaited(refresh(session));
       });
     } catch (e) {
       debugPrint('AudioOutputRouteService.start failed: $e');
@@ -351,6 +360,7 @@ class AudioOutputRouteService extends ChangeNotifier {
   @override
   void dispose() {
     _debounce?.cancel();
+    _routePoll?.cancel();
     unawaited(_sub?.cancel());
     super.dispose();
   }
