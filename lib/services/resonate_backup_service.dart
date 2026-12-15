@@ -261,6 +261,9 @@ class ResonateBackupService {
       if (finalized != true) {
         throw StateError('Android could not finalize the committed database restore.');
       }
+      // A committed progress restore may contain a stale incremental-scan
+      // cursor. Reset it before normal providers can resume that scan.
+      await DatabaseHelper().resetLibraryScanCheckpoints();
       await prefs.remove(_restoreJournalKey);
       DatabaseHelper.clearRestoreFailure();
       return;
@@ -790,6 +793,9 @@ class ResonateBackupService {
           throw StateError('Android did not confirm finalization of the restored library database.');
         }
         databaseFinalized = true;
+        // The restored database's scan cursor may not describe the current
+        // MediaStore contents or this device's SAF permissions. Start fresh.
+        await DatabaseHelper().resetLibraryScanCheckpoints();
       }
       onProgress?.call('Finalizing restored settings…');
       await prefs.remove(_restoreJournalKey);
