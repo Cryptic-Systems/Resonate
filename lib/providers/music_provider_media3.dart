@@ -2021,6 +2021,8 @@ extension MusicProviderMedia3 on MusicProvider {
       ));
       return;
     }
+    // Publish only snapshots that passed the retired-deck completion fence.
+    _media3ShadowState = state;
     final pendingSongId = _media3PendingSelectionSongId;
     var pendingSelectionMismatch = false;
     if (pendingSongId != null) {
