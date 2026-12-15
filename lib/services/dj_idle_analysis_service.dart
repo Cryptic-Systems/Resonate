@@ -432,7 +432,6 @@ class DjIdleAnalysisService {
       );
     } finally {
       _running = false;
-      _onActivityChanged?.call();
       if (_priorityWaveformTracks.isNotEmpty &&
           isStillIdle != null &&
           isStillIdle()) {
@@ -449,6 +448,7 @@ class DjIdleAnalysisService {
           isStillIdle: isStillIdle ?? () => false,
         ));
       }
+      _onActivityChanged?.call();
     }
   }
 
