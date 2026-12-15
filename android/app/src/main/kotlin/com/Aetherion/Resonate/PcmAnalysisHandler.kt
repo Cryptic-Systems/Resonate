@@ -1,11 +1,13 @@
 package com.Aetherion.Resonate
 
-import android.app.Activity
+import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.Handler
+import android.os.Looper
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
@@ -13,7 +15,12 @@ import java.util.concurrent.Executors
  * Owns short-window PCM decoding and media-head reads used by background analysis.
  * Cancellation invalidates active and queued PCM requests without affecting playback.
  */
-internal class PcmAnalysisHandler(private val activity: Activity) {
+internal class PcmAnalysisHandler(context: Context) {
+    // PCM work may outlive an Activity during configuration recreation. Keep
+    // only application-scoped Android services and post channel replies to the
+    // main looper without retaining the outgoing Activity instance.
+    private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val pcmExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var cancellationGeneration: Long = 0L
 
@@ -48,7 +55,7 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
             } catch (_: Throwable) {
                 null
             }
-            activity.runOnUiThread {
+            mainHandler.post {
                 result.success(if (requestGeneration == cancellationGeneration) value else null)
             }
         }
@@ -61,7 +68,7 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                 try {
                     val uri = Uri.parse(uriString)
                     val limit = maxBytes.coerceIn(1024, 2 * 1024 * 1024)
-                    val bytes = activity.contentResolver.openInputStream(uri)?.use { input ->
+                    val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
                         val buf = ByteArray(limit)
                         var off = 0
                         while (off < limit) {
@@ -71,7 +78,7 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                         }
                         if (off <= 0) null else buf.copyOf(off)
                     }
-                    activity.runOnUiThread { result.success(bytes) }
+                    mainHandler.post { result.success(bytes) }
                 } catch (e: Exception) {
                     try {
                         val file = java.io.File(uriString)
@@ -82,11 +89,11 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                                 val b = stream.readBytes()
                                 if (b.size > len) b.copyOf(len) else b
                             }
-                            activity.runOnUiThread { result.success(bytes) }
+                            mainHandler.post { result.success(bytes) }
                             return@execute
                         }
                     } catch (_: Exception) {}
-                    activity.runOnUiThread { result.success(null) }
+                    mainHandler.post { result.success(null) }
                 }
             }
         }
@@ -105,7 +112,7 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                     var opened = false
                     try {
                         if (uriString.startsWith("content://") || uriString.startsWith("file://")) {
-                            extractor.setDataSource(activity, uri, null)
+                            extractor.setDataSource(appContext, uri, null)
                             opened = true
                         }
                     } catch (_: Exception) {}
@@ -115,7 +122,7 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                             // throughout decode. Keep it open until extractor release;
                             // closing it immediately after setDataSource can truncate
                             // or fail provider-backed sources on some Android builds.
-                            sourcePfd = activity.contentResolver.openFileDescriptor(uri, "r")
+                            sourcePfd = appContext.contentResolver.openFileDescriptor(uri, "r")
                             val descriptor = sourcePfd?.fileDescriptor
                             if (descriptor != null) {
                                 extractor.setDataSource(descriptor)
@@ -129,7 +136,7 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                     if (!opened) {
                         try { extractor.setDataSource(uriString); opened = true } catch (_: Exception) {}
                     }
-                    if (!opened) { activity.runOnUiThread { result.success(null) }; return@execute }
+                    if (!opened) { mainHandler.post { result.success(null) }; return@execute }
                     var audioTrack = -1
                     var format: MediaFormat? = null
                     for (i in 0 until extractor.trackCount) {
@@ -137,7 +144,7 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                         val mime = f.getString(MediaFormat.KEY_MIME) ?: continue
                         if (mime.startsWith("audio/")) { audioTrack = i; format = f; break }
                     }
-                    if (audioTrack < 0 || format == null) { activity.runOnUiThread { result.success(null) }; return@execute }
+                    if (audioTrack < 0 || format == null) { mainHandler.post { result.success(null) }; return@execute }
                     extractor.selectTrack(audioTrack)
                     if (startMs > 0L) {
                         try {
@@ -145,12 +152,12 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                         } catch (_: Exception) {}
                     }
                     val mime = format.getString(MediaFormat.KEY_MIME) ?: run {
-                        activity.runOnUiThread { result.success(null) }; return@execute
+                        mainHandler.post { result.success(null) }; return@execute
                     }
                     val sampleRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
                     val channelCount = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2
                     if (sampleRate !in 8000..192000 || channelCount !in 1..8) {
-                        activity.runOnUiThread { result.success(null) }
+                        mainHandler.post { result.success(null) }
                         return@execute
                     }
                     // Decoder output can differ from the compressed source format
@@ -235,7 +242,7 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                         }
                     }
                     if (requestGeneration != cancellationGeneration) {
-                        activity.runOnUiThread { result.success(null) }
+                        mainHandler.post { result.success(null) }
                         return@execute
                     }
                     val pcm = outBytes.toByteArray()
@@ -246,10 +253,10 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                         pcm.size.toLong() < minimumPcmBytes ||
                         pcm.size % pcmFrameBytes != 0
                     ) {
-                        activity.runOnUiThread { result.success(null) }
+                        mainHandler.post { result.success(null) }
                         return@execute
                     }
-                    activity.runOnUiThread {
+                    mainHandler.post {
                         result.success(hashMapOf(
                             "sampleRate" to outputSampleRate,
                             "channels" to outputChannelCount,
@@ -258,7 +265,7 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
                         ))
                     }
                 } catch (e: Exception) {
-                    activity.runOnUiThread { result.success(null) }
+                    mainHandler.post { result.success(null) }
                 } finally {
                     try { codec?.stop() } catch (_: Exception) {}
                     try { codec?.release() } catch (_: Exception) {}
@@ -276,13 +283,16 @@ internal class PcmAnalysisHandler(private val activity: Activity) {
     }
 
     fun release(preservePendingResults: Boolean = false) {
-        // A configuration recreation keeps the FlutterEngine and its pending
-        // method-channel calls alive. Drain queued work so every accepted call
-        // still receives a reply; invalidate active PCM decoding cooperatively.
-        cancellationGeneration += 1L
         if (preservePendingResults) {
+            // The FlutterEngine and its MethodChannel results survive an
+            // Activity configuration change. Do not invalidate these requests:
+            // drain accepted work and let it complete against the retained
+            // engine. New requests use the replacement Activity's executor.
             pcmExecutor.shutdown()
         } else {
+            // A real Activity teardown also tears down its FlutterEngine.
+            // Those callbacks can no longer be delivered, so cancel native work.
+            cancellationGeneration += 1L
             pcmExecutor.shutdownNow()
         }
     }
