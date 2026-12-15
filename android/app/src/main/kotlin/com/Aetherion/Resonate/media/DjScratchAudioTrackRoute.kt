@@ -20,6 +20,8 @@ internal class DjScratchAudioTrackRoute {
     data class Snapshot(
         val audioSessionId: Int,
         val routeDeviceId: Int,
+        val routeDeviceType: String,
+        val routeDeviceName: String,
         val sampleRate: Int,
         val channelCount: Int,
         val pcmEncoding: Int,
@@ -59,16 +61,18 @@ internal class DjScratchAudioTrackRoute {
             }
         }
 
-    /** Null means no initialized track or Android has not resolved its route yet. */
-    fun snapshot(): Snapshot? {
+    /** Exact selected AudioTrack route, even when its format is not scratch-eligible. */
+    fun outputSnapshot(): Snapshot? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
         val entry = current.get() ?: return null
         val track = entry.track
         if (track.state != AudioTrack.STATE_INITIALIZED) return null
-        val routeId = track.routedDevice?.id ?: return null
+        val device = track.routedDevice ?: return null
         val snapshot = Snapshot(
             audioSessionId = track.audioSessionId,
-            routeDeviceId = routeId,
+            routeDeviceId = device.id,
+            routeDeviceType = routeTypeName(device.type),
+            routeDeviceName = device.productName?.toString()?.trim().orEmpty(),
             sampleRate = track.sampleRate,
             channelCount = track.channelCount,
             pcmEncoding = entry.config.encoding,
@@ -76,8 +80,36 @@ internal class DjScratchAudioTrackRoute {
             offload = entry.config.offload,
         )
         return snapshot.takeIf {
-            it.audioSessionId == entry.requestedSessionId && it.isUsableForScratch()
+            it.audioSessionId == entry.requestedSessionId && it.routeDeviceId > 0
         }
+    }
+
+    /** Scratch consumers require a narrower PCM contract than route detection. */
+    fun snapshot(): Snapshot? = outputSnapshot()?.takeIf { it.isUsableForScratch() }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun routeTypeNameForTest(type: Int): String = routeTypeName(type)
+
+    private fun routeTypeName(type: Int): String = when (type) {
+        android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "built_in_speaker"
+        android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "built_in_earpiece"
+        android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wired_headset"
+        android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "wired_headphones"
+        android.media.AudioDeviceInfo.TYPE_HEARING_AID -> "hearing_aid"
+        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "bluetooth_a2dp"
+        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "bluetooth_sco"
+        android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
+        android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER -> "bluetooth_le"
+        android.media.AudioDeviceInfo.TYPE_BUS -> "car_audio"
+        android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+        android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "usb_audio"
+        android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "usb_headset"
+        android.media.AudioDeviceInfo.TYPE_HDMI,
+        android.media.AudioDeviceInfo.TYPE_HDMI_ARC -> "hdmi"
+        android.media.AudioDeviceInfo.TYPE_LINE_ANALOG,
+        android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL -> "line_analog"
+        android.media.AudioDeviceInfo.TYPE_DOCK -> "external_speaker"
+        else -> "unknown"
     }
 
     /** Invalidates route identity before a sink flush/reset/reconfiguration. */

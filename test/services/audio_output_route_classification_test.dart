@@ -3,29 +3,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/services/audio_output_route.dart';
 
 void main() {
-  group('car Bluetooth endpoint classification', () {
-    test('recognizes explicit car integration names', () {
-      for (final name in [
-        'Android Auto',
-        'CarPlay',
-        'Toyota Car Audio',
-        'Ford Sync',
-        'Uconnect',
-        'Entune',
-        'BMW Multimedia',
-      ]) {
-        expect(
-          AudioOutputRouteService.looksLikeCarBluetoothEndpoint(
-            name,
-            AudioDeviceType.bluetoothA2dp,
-          ),
-          isTrue,
-          reason: name,
-        );
-      }
+  group('active Android output route classification', () {
+    test('classifies car audio only when it is the selected route', () {
+      final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+        'car_audio',
+        'Android Audio',
+      );
+      expect(result.$1, AudioOutputRoute.car);
+      expect(result.$2.$1, 8);
     });
 
-    test('does not classify generic words or manufacturer names as a car', () {
+    test('uses strict car-name matching only for an active Bluetooth endpoint', () {
+      final car = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+        'bluetooth_a2dp',
+        'Ford Sync',
+      );
+      expect(car.$1, AudioOutputRoute.car);
+
+      final headphones = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+        'wired_headphones',
+        'Ford Sync',
+      );
+      expect(headphones.$1, AudioOutputRoute.headphones);
+
+      final speaker = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+        'built_in_speaker',
+        'Android Auto',
+      );
+      expect(speaker.$1, AudioOutputRoute.builtInSpeaker);
+    });
+
+    test('does not infer a car from generic Bluetooth names', () {
       for (final name in [
         'Caroline Headphones',
         'AutoTune Speaker',
@@ -38,17 +46,45 @@ void main() {
         'Bluetooth Speaker',
         '',
       ]) {
+        final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+          'bluetooth_a2dp',
+          name,
+        );
+        expect(result.$1, isNot(AudioOutputRoute.car), reason: name);
+      }
+    });
+
+    test('does not let automotive-looking names override wired, USB or speaker routes', () {
+      final cases = <(String, AudioOutputRoute)>[
+        ('wired_headphones', AudioOutputRoute.headphones),
+        ('usb_audio', AudioOutputRoute.externalSpeaker),
+        ('built_in_speaker', AudioOutputRoute.builtInSpeaker),
+        ('hdmi', AudioOutputRoute.externalSpeaker),
+      ];
+      for (final item in cases) {
         expect(
-          AudioOutputRouteService.looksLikeCarBluetoothEndpoint(
-            name,
-            AudioDeviceType.bluetoothA2dp,
-          ),
-          isFalse,
-          reason: name,
+          AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+            item.$1,
+            'Toyota Car Audio',
+          ).$1,
+          item.$2,
+          reason: item.$1,
         );
       }
     });
 
+    test('keeps ambiguous Bluetooth output on unknown Psychic device profile', () {
+      final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+        'bluetooth_a2dp',
+        'Oraimo Necklace Lite',
+      );
+      expect(result.$1, AudioOutputRoute.bluetooth);
+      expect(result.$2.$1, 0);
+      expect(result.$2.$2, 0.0);
+    });
+  });
+
+  group('legacy Bluetooth name helper constraints', () {
     test('does not apply name heuristics to non-Bluetooth outputs', () {
       for (final type in [
         AudioDeviceType.builtInSpeaker,

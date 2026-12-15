@@ -280,6 +280,19 @@ class Media3PlaybackService : MediaSessionService() {
         )
     }
 
+    /** Actual selected output route of the canonical Media3 AudioTrack. */
+    internal fun activeOutputRouteSnapshot(): Map<String, Any?>? = runOnMainBlocking {
+        val deckId = activeDeckId
+        val route = timestampedSinksByDeck[deckId]?.actualSelectedOutputRoute()
+            ?: return@runOnMainBlocking null
+        mapOf(
+            "deckId" to deckId,
+            "routeDeviceId" to route.routeDeviceId,
+            "deviceType" to route.routeDeviceType,
+            "deviceName" to route.routeDeviceName,
+        )
+    }
+
     /** Actual AudioTrack route for a physical deck; null until Android resolves it. */
     internal fun scratchActualOutputRoute(deckId: String): DjScratchAudioTrackRoute.Snapshot? =
         if (deckId == "A" || deckId == "B") timestampedSinksByDeck[deckId]?.actualOutputRoute() else null

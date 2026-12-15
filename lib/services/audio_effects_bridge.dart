@@ -393,6 +393,18 @@ class AudioEffectsBridge {
     }
   }
 
+  /// Reads the selected output of Media3's active AudioTrack, not every
+  /// output Android currently reports as available.
+  static Future<Map<String, dynamic>?> getActiveAudioOutputRoute() async {
+    try {
+      final raw = await _channel.invokeMethod<dynamic>('getActiveAudioOutputRoute');
+      if (raw is Map) return Map<String, dynamic>.from(raw);
+    } catch (error) {
+      debugPrint('getActiveAudioOutputRoute failed: $error');
+    }
+    return null;
+  }
+
   /// Publish the current physical output identity. A route change invalidates
   /// plans calculated for the previous device.
   static Future<void> setLiveDspOutputDeviceContext(
