@@ -580,7 +580,7 @@ class ResonateWeeklyBackupWorker(
                 taskId = "weekly_backup",
                 title = "Resonate automatic backup",
                 detail = detail.take(240),
-                status = status,
+                status = if (status == "success") "completed" else status,
                 ongoing = status == "running",
             )
         }
