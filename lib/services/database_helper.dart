@@ -361,7 +361,7 @@ class DatabaseHelper {
   }) async {
     final db = await database;
     await _ensureLibraryScanTables(db);
-    return db.transaction((txn) async {
+    final inserted = await db.transaction((txn) async {
       var inserted = 0;
       for (final song in songs) {
         final rowId = await txn.insert(tableSongs, {
@@ -390,6 +390,8 @@ class DatabaseHelper {
       );
       return inserted;
     });
+    if (inserted > 0) BackupChangeTracker.changed(progress: true);
+    return inserted;
   }
 
   Future<Set<String>> getLibraryScanDiscoveredSongIds(String fingerprint) async {
