@@ -52,6 +52,7 @@ class DjIdleAnalysisService {
   bool get isRunning => _running;
   bool get isAnalysisRunning =>
       _running || _priorityAnalysisDrainRunning || _priorityWaveformDrainRunning;
+  bool get stopRequested => _stopRequested || _priorityAnalysisStopRequested;
   int get scanned => _scanned;
   int get updated => _updated;
   int get failed => _failed;
@@ -224,10 +225,10 @@ class DjIdleAnalysisService {
     if (_running || _priorityAnalysisDrainRunning) return;
     _running = true;
     _stopRequested = false;
-    _onActivityChanged?.call();
     _scanned = 0;
     _updated = 0;
     _failed = 0;
+    _onActivityChanged?.call();
     try {
       await ResonateDiagnostics.recordDj(
         stage: 'idle_scan_start',
@@ -464,5 +465,6 @@ class DjIdleAnalysisService {
       _analysis.cancelCurrentAnalysis();
       _waveformChunks.cancel();
     }
+    _onActivityChanged?.call();
   }
 }
