@@ -21,15 +21,18 @@ class DjIdleAnalysisService {
     DjAnalysisService? analysis,
     DjWaveformChunkAnalysisService? waveformChunks,
     VoidCallback? onWaveformUpdated,
+    VoidCallback? onActivityChanged,
   })  : _db = database ?? DatabaseHelper(),
         _analysis = analysis ?? DjAnalysisService(),
         _waveformChunks = waveformChunks ?? DjWaveformChunkAnalysisService(),
-        _onWaveformUpdated = onWaveformUpdated;
+        _onWaveformUpdated = onWaveformUpdated,
+        _onActivityChanged = onActivityChanged;
 
   final DatabaseHelper _db;
   final DjAnalysisService _analysis;
   final DjWaveformChunkAnalysisService _waveformChunks;
   final VoidCallback? _onWaveformUpdated;
+  final VoidCallback? _onActivityChanged;
 
   bool _running = false;
   bool _stopRequested = false;
@@ -84,6 +87,7 @@ class DjIdleAnalysisService {
       return 0;
     }
     _priorityWaveformDrainRunning = true;
+    _onActivityChanged?.call();
     var processed = 0;
     try {
       for (final entry in _priorityWaveformTracks.entries.toList()) {
@@ -101,6 +105,7 @@ class DjIdleAnalysisService {
       return processed;
     } finally {
       _priorityWaveformDrainRunning = false;
+      _onActivityChanged?.call();
     }
   }
 
@@ -140,6 +145,7 @@ class DjIdleAnalysisService {
     }
     _priorityAnalysisStopRequested = false;
     _priorityAnalysisDrainRunning = true;
+    _onActivityChanged?.call();
     bool canContinue() => !_priorityAnalysisStopRequested && isSafeToAnalyze();
     try {
       for (final entry in _priorityAnalysisTracks.entries.toList()) {
@@ -194,6 +200,7 @@ class DjIdleAnalysisService {
       }
     } finally {
       _priorityAnalysisDrainRunning = false;
+      _onActivityChanged?.call();
     }
   }
 
@@ -217,6 +224,7 @@ class DjIdleAnalysisService {
     if (_running || _priorityAnalysisDrainRunning) return;
     _running = true;
     _stopRequested = false;
+    _onActivityChanged?.call();
     _scanned = 0;
     _updated = 0;
     _failed = 0;
@@ -288,6 +296,7 @@ class DjIdleAnalysisService {
           }
 
           _scanned++;
+          _onActivityChanged?.call();
           final before = existing;
           final needsFullProfile = before == null ||
               before.isStale ||
@@ -321,6 +330,7 @@ class DjIdleAnalysisService {
                 (after.hasUsableBpm && !(before?.hasUsableBpm ?? false)) ||
                 (after.hasUsableKey && !(before?.hasUsableKey ?? false));
             if (gained) _updated++;
+            _onActivityChanged?.call();
             await ResonateDiagnostics.recordDj(
               stage: 'idle_scan_song',
               songId: song.id,
@@ -345,6 +355,7 @@ class DjIdleAnalysisService {
             );
           } else {
             _failed++;
+            _onActivityChanged?.call();
             _lastProfileAttemptAt[song.id] = DateTime.now();
             await ResonateDiagnostics.recordDj(
               stage: 'idle_scan_error',
@@ -420,6 +431,7 @@ class DjIdleAnalysisService {
       );
     } finally {
       _running = false;
+      _onActivityChanged?.call();
       if (_priorityWaveformTracks.isNotEmpty &&
           isStillIdle != null &&
           isStillIdle()) {
