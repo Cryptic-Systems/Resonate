@@ -61,6 +61,7 @@ internal class AudioEffectsChannelHandler {
                     "setLiveDspAutoDynamicsConfig",
                     "setLiveDspDeckAnalysisHint",
                     "setLiveDspDeckAdaptiveEqPlan",
+                    "getActiveAudioOutputRoute",
                     "setLiveDspOutputDeviceContext",
                     "clearLiveDspAdaptiveEqPlans",
                     "getLiveDspStatus" -> liveDspChannelHandler.handle(call, result)
