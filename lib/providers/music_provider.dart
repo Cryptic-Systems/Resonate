@@ -320,6 +320,10 @@ class MusicProvider extends ChangeNotifier {
   // Separate phase marker: native state reconciliation may transiently clear
   // the generic crossfade flag while the repeat-self ramp is already audible.
   bool _repeatSelfFadeExecuting = false;
+  // Completion snapshots can arrive after a crossfade has promoted the other
+  // physical deck. Retain the retired occurrence identity to fence late EOS.
+  String? _lastRetiredCrossfadeDeckId;
+  String? _lastRetiredCrossfadeSongId;
   set _repeatSelfHandoffInFlight(bool value) =>
       _crossfadeRuntime.repeatSelfHandoffInFlight = value;
   int get _repeatSelfGeneration => _crossfadeRuntime.repeatSelfGeneration;
