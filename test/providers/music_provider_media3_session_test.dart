@@ -501,17 +501,19 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
         await Future<void>.delayed(const Duration(milliseconds: 80));
       }
       activeDeckIdValue = activeDeckIdValue == 'A' ? 'B' : 'A';
-      if (delayActiveDeckPromotion) {
-        states.add(_state(
-          song: currentSongValue!,
-          queueIndex: index,
-          playing: true,
-          position: positionValue,
-          playWhenReady: true,
-          activeDeckId: activeDeckIdValue,
-          crossfadeStatus: crossfadeStatusValue,
-        ));
-      }
+      // Always publish the authoritative deck-role swap. When delay is
+      // enabled, the earlier event deliberately models the short window in
+      // which the incoming media identity is visible before deck ownership;
+      // this second event closes that window for every fake-session test.
+      states.add(_state(
+        song: currentSongValue!,
+        queueIndex: index,
+        playing: true,
+        position: positionValue,
+        playWhenReady: true,
+        activeDeckId: activeDeckIdValue,
+        crossfadeStatus: crossfadeStatusValue,
+      ));
     }
   }
 
