@@ -1038,13 +1038,6 @@ class ResonateBackupService {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (_safeBool(prefs, consentKey) != true && !allowWhenDisabled) return;
-    await TaskNotificationService.update(
-      taskId: 'backup_creation',
-      title: 'Resonate backup',
-      detail: 'Preparing an encrypted recovery snapshot.',
-      status: 'running',
-      ongoing: true,
-    );
     final treeUri = _safeString(prefs, folderKey);
     if (treeUri == null || treeUri.isEmpty) {
       throw StateError('Choose a Documents folder before creating backups.');
@@ -1156,6 +1149,13 @@ class ResonateBackupService {
       'restoreNote': 'Music files are not included. Track analysis reconnects when the original files are available again.',
     };
 
+    await TaskNotificationService.update(
+      taskId: 'backup_creation',
+      title: 'Resonate backup',
+      detail: 'Preparing an encrypted recovery snapshot.',
+      status: 'running',
+      ongoing: true,
+    );
     // Write payloads first and manifest last. A manifest therefore means the
     // snapshot completed; an interrupted write cannot look like a good backup.
     var published = false;
