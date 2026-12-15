@@ -113,10 +113,6 @@ class LibraryProvider extends ChangeNotifier {
           songs: songs,
         );
         afterId = nextAfterId;
-        if (songs.isNotEmpty) {
-          await loadAllSongs();
-          _notifyIfAlive();
-        }
         if (!hasMore) break;
       }
       if (_disposed) return;
