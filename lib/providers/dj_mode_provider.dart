@@ -353,6 +353,7 @@ class DjModeProvider extends ChangeNotifier {
       _maybeStartIdleScan();
     }
     _resumePriorityAnalysis();
+    _onAnalysisActivityChanged();
   }
 
   /// Called by app lifecycle and audio-route events. Work is intentionally
