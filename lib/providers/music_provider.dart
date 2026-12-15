@@ -1081,11 +1081,26 @@ class MusicProvider extends ChangeNotifier {
     unawaited(ResonateDiagnostics.record('media3_provider_session_handoff_enabled', {
       'queueLength': _queue.length,
       'queueIndex': _queueIndex,
+      'playing': session.isPlaying,
       'focusEnabled': true,
       'transportAuthority': 'media3_provider_session',
       'legacyEnginesStopped': true,
       'legacyEnginesDisposed': true,
     }));
+    unawaited(ResonateDiagnostics.recordPlaybackCheckpoint(
+      stage: 'media3_provider_session_handoff_enabled',
+      songId: currentSong?.id,
+      positionMs: session.position.inMilliseconds,
+      durationMs: session.duration?.inMilliseconds,
+      playing: session.isPlaying,
+      queueIndex: _queueIndex,
+      queueLength: _queue.length,
+      upcomingCount: (_queue.length - _queueIndex - 1).clamp(0, _queue.length),
+      repeatMode: _repeatMode.name,
+      crossfadeEnabled: effectiveCrossfadeEnabled,
+      transitionInProgress: transitionInProgress,
+      engine: 'media3',
+    ));
   }
 
   /// Re-read restored playback preferences and, for a full recovery, replace
