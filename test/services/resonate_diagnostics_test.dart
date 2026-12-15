@@ -10,6 +10,36 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
+  test('summary recognizes Media3 handoffs, canonical transition outcomes, and cleanup failures', () async {
+    await ResonateDiagnostics.record('media3_provider_session_handoff_enabled', {
+      'playing': true,
+      'queueLength': 12,
+    });
+    await ResonateDiagnostics.record('transition_committed', {
+      'incomingSongId': 'incoming',
+    });
+    await ResonateDiagnostics.record('transition_failed', {
+      'error': 'native failure',
+    });
+    await ResonateDiagnostics.record('dj_event', {
+      'stage': 'media3_automatic_dj_fx',
+      'outcome': 'final_cleanup_failed',
+    });
+    await ResonateDiagnostics.record('dj_event', {
+      'stage': 'media3_transition_execution',
+      'outcome': 'recoveryRequired',
+    });
+
+    final report = await ResonateDiagnostics.snapshot();
+    final summary = Map<String, dynamic>.from(report['summary'] as Map);
+    expect(summary['engineHandoffs'], 1);
+    expect(summary['lastHandoffPlaying'], 'true');
+    expect(summary['playbackCheckpointCount'], 0,
+        reason: 'This fixture does not emit a checkpoint; the provider handoff path does.');
+    expect(summary['transitionOutcomes'], {'committed': 1, 'failed': 1});
+    expect(summary['djFailures'], 2);
+  });
+
   test('diagnostic sanitizer redacts secrets and excludes binary audio payloads', () async {
     await ResonateDiagnostics.record('sanitizer_test', <String, dynamic>{
       'password': 'do-not-export',

@@ -457,10 +457,11 @@ extension MusicProviderMedia3 on MusicProvider {
           hasPlannedCue ? plannedDurationMs : null;
       final configuredDurationMs = effectivePlannedDurationMs != null
           ? Media3TransitionDurationPolicy.planned(effectivePlannedDurationMs)
-          : (djActive
-                  ? (_crossfadeDurationMs + _lastDjCrossfadeBiasMs).clamp(500, 6500)
-                  : _crossfadeDurationMs.clamp(500, 12000))
-              .toInt();
+          : CrossfadeOrchestrator.executionDurationMs(
+              configuredDurationMs: _crossfadeDurationMs,
+              djActive: djActive,
+              djBiasMs: _lastDjCrossfadeBiasMs,
+            );
       final remainingMs = session.duration == null
           ? null
           : session.duration!.inMilliseconds - session.position.inMilliseconds;
@@ -533,7 +534,19 @@ extension MusicProviderMedia3 on MusicProvider {
           );
           return;
         }
-        throw StateError('Media3 crossfade trigger is outside the validated end window.');
+        await ResonateDiagnostics.recordDj(
+          stage: 'media3_crossfade',
+          outcome: 'deferred_early_trigger',
+          reason: 'scheduler_executor_window_mismatch',
+          songId: nextSong.id,
+          extra: {
+            'remainingPlaybackMs': remainingPlaybackMs,
+            'configuredDurationMs': configuredDurationMs,
+            'activePlaybackSpeed': activePlaybackSpeed,
+            'retryOnNextPositionTick': true,
+          },
+        );
+        return;
       }
       // Never let the outgoing deck reach ENDED before the native fade can
       // promote the prepared deck. Keep the small tail guard used by the
@@ -1107,7 +1120,17 @@ extension MusicProviderMedia3 on MusicProvider {
         incomingQueueIndex: nextIndex,
       )) {
         await Future<void>.delayed(const Duration(milliseconds: 36));
-        if (!targetOccurrenceIsCurrent()) {
+        // Native completion can publish the incoming media identity before
+        // the provider's physical-deck snapshot catches up. Once the exact
+        // incoming occurrence is visible in the completed native session,
+        // keep waiting for deck ownership acknowledgement instead of
+        // misclassifying that short publication window as a queue edit.
+        final incomingOccurrencePublished =
+            session.crossfadeStatus == 'completed' &&
+            session.currentSong?.id == nextSong.id &&
+            session.currentSong?.filePath.trim() == nextSong.filePath.trim() &&
+            session.queueIndex == nextIndex;
+        if (!targetOccurrenceIsCurrent() && !incomingOccurrencePublished) {
           throw StateError(
             'Media3 transition target occurrence changed during native fade.',
           );
@@ -2535,19 +2558,38 @@ extension MusicProviderMedia3 on MusicProvider {
           _queueIndex != expectedQueueIndex) {
         return;
       }
+      final cleanupErrors = <String>[];
       try {
         await session.clearDeckEqOverlay(deck: 'standby');
-      } catch (_) {}
+      } catch (error) {
+        cleanupErrors.add('clear_standby_overlay: $error');
+        await ResonateDiagnostics.record(
+          'media3_completion_transition_cleanup_failed',
+          {'songId': expectedSongId, 'stage': 'clear_standby_overlay', 'error': error.toString()},
+        );
+      }
       try {
         final speed = session.playbackSpeed.clamp(0.5, 2.0).toDouble();
         await session.setDeckPlaybackSpeeds(
           activeSpeed: speed,
           standbySpeed: speed,
         );
-      } catch (_) {}
+      } catch (error) {
+        cleanupErrors.add('reset_deck_speeds: $error');
+        await ResonateDiagnostics.record(
+          'media3_completion_transition_cleanup_failed',
+          {'songId': expectedSongId, 'stage': 'reset_deck_speeds', 'error': error.toString()},
+        );
+      }
       try {
         await _restoreDjTransitionSfx();
-      } catch (_) {}
+      } catch (error) {
+        cleanupErrors.add('restore_transition_sfx: $error');
+        await ResonateDiagnostics.record(
+          'media3_completion_transition_cleanup_failed',
+          {'songId': expectedSongId, 'stage': 'restore_transition_sfx', 'error': error.toString()},
+        );
+      }
       _reconcileMedia3ProviderSession();
       await ResonateDiagnostics.record('transition_recovered', {
         'engine': 'media3',
@@ -2561,6 +2603,7 @@ extension MusicProviderMedia3 on MusicProvider {
         'crossfadeStatus': session.crossfadeStatus,
         'playing': session.isPlaying,
         'completed': session.isCompleted,
+        'cleanupErrors': cleanupErrors,
       });
       await ResonateDiagnostics.record(
         'media3_completion_transition_recovered',

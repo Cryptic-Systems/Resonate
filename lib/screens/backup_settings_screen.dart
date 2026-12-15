@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../services/resonate_backup_service.dart';
 import '../services/database_helper.dart';
-import '../services/database_helper.dart';
 import '../providers/equalizer_provider.dart';
 import '../providers/audio_effects_provider.dart';
 import '../providers/crossfade_provider.dart';
@@ -455,7 +454,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       _backupRequestedAgain = true;
       return;
     }
-    setState(() => _backupRunning = true);
+    if (mounted) setState(() => _backupRunning = true);
     ResonateBackupService.maybeRunScheduledBackup(force: true).then((_) async {
       await _refreshSnapshots();
       if (mounted) _message('Initial recovery backup completed.');
@@ -496,19 +495,20 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         ],
       ),
     );
-    if (choice == null) return;
+    if (!mounted || choice == null) return;
     if (choice == 'full') {
       final confirmed = await _confirm(
         'Replace current library progress?',
         'This is a second confirmation. Resonate will replace the current library database with the selected snapshot, including analysis, playlists, favorites, cues and listening history. A local safety snapshot is created first, but changes made since the selected backup will be replaced. Continue only if this is the recovery point you intend to use.',
       );
-      if (!confirmed) return;
+      if (!mounted || !confirmed) return;
     }
     if (snapshot['encrypted'] == true) {
       final passphrase = await _requestRestorePassphrase();
-      if (passphrase == null) return;
+      if (!mounted || passphrase == null) return;
       try {
         await ResonateBackupService.verifyRecoveryPassphrase(name, passphrase);
+        if (!mounted) return;
         await ResonateBackupService.setRecoveryPassphrase(
           passphrase,
           createInitialBackup: false,
@@ -522,11 +522,30 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         return;
       }
     }
+    if (!mounted) return;
+    // Resolve long-lived application providers before the first restore await.
+    // The route may be popped while the transaction is running; looking them up
+    // through BuildContext afterwards would throw and skip live-state recovery.
+    final equalizer = context.read<EqualizerProvider>();
+    final audioEffects = context.read<AudioEffectsProvider>();
+    final music = context.read<MusicProvider>();
+    final djMode = context.read<DjModeProvider>();
+    final crossfade = context.read<CrossfadeProvider>();
+    final playbackFeatures = context.read<PlaybackFeaturesProvider>();
+    final theme = context.read<ThemeProvider>();
+    final visualization = context.read<AudioVisualizationProvider>();
+    final askResonate = context.read<AskResonateController>();
+    final intelligence = context.read<IntelligenceProvider>();
+    final library = context.read<LibraryProvider>();
+    final playlists = context.read<PlaylistProvider>();
+    final listeningHistory = context.read<ListeningHistoryProvider>();
+
     setState(() {
       _busy = true;
       _restoreIncludesProgress = choice == 'full';
       _restoreStatus = 'Checking backup integrity…';
     });
+    var restoreCommitted = false;
     try {
       await ResonateBackupService.restoreSnapshot(
         name,
@@ -535,33 +554,50 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           if (mounted) setState(() => _restoreStatus = stage);
         },
       );
-      if (mounted) setState(() => _restoreStatus = 'Refreshing live library, playback, settings and progress…');
-      // SharedPreferences is the durable source, but providers and the native
-      // DSP engine may already be alive. Rehydrate them now so restored sound
-      // settings take effect immediately instead of appearing to do nothing.
-      await context.read<EqualizerProvider>().reloadFromSavedSettings();
-      await context.read<AudioEffectsProvider>().reloadFromSavedSettings();
-      await context.read<MusicProvider>().reloadPlaybackSettingsAfterRestore(
-        restoreProgress: choice == 'full',
-      );
-      await context.read<DjModeProvider>().reloadFromSavedSettings();
-      await context.read<CrossfadeProvider>().reloadFromSavedSettings();
-      await context.read<PlaybackFeaturesProvider>().reloadFromSavedSettings();
-      await context.read<ThemeProvider>().loadFromPrefs();
-      await context.read<AudioVisualizationProvider>().reloadFromSavedSettings();
-      await context.read<AskResonateController>().reloadFromSavedSettings();
-      await context.read<IntelligenceProvider>().reloadFromSavedSettings();
-      // Publish one app-wide database generation change only after the restore
-      // transaction has committed. Long-lived database-backed providers listen
-      // for this event and rebuild their in-memory projections without a process
-      // restart. Settings-only restores still refresh portable library settings.
+      restoreCommitted = true;
+      if (mounted) {
+        setState(() => _restoreStatus = 'Refreshing live library, playback, settings and progress…');
+      }
+
+      // The transaction is application-owned, not route-owned. Continue
+      // rehydration even if this screen was dismissed during the restore.
+      // A failure in one projection must not prevent the others from refreshing.
       if (choice == 'full') {
         DatabaseHelper.signalDatabaseRestored();
       }
-      await context.read<LibraryProvider>().reloadAfterBackupRestore();
+      final refreshErrors = <String>[];
+      Future<void> refresh(String label, Future<void> Function() operation) async {
+        try {
+          await operation();
+        } catch (error) {
+          refreshErrors.add('$label: $error');
+        }
+      }
+
+      await refresh('Equalizer', equalizer.reloadFromSavedSettings);
+      await refresh('Audio effects', audioEffects.reloadFromSavedSettings);
+      await refresh(
+        'Playback settings',
+        () => music.reloadPlaybackSettingsAfterRestore(
+          restoreProgress: choice == 'full',
+        ),
+      );
+      await refresh('DJ mode', djMode.reloadFromSavedSettings);
+      await refresh('Crossfade', crossfade.reloadFromSavedSettings);
+      await refresh('Playback features', playbackFeatures.reloadFromSavedSettings);
+      await refresh('Appearance', theme.loadFromPrefs);
+      await refresh('Visualization', visualization.reloadFromSavedSettings);
+      await refresh('Ask Resonate', askResonate.reloadFromSavedSettings);
+      await refresh('Intelligence', intelligence.reloadFromSavedSettings);
+      await refresh('Library', library.reloadAfterBackupRestore);
       if (choice == 'full') {
-        await context.read<PlaylistProvider>().reloadAfterBackupRestore();
-        await context.read<ListeningHistoryProvider>().load();
+        await refresh('Playlists', playlists.reloadAfterBackupRestore);
+        await refresh('Listening history', listeningHistory.load);
+      }
+      if (refreshErrors.isNotEmpty) {
+        throw StateError(
+          'The data restore committed, but some live views need attention: ${refreshErrors.join('; ')}',
+        );
       }
       await _refreshSnapshots();
       if (mounted) {
@@ -570,7 +606,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
             : 'Settings restored and audio settings applied immediately.');
       }
     } catch (error) {
-      if (mounted) _message('Restore could not be completed: $error');
+      if (mounted) {
+        _message(restoreCommitted
+            ? 'Data was restored, but some live views could not refresh: $error'
+            : 'Restore could not be completed: $error');
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -627,7 +667,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                                 fontWeight: FontWeight.w800,
                               )),
                       const SizedBox(height: 3),
-                      Text('Stage ${active + 1} of ${stages.length} · Please keep Resonate open',
+                      Text('Stage ${active + 1} of ${stages.length} · You can leave this screen; restore continues',
                           style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -81,6 +82,10 @@ class DatabaseHelper {
   factory DatabaseHelper() => _instance;
   DatabaseHelper._internal();
   static Database? _database;
+  static Future<Database>? _databaseOpening;
+  static Completer<void>? _restoreGate;
+  static Object? _restoreFailure;
+
   /// Broadcasts successful recovery database replacement to long-lived providers.
   static final ValueNotifier<int> restoreGeneration = ValueNotifier<int>(0);
 
@@ -102,20 +107,87 @@ class DatabaseHelper {
     _healthy = true;
     _lastDatabaseError = null;
   }
-  /// Closes the cached handle before a validated recovery database replaces it.
+  /// Closes the cached handle and blocks new opens while a recovery database
+  /// is being activated or rolled back. This prevents background library work
+  /// from reopening the old path during the native file replacement window.
   static Future<void> closeForRestore() async {
-    final current = _database;
-    _database = null;
-    if (current != null && current.isOpen) {
-      await current.close();
+    if (_restoreGate != null) {
+      throw StateError('A library database restore is already in progress.');
     }
+    final gate = Completer<void>();
+    _restoreGate = gate;
+    try {
+      // An open may have started immediately before the gate was raised.
+      // Wait for it, then close the resulting handle before native replacement.
+      Database? openingDatabase;
+      final opening = _databaseOpening;
+      if (opening != null) {
+        try {
+          openingDatabase = await opening;
+        } catch (_) {
+          // A failed concurrent open leaves no handle to close.
+        }
+      }
+      final current = _database ?? openingDatabase;
+      _database = null;
+      if (current != null && current.isOpen) {
+        await current.close();
+      }
+    } catch (_) {
+      finishRestore();
+      rethrow;
+    }
+  }
+
+  /// Releases database callers after restore commit/rollback. If rollback failed,
+  /// keep the database unavailable until startup journal recovery succeeds.
+  static void finishRestore({Object? failure}) {
+    _restoreFailure = failure;
+    final gate = _restoreGate;
+    _restoreGate = null;
+    if (gate != null && !gate.isCompleted) gate.complete();
+  }
+
+  static void clearRestoreFailure() {
+    _restoreFailure = null;
   }
 
   Future<Database> get database async {
     try {
-      final db = _database ??= await _initDatabase();
-      _markDatabaseSuccess();
-      return db;
+      while (true) {
+        final failure = _restoreFailure;
+        if (failure != null) {
+          throw StateError(
+            'The library database is blocked because restore rollback failed. '
+            'Restart Resonate to retry recovery. Details: $failure',
+          );
+        }
+        final gate = _restoreGate;
+        if (gate != null) {
+          await gate.future;
+          continue;
+        }
+        final current = _database;
+        if (current != null && current.isOpen) {
+          _markDatabaseSuccess();
+          return current;
+        }
+
+        final opening = _databaseOpening ??= _initDatabase();
+        try {
+          final opened = await opening;
+          // A restore may have raised its gate while this open was in flight.
+          // Do not publish the handle; closeForRestore owns its closure.
+          if (_restoreGate != null) continue;
+          _database ??= opened;
+          _markDatabaseSuccess();
+          return _database!;
+        } finally {
+          if (identical(_databaseOpening, opening)) {
+            _databaseOpening = null;
+          }
+        }
+      }
     } catch (e) {
       _markDatabaseFailure('open_database', e);
       rethrow;
@@ -137,7 +209,14 @@ class DatabaseHelper {
     for (final sql in ['CREATE INDEX idx_songs_title ON $tableSongs($columnSongTitle)', 'CREATE INDEX idx_songs_artist ON $tableSongs($columnSongArtist)', 'CREATE INDEX idx_playlists_name ON $tablePlaylists($columnPlaylistName)', 'CREATE INDEX idx_favorites_date_added ON $tableFavorites($columnFavoriteDateAdded)', 'CREATE INDEX idx_events_song ON $tableListeningEvents($columnEventSongId)', 'CREATE INDEX idx_events_previous_song ON $tableListeningEvents($columnEventPreviousSongId)', 'CREATE INDEX idx_events_started_at ON $tableListeningEvents($columnEventStartedAt)']) { await db.execute(sql); }
   }
   @visibleForTesting
-  static set databaseForTesting(Database database) => _database = database;
+  static set databaseForTesting(Database database) {
+    _database = database;
+    _databaseOpening = null;
+    _restoreFailure = null;
+    final gate = _restoreGate;
+    _restoreGate = null;
+    if (gate != null && !gate.isCompleted) gate.complete();
+  }
 
   @visibleForTesting
   Future<void> upgradeForTesting(Database db, int oldVersion, int newVersion) =>

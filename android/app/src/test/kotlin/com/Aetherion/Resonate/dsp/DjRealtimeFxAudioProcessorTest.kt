@@ -30,6 +30,18 @@ class DjRealtimeFxAudioProcessorTest {
     }
 
     @Test
+    fun clearing_automatic_fx_after_deck_retirement_is_idempotent() {
+        DspEngineSinkHook.resetForTests()
+
+        // A released player removes its processor set with forgetDeck().
+        // A delayed cleanup from the completed transition must not be treated
+        // as a native failure when there is no processor left to clear.
+        assertTrue(DspEngineSinkHook.clearAutomaticFx("A"))
+        assertTrue(DspEngineSinkHook.clearAutomaticFx("B"))
+        assertFalse(DspEngineSinkHook.clearAutomaticFx("legacy"))
+    }
+
+    @Test
     fun echo_repeats_actual_pcm_after_configured_delay() {
         val processor = processor()
         assertTrue(processor.publish(

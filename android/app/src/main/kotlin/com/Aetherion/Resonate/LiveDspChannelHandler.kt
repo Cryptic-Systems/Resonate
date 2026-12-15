@@ -1,6 +1,7 @@
 package com.Aetherion.Resonate
 
 import com.aetherion.resonate.dsp.DspEngineRegistry
+import com.Aetherion.Resonate.media.Media3PlaybackService
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -13,6 +14,9 @@ import io.flutter.plugin.common.MethodChannel
 internal class LiveDspChannelHandler {
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "getActiveAudioOutputRoute" -> {
+                result.success(Media3PlaybackService.instance?.activeOutputRouteSnapshot())
+            }
             "setLiveDspEnabled" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: true
                 DspEngineRegistry.applyEnabledAll(enabled)

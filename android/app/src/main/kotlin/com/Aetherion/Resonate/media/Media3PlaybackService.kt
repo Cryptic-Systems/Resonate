@@ -94,6 +94,10 @@ class Media3PlaybackService : MediaSessionService() {
     private val crossfadeClock = Media3CrossfadeClock()
     private var crossfadeStatus = "idle"
     private var pendingCrossfadeDurationMs: Long? = null
+    // A standby decoder must not remain indefinitely in preparing/buffering.
+    // The generation fence prevents a retired deck timing out a newer preload.
+    private var standbyPrepareTimeout: Runnable? = null
+    private var standbyPrepareGeneration = 0
     // The ramp is deliberately not started until the incoming deck reports
     // isPlaying. ExoPlayer's play() request can precede audible output startup.
     private var startingCrossfadeDurationMs: Long? = null
@@ -212,6 +216,36 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     private fun standbyDeckId(): String = if (activeDeckId == "A") "B" else "A"
+
+    private fun cancelStandbyPrepareTimeout() {
+        standbyPrepareGeneration++
+        standbyPrepareTimeout?.let(mainHandler::removeCallbacks)
+        standbyPrepareTimeout = null
+    }
+
+    private fun armStandbyPrepareTimeout(deck: ExoPlayer) {
+        cancelStandbyPrepareTimeout()
+        val generation = standbyPrepareGeneration
+        val timeout = Runnable {
+            if (generation != standbyPrepareGeneration || isDestroyed ||
+                standbyPlayer !== deck ||
+                crossfadeStatus !in setOf("preparing", "waiting_ready")
+            ) return@Runnable
+
+            if (deck.playbackState == Player.STATE_READY) {
+                crossfadeStatus = "ready"
+                val pendingDuration = pendingCrossfadeDurationMs
+                if (pendingDuration != null && activePlayer.isPlaying) {
+                    pendingCrossfadeDurationMs = null
+                    beginCrossfade(pendingDuration)
+                }
+                return@Runnable
+            }
+            abortIncomingCrossfade("incoming_prepare_timeout")
+        }
+        standbyPrepareTimeout = timeout
+        mainHandler.postDelayed(timeout, STANDBY_PREPARE_TIMEOUT_MS)
+    }
     // Media3 focus handling stays disabled until the provider has restored its
     // queue and observation streams and explicitly commits the handoff. Focus
     // is acquired only after a play request; service startup must not interrupt
@@ -277,6 +311,19 @@ class Media3PlaybackService : MediaSessionService() {
             "scratchAudibleMediaTimeUsB" to scratchAudibleMediaPositionUs("B"),
             "scratchDeckA" to DspEngineSinkHook.scratchDiagnostics("A"),
             "scratchDeckB" to DspEngineSinkHook.scratchDiagnostics("B"),
+        )
+    }
+
+    /** Actual selected output route of the canonical Media3 AudioTrack. */
+    internal fun activeOutputRouteSnapshot(): Map<String, Any?>? = runOnMainBlocking {
+        val deckId = activeDeckId
+        val route = timestampedSinksByDeck[deckId]?.actualSelectedOutputRoute()
+            ?: return@runOnMainBlocking null
+        mapOf(
+            "deckId" to deckId,
+            "routeDeviceId" to route.routeDeviceId,
+            "deviceType" to route.routeDeviceType,
+            "deviceName" to route.routeDeviceName,
         )
     }
 
@@ -1861,8 +1908,13 @@ class Media3PlaybackService : MediaSessionService() {
     /** Clear only the transient PCM effect; persistent deck EQ/filter state is untouched. */
     fun clearAutomaticDjFx(deckId: String, expectedMediaId: String): Boolean {
         if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
-        val player = playerForPhysicalDeck(deckId) ?: return false
-        if (player.currentMediaItem?.mediaId != expectedMediaId) return false
+        val player = playerForPhysicalDeck(deckId)
+        // The outgoing player may already have been released by a completed
+        // non-DJ crossfade. In that case the processor registry is gone too,
+        // and DspEngineSinkHook treats the clear as an idempotent no-op.
+        // If a player still owns this physical deck, never clear a replacement
+        // media item using the previous transition's stale identity.
+        if (player != null && player.currentMediaItem?.mediaId != expectedMediaId) return false
         return DspEngineSinkHook.clearAutomaticFx(deckId)
     }
 
@@ -2063,6 +2115,11 @@ class Media3PlaybackService : MediaSessionService() {
                     Player.STATE_IDLE, Player.STATE_BUFFERING -> "preparing"
                     Player.STATE_ENDED -> "incoming_ended"
                     else -> crossfadeStatus
+                }
+                if (playbackState == Player.STATE_READY ||
+                    playbackState == Player.STATE_ENDED
+                ) {
+                    cancelStandbyPrepareTimeout()
                 }
                 if (playbackState == Player.STATE_READY) {
                     val pendingDuration = pendingCrossfadeDurationMs
@@ -2348,6 +2405,7 @@ class Media3PlaybackService : MediaSessionService() {
         standby.setMediaItems(items, startIndex, startPositionMs)
         standby.prepare()
         crossfadeStatus = "preparing"
+        armStandbyPrepareTimeout(standby)
         return true
     }
 
@@ -2948,6 +3006,7 @@ class Media3PlaybackService : MediaSessionService() {
     ): Boolean {
         val wasAudibleFade = crossfadeStatus == "fading"
         crossfadeResumePending = false
+        cancelStandbyPrepareTimeout()
         val interruptedProgress = if (wasAudibleFade) {
             crossfadeClock.progress(android.os.SystemClock.elapsedRealtime())
         } else {
@@ -3146,6 +3205,8 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        private const val STANDBY_PREPARE_TIMEOUT_MS = 15_000L
+
         @Volatile
         var instance: Media3PlaybackService? = null
             private set

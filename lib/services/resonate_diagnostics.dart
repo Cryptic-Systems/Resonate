@@ -482,6 +482,12 @@ class ResonateDiagnostics {
     final counts = <String, int>{};
     final errorCounts = <String, int>{};
     final transitionOutcomes = <String, int>{};
+    final hasCanonicalTransitionEvents = events.any((event) {
+      final type = event['type']?.toString();
+      return type == 'transition_committed' ||
+          type == 'transition_failed' ||
+          type == 'transition_cancelled';
+    });
     final intelligenceStages = <String, int>{};
     final djStages = <String, int>{};
     final djOutcomes = <String, int>{};
@@ -524,11 +530,15 @@ class ResonateDiagnostics {
         if (type == 'completion_detected') completedSignals++;
         if (type == 'completion_advance_attempt') completionAdvanceAttempts++;
         if (type == 'completion_advance_result') completionAdvanceResults++;
-        if (type == 'playback_engine_handoff') {
+        if (type == 'playback_engine_handoff' ||
+            type == 'media3_provider_session_handoff_enabled') {
           engineHandoffs++;
-          final p = data['playing'] == true ? 'true' : 'false';
-          handoffPlaying[p] = (handoffPlaying[p] ?? 0) + 1;
-          lastHandoffPlaying = p;
+          final playing = data['playing'];
+          if (playing is bool) {
+            final p = playing ? 'true' : 'false';
+            handoffPlaying[p] = (handoffPlaying[p] ?? 0) + 1;
+            lastHandoffPlaying = p;
+          }
         }
         if (type == 'playback_command' || type == 'playback_command_accepted') {
           if (data['command'] == 'play') playCommands++;
@@ -549,7 +559,16 @@ class ResonateDiagnostics {
             lastMismatchStage = data['stage']?.toString();
           }
         }
-        if (type == 'crossfade_committed' || type == 'crossfade_failed' || type == 'crossfade_cancelled') {
+        if (hasCanonicalTransitionEvents &&
+            (type == 'transition_committed' ||
+                type == 'transition_failed' ||
+                type == 'transition_cancelled')) {
+          final outcome = type.replaceFirst('transition_', '');
+          transitionOutcomes[outcome] = (transitionOutcomes[outcome] ?? 0) + 1;
+        } else if (!hasCanonicalTransitionEvents &&
+            (type == 'crossfade_committed' ||
+                type == 'crossfade_failed' ||
+                type == 'crossfade_cancelled')) {
           final outcome = type.replaceFirst('crossfade_', '');
           transitionOutcomes[outcome] = (transitionOutcomes[outcome] ?? 0) + 1;
         }
@@ -564,7 +583,11 @@ class ResonateDiagnostics {
           if (outcome != null) {
             djOutcomes[outcome] = (djOutcomes[outcome] ?? 0) + 1;
           }
-          if (type.contains('failed') || outcome == 'failed' || data['error'] != null) {
+          final normalizedOutcome = outcome?.toLowerCase() ?? '';
+          if (type.contains('failed') ||
+              normalizedOutcome.contains('failed') ||
+              normalizedOutcome == 'recoveryrequired' ||
+              data['error'] != null) {
             djFailures++;
           }
           if (type.contains('skipped') || outcome == 'skipped') djSkips++;

@@ -9,6 +9,7 @@ import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/playback/queue_store.dart';
 import 'package:resonate/playback/playback_control_arbiter.dart';
 import 'package:resonate/providers/music_provider.dart';
+import 'package:resonate/playback/crossfade_orchestrator.dart';
 import 'package:resonate/providers/crossfade_provider.dart';
 import 'package:resonate/providers/playback_features_provider.dart';
 import 'package:resonate/services/playback_backend.dart';
@@ -121,9 +122,12 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
   Completer<void>? cancelCrossfadeGate;
   Completer<void>? crossfadeGate;
   Completer<void>? pauseGate;
+  Completer<void>? previousGate;
+  Completer<void>? stopGate;
   Completer<void>? deckSpeedResetGate;
   Completer<void>? preloadNextGate;
   bool crossfadeCancelled = false;
+  bool delayActiveDeckPromotion = false;
   Song? currentSongValue;
   int? queueIndexValue;
   bool playingValue = false;
@@ -294,13 +298,35 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
     }
   }
   @override
-  Future<void> stop() async { playingValue = false; stalePauseReportedPlayingValue = null; calls.add('stop'); }
+  Future<void> stop() async {
+    calls.add('stop');
+    final gate = stopGate;
+    if (gate != null) {
+      stopGate = null;
+      calls.add('stop_waiting');
+      await gate.future;
+    }
+    playingValue = false;
+    stalePauseReportedPlayingValue = null;
+  }
   @override
   Future<void> seek(Duration position) async { positionValue = position; calls.add('seek:${position.inMilliseconds}'); }
   @override
   Future<void> next() async { if (queueIndexValue != null && queueIndexValue! < queue.length - 1) { queueIndexValue = queueIndexValue! + 1; currentSongValue = queue[queueIndexValue!]; } calls.add('next'); }
   @override
-  Future<void> previous() async { if (queueIndexValue != null && queueIndexValue! > 0) { queueIndexValue = queueIndexValue! - 1; currentSongValue = queue[queueIndexValue!]; } calls.add('previous'); }
+  Future<void> previous() async {
+    calls.add('previous');
+    final gate = previousGate;
+    if (gate != null) {
+      previousGate = null;
+      calls.add('previous_waiting');
+      await gate.future;
+    }
+    if (queueIndexValue != null && queueIndexValue! > 0) {
+      queueIndexValue = queueIndexValue! - 1;
+      currentSongValue = queue[queueIndexValue!];
+    }
+  }
   @override
   Future<void> synchronizeQueue(List<Song> songs) async { queue = List<Song>.of(songs); calls.add('synchronizeQueue'); }
 
@@ -350,6 +376,7 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
     required double standbySpeed,
   }) async {
     if (throwOnPromotedDeckSpeedResetOnce &&
+        crossfadeStatusValue == 'completed' &&
         queueIndexValue == 1 &&
         activeSpeed == 1.0 &&
         standbySpeed == 1.0) {
@@ -368,6 +395,7 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
     }
     if (activeSpeed == 1.0 &&
         standbySpeed == 1.0 &&
+        crossfadeStatusValue == 'completed' &&
         queueIndexValue == 1 &&
         deckSpeedResetGate != null) {
       final gate = deckSpeedResetGate!;
@@ -449,7 +477,6 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
       crossfadeStatusValue = 'cancelled';
       return;
     }
-    activeDeckIdValue = activeDeckIdValue == 'A' ? 'B' : 'A';
     final index = preloadedIndex;
     if (index != null && index >= 0 && index < queue.length) {
       currentSongValue = queue[index];
@@ -459,6 +486,25 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
       completedValue = false;
       durationValue = currentSongValue?.duration;
       crossfadeStatusValue = 'completed';
+      states.add(_state(
+        song: currentSongValue!,
+        queueIndex: index,
+        playing: true,
+        position: positionValue,
+        playWhenReady: true,
+        activeDeckId: activeDeckIdValue,
+        crossfadeStatus: crossfadeStatusValue,
+      ));
+      if (delayActiveDeckPromotion) {
+        // Model native publication ordering: incoming identity can be visible
+        // before the physical active-deck snapshot catches up.
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+      }
+      activeDeckIdValue = activeDeckIdValue == 'A' ? 'B' : 'A';
+      // Always publish the authoritative deck-role swap. When delay is
+      // enabled, the earlier event deliberately models the short window in
+      // which the incoming media identity is visible before deck ownership;
+      // this second event closes that window for every fake-session test.
       states.add(_state(
         song: currentSongValue!,
         queueIndex: index,
@@ -835,6 +881,36 @@ void main() {
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('disposing during Media3 startup aborts the remaining handoff', () async {
+      final session = _FakePlaybackSession();
+      final startGate = Completer<void>();
+      session.startGate = startGate;
+      final provider = MusicProvider(media3ProviderSession: session);
+
+      final preparing = provider.prepareMedia3ProviderSession();
+      for (var attempt = 0;
+          attempt < 100 && !session.calls.contains('start');
+          attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(session.calls, contains('start'));
+
+      provider.dispose();
+      startGate.complete();
+      await expectLater(preparing, throwsStateError);
+
+      expect(session.calls, isNot(contains('focus:true')),
+          reason: 'A disposed provider must not reclaim audio focus.');
+      expect(session.calls, isNot(contains('shuffle:false')),
+          reason: 'A disposed provider must not continue configuring the handoff.');
+      for (var attempt = 0; attempt < 20 && !session.disposed; attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(session.disposed, isTrue);
       await session.audioSessions.close();
       await session.states.close();
     });
@@ -3124,6 +3200,95 @@ void main() {
       await session.states.close();
     });
 
+    test('crossfade timing shares executor duration and converts wall time at playback speed', () {
+      expect(
+        CrossfadeOrchestrator.executionDurationMs(
+          configuredDurationMs: 4000,
+          djActive: true,
+          djBiasMs: -1000,
+        ),
+        3000,
+      );
+      expect(
+        CrossfadeOrchestrator.executionDurationMs(
+          configuredDurationMs: 4000,
+          djActive: true,
+          djBiasMs: 5000,
+        ),
+        6500,
+      );
+      expect(
+        CrossfadeOrchestrator.executionDurationMs(
+          configuredDurationMs: 20000,
+          djActive: false,
+        ),
+        12000,
+      );
+
+      final slow = CrossfadeOrchestrator.timing(
+        configuredDurationMs: 4000,
+        djActive: true,
+        djBiasMs: -1000,
+        playbackSpeed: 0.5,
+      );
+      final fast = CrossfadeOrchestrator.timing(
+        configuredDurationMs: 4000,
+        djActive: true,
+        djBiasMs: -1000,
+        playbackSpeed: 2.0,
+      );
+      expect(slow.effectiveFadeMs, 3000);
+      expect(fast.effectiveFadeMs, 3000);
+      expect(fast.triggerWindowMs, slow.triggerWindowMs * 4);
+      expect(fast.fadeArmWindowMs, slow.fadeArmWindowMs * 4);
+    });
+
+    test('native promotion tolerates incoming identity arriving before active deck snapshot', () async {
+      final session = _FakePlaybackSession()
+        ..delayActiveDeckPromotion = true;
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('promotion-order-outgoing');
+      final incoming = _song('promotion-order-incoming');
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(
+          await provider.playSong(outgoing, queue: <Song>[outgoing, incoming]),
+          isTrue,
+        );
+        await provider.setCrossfadeDuration(500);
+        session.positionValue = const Duration(seconds: 178);
+        session.states.add(_state(
+          song: outgoing,
+          queueIndex: 0,
+          playing: true,
+          playWhenReady: true,
+          position: session.positionValue,
+        ));
+
+        for (var attempt = 0;
+            attempt < 150 && provider.queueIndex != 1;
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+
+        expect(session.crossfadeStatusValue, 'completed');
+        expect(session.activeDeckIdValue, 'B');
+        expect(provider.currentSong?.id, incoming.id);
+        expect(provider.queueIndex, 1);
+        expect(
+          session.calls.where((call) => call == 'loadQueue').length,
+          1,
+          reason: 'The publication gap must not trigger stale-target recovery or reload the promoted track.',
+        );
+      } finally {
+        provider.dispose();
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
     test('post-promotion recovery preserves incoming position without reloading or replaying', () async {
       final session = _FakePlaybackSession()
         ..throwOnPromotedDeckSpeedResetOnce = true;
@@ -5209,6 +5374,126 @@ void main() {
         if (!fadeGate.isCompleted) fadeGate.complete();
         provider.dispose();
         await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+
+    test('previous does not refresh track leveling after provider disposal', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final previousGate = Completer<void>();
+      session.previousGate = previousGate;
+
+      try {
+        final first = _song('previous-disposal-first');
+        final second = _song('previous-disposal-second');
+        expect(await provider.playSong(
+          second,
+          queue: <Song>[first, second],
+          startIndex: 1,
+        ), isTrue);
+        final previous = provider.previousSong();
+        for (var attempt = 0;
+            attempt < 50 && !session.calls.contains('previous_waiting');
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(session.calls, contains('previous_waiting'));
+        provider.dispose();
+        final gainWritesAtDisposal =
+            session.calls.where((call) => call == 'gainFactors').length;
+        previousGate.complete();
+        await previous;
+        expect(
+          session.calls.where((call) => call == 'gainFactors').length,
+          gainWritesAtDisposal,
+          reason: 'A stale previous continuation must not start track-leveling work.',
+        );
+      } finally {
+        if (!previousGate.isCompleted) previousGate.complete();
+        provider.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('stop does not write audio focus after provider disposal', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final stopGate = Completer<void>();
+      session.stopGate = stopGate;
+
+      try {
+        expect(await provider.playSong(_song('stop-disposal-race')), isTrue);
+        final stop = provider.stop();
+        for (var attempt = 0;
+            attempt < 50 && !session.calls.contains('stop_waiting');
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(session.calls, contains('stop_waiting'));
+        provider.dispose();
+        final focusWritesAtDisposal =
+            session.calls.where((call) => call == 'focus:false').length;
+        stopGate.complete();
+        await stop;
+        expect(
+          session.calls.where((call) => call == 'focus:false').length,
+          focusWritesAtDisposal,
+          reason: 'A stale stop continuation must not write focus state after disposal.',
+        );
+      } finally {
+        if (!stopGate.isCompleted) stopGate.complete();
+        provider.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
+    test('pause does not issue post-disposal native writes when pause is in flight', () async {
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final pauseGate = Completer<void>();
+      session.pauseGate = pauseGate;
+
+      try {
+        await provider.prepareMedia3ProviderSession();
+        expect(await provider.playSong(_song('pause-disposal-race')), isTrue);
+
+        final pause = provider.pause();
+        for (var attempt = 0;
+            attempt < 50 && !session.calls.contains('pause_waiting');
+            attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(session.calls, contains('pause_waiting'));
+
+        provider.dispose();
+        // Disposal itself is allowed to disable focus. Capture its teardown
+        // writes so this assertion isolates any stale pause continuation.
+        final focusWritesAtDisposal =
+            session.calls.where((call) => call == 'focus:false').length;
+        pauseGate.complete();
+        await pause;
+
+        expect(
+          session.calls.where((call) => call == 'focus:false').length,
+          focusWritesAtDisposal,
+          reason: 'A pause continuation must not write focus state after disposal.',
+        );
+        expect(
+          session.calls.where((call) => call == 'refreshState'),
+          isEmpty,
+          reason: 'A pause continuation must not refresh a disposed native session.',
+        );
+      } finally {
+        if (!pauseGate.isCompleted) pauseGate.complete();
+        provider.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
         await session.audioSessions.close();
         await session.states.close();
       }

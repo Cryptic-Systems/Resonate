@@ -69,8 +69,12 @@ internal class TimestampedDjAudioSink(
         delegate.flush()
     }
 
-    /** Exact selected platform route for the current Media3 AudioTrack, when resolved. */
+    /** Exact selected platform route for scratch-contract validation. */
     fun actualOutputRoute(): DjScratchAudioTrackRoute.Snapshot? = outputRoute.snapshot()
+
+    /** Actual selected platform route for output-device intelligence. */
+    fun actualSelectedOutputRoute(): DjScratchAudioTrackRoute.Snapshot? =
+        outputRoute.outputSnapshot()
 
     override fun reset() {
         resetForRelease = true

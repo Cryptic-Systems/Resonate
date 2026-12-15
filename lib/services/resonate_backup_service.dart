@@ -262,6 +262,7 @@ class ResonateBackupService {
         throw StateError('Android could not finalize the committed database restore.');
       }
       await prefs.remove(_restoreJournalKey);
+      DatabaseHelper.clearRestoreFailure();
       return;
     }
     if (phase != 'applying') {
@@ -290,6 +291,7 @@ class ResonateBackupService {
     }
     await _restorePreferencesSnapshot(prefs, snapshot);
     await prefs.remove(_restoreJournalKey);
+    DatabaseHelper.clearRestoreFailure();
   }
 
   static Future<bool> isEnabled() async =>
@@ -670,8 +672,10 @@ class ResonateBackupService {
       final value = prefs.get(key);
       if (value != null) previousPreferences[key] = value;
     }
-    var databaseRestored = false;
+    var databaseRestoreAttempted = false;
     var databaseFinalized = false;
+    var databaseGateHeld = false;
+    Object? databaseGateFailure;
     // Persist the pre-restore settings before touching either the database or
     // preferences. Android may kill the process at any await boundary.
     await prefs.setString(_restoreJournalKey, jsonEncode({
@@ -682,6 +686,12 @@ class ResonateBackupService {
       if (includeProgress) {
         onProgress?.call('Restoring the saved library and analysis database…');
         await DatabaseHelper.closeForRestore();
+        databaseGateHeld = true;
+        // The native side may activate the DB even if the method-channel reply
+        // is lost during an activity/process lifecycle transition. Record the
+        // attempt before crossing the channel so the catch path always asks
+        // native code to roll back an ambiguous outcome.
+        databaseRestoreAttempted = true;
         final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
           'treeUri': treeUri,
           'snapshotName': snapshotName,
@@ -689,7 +699,6 @@ class ResonateBackupService {
         if (activated != true) {
           throw StateError('Android did not confirm activation of the restored library database.');
         }
-        databaseRestored = true;
       }
 
     onProgress?.call('Applying playback, appearance, EQ and Intelligence settings…');
@@ -799,7 +808,7 @@ class ResonateBackupService {
         'preferences': previousPreferences,
       }));
       final rollbackErrors = <String>[];
-      if (databaseRestored) {
+      if (databaseRestoreAttempted) {
         try {
           final rolledBack = await _channel.invokeMethod<bool>('rollbackBackupDatabase');
           if (rolledBack != true) {
@@ -818,12 +827,17 @@ class ResonateBackupService {
         await prefs.remove(_restoreJournalKey);
       }
       if (rollbackErrors.isNotEmpty) {
+        databaseGateFailure = StateError(rollbackErrors.join(' '));
         throw StateError(
           'Restore failed: $error. ${rollbackErrors.join(' ')} '
           'The pre-restore safety snapshot has been retained for recovery.',
         );
       }
       Error.throwWithStackTrace(error, stackTrace);
+    } finally {
+      if (databaseGateHeld) {
+        DatabaseHelper.finishRestore(failure: databaseGateFailure);
+      }
     }
   }
 

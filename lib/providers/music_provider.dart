@@ -873,13 +873,21 @@ class MusicProvider extends ChangeNotifier {
   Future<PlaybackEngineSession?> _ensureMedia3ProviderSessionActive() async {
     final session = _media3ProviderSession;
     if (session == null) return null;
+    if (_disposed) throw StateError('MusicProvider is disposed.');
     if (!_media3ProviderSessionActive) {
       await prepareMedia3ProviderSession();
     }
+    _ensureMedia3HandoffAlive(session);
     if (!_media3ProviderSessionActive) {
       throw StateError('The injected Media3 playback session did not become active.');
     }
     return session;
+  }
+
+  void _ensureMedia3HandoffAlive(PlaybackEngineSession session) {
+    if (_disposed || !identical(_media3ProviderSession, session)) {
+      throw StateError('Media3 provider handoff was cancelled.');
+    }
   }
 
   Future<bool> _waitForMedia3ResumeSeekReadiness(
@@ -925,6 +933,7 @@ class MusicProvider extends ChangeNotifier {
       debugPrint('Media3 audio session stream error: $error');
     });
     await session.start();
+    _ensureMedia3HandoffAlive(session);
     // Restore rate and pitch directly onto the canonical Media3 session before
     // handoff. PlaybackFeaturesProvider may have loaded these preferences while
     // the injected session was still starting, when feature commands are held.
@@ -934,17 +943,21 @@ class MusicProvider extends ChangeNotifier {
     final restoredPitch = (featurePrefs.getDouble('playback_pitch') ?? 1.0)
         .clamp(0.5, 2.0).toDouble();
     await session.setPlaybackSpeed(restoredSpeed);
+    _ensureMedia3HandoffAlive(session);
     try {
       await session.setPlaybackPitch(restoredPitch);
     } on UnsupportedError {
       // A session without pitch support remains usable; retain the preference
       // so a capable production session can apply it on the next startup.
     }
+    _ensureMedia3HandoffAlive(session);
     // Defer native focus handling until the Media3 queue and state observers
     // are ready; the handoff commit below enables it as the sole focus owner.
     await session.setAudioFocusHandling(false);
+    _ensureMedia3HandoffAlive(session);
     if (_queue.isEmpty) {
       await session.clearQueue();
+      _ensureMedia3HandoffAlive(session);
     } else {
       final nativeQueueSnapshot =
           session is PlaybackNativeQueueSnapshotSession
@@ -961,6 +974,7 @@ class MusicProvider extends ChangeNotifier {
         // persisted queue in place so a relaunch attaches to the still-playing
         // native MediaItem instead of reloading it and seeking to stale storage.
         await session.synchronizeQueue(_queue);
+        _ensureMedia3HandoffAlive(session);
         await ResonateDiagnostics.record('media3_native_queue_reattached', {
           'mediaId': nativeMediaId,
           'queueLength': _queue.length,
@@ -970,6 +984,7 @@ class MusicProvider extends ChangeNotifier {
         });
       } else {
         await session.loadQueue(_queue, startIndex: _queueIndex);
+        _ensureMedia3HandoffAlive(session);
         // Restore the last useful saved position only when no matching native
         // item survived. Never apply stale persisted position over live service
         // playback during Activity/Flutter-engine reattachment.
@@ -1002,20 +1017,26 @@ class MusicProvider extends ChangeNotifier {
         }
       }
     }
+    _ensureMedia3HandoffAlive(session);
     await session.setRepeatMode(switch (_repeatMode) {
       PlaybackRepeatMode.one => PlaybackQueueRepeatMode.one,
       PlaybackRepeatMode.all => PlaybackQueueRepeatMode.all,
       PlaybackRepeatMode.off => PlaybackQueueRepeatMode.off,
     });
+    _ensureMedia3HandoffAlive(session);
     await session.setShuffleMode(effectiveShuffleEnabled);
+    _ensureMedia3HandoffAlive(session);
     await session.setVolume(1.0);
+    _ensureMedia3HandoffAlive(session);
     await session.setGainFactors(
       trackLevel: _levelingRuntime.composeAdditionalTrackScale(_featureNormalizationScale),
       preamp: _eqPreampScale,
       sleepFade: _sleepFadeScale,
       focusDuck: (_isDucked ? (_audioFocusLevel == 1 ? 0.18 : _duckLevel) : 1.0) * _voiceCueDuckScale,
     );
+    _ensureMedia3HandoffAlive(session);
     await _media3StateSub?.cancel();
+    _ensureMedia3HandoffAlive(session);
     _media3StateSub = session.stateStream.listen((state) {
       if (_disposed) return;
       _media3ShadowState = state;
@@ -1027,11 +1048,13 @@ class MusicProvider extends ChangeNotifier {
     // provider commits the handoff. The DJ rack no longer creates independent
     // audio players, but its queued session effects still need explicit teardown.
     await _restoreDjTransitionSfx();
+    _ensureMedia3HandoffAlive(session);
 
     // Commit the handoff only after the session has the provider queue,
     // repeat/shuffle/volume policy, and both observation subscriptions.
     // Media3 becomes the sole transport and recovery owner from this point.
     await session.setAudioFocusHandling(true);
+    _ensureMedia3HandoffAlive(session);
     _crossfadeInProgress = false;
     _automaticCrossfadeInFlight = false;
     _repeatSelfHandoffInFlight = false;
@@ -1058,11 +1081,26 @@ class MusicProvider extends ChangeNotifier {
     unawaited(ResonateDiagnostics.record('media3_provider_session_handoff_enabled', {
       'queueLength': _queue.length,
       'queueIndex': _queueIndex,
+      'playing': session.isPlaying,
       'focusEnabled': true,
       'transportAuthority': 'media3_provider_session',
       'legacyEnginesStopped': true,
       'legacyEnginesDisposed': true,
     }));
+    unawaited(ResonateDiagnostics.recordPlaybackCheckpoint(
+      stage: 'media3_provider_session_handoff_enabled',
+      songId: currentSong?.id,
+      positionMs: session.position.inMilliseconds,
+      durationMs: session.duration?.inMilliseconds,
+      playing: session.isPlaying,
+      queueIndex: _queueIndex,
+      queueLength: _queue.length,
+      upcomingCount: (_queue.length - _queueIndex - 1).clamp(0, _queue.length),
+      repeatMode: _repeatMode.name,
+      crossfadeEnabled: effectiveCrossfadeEnabled,
+      transitionInProgress: transitionInProgress,
+      engine: 'media3',
+    ));
   }
 
   /// Re-read restored playback preferences and, for a full recovery, replace
@@ -2002,10 +2040,12 @@ class MusicProvider extends ChangeNotifier {
       }
     }
 
-    final djActive = _djHandoffsLive;
+    final djActive = !repeatSelf && _djHandoffsLive;
     final timing = CrossfadeOrchestrator.timing(
       configuredDurationMs: _crossfadeDurationMs,
       djActive: djActive,
+      djBiasMs: _lastDjCrossfadeBiasMs,
+      playbackSpeed: media3Session.playbackSpeed,
     );
     if (remaining <= Duration(milliseconds: timing.preloadWindowMs) &&
         remaining > Duration(milliseconds: timing.fadeArmWindowMs)) {
@@ -3227,6 +3267,8 @@ class MusicProvider extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    // Invalidate queued and in-flight transport intents before native teardown.
+    _playbackIntentGate.issue();
     _systemVolumePollTimer?.cancel();
     _endOfTrackWatchdog?.cancel();
     _modes?.removeListener(_onModesChangedForSessions);
