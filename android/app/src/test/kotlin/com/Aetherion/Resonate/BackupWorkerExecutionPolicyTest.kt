@@ -14,6 +14,12 @@ class BackupWorkerExecutionPolicyTest {
     }
 
     @Test
+    fun workerSuccessMapsToCompletedNotification() {
+        assertTrue(BackupWorkerExecutionPolicy.notificationStatus("success") == "completed")
+        assertTrue(BackupWorkerExecutionPolicy.notificationStatus("failed") == "failed")
+    }
+
+    @Test
     fun stoppedWorkerExitsThroughCancellationPath() {
         assertThrows(CancellationException::class.java) {
             BackupWorkerExecutionPolicy.throwIfStopped(isStopped = true)
