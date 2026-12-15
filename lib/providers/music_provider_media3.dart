@@ -1226,6 +1226,11 @@ extension MusicProviderMedia3 on MusicProvider {
         return;
       }
       incomingPositionAtPromotion = session.position;
+      // Remember which physical deck just lost canonical ownership. A delayed
+      // STATE_ENDED snapshot from it must not be attributed to the same track
+      // after Repeat One has promoted its second copy on the opposite deck.
+      _lastRetiredCrossfadeDeckId = outgoingDeckId;
+      _lastRetiredCrossfadeSongId = outgoingSong.id;
       transitionFeedback.complete(transitionGeneration);
       unawaited(ResonateDiagnostics.recordDj(
         stage: 'media3_transition_execution',
@@ -1995,6 +2000,27 @@ extension MusicProviderMedia3 on MusicProvider {
     if (!_media3ProviderSessionActive || _disposed) return;
     final session = _media3ProviderSession;
     if (session == null) return;
+    final eventSongId = state.mediaId ?? state.currentSong?.id;
+    if (RepeatModeTransitionPolicy.shouldIgnoreRetiredDeckCompletion(
+      isCompleted: state.isCompleted,
+      retiredDeckId: _lastRetiredCrossfadeDeckId,
+      retiredSongId: _lastRetiredCrossfadeSongId,
+      eventDeckId: state.activeDeckId,
+      eventSongId: eventSongId,
+    )) {
+      unawaited(ResonateDiagnostics.record(
+        'media3_retired_deck_completion_ignored',
+        {
+          'songId': eventSongId,
+          'eventDeckId': state.activeDeckId,
+          'retiredDeckId': _lastRetiredCrossfadeDeckId,
+          'queueIndex': state.queueIndex,
+          'crossfadeStatus': state.crossfadeStatus,
+          'reason': 'late_completion_after_deck_promotion',
+        },
+      ));
+      return;
+    }
     final pendingSongId = _media3PendingSelectionSongId;
     var pendingSelectionMismatch = false;
     if (pendingSongId != null) {
