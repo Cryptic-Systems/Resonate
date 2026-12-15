@@ -271,7 +271,7 @@ class DjModeProvider extends ChangeNotifier {
         ongoing: false,
       ));
       _lastAnalysisNotificationScanned = -1;
-    } else if (_idle.scanned > 0 && _analysisNotificationActive) {
+    } else if (_analysisNotificationActive) {
       _analysisNotificationActive = false;
       unawaited(TaskNotificationService.update(
         taskId: 'dj_analysis',
