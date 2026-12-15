@@ -7,16 +7,16 @@ import org.junit.Test
 class TaskNotificationPolicyTest {
     @Test
     fun taskNotificationIdIsStableAndPositive() {
-        val first = "library_scan".hashCode() and 0x7fffffff
-        val second = "library_scan".hashCode() and 0x7fffffff
+        val first = TaskNotificationPublisher.notificationId("library_scan")
+        val second = TaskNotificationPublisher.notificationId("library_scan")
         assertTrue(first >= 0)
         assertTrue(first == second)
     }
 
     @Test
     fun distinctTaskIdsUsuallyRemainDistinct() {
-        val library = "library_scan".hashCode() and 0x7fffffff
-        val analysis = "dj_analysis".hashCode() and 0x7fffffff
+        val library = TaskNotificationPublisher.notificationId("library_scan")
+        val analysis = TaskNotificationPublisher.notificationId("dj_analysis")
         assertFalse(library == analysis)
     }
 }
