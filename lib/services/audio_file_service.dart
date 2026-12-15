@@ -15,7 +15,49 @@ class AudioFileService {
   static Future<Map<String, String>?> pickModeFolder() async { if (!Platform.isAndroid) return null; try { final result = await _channel.invokeMethod<Map<dynamic, dynamic>>('pickFolder'); if (result == null || result['uri'] == null) return null; return {'uri': result['uri'].toString(), 'name': (result['name'] ?? 'Selected folder').toString()}; } catch (e) { print('Mode folder picker failed: $e'); rethrow; } }
   static Future<bool> addFolder() async { if (!Platform.isAndroid) return false; final result = await _channel.invokeMethod<Map<dynamic, dynamic>>('pickFolder'); if (result == null || result['uri'] == null) return false; final uri = result['uri'].toString(); final name = (result['name'] ?? 'Selected folder').toString(); final prefs = await SharedPreferences.getInstance(); final folders = prefs.getStringList(_foldersKey) ?? <String>[]; if (!folders.any((item) => item.split('|').first == uri)) { folders.add('$uri|$name'); await prefs.setStringList(_foldersKey, folders); } return true; }
   static Future<void> removeFolder(String uri) async { final prefs = await SharedPreferences.getInstance(); final folders = prefs.getStringList(_foldersKey) ?? <String>[]; folders.removeWhere((item) => item.split('|').first == uri); await prefs.setStringList(_foldersKey, folders); }
-  static Future<List<Song>> scanAudioFiles({List<String>? folderUris, int minimumDurationMs = 30000, bool includeNonMusic = false}) async { if (!await requestAudioPermission()) return []; final folders = folderUris ?? (await getSelectedFolders()).map((folder) => folder['uri']!).toList(); try { final result = await _channel.invokeMethod<List<dynamic>>('scanAudio', {'folders': folders, 'minimumDurationMs': minimumDurationMs, 'includeNonMusic': includeNonMusic}); final songs = <Song>[]; for (final raw in result ?? const []) { if (raw is! Map) continue; final map = Map<String, dynamic>.from(raw); final uri = (map['filePath'] ?? map['uri'] ?? map['path'] ?? '').toString(); if (uri.isEmpty) continue; final added = _toInt(map['dateAdded']); final durationMs = _toInt(map['duration'] ?? map['durationMs']); songs.add(Song(id: uri, title: _text(map['title'], 'Unknown Title'), artist: _text(map['artist'], 'Unknown Artist'), album: _text(map['album'], 'Unknown Album'), filePath: uri, duration: Duration(milliseconds: durationMs), dateAdded: added > 0 ? DateTime.fromMillisecondsSinceEpoch(added * 1000) : DateTime.now(), albumArt: null)); } print('AudioFileService: Found ${songs.length} audio files in selected folders'); return songs; } catch (e) { print('MediaStore scan failed: $e'); return []; } }
+  static Future<List<Song>> scanAudioFiles({
+    List<String>? folderUris,
+    int minimumDurationMs = 30000,
+    bool includeNonMusic = false,
+  }) async {
+    if (!await requestAudioPermission()) {
+      throw StateError('Audio library permission was not granted.');
+    }
+    final folders = folderUris ??
+        (await getSelectedFolders()).map((folder) => folder['uri']!).toList();
+    final result = await _channel.invokeMethod<List<dynamic>>(
+      'scanAudio',
+      {
+        'folders': folders,
+        'minimumDurationMs': minimumDurationMs,
+        'includeNonMusic': includeNonMusic,
+      },
+    );
+    final songs = <Song>[];
+    for (final raw in result ?? const <dynamic>[]) {
+      if (raw is! Map) continue;
+      final map = Map<String, dynamic>.from(raw);
+      final uri = (map['filePath'] ?? map['uri'] ?? map['path'] ?? '').toString();
+      if (uri.isEmpty) continue;
+      final added = _toInt(map['dateAdded']);
+      final durationMs = _toInt(map['duration'] ?? map['durationMs']);
+      songs.add(Song(
+        id: uri,
+        title: _text(map['title'], 'Unknown Title'),
+        artist: _text(map['artist'], 'Unknown Artist'),
+        album: _text(map['album'], 'Unknown Album'),
+        filePath: uri,
+        duration: Duration(milliseconds: durationMs),
+        dateAdded: added > 0
+            ? DateTime.fromMillisecondsSinceEpoch(added * 1000)
+            : DateTime.now(),
+        albumArt: null,
+      ));
+    }
+    print('AudioFileService: Found ${songs.length} audio files in selected folders');
+    return songs;
+  }
+
   /// Reads a user-selected Modes folder through its persisted SAF tree grant.
   /// Unlike the Library scan, this does not depend on MediaStore indexing or
   /// READ_MEDIA_AUDIO, so audiobook formats such as .m4b are still discoverable.

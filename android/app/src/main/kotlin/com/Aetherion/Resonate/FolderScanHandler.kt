@@ -42,9 +42,9 @@ internal class FolderScanHandler(
         }
     
         private fun querySelectedAudio(folders: List<String>, minimumDurationMs: Int = 0, includeSize: Boolean = false, includeNonMusic: Boolean = false): Any {
-            if (!hasAudioPermission()) return if (includeSize) 0L else emptyList<Map<String, Any?>>()
+            if (!hasAudioPermission()) throw SecurityException("Audio library permission is required to scan MediaStore.")
             val prefixes = selectedPrefixes(folders)
-            if (prefixes.isEmpty() && folders.isNotEmpty()) return if (includeSize) 0L else emptyList<Map<String, Any?>>()
+            if (prefixes.isEmpty() && folders.isNotEmpty()) throw IllegalArgumentException("A selected library folder URI could not be read. Re-select the folder and try again.")
             // RELATIVE_PATH was added in Android 10 (API 29). Including it in
             // the projection on Android 7/8 makes MediaStore queries fail before
             // any tracks are returned, even though mode-folder playback can work.
@@ -76,7 +76,8 @@ internal class FolderScanHandler(
                 selection.toString(),
                 selectionArgs,
                 "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
-            )?.use { cursor ->
+            ) ?: throw IllegalStateException("MediaStore returned no cursor. The library scan did not complete.")
+            cursor.use {
                 val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                 val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                 val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
