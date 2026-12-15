@@ -28,6 +28,19 @@ class ResumePositionStore {
   String? lastSongId;
   DateTime? lastPersistAt;
 
+  /// Explicit resume actions (for example Listening History) may restore
+  /// their supplied checkpoint even in modes that start ordinary selections
+  /// from zero. Implicit resume remains governed by the active Mode policy.
+  static bool shouldResume({
+    required bool resumeRequested,
+    required bool modeAllowsPreciseResume,
+    required bool explicitPositionProvided,
+    required int positionMs,
+  }) =>
+      resumeRequested &&
+      positionMs > minUsefulMs &&
+      (modeAllowsPreciseResume || explicitPositionProvided);
+
   /// Position to resume [songId], if useful.
   int? positionFor(String songId) {
     final mapped = bySongId[songId];
