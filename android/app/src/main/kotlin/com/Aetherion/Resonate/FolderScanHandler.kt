@@ -70,7 +70,7 @@ internal class FolderScanHandler(
             val selectionArgs = if (minimumDurationMs > 0) arrayOf(minimumDurationMs.toString()) else null
             val songs = mutableListOf<Map<String, Any?>>()
             var totalSize = 0L
-            activity.contentResolver.query(
+            val cursor = activity.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
                 selection.toString(),
