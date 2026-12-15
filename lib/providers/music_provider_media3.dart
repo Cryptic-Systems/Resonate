@@ -2558,19 +2558,38 @@ extension MusicProviderMedia3 on MusicProvider {
           _queueIndex != expectedQueueIndex) {
         return;
       }
+      final cleanupErrors = <String>[];
       try {
         await session.clearDeckEqOverlay(deck: 'standby');
-      } catch (_) {}
+      } catch (error) {
+        cleanupErrors.add('clear_standby_overlay: $error');
+        await ResonateDiagnostics.record(
+          'media3_completion_transition_cleanup_failed',
+          {'songId': expectedSongId, 'stage': 'clear_standby_overlay', 'error': error.toString()},
+        );
+      }
       try {
         final speed = session.playbackSpeed.clamp(0.5, 2.0).toDouble();
         await session.setDeckPlaybackSpeeds(
           activeSpeed: speed,
           standbySpeed: speed,
         );
-      } catch (_) {}
+      } catch (error) {
+        cleanupErrors.add('reset_deck_speeds: $error');
+        await ResonateDiagnostics.record(
+          'media3_completion_transition_cleanup_failed',
+          {'songId': expectedSongId, 'stage': 'reset_deck_speeds', 'error': error.toString()},
+        );
+      }
       try {
         await _restoreDjTransitionSfx();
-      } catch (_) {}
+      } catch (error) {
+        cleanupErrors.add('restore_transition_sfx: $error');
+        await ResonateDiagnostics.record(
+          'media3_completion_transition_cleanup_failed',
+          {'songId': expectedSongId, 'stage': 'restore_transition_sfx', 'error': error.toString()},
+        );
+      }
       _reconcileMedia3ProviderSession();
       await ResonateDiagnostics.record('transition_recovered', {
         'engine': 'media3',
@@ -2584,6 +2603,7 @@ extension MusicProviderMedia3 on MusicProvider {
         'crossfadeStatus': session.crossfadeStatus,
         'playing': session.isPlaying,
         'completed': session.isCompleted,
+        'cleanupErrors': cleanupErrors,
       });
       await ResonateDiagnostics.record(
         'media3_completion_transition_recovered',
