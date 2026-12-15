@@ -178,7 +178,7 @@ class AboutScreen extends StatelessWidget {
             subtitle: const Text('Public copy for review and Play Store listing'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => launchUrl(
-              Uri.parse('https://github.com/Cryptic-Systems/Resonate/blob/resonate-voice-audit/PRIVACY_POLICY.md'),
+              Uri.parse('https://github.com/Cryptic-Systems/Resonate/blob/main/PRIVACY_POLICY.md'),
               mode: LaunchMode.externalApplication,
             ),
           ),
