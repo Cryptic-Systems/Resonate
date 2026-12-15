@@ -30,7 +30,7 @@ class BackupProgressPreferencePolicyTest {
     fun absentProgressValuesAreOmitted() {
         assertEquals(
             emptyMap<String, Any>(),
-            BackupProgressPreferencePolicy.collect(emptyMap()),
+            BackupProgressPreferencePolicy.collect(emptyMap<String, Any>()),
         )
     }
 }
