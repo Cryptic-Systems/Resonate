@@ -268,7 +268,7 @@ class BluetoothProvider extends ChangeNotifier {
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
         .trim()
-        .replaceAll(RegExp(r'\\s+'), ' ');
+        .replaceAll(RegExp(r'\s+'), ' ');
     if (normalized.isEmpty) return BluetoothAudioContext.unknown;
 
     const explicitCarMarkers = [
