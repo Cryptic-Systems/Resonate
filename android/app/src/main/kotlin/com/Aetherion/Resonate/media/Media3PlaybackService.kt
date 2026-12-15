@@ -1861,8 +1861,13 @@ class Media3PlaybackService : MediaSessionService() {
     /** Clear only the transient PCM effect; persistent deck EQ/filter state is untouched. */
     fun clearAutomaticDjFx(deckId: String, expectedMediaId: String): Boolean {
         if (deckId !in setOf("A", "B") || expectedMediaId.isBlank()) return false
-        val player = playerForPhysicalDeck(deckId) ?: return false
-        if (player.currentMediaItem?.mediaId != expectedMediaId) return false
+        val player = playerForPhysicalDeck(deckId)
+        // The outgoing player may already have been released by a completed
+        // non-DJ crossfade. In that case the processor registry is gone too,
+        // and DspEngineSinkHook treats the clear as an idempotent no-op.
+        // If a player still owns this physical deck, never clear a replacement
+        // media item using the previous transition's stale identity.
+        if (player != null && player.currentMediaItem?.mediaId != expectedMediaId) return false
         return DspEngineSinkHook.clearAutomaticFx(deckId)
     }
 

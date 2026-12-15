@@ -222,8 +222,21 @@ object DspEngineSinkHook {
 
     /** Clear automatic effects without touching the persistent Player/DJ EQ. */
     @JvmStatic
-    fun clearAutomaticFx(deckId: String): Boolean =
-        setAutomaticFx(deckId, DjRealtimeFxAudioProcessor.MODE_OFF, 0f, 0f, 280f, 0.25f)
+    fun clearAutomaticFx(deckId: String): Boolean {
+        if (deckId !in setOf("A", "B")) return false
+        // A retired ExoPlayer has already discarded its AudioProcessor chain.
+        // Treat the missing registry as an idempotent successful clear: late
+        // Dart cleanup commonly arrives after a completed non-DJ crossfade.
+        val processors = automaticFxProcessorsByDeck[deckId] ?: return true
+        if (processors.isEmpty()) return true
+        var accepted = false
+        processors.forEach {
+            accepted = it.publish(
+                DjRealtimeFxAudioProcessor.MODE_OFF, 0f, 0f, 280f, 0.25f,
+            ) || accepted
+        }
+        return accepted
+    }
 
     /** Drops all processor references when the owning ExoPlayer is released. */
     @JvmStatic
