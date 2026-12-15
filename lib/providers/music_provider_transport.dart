@@ -61,12 +61,12 @@ Future<bool> playSong(
     // explicitly require precise resume may restore the saved position.
     final hasExplicitResumePosition =
         resumeAtMs != null && resumeAtMs > ResumePositionStore.minUsefulMs;
-    final shouldResume = ResumePositionStore.shouldResume({
+    final shouldResume = ResumePositionStore.shouldResume(
       resumeRequested: resumeIfPossible,
       modeAllowsPreciseResume: _modePreciseResume,
       explicitPositionProvided: hasExplicitResumePosition,
       positionMs: _resumePositionMs,
-    }) &&
+    ) &&
         _resumeSongId == song.id;
     return _serializePlayback(
       () => _playSongInternal(song, queue: queue, startIndex: startIndex, resume: shouldResume, playbackIntentToken: intentToken),
