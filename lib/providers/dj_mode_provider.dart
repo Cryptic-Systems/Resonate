@@ -56,6 +56,7 @@ class DjModeProvider extends ChangeNotifier {
   bool _analysisPausedForBackground = false;
   bool _analysisPausedForPlayback = false;
   int _lastAnalysisNotificationScanned = -1;
+  bool _analysisNotificationActive = false;
   bool _disposed = false;
   int _waveformRevision = 0;
   Timer? _eventScanDebounce;
@@ -237,6 +238,7 @@ class DjModeProvider extends ChangeNotifier {
       if (_lastAnalysisNotificationScanned < 0 ||
           scanned - _lastAnalysisNotificationScanned >= 5) {
         _lastAnalysisNotificationScanned = scanned;
+        _analysisNotificationActive = true;
         unawaited(TaskNotificationService.update(
           taskId: 'dj_analysis',
           title: 'Resonate DJ analysis',
@@ -247,7 +249,9 @@ class DjModeProvider extends ChangeNotifier {
           ongoing: true,
         ));
       }
-    } else if (_analysisPausedForBackground || _analysisPausedForPlayback) {
+    } else if ((_analysisPausedForBackground || _analysisPausedForPlayback) &&
+        _analysisNotificationActive) {
+      _lastAnalysisNotificationScanned = -1;
       unawaited(TaskNotificationService.update(
         taskId: 'dj_analysis',
         title: 'Resonate DJ analysis',
@@ -257,7 +261,8 @@ class DjModeProvider extends ChangeNotifier {
         status: 'paused',
         ongoing: false,
       ));
-    } else if (_idle.stopRequested) {
+    } else if (_idle.stopRequested && _analysisNotificationActive) {
+      _analysisNotificationActive = false;
       unawaited(TaskNotificationService.update(
         taskId: 'dj_analysis',
         title: 'Resonate DJ analysis',
@@ -266,7 +271,8 @@ class DjModeProvider extends ChangeNotifier {
         ongoing: false,
       ));
       _lastAnalysisNotificationScanned = -1;
-    } else if (_idle.scanned > 0) {
+    } else if (_idle.scanned > 0 && _analysisNotificationActive) {
+      _analysisNotificationActive = false;
       unawaited(TaskNotificationService.update(
         taskId: 'dj_analysis',
         title: 'Resonate DJ analysis',
