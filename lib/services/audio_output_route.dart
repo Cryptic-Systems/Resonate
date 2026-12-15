@@ -39,6 +39,7 @@ class AudioOutputRouteService extends ChangeNotifier {
   String _deviceLabel = '';
   int _psychicDetectedDeviceKind = 0;
   double _psychicDetectionConfidence = 0;
+  int? _routeDeviceId;
   int? _manualPsychicDeviceKind;
   StreamSubscription<AudioDevicesChangedEvent>? _sub;
   bool _started = false;
@@ -58,7 +59,8 @@ class AudioOutputRouteService extends ChangeNotifier {
 
   /// Stable opaque identity for this physical output route, not a hardware ID.
   int get psychicRouteIdentity {
-    final source = '${_route.name}|${_deviceLabel.trim().toLowerCase()}';
+    final source =
+        '${_route.name}|${_routeDeviceId ?? 0}|${_deviceLabel.trim().toLowerCase()}';
     // 31-bit FNV-1a keeps the identity stable and MethodChannel-safe.
     var hash = 2166136261;
     for (final unit in source.codeUnits) {
@@ -184,6 +186,7 @@ class AudioOutputRouteService extends ChangeNotifier {
               activeRoute['deviceType'] as String? ?? 'unknown',
               activeRoute['deviceName'] as String? ?? '',
             ).$1;
+      final routeDeviceId = activeRoute?['routeDeviceId'] as int?;
       final label = activeRoute == null
           ? (next == AudioOutputRoute.builtInSpeaker ? 'Built-in' : 'Route unresolved')
           : ((activeRoute['deviceName'] as String?)?.trim().isNotEmpty == true
@@ -196,10 +199,12 @@ class AudioOutputRouteService extends ChangeNotifier {
               activeRoute['deviceName'] as String? ?? '',
             ).$2;
       if (next != _route || label != _deviceLabel ||
+          routeDeviceId != _routeDeviceId ||
           psychic.$1 != _psychicDetectedDeviceKind ||
           psychic.$2 != _psychicDetectionConfidence) {
         _route = next;
         _deviceLabel = label;
+        _routeDeviceId = routeDeviceId;
         _psychicDetectedDeviceKind = psychic.$1;
         _psychicDetectionConfidence = psychic.$2;
         debugPrint('AudioOutputRoute → $routeLabel ($label)');
