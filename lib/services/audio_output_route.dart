@@ -40,15 +40,20 @@ class AudioOutputRouteService extends ChangeNotifier {
   int _psychicDetectedDeviceKind = 0;
   double _psychicDetectionConfidence = 0;
   int? _routeDeviceId;
+  String _activeDeviceType = 'unknown';
   int? _manualPsychicDeviceKind;
   StreamSubscription<AudioDevicesChangedEvent>? _sub;
   bool _started = false;
+  Future<void>? _startFuture;
+  Timer? _startRetry;
   Timer? _debounce;
   Timer? _routePoll;
   DateTime? _lastRefreshAt;
 
   AudioOutputRoute get route => _route;
   String get deviceLabel => _deviceLabel;
+  String get activeDeviceType => _activeDeviceType;
+  bool get isBluetoothTransport => _activeDeviceType.startsWith('bluetooth_');
 
   /// Psychic's conservative route classification; values match its C ABI.
   int get psychicDetectedDeviceKind => _psychicDetectedDeviceKind;
@@ -125,9 +130,17 @@ class AudioOutputRouteService extends ChangeNotifier {
         AudioOutputRoute.unknown => 'Unknown',
       };
 
-  Future<void> start() async {
-    if (_started) return;
-    _started = true;
+  Future<void> start() {
+    if (_started) return Future<void>.value();
+    // Coalesce concurrent startup requests and allow retry after a failed
+    // initialization. The started flag is committed only after listeners and
+    // polling have been installed successfully.
+    return _startFuture ??= _startInternal().whenComplete(() {
+      _startFuture = null;
+    });
+  }
+
+  Future<void> _startInternal() async {
     try {
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -157,8 +170,22 @@ class AudioOutputRouteService extends ChangeNotifier {
       _routePoll = Timer.periodic(const Duration(seconds: 2), (_) {
         unawaited(refresh(session));
       });
+      _startRetry?.cancel();
+      _startRetry = null;
+      _started = true;
     } catch (e) {
-      debugPrint('AudioOutputRouteService.start failed: $e');
+      _started = false;
+      _debounce?.cancel();
+      _debounce = null;
+      _routePoll?.cancel();
+      _routePoll = null;
+      await _sub?.cancel();
+      _sub = null;
+      debugPrint('AudioOutputRouteService.start failed; retrying shortly: $e');
+      _startRetry ??= Timer(const Duration(seconds: 5), () {
+        _startRetry = null;
+        unawaited(start());
+      });
     }
   }
 
@@ -187,6 +214,7 @@ class AudioOutputRouteService extends ChangeNotifier {
               activeRoute['deviceName'] as String? ?? '',
             ).$1;
       final routeDeviceId = activeRoute?['routeDeviceId'] as int?;
+      final activeDeviceType = activeRoute?['deviceType'] as String? ?? 'unknown';
       final label = activeRoute == null
           ? (next == AudioOutputRoute.builtInSpeaker ? 'Built-in' : 'Route unresolved')
           : ((activeRoute['deviceName'] as String?)?.trim().isNotEmpty == true
@@ -200,11 +228,13 @@ class AudioOutputRouteService extends ChangeNotifier {
             ).$2;
       if (next != _route || label != _deviceLabel ||
           routeDeviceId != _routeDeviceId ||
+          activeDeviceType != _activeDeviceType ||
           psychic.$1 != _psychicDetectedDeviceKind ||
           psychic.$2 != _psychicDetectionConfidence) {
         _route = next;
         _deviceLabel = label;
         _routeDeviceId = routeDeviceId;
+        _activeDeviceType = activeDeviceType;
         _psychicDetectedDeviceKind = psychic.$1;
         _psychicDetectionConfidence = psychic.$2;
         debugPrint('AudioOutputRoute → $routeLabel ($label)');
@@ -364,6 +394,7 @@ class AudioOutputRouteService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _startRetry?.cancel();
     _debounce?.cancel();
     _routePoll?.cancel();
     unawaited(_sub?.cancel());

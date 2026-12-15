@@ -48,7 +48,15 @@ jobs:
         run: flutter --version
 
       - name: Get dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
+
+      - name: Archive resolved Dart dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-pubspec-lock
+          path: pubspec.lock
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Guard just_audio migration boundary
         run: python3 scripts/check_just_audio_boundary.py
