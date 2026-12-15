@@ -136,7 +136,6 @@ class ResonateWeeklyBackupWorker(
 
             ensureWorkActive()
             createSnapshot(treeUriParsed, passphrase, includeProgress)
-            ensureWorkActive()
             recordStatus("success", "The latest encrypted recovery snapshot was verified and saved.")
             Result.success()
         } catch (_: CancellationException) {
