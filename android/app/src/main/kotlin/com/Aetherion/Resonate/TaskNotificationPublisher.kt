@@ -27,58 +27,71 @@ internal object TaskNotificationPublisher {
         result: MethodChannel.Result,
     ) {
         try {
-            require(taskId.isNotBlank() && taskId.length <= 80)
-            require(title.isNotBlank() && title.length <= 80)
-            require(detail.length <= 240)
-            require(status in setOf("running", "paused", "completed", "failed", "cancelled"))
-            if (Build.VERSION.SDK_INT >= 33 &&
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                result.success(false)
-                return
-            }
-
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                manager.getNotificationChannel(CHANNEL_ID) == null
-            ) {
-                manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "Progress and completion updates for library, analysis and recovery tasks."
-                        setShowBadge(false)
-                    },
-                )
-            }
-
-            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Notification.Builder(context, CHANNEL_ID)
-            } else {
-                @Suppress("DEPRECATION")
-                Notification.Builder(context)
-            }
-            val notification = builder
-                .setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle(title)
-                .setContentText(detail)
-                .setStyle(Notification.BigTextStyle().bigText(detail))
-                .setOnlyAlertOnce(true)
-                .setOngoing(ongoing)
-                .setAutoCancel(!ongoing)
-                .setCategory(Notification.CATEGORY_PROGRESS)
-                .setPriority(Notification.PRIORITY_LOW)
-                .apply {
-                    if (progress != null && progressMax != null && progressMax > 0) {
-                        setProgress(progressMax, progress.coerceIn(0, progressMax), false)
-                    } else if (ongoing) {
-                        setProgress(0, 0, true)
-                    }
-                }
-                .build()
-            manager.notify(taskId.hashCode() and 0x7fffffff, notification)
-            result.success(true)
+            result.success(post(context, taskId, title, detail, status, ongoing, progress, progressMax))
         } catch (error: Throwable) {
             result.error("TASK_NOTIFICATION_FAILED", error.message, null)
         }
+    }
+
+    /** Posts a task notification from either a MethodChannel call or WorkManager. */
+    fun post(
+        context: Context,
+        taskId: String,
+        title: String,
+        detail: String,
+        status: String,
+        ongoing: Boolean,
+        progress: Int? = null,
+        progressMax: Int? = null,
+    ): Boolean {
+        require(taskId.isNotBlank() && taskId.length <= 80)
+        require(title.isNotBlank() && title.length <= 80)
+        require(detail.length <= 240)
+        require(status in setOf("running", "paused", "completed", "failed", "cancelled"))
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            manager.getNotificationChannel(CHANNEL_ID) == null
+        ) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Progress and completion updates for library, analysis and recovery tasks."
+                    setShowBadge(false)
+                },
+            )
+        }
+
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(context)
+        }
+        val notification = builder
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle(title)
+            .setContentText(detail)
+            .setStyle(Notification.BigTextStyle().bigText(detail))
+            .setOnlyAlertOnce(true)
+            .setOngoing(ongoing)
+            .setAutoCancel(!ongoing)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setPriority(Notification.PRIORITY_LOW)
+            .apply {
+                if (progress != null && progressMax != null && progressMax > 0) {
+                    setProgress(progressMax, progress.coerceIn(0, progressMax), false)
+                } else if (ongoing) {
+                    setProgress(0, 0, true)
+                }
+            }
+            .build()
+        manager.notify(notificationId(taskId), notification)
+        return true
     }
 
     fun cancel(context: Context, taskId: String, result: MethodChannel.Result) {
@@ -88,7 +101,7 @@ internal object TaskNotificationPublisher {
         }
         try {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.cancel(taskId.hashCode() and 0x7fffffff)
+            manager.cancel(notificationId(taskId))
             result.success(true)
         } catch (error: Throwable) {
             result.error("TASK_NOTIFICATION_CANCEL_FAILED", error.message, null)
