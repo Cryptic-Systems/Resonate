@@ -25,7 +25,14 @@ class _LibraryManagementScreenState extends State<LibraryManagementScreen> {
     if (added && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Folder added. Scanning it now…')));
       await context.read<LibraryProvider>().scanDeviceAudio();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Scan complete — ${context.read<LibraryProvider>().allSongs.length} songs indexed.')));
+      if (mounted) {
+        final library = context.read<LibraryProvider>();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(library.scanError == null
+              ? 'Scan complete — ${library.allSongs.length} songs indexed.'
+              : 'Scan failed. Your existing library was kept.'),
+        ));
+      }
     }
   }
 
@@ -34,7 +41,14 @@ class _LibraryManagementScreenState extends State<LibraryManagementScreen> {
     await _loadFolders();
     if (mounted) {
       await context.read<LibraryProvider>().scanDeviceAudio();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Folder restriction updated — ${context.read<LibraryProvider>().allSongs.length} songs indexed.')));
+      if (mounted) {
+        final library = context.read<LibraryProvider>();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(library.scanError == null
+              ? 'Folder restriction updated — ${library.allSongs.length} songs indexed.'
+              : 'Folder scan failed. The previous library view was preserved.'),
+        ));
+      }
     }
   }
   Future<void> _scan() async { await context.read<LibraryProvider>().scanDeviceAudio(); }
@@ -54,6 +68,33 @@ class _LibraryManagementScreenState extends State<LibraryManagementScreen> {
           Text(hasFolders ? 'Resonate is using the folders you selected below.' : 'On first startup, Resonate scans the audio Android makes available to the app. You do not need to choose a folder first.', style: text.bodyMedium),
           const SizedBox(height: 16),
           FilledButton.icon(onPressed: library.isScanning ? null : _scan, icon: library.isScanning ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync_rounded), label: Text(library.isScanning ? 'Scanning…' : 'Scan music now')),
+          if (library.scanError != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.errorContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.warning_amber_rounded,
+                      color: Theme.of(context).colorScheme.onErrorContainer),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'The library scan did not complete. Your existing library was kept. ${library.scanError}',
+                      style: text.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           OutlinedButton.icon(onPressed: _addFolder, icon: const Icon(Icons.create_new_folder_outlined), label: const Text('Choose folders to scan')),
         ]))),
