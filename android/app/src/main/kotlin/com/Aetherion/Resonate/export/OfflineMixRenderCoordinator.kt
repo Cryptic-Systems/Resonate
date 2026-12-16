@@ -35,38 +35,29 @@ internal class OfflineMixRenderCoordinator(
             )
         }
 
-        val spoolFiles = mutableListOf<File>()
         val spools = mutableListOf<OfflinePcmSpool>()
         try {
             val decoder = decoderFactory(context.applicationContext)
-            for (track in plan.tracks) {
-                if (!shouldContinue()) {
-                    return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, 0L)
-                }
-                val spoolFile = File.createTempFile("resonate-export-", ".pcm", cacheDirectory)
-                spoolFiles += spoolFile
-                val prepared = OfflineTrackPreparer.prepare(
-                    spoolFile = spoolFile,
-                    targetSampleRate = plan.sampleRate,
-                    shouldContinue = shouldContinue,
-                    decode = { onPcmBlock ->
-                        decoder.decode(Uri.parse(track.sourceUri), onPcmBlock)
-                    },
-                )
-                if (prepared.status != OfflineDecodeResult.Status.COMPLETED) {
-                    val status = if (prepared.status == OfflineDecodeResult.Status.CANCELLED) {
-                        OfflineMixRenderResult.Status.CANCELLED
-                    } else {
-                        OfflineMixRenderResult.Status.FAILED
-                    }
-                    return OfflineMixRenderResult(status, 0L, prepared.detail)
-                }
-                val preparedTrack = prepared.preparedTrack
-                    ?: return OfflineMixRenderResult(
-                        OfflineMixRenderResult.Status.FAILED,
-                        0L,
-                        "Track preparation completed without a spool.",
+            for ((index, track) in plan.tracks.withIndex()) {
+                if (!shouldContinue()) return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, 0L)
+                val spoolFile = File(cacheDirectory, "track-${index.toString().padStart(3, '0')}.pcm")
+                val fingerprint = OfflinePreparedTrackCache.fingerprint(track, plan.sampleRate)
+                val cachedTrack = OfflinePreparedTrackCache.load(spoolFile, fingerprint, plan.sampleRate, track.sourceEndFrame)
+                val preparedTrack = cachedTrack ?: run {
+                    val prepared = OfflineTrackPreparer.prepare(
+                        spoolFile = spoolFile,
+                        targetSampleRate = plan.sampleRate,
+                        shouldContinue = shouldContinue,
+                        decode = { onPcmBlock -> decoder.decode(Uri.parse(track.sourceUri), onPcmBlock) },
                     )
+                    if (prepared.status != OfflineDecodeResult.Status.COMPLETED) {
+                        val status = if (prepared.status == OfflineDecodeResult.Status.CANCELLED) OfflineMixRenderResult.Status.CANCELLED else OfflineMixRenderResult.Status.FAILED
+                        return OfflineMixRenderResult(status, 0L, prepared.detail)
+                    }
+                    val ready = prepared.preparedTrack ?: return OfflineMixRenderResult(OfflineMixRenderResult.Status.FAILED, 0L, "Track preparation completed without a spool.")
+                    OfflinePreparedTrackCache.save(ready, fingerprint)
+                    ready
+                }
                 if (preparedTrack.sampleRate != plan.sampleRate ||
                     preparedTrack.frameCount < track.sourceEndFrame) {
                     return OfflineMixRenderResult(
@@ -97,7 +88,6 @@ internal class OfflineMixRenderCoordinator(
             )
         } finally {
             spools.forEach { spool -> try { spool.close() } catch (_: Exception) {} }
-            spoolFiles.forEach { file -> file.delete() }
         }
     }
 }
