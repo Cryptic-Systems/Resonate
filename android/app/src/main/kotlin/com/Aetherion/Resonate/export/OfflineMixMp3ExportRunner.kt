@@ -1,6 +1,7 @@
 package com.Aetherion.Resonate.export
 
 import android.content.Context
+import android.net.Uri
 import com.Aetherion.Resonate.dsp.OfflineDspSession
 import java.io.File
 
@@ -29,6 +30,10 @@ internal class OfflineMixMp3ExportRunner(
         { temporary, destination, sampleRate, bitrate, frames ->
             OfflineMp3Publisher.publish(temporary, destination, sampleRate, bitrate, frames)
         },
+    private val decodeOutput: (File, () -> Boolean) -> OfflineDecodeResult = { file, shouldContinue ->
+        OfflineTrackDecoder(requireNotNull(context).applicationContext)
+            .decode(Uri.fromFile(file)) { _, _, _ -> shouldContinue() }
+    },
 ) {
     data class Result(
         val status: Status,
@@ -105,6 +110,23 @@ internal class OfflineMixMp3ExportRunner(
             activeEncoder.finish()
             activeEncoder.close()
             encoder = null
+            if (!shouldContinue()) {
+                temporary.delete()
+                return Result(Result.Status.CANCELLED, renderedFrames = render.renderedFrames)
+            }
+            val decoded = decodeOutput(temporary, shouldContinue)
+            require(decoded.status == OfflineDecodeResult.Status.COMPLETED) {
+                decoded.detail ?: "Android could not decode the completed MP3 export."
+            }
+            require(decoded.format?.sampleRate == plan.sampleRate && decoded.format.channels == 2) {
+                "Decoded MP3 output format does not match the export manifest."
+            }
+            val decodeToleranceFrames = 2L * 1152L
+            val minimumDecodedFrames = (plan.totalFrames - decodeToleranceFrames).coerceAtLeast(1L)
+            val maximumDecodedFrames = Math.addExact(plan.totalFrames, decodeToleranceFrames)
+            require(decoded.decodedFrames in minimumDecodedFrames..maximumDecodedFrames) {
+                "Decoded MP3 duration differs materially from the rendered PCM timeline."
+            }
             if (!shouldContinue()) {
                 temporary.delete()
                 return Result(Result.Status.CANCELLED, renderedFrames = render.renderedFrames)
