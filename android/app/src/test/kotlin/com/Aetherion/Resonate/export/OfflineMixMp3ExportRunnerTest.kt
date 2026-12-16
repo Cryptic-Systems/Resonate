@@ -39,7 +39,7 @@ class OfflineMixMp3ExportRunnerTest {
         trackListing = listOf("Artist - One", "Artist - Two"),
     )
 
-    private fun publisher() =
+    private fun publisher(): (File, File, Int, Int, Long) -> OfflineMp3Publisher.PublishedFile =
         { temporary: File, destination: File, rate: Int, bitrate: Int, frames: Long ->
             OfflineMp3Publisher.publish(
                 temporary, destination, rate, bitrate, frames,
