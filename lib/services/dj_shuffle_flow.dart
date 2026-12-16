@@ -100,6 +100,25 @@ class DjShuffleFlow {
     }
   }
 
+  /// Creates a reviewable DJ Suggestion Mix from a saved playlist without
+  /// offering the regular-shuffle branch; Discovery is explicitly a DJ-mix entry point.
+  static Future<void> createSuggestionFromPlaylist(
+    BuildContext context, {
+    required String playlistId,
+    required String playlistName,
+  }) async {
+    final playlists = context.read<PlaylistProvider>();
+    final songs = await playlists.songsFor(playlistId);
+    if (!context.mounted) return;
+    await _playDj(
+      context,
+      songs,
+      scope: DjSessionScope.playlist,
+      scopeId: playlistId,
+      scopeLabel: playlistName,
+    );
+  }
+
   static Future<void> fromPlaylist(
     BuildContext context,
     List<Song> songs, {
