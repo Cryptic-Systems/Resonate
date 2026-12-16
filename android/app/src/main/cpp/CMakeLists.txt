@@ -54,6 +54,9 @@ set_target_properties(lame_mp3 PROPERTIES
 )
 
 add_library(lame_jni SHARED lame_jni.cpp)
+target_include_directories(lame_jni PRIVATE
+    "${lame_3100_SOURCE_DIR}/include/lame"
+)
 target_compile_features(lame_jni PRIVATE cxx_std_17)
 target_compile_options(lame_jni PRIVATE -O2 -fPIC -fvisibility=hidden -fno-exceptions -fno-rtti)
 set_target_properties(lame_jni PROPERTIES
