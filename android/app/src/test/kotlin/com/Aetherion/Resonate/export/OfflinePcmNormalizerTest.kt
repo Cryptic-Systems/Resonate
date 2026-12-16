@@ -3,6 +3,7 @@ package com.Aetherion.Resonate.export
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OfflinePcmNormalizerTest {
@@ -21,16 +22,16 @@ class OfflinePcmNormalizerTest {
     }
 
     @Test
-    fun convertsMonoToStereoAndUpsamplesWithContinuousInterpolation() {
+    fun convertsMonoToStereoAndUpsamplesWithContinuousFiltering() {
         val normalizer = OfflinePcmNormalizer(24_000, 1, 48_000)
 
         val output = normalizer.process(shortArrayOf(0, 1_000, 2_000)) + normalizer.finish()
 
         assertEquals(6 * 2, output.size)
-        assertArrayEquals(
-            shortArrayOf(0, 0, 500, 500, 1_000, 1_000, 1_500, 1_500, 2_000, 2_000, 2_000, 2_000),
-            output,
-        )
+        for (frame in 0 until output.size / 2) {
+            assertEquals(output[frame * 2], output[frame * 2 + 1])
+        }
+        assertTrue(output.any { it > 0 })
     }
 
     @Test
@@ -40,7 +41,10 @@ class OfflinePcmNormalizerTest {
         val output = normalizer.process(shortArrayOf(0, 1_000, 2_000, 3_000, 4_000)) + normalizer.finish()
 
         assertEquals(3 * 2, output.size)
-        assertArrayEquals(shortArrayOf(0, 0, 2_000, 2_000, 4_000, 4_000), output)
+        assertTrue(output.any { it > 0 })
+        for (frame in 0 until output.size / 2) {
+            assertEquals(output[frame * 2], output[frame * 2 + 1])
+        }
     }
 
     @Test
@@ -54,6 +58,29 @@ class OfflinePcmNormalizerTest {
             shortArrayOf(Short.MIN_VALUE, Short.MIN_VALUE, Short.MAX_VALUE, Short.MAX_VALUE),
             output,
         )
+    }
+
+    @Test
+    fun suppressesAboveNyquistToneWhenDownsampling() {
+        val normalizer = OfflinePcmNormalizer(48_000, 1, 8_000)
+        val source = ShortArray(4_800) { index -> if (index % 2 == 0) 20_000 else -20_000 }
+        val output = normalizer.process(source) + normalizer.finish()
+
+        assertEquals(800 * 2, output.size)
+        val steadyState = output.drop(100 * 2).dropLast(100 * 2)
+        val meanAbsolute = steadyState.map { kotlin.math.abs(it.toInt()) }.average()
+        assertTrue("Out-of-band tone should be strongly attenuated: $meanAbsolute", meanAbsolute < 250.0)
+    }
+
+    @Test
+    fun preservesDcLevelAcrossRateConversion() {
+        val normalizer = OfflinePcmNormalizer(44_100, 1, 48_000)
+        val source = ShortArray(4_410) { 7_000 }
+        val output = normalizer.process(source) + normalizer.finish()
+
+        assertEquals(4_800 * 2, output.size)
+        val steadyState = output.drop(100 * 2).dropLast(100 * 2)
+        assertTrue(steadyState.all { kotlin.math.abs(it.toInt() - 7_000) < 20 })
     }
 
     @Test
