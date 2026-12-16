@@ -117,12 +117,14 @@ internal object OfflineMixMediaStorePublisher {
         resolver: android.content.ContentResolver,
         uri: Uri,
         source: File,
-    ): Boolean = try {
-        val sourceDigest = digest(source)
-        val existingDigest = resolver.openInputStream(uri)?.use { digest(it) } ?: return false
-        MessageDigest.isEqual(sourceDigest, existingDigest)
-    } catch (_: Exception) {
-        false
+    ): Boolean {
+        return try {
+            val sourceDigest = digest(source)
+            val existingDigest = resolver.openInputStream(uri)?.use { digest(it) } ?: return false
+            MessageDigest.isEqual(sourceDigest, existingDigest)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun digest(file: File): ByteArray =
