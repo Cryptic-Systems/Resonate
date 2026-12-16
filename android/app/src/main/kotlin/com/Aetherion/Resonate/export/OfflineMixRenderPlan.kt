@@ -1,6 +1,5 @@
 package com.Aetherion.Resonate.export
 
-import android.net.Uri
 import org.json.JSONObject
 
 /**
@@ -56,8 +55,8 @@ internal data class OfflineMixRenderPlan(
                 val item = rawTracks.getJSONObject(index)
                 val id = item.requiredString("songId")
                 val uriText = item.requiredString("sourceUri")
-                val uri = Uri.parse(uriText)
-                require(uri.scheme in SUPPORTED_URI_SCHEMES) { "Unsupported source URI scheme for $id." }
+                val uriScheme = uriText.substringBefore(':', "").lowercase()
+                require(uriScheme in SUPPORTED_URI_SCHEMES) { "Unsupported source URI scheme for $id." }
                 val duration = item.requiredLong("durationFrames")
                 val outputStart = item.requiredLong("outputStartFrame")
                 val sourceStart = item.requiredLong("sourceStartFrame")
