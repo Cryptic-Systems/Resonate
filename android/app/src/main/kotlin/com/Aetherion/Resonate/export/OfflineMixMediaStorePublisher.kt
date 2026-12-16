@@ -1,0 +1,141 @@
+package com.Aetherion.Resonate.export
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.File
+import java.security.MessageDigest
+
+/** Publishes a validated MP3 as a pending MediaStore item, then makes it visible. */
+internal object OfflineMixMediaStorePublisher {
+    data class Metadata(
+        val title: String,
+        val artists: List<String>,
+        val album: String,
+    )
+
+    fun publish(
+        context: Context,
+        stagedFile: File,
+        displayName: String,
+        metadata: Metadata,
+    ): Uri {
+        require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "Public MP3 export requires Android 10 or later."
+        }
+        require(displayName.endsWith(".mp3", ignoreCase = true) &&
+            displayName.none { it == '/' || it == '\\' || it.code < 0x20 }) {
+            "Invalid MP3 display name."
+        }
+        require(metadata.title.isNotBlank() && metadata.album.isNotBlank() &&
+            metadata.artists.isNotEmpty()) { "MP3 metadata is incomplete." }
+        require(stagedFile.isFile && stagedFile.length() > 0L) { "Staged MP3 file is missing." }
+
+        val resolver = context.contentResolver
+        val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val relativePath = "\${Environment.DIRECTORY_MUSIC}/Resonate/"
+        val existing = findByName(resolver, collection, displayName, relativePath)
+        for ((uri, pending) in existing) {
+            if (!pending && sameContent(resolver, uri, stagedFile)) {
+                return uri
+            }
+            // Pending rows are remnants of interrupted prior attempts. A completed
+            // row with different content is replaced only after the new file is ready.
+            require(resolver.delete(uri, null, null) == 1) {
+                "Could not clean up an earlier incomplete MP3 export."
+            }
+        }
+
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "audio/mpeg")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+            put(MediaStore.Audio.Media.TITLE, metadata.title)
+            put(MediaStore.Audio.Media.ARTIST, metadata.artists.joinToString("; "))
+            put(MediaStore.Audio.Media.ALBUM, metadata.album)
+        }
+        val uri = resolver.insert(collection, values)
+            ?: throw IllegalStateException("Android could not create the exported MP3 media item.")
+        try {
+            val expectedDigest = digest(stagedFile)
+            resolver.openOutputStream(uri, "w")?.use { output ->
+                stagedFile.inputStream().use { input -> input.copyTo(output, 64 * 1024) }
+                output.flush()
+            } ?: throw IllegalStateException("Android could not write the exported MP3.")
+            val actualDigest = resolver.openInputStream(uri)?.use { digest(it) }
+                ?: throw IllegalStateException("Android could not verify the exported MP3.")
+            require(MessageDigest.isEqual(expectedDigest, actualDigest)) {
+                "Exported MP3 verification failed."
+            }
+            val published = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            require(resolver.update(uri, published, null, null) == 1) {
+                "Android could not publish the completed MP3."
+            }
+            return uri
+        } catch (error: Throwable) {
+            resolver.delete(uri, null, null)
+            throw error
+        }
+    }
+
+    private fun findByName(
+        resolver: android.content.ContentResolver,
+        collection: Uri,
+        displayName: String,
+        relativePath: String,
+    ): List<Pair<Uri, Boolean>> {
+        val result = mutableListOf<Pair<Uri, Boolean>>()
+        val projection = arrayOf(
+            MediaStore.MediaColumns._ID,
+            MediaStore.MediaColumns.IS_PENDING,
+        )
+        val selection = "\${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND \${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+        resolver.query(
+            collection,
+            projection,
+            selection,
+            arrayOf(displayName, relativePath),
+            null,
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val pendingColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.IS_PENDING)
+            while (cursor.moveToNext()) {
+                result += Uri.withAppendedPath(collection, cursor.getLong(idColumn).toString()) to
+                    (cursor.getInt(pendingColumn) != 0)
+            }
+        }
+        return result
+    }
+
+    private fun sameContent(
+        resolver: android.content.ContentResolver,
+        uri: Uri,
+        source: File,
+    ): Boolean = try {
+        val sourceDigest = digest(source)
+        val existingDigest = resolver.openInputStream(uri)?.use { digest(it) } ?: return false
+        MessageDigest.isEqual(sourceDigest, existingDigest)
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun digest(file: File): ByteArray =
+        file.inputStream().use { digest(it) }
+
+    private fun digest(input: java.io.InputStream): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count > 0) digest.update(buffer, 0, count)
+        }
+        return digest.digest()
+    }
+}
