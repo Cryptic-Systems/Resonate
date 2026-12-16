@@ -7,6 +7,9 @@ import '../navigation/shell_nav.dart';
 import '../providers/music_provider.dart';
 import '../models/song.dart';
 import '../services/dj_session_coordinator.dart';
+import '../services/mix_export_manifest.dart';
+import '../services/mix_export_render_plan.dart';
+import '../services/mix_export_timeline.dart';
 
 /// Review surface for a proposed DJ sequence. Reordering changes only this
 /// proposal; playback is handed off only after the user explicitly approves.
@@ -29,6 +32,7 @@ class DjSuggestionMixScreen extends StatefulWidget {
 class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
   late DjSuggestionMix _mix;
   bool _approving = false;
+  bool _exporting = false;
 
   @override
   void initState() {
@@ -52,6 +56,64 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not reorder this mix: $error')),
       );
+    }
+  }
+
+  Future<void> _exportMix() async {
+    if (_exporting || _mix.orderedSongs.length < 2) return;
+    setState(() => _exporting = true);
+    try {
+      // This first device-validation path intentionally renders the approved
+      // timeline as equal-power crossfades. DJ-specific step execution and
+      // offline DSP parity remain separate validation work.
+      final manifest = MixExportManifest.fromSuggestion(
+        mix: _mix,
+        dspSettings: const <String, Object?>{},
+      );
+      final timeline = MixExportTimeline.build(manifest);
+      final renderPlan = MixExportRenderPlan.fromTimeline(
+        manifest: manifest,
+        timeline: timeline,
+      );
+      final artists = _mix.orderedSongs
+          .map((song) => song.artist.trim())
+          .where((artist) => artist.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      final safeName = widget.scopeLabel
+          .replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '')
+          .trim()
+          .replaceAll(RegExp(r'\\s+'), ' ');
+      final mixName = safeName.isEmpty ? 'Resonate DJ Mix' : '$safeName Mix';
+      final metadata = MixExportMetadata(
+        title: mixName,
+        artists: artists.isEmpty ? const ['Various Artists'] : artists,
+        album: 'Resonate DJ Mixes',
+        trackListing: [
+          for (var index = 0; index < _mix.orderedSongs.length; index++)
+            '${index + 1}. ${_mix.orderedSongs[index].title} — ${_mix.orderedSongs[index].artist}',
+        ],
+      );
+      final jobId = await MixExportRenderPlanBridge.enqueue(
+        plan: renderPlan,
+        metadata: metadata,
+        bitrateKbps: MixExportManifest.defaultBitrateKbps,
+        displayName: '${mixName.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim()}.mp3',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('MP3 export queued. Follow progress in Android notifications. Job: ${jobId.substring(0, 8)}'),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not start MP3 export: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
@@ -231,27 +293,52 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _approving || _mix.orderedSongs.isEmpty
-                      ? null
-                      : _approveAndPlay,
-                  icon: _approving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check_circle_outline_rounded),
-                  label: Text(
-                    _approving
-                        ? (isDjSession ? 'Staging decks…' : 'Starting mix…')
-                        : (isDjSession
-                            ? 'Approve & stage first two decks'
-                            : 'Approve & play mix'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _approving || _exporting || _mix.orderedSongs.length < 2
+                        ? null
+                        : _exportMix,
+                    icon: _exporting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.file_download_outlined),
+                    label: Text(_exporting ? 'Queuing MP3 export…' : 'Export MP3 (experimental)'),
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Validation build: offline output currently uses equal-power crossfades; DJ-specific transition steps and DSP parity are still being completed.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _approving || _exporting || _mix.orderedSongs.isEmpty
+                          ? null
+                          : _approveAndPlay,
+                      icon: _approving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.check_circle_outline_rounded),
+                      label: Text(
+                        _approving
+                            ? (isDjSession ? 'Staging decks…' : 'Starting mix…')
+                            : (isDjSession
+                                ? 'Approve & stage first two decks'
+                                : 'Approve & play mix'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
