@@ -47,9 +47,14 @@ internal class OfflineMp3Encoder private constructor(
         require(interleavedStereoPcm16.size / CHANNELS <= MAX_BLOCK_FRAMES) {
             "PCM block exceeds the bounded encoder block size."
         }
-        val encoded = nativeApi.encode(nativeHandle, interleavedStereoPcm16)
-        writeBytes(encoded)
-        inputFrames = Math.addExact(inputFrames, (interleavedStereoPcm16.size / CHANNELS).toLong())
+        try {
+            val encoded = nativeApi.encode(nativeHandle, interleavedStereoPcm16)
+            writeBytes(encoded)
+            inputFrames = Math.addExact(inputFrames, (interleavedStereoPcm16.size / CHANNELS).toLong())
+        } catch (error: Throwable) {
+            abortInternal()
+            throw error
+        }
     }
 
     @Synchronized
@@ -120,6 +125,7 @@ internal class OfflineMp3Encoder private constructor(
         ): OfflineMp3Encoder {
             require(sampleRate in 32_000..96_000) { "Unsupported MP3 sample rate." }
             require(bitrateKbps in setOf(128, 192, 256, 320)) { "Unsupported MP3 bitrate." }
+            val id3Tag = OfflineId3Tag.encode(metadata)
             require(!outputFile.exists() || outputFile.delete()) {
                 "Could not replace the temporary MP3 output."
             }
@@ -128,12 +134,14 @@ internal class OfflineMp3Encoder private constructor(
             }
             val handle = nativeApi.create(sampleRate, bitrateKbps)
             require(handle != 0L) { "Native MP3 encoder could not be initialized." }
+            var stream: OutputStream? = null
             try {
-                val stream = BufferedOutputStream(FileOutputStream(outputFile), 64 * 1024)
+                stream = BufferedOutputStream(FileOutputStream(outputFile), 64 * 1024)
                 val encoder = OfflineMp3Encoder(outputFile, stream, nativeApi, handle)
-                encoder.writeBytes(OfflineId3Tag.encode(metadata))
+                encoder.writeBytes(id3Tag)
                 return encoder
             } catch (error: Throwable) {
+                try { stream?.close() } catch (_: Throwable) {}
                 nativeApi.destroy(handle)
                 outputFile.delete()
                 throw error
