@@ -29,7 +29,7 @@ internal class OfflineDspSession private constructor(
     /** Processes one in-place direct PCM16 block, capped at 4096 frames. */
     fun processPcm16(block: ByteBuffer, frames: Int): Boolean = synchronized(lock) {
         val current = handle
-        if (current == 0L || !block.isDirect || frames !in 1..MAX_FRAMES) return@synchronized false
+        if (current == 0L || !block.isDirect || block.position() != 0 || frames !in 1..MAX_FRAMES) return@synchronized false
         val expectedBytes = frames.toLong() * channels * Short.SIZE_BYTES
         if (expectedBytes > Int.MAX_VALUE || block.remaining().toLong() != expectedBytes) {
             return@synchronized false
