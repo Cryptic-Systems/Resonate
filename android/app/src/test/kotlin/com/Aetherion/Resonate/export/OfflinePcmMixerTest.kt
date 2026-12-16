@@ -16,8 +16,10 @@ class OfflinePcmMixerTest {
         )
         assertEquals(1000, mixed[0].toInt())
         assertEquals(-1000, mixed[1].toInt())
-        assertEquals(2000, mixed[2].toInt())
-        assertEquals(-2000, mixed[3].toInt())
+        assertEquals(1000, mixed[2].toInt())
+        assertEquals(-1000, mixed[3].toInt())
+        assertEquals(2000, mixed[4].toInt())
+        assertEquals(-2000, mixed[5].toInt())
     }
 
     @Test
