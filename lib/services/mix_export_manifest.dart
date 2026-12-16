@@ -135,7 +135,8 @@ class MixExportManifest {
     if (schemaVersion != currentSchemaVersion) {
       throw FormatException('Unsupported mix export schema: $schemaVersion.');
     }
-    final createdAt = DateTime.tryParse(createdAtUtc);\n    if (mixRevision < 1 || createdAt == null || !createdAt.isUtc) {
+    final createdAt = DateTime.tryParse(createdAtUtc);
+    if (mixRevision < 1 || createdAt == null || !createdAt.isUtc) {
       throw const FormatException('Invalid mix revision or creation timestamp.');
     }
     if (sampleRate < 32000 || sampleRate > 96000 || channels != 2 ||
