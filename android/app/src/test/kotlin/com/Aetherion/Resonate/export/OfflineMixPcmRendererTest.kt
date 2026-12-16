@@ -2,7 +2,6 @@ package com.Aetherion.Resonate.export
 
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OfflineMixPcmRendererTest {
@@ -99,5 +98,4 @@ class OfflineMixPcmRendererTest {
 
     private fun openSpool(file: File): OfflinePcmSpool =
         OfflinePcmSpool.openExisting(file)
-
 }
