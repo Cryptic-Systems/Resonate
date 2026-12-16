@@ -118,8 +118,11 @@ internal data class OfflineMixRenderPlan(
             // where the manifest explicitly places the next transition cue.
             for (index in transitions.indices) {
                 if (index > 0) {
-                    require(transitions[index].outputStartFrame >=
-                        transitions[index - 1].outputStartFrame + transitions[index - 1].durationFrames) {
+                    val previousEnd = Math.addExact(
+                        transitions[index - 1].outputStartFrame,
+                        transitions[index - 1].durationFrames,
+                    )
+                    require(transitions[index].outputStartFrame >= previousEnd) {
                         "Transition windows overlap or are out of order."
                     }
                 }
@@ -130,11 +133,20 @@ internal data class OfflineMixRenderPlan(
                 }
             }
             val last = tracks.last()
-            require(totalFrames == last.outputStartFrame + last.sourceEndFrame - last.sourceStartFrame) {
+            val expectedTotalFrames = Math.addExact(
+                last.outputStartFrame,
+                last.sourceEndFrame - last.sourceStartFrame,
+            )
+            require(totalFrames == expectedTotalFrames) {
                 "Total output frames do not match the final track placement."
             }
-            require(totalFrames >= transitions.last().outputStartFrame +
-                transitions.last().durationFrames) { "Final track window exceeds output duration." }
+            val finalTransitionEnd = Math.addExact(
+                transitions.last().outputStartFrame,
+                transitions.last().durationFrames,
+            )
+            require(totalFrames >= finalTransitionEnd) {
+                "Final track window exceeds output duration."
+            }
 
             return OfflineMixRenderPlan(rate, totalFrames, tracks, transitions)
         }
@@ -151,10 +163,22 @@ internal data class OfflineMixRenderPlan(
         private fun JSONObject.requiredLong(key: String): Long {
             val value = opt(key)
             require(value is Number) { "Missing or invalid $key." }
-            val number = (value as Number).toDouble()
-            require(number.isFinite() && number >= 0.0 && number <= Long.MAX_VALUE.toDouble() &&
-                number % 1.0 == 0.0) { "Invalid integer $key." }
-            return number.toLong()
+            val number = value as Number
+            return when (number) {
+                is Byte, is Short, is Int, is Long -> number.toLong().also {
+                    require(it >= 0L) { "Invalid integer $key." }
+                }
+                else -> {
+                    val doubleValue = number.toDouble()
+                    require(
+                        doubleValue.isFinite() &&
+                            doubleValue >= 0.0 &&
+                            doubleValue < Long.MAX_VALUE.toDouble() &&
+                            doubleValue % 1.0 == 0.0,
+                    ) { "Invalid integer $key." }
+                    doubleValue.toLong()
+                }
+            }
         }
 
         private fun JSONObject.requiredInt(key: String): Int {
