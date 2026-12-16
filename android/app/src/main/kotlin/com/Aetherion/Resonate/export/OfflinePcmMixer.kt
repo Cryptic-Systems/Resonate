@@ -43,8 +43,12 @@ internal object OfflinePcmMixer {
                     incomingGain = 1.0
                 }
                 else -> {
-                    val progress = (timelineFrame - crossfadeStartFrame).toDouble() /
-                        crossfadeDurationFrames.toDouble()
+                    val progress = if (crossfadeDurationFrames == 1L) {
+                        1.0
+                    } else {
+                        (timelineFrame - crossfadeStartFrame).toDouble() /
+                            (crossfadeDurationFrames - 1L).toDouble()
+                    }
                     val angle = progress.coerceIn(0.0, 1.0) * (PI / 2.0)
                     outgoingGain = cos(angle)
                     incomingGain = sin(angle)
