@@ -9,7 +9,7 @@ import java.io.File
  * validate -> atomically publish. The caller supplies WorkManager/job lifecycle.
  */
 internal class OfflineMixMp3ExportRunner(
-    context: Context,
+    context: Context?,
     private val renderMix: (
         plan: OfflineMixRenderPlan,
         cacheDirectory: File,
@@ -17,7 +17,7 @@ internal class OfflineMixMp3ExportRunner(
         shouldContinue: () -> Boolean,
         onPcmBlock: (Long, ShortArray) -> Unit,
     ) -> OfflineMixRenderResult = { plan, cache, dsp, shouldContinue, onBlock ->
-        OfflineMixRenderCoordinator(context.applicationContext).render(
+        OfflineMixRenderCoordinator(requireNotNull(context).applicationContext).render(
             plan = plan,
             cacheDirectory = cache,
             dspSession = dsp,
