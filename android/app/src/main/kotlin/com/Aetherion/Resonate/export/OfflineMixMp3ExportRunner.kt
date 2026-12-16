@@ -92,9 +92,9 @@ internal class OfflineMixMp3ExportRunner(
             }
             if (render.status != OfflineMixRenderResult.Status.COMPLETED ||
                 render.renderedFrames != plan.totalFrames ||
-                encoder.inputFrames != plan.totalFrames) {
-                encoder.abort()
-                encoder.close()
+                activeEncoder.inputFrames != plan.totalFrames) {
+                activeEncoder.abort()
+                activeEncoder.close()
                 return Result(
                     Result.Status.FAILED,
                     renderedFrames = render.renderedFrames,
