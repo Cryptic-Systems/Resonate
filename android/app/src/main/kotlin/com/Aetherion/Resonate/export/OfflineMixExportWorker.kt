@@ -64,7 +64,7 @@ internal class OfflineMixExportWorker(
                 bitrateKbps = job.bitrateKbps,
                 nativeApi = OfflineLameJni,
                 shouldContinue = {
-                    !isStopped && !OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)
+                    !isStopped
                 },
                 onProgress = { rendered, total ->
                     val progress = if (total <= 0L) 0 else
