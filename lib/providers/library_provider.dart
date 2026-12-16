@@ -134,6 +134,37 @@ class LibraryProvider extends ChangeNotifier {
         if (!hasMore) break;
       }
       if (_disposed) return;
+      // MediaStore.Audio can omit unusual formats and files that have not
+      // been indexed. For explicitly selected SAF folders, run a second pass
+      // through the tree scanner. Indexed files resolve back to their canonical
+      // MediaStore URI; unindexed audio candidates retain their SAF URI.
+      if (restricted) {
+        for (final folderUri in folderUris) {
+          if (_disposed) return;
+          final folderSongs = await AudioFileService.scanModeFolder(folderUri);
+          final eligible = folderSongs.where((song) =>
+            song.duration.inMilliseconds == 0 ||
+            song.duration.inMilliseconds >= _minimumScanDurationMs
+          ).toList(growable: false);
+          for (var offset = 0; offset < eligible.length; offset += 200) {
+            final end = (offset + 200).clamp(0, eligible.length).toInt();
+            final batch = eligible.sublist(offset, end);
+            await _db.commitLibraryScanBatch(
+              fingerprint: fingerprint,
+              lastMediaId: afterId,
+              songs: batch,
+            );
+            indexedCount += batch.length;
+            await TaskNotificationService.update(
+              taskId: 'library_scan',
+              title: 'Resonate library scan',
+              detail: 'Indexed $indexedCount tracks, including selected-folder audio.',
+              status: 'running',
+              ongoing: true,
+            );
+          }
+        }
+      }
       final discoveredIds = await _db.getLibraryScanDiscoveredSongIds(fingerprint);
       await _visibility.setRestrictedSongIds(
         restricted ? discoveredIds : null,

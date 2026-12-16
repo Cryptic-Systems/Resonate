@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ContentUris
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import io.flutter.plugin.common.MethodChannel
@@ -149,6 +150,28 @@ internal class FolderScanHandler(
             }
         }
     
+    /**
+     * Prefer the canonical MediaStore URI when a SAF-discovered file is already
+     * indexed. This makes the SAF fallback idempotent with the paged MediaStore
+     * pass instead of inserting a second library row for the same file.
+     */
+    private fun findIndexedAudioUri(documentId: String, displayName: String): Uri? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val relativePath = AudioFormatRecognitionPolicy.relativeParentPath(documentId) ?: return null
+        val projection = arrayOf(MediaStore.Audio.Media._ID)
+        val selection = "${MediaStore.Audio.Media.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?"
+        return activity.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            selection,
+            arrayOf(relativePath, displayName),
+            null,
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) null
+            else ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0))
+        }
+    }
+
         private fun scanModeFolder(folderUri: String): List<Map<String, Any?>> {
             if (folderUri.isBlank()) return emptyList()
             val treeUri = Uri.parse(folderUri)
@@ -196,6 +219,7 @@ internal class FolderScanHandler(
                         }
                         if (!AudioFormatRecognitionPolicy.isRecognized(name, mime)) continue
                         val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                        val libraryUri = findIndexedAudioUri(childId, name) ?: fileUri
                         var title = name.substringBeforeLast('.', name).ifBlank { "Unknown Title" }
                         var artist = "Unknown Artist"
                         var album = "Unknown Album"
@@ -218,7 +242,7 @@ internal class FolderScanHandler(
                         }
                         results.add(
                             mapOf(
-                                "filePath" to fileUri.toString(),
+                                "filePath" to libraryUri.toString(),
                                 "title" to title,
                                 "artist" to artist,
                                 "album" to album,
