@@ -19,6 +19,7 @@ import '../screens/library_management_screen.dart';
 import '../screens/playback_settings_screen.dart';
 import '../screens/notification_center_screen.dart';
 import '../screens/queue_screen.dart';
+import '../screens/playlists_screen.dart';
 import '../screens/settings_screen.dart';
 
 /// One navigation inventory for both Resonate Player and For You.
@@ -71,7 +72,7 @@ class ResonateMainDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.notifications_outlined),
               title: const Text('Notifications'),
-              subtitle: const Text('Driving-context events from this session'),
+              subtitle: const Text('Library, DJ analysis, backup and restore activity'),
               onTap: () => onOpen(const NotificationCenterScreen()),
             ),
             const Divider(),
@@ -120,6 +121,12 @@ class ResonateMainDrawer extends StatelessWidget {
               leading: const Icon(Icons.equalizer_rounded),
               title: const Text('Equalizer'),
               onTap: () => onOpen(const EqualizerScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.queue_music_rounded),
+              title: const Text('Playlists'),
+              subtitle: const Text('Create, organize and play your mixes'),
+              onTap: () => onOpen(const PlaylistsScreen()),
             ),
             const Divider(),
             ListTile(
