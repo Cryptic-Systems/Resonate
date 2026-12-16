@@ -1,6 +1,9 @@
 package com.Aetherion.Resonate.export
 
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,15 +37,17 @@ class OfflineTrackPreparerTest {
             assertNotNull(prepared)
             assertEquals(8L, prepared!!.frameCount)
             assertEquals(48_000, prepared.sampleRate)
-            OfflinePcmSpool(file).use { spool ->
-                // The prepared file is reopened for random-access render reads.
-                assertEquals(8L, spool.frameCount)
+            RandomAccessFile(file, "r").use { input ->
+                val bytes = ByteArray(8 * 2 * Short.SIZE_BYTES)
+                input.readFully(bytes)
+                val samples = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                    .asShortBuffer().let { view -> ShortArray(view.remaining()).also(view::get) }
                 assertArrayEquals(
                     shortArrayOf(
                         0, 0, 500, 500, 1_000, 1_000, 1_500, 1_500,
                         2_000, 2_000, 2_500, 2_500, 3_000, 3_000, 3_000, 3_000,
                     ),
-                    spool.readFrames(0, 8),
+                    samples,
                 )
             }
         } finally {
