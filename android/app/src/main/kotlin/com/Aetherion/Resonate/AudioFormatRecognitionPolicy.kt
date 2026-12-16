@@ -8,7 +8,7 @@ internal object AudioFormatRecognitionPolicy {
         "m4a", "m4b", "m4p", "mp3", "oga", "ogg", "opus", "wav", "wma", "3ga",
         // Less common audio containers/codecs encountered in personal libraries.
         "ac3", "eac3", "dff", "dsf", "dts", "caf", "mpc", "tta", "wv",
-        "au", "snd", "spx", "ra", "rm", "voc", "w64", "mka", "3gp", "3g2",
+        "au", "snd", "spx", "ra", "voc", "w64", "mka",
         // MIDI is sequenced music rather than decoded PCM audio, but remains discoverable.
         "mid", "midi",
     )

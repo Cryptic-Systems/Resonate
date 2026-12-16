@@ -21,6 +21,8 @@ class AudioFormatRecognitionPolicyTest {
     fun unrelatedDocumentsAndVideoFilesAreNotClassifiedAsAudio() {
         assertFalse(AudioFormatRecognitionPolicy.isRecognized("notes.pdf", "application/pdf"))
         assertFalse(AudioFormatRecognitionPolicy.isRecognized("movie.mp4", "video/mp4"))
+        assertFalse(AudioFormatRecognitionPolicy.isRecognized("clip.3gp", "video/3gpp"))
+        assertFalse(AudioFormatRecognitionPolicy.isRecognized("movie.rm", "application/vnd.rn-realmedia"))
         assertFalse(AudioFormatRecognitionPolicy.isRecognized("archive.zip", null))
     }
 }
