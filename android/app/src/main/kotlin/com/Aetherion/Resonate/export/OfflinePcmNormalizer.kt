@@ -87,7 +87,7 @@ internal class OfflinePcmNormalizer(
         if (!hasPreviousFrame || sourceFramesSeen == 0L) return ShortArray(0)
 
         val expectedFrames = (sourceFramesSeen.toDouble() * targetSampleRate /
-            sourceSampleRate).roundToInt().toLong()
+            sourceSampleRate).roundToLong()
         val remaining = (expectedFrames - outputFramesEmitted).coerceAtLeast(0L)
         require(remaining <= Int.MAX_VALUE / 2) { "Final PCM block is too large." }
         val output = ShortArray(remaining.toInt() * 2)
@@ -97,7 +97,6 @@ internal class OfflinePcmNormalizer(
         while (outputFramesEmitted < expectedFrames) {
             val position = nextSourcePosition.coerceAtMost(lastIndex.toDouble())
             val leftIndex = floor(position).toLong().coerceAtMost(lastIndex)
-            val rightIndex = (leftIndex + 1L).coerceAtMost(lastIndex)
             val fraction = (position - leftIndex).toFloat()
             val left = if (leftIndex == lastIndex) previousLeft else error("Unexpected unflushed source frame.")
             // At flush time only the final source frame is retained. Positions
