@@ -6,6 +6,7 @@ import 'package:resonate/models/song.dart';
 import 'package:resonate/services/lyrics_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('LyricsService.parseLrc', () {
     test('parses and sorts timed lines', () {
       final lines = LyricsService.parseLrc(
