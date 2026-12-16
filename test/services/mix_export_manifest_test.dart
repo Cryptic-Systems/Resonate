@@ -68,10 +68,11 @@ void main() {
     test('rejects a transition that does not match adjacent track order', () {
       final raw = _manifest();
       final transitions = raw['transitions'] as List;
-      transitions[0] = {
-        ...(transitions[0] as Map),
-        'outgoingSongId': 'b',
-      };
+      final invalidTransition =
+          Map<String, Object?>.from(transitions.single as Map)
+            ..['outgoingSongId'] = 'b';
+      raw['transitions'] = [invalidTransition];
+
       expect(
         () => MixExportManifest.fromJson(jsonEncode(raw)),
         throwsFormatException,
@@ -91,7 +92,7 @@ void main() {
       expect(() => MixExportManifest.fromJson(jsonEncode(raw)), throwsFormatException);
     });
   });
-  
+
   group('MixExportTimeline', () {
     test('places adjacent tracks and overlaps on exact sample frames', () {
       final manifest = MixExportManifest.fromJson(jsonEncode(_manifest()));
@@ -106,7 +107,7 @@ void main() {
       expect(timeline.totalFrames, ((176000 + 190000) * 44100 / 1000).round());
     });
 
-    test('uses a bounded safe fade when a fallback has no duration', () {
+    test('clamps fallback fade to the available source window', () {
       final raw = _manifest();
       final transition = Map<String, Object?>.from((raw['transitions'] as List).single as Map);
       transition['durationMs'] = 0;
@@ -116,8 +117,9 @@ void main() {
         fallbackCrossfadeMs: 6000,
       );
 
+      // The outgoing track has only 4 seconds remaining after its cue.
       expect(timeline.transitions.single.fallback, isTrue);
-      expect(timeline.transitions.single.durationFrames, (6000 * 44100 / 1000).round());
+      expect(timeline.transitions.single.durationFrames, (4000 * 44100 / 1000).round());
     });
 
     test('rejects a cue beyond the outgoing track', () {
@@ -131,5 +133,4 @@ void main() {
       );
     });
   });
-
 }
