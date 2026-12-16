@@ -45,7 +45,7 @@ internal data class OfflineMixRenderPlan(
             require(raw.length <= MAX_PLAN_JSON_CHARS) { "Render plan is too large." }
             val root = JSONObject(raw)
             val rate = root.requiredInt("sampleRate")
-            require(rate in 32_000..96_000) { "Unsupported render sample rate." }
+            require(rate in setOf(32_000, 44_100, 48_000)) { "Unsupported MP3 render sample rate." }
             val totalFrames = root.requiredLong("totalFrames")
             require(totalFrames > 0L) { "Render duration must be positive." }
 
