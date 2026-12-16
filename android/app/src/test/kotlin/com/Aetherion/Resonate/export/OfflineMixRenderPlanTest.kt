@@ -34,6 +34,17 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
+    fun rejectsFloatingPointFrameValuesInsteadOfSilentlyRoundingLargeIntegers() {
+        assertInvalid(validPlan().replace("\"totalFrames\": 18", "\"totalFrames\": 18.0"))
+        assertInvalid(validPlan().replace("\"totalFrames\": 18", "\"totalFrames\": 9007199254740992.0"))
+    }
+
+    @Test
+    fun rejectsUnsupportedSampleRatesAtNativeBoundary() {
+        assertInvalid(validPlan().replace("\"sampleRate\": 44100", "\"sampleRate\": 96000"))
+    }
+
+    @Test
     fun rejectsNetworkAndDuplicateTrackSources() {
         assertInvalid(validPlan().replace("content://media/a", "https://example.invalid/a.mp3"))
         assertInvalid(validPlan().replace("\"songId\":\"b\"", "\"songId\":\"a\""))
