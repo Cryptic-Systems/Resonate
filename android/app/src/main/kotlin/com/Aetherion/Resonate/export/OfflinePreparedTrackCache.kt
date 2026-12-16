@@ -24,6 +24,7 @@ internal object OfflinePreparedTrackCache {
             val frames = json.getLong("frameCount")
             require(frames >= minimumFrames && frames > 0L)
             require(spoolFile.length() == Math.multiplyExact(frames, BYTES_PER_STEREO_FRAME))
+            require(json.getString("sha256") == sha256(spoolFile))
             OfflinePreparedTrack(spoolFile, frames, sampleRate)
         } catch (_: Exception) { discard(spoolFile); null }
     }
@@ -41,6 +42,19 @@ internal object OfflinePreparedTrackCache {
     }
 
     fun discard(spoolFile: File) { spoolFile.delete(); metadataFile(spoolFile).delete() }
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count > 0) digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
     private fun metadataFile(spoolFile: File) = File(spoolFile.parentFile, "${spoolFile.name}.json")
     private const val BYTES_PER_STEREO_FRAME = 4L
 }
