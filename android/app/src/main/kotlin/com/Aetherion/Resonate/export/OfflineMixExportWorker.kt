@@ -134,13 +134,13 @@ internal class OfflineMixExportWorker(
                 OfflineMixExportJobStore.updateState(
                     applicationContext,
                     jobId,
-                    OfflineMixExportJobStore.State("queued", renderedFrames = 0L, detail = "WorkManager interrupted the export; it will resume."),
+                    OfflineMixExportJobStore.State("queued", renderedFrames = 0L, detail = "WorkManager interrupted the export; the next attempt restarts rendering from the beginning."),
                 )
                 TaskNotificationPublisher.post(
                     applicationContext,
                     jobId,
                     "Mix export paused",
-                    "Android interrupted the export. WorkManager will retry it.",
+                    "Android interrupted the export. WorkManager will retry from the beginning.",
                     "paused",
                     false,
                 )
