@@ -1,18 +1,17 @@
 package com.Aetherion.Resonate.export
 
 import android.media.AudioFormat
-import android.net.Uri
 import org.junit.Assert.*
 import org.junit.Test
 
 class OfflineDecodePolicyTest {
     @Test
     fun acceptsOnlyLocalOrDocumentAudioSources() {
-        assertTrue(OfflineDecodePolicy.supportsUri(Uri.parse("content://media/external/audio/1")))
-        assertTrue(OfflineDecodePolicy.supportsUri(Uri.parse("file:///storage/music/song.flac")))
-        assertTrue(OfflineDecodePolicy.supportsUri(Uri.parse("android.resource://com.example/raw/song")))
-        assertFalse(OfflineDecodePolicy.supportsUri(Uri.parse("https://example.com/song.mp3")))
-        assertFalse(OfflineDecodePolicy.supportsUri(Uri.parse("rtsp://example.com/live")))
+        assertTrue(OfflineDecodePolicy.supportsScheme("content"))
+        assertTrue(OfflineDecodePolicy.supportsScheme("file"))
+        assertTrue(OfflineDecodePolicy.supportsScheme("android.resource"))
+        assertFalse(OfflineDecodePolicy.supportsScheme("https"))
+        assertFalse(OfflineDecodePolicy.supportsScheme("rtsp"))
     }
 
     @Test
