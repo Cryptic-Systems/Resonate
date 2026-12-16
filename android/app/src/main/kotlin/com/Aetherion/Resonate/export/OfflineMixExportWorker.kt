@@ -59,11 +59,8 @@ internal class OfflineMixExportWorker(
                 require(isDirectory || mkdirs()) { "Could not create mix export staging directory." }
             }
             val pcmCache = File(applicationContext.cacheDir, "mix_export_pcm/$jobId")
-            // A process death can leave partial spools behind; this worker restarts
-            // rendering from the immutable plan, so stale per-job PCM is disposable.
-            if (pcmCache.exists()) require(pcmCache.deleteRecursively()) {
-                "Could not clear an interrupted mix PCM cache."
-            }
+            // Keep completed per-track spools across WorkManager retries. Each spool
+            // is fingerprinted and length-checked before it is reused.
             require(pcmCache.isDirectory || pcmCache.mkdirs()) {
                 "Could not create mix PCM cache."
             }
@@ -134,13 +131,13 @@ internal class OfflineMixExportWorker(
                 OfflineMixExportJobStore.updateState(
                     applicationContext,
                     jobId,
-                    OfflineMixExportJobStore.State("queued", renderedFrames = 0L, detail = "WorkManager interrupted the export; the next attempt restarts rendering from the beginning."),
+                    OfflineMixExportJobStore.State("queued", renderedFrames = 0L, detail = "WorkManager interrupted the export; the next attempt reuses valid prepared tracks and restarts rendering from the beginning."),
                 )
                 TaskNotificationPublisher.post(
                     applicationContext,
                     jobId,
                     "Mix export paused",
-                    "Android interrupted the export. WorkManager will retry from the beginning.",
+                    "Android interrupted the export. WorkManager will reuse prepared tracks and restart rendering.",
                     "paused",
                     false,
                 )
@@ -181,6 +178,7 @@ internal class OfflineMixExportWorker(
                     outputUri = publishedUri.toString(),
                 ),
             )
+            pcmCache.deleteRecursively()
             OfflineMixExportJobStore.deleteDescriptor(applicationContext, jobId)
             TaskNotificationPublisher.post(
                 applicationContext,
@@ -204,6 +202,7 @@ internal class OfflineMixExportWorker(
     }
 
     private fun fail(jobId: String, detail: String): Result {
+        File(applicationContext.cacheDir, "mix_export_pcm/$jobId").deleteRecursively()
         OfflineMixExportJobStore.updateState(
             applicationContext,
             jobId,
@@ -221,6 +220,7 @@ internal class OfflineMixExportWorker(
     }
 
     private fun cancel(jobId: String): Result {
+        File(applicationContext.cacheDir, "mix_export_pcm/$jobId").deleteRecursively()
         OfflineMixExportJobStore.updateState(
             applicationContext,
             jobId,
