@@ -1,0 +1,103 @@
+package com.Aetherion.Resonate.export
+
+import android.content.Context
+import android.net.Uri
+import com.Aetherion.Resonate.dsp.OfflineDspSession
+import java.io.File
+
+/**
+ * Executes a validated plan without touching Media3 or live playback state.
+ * Call from a dedicated worker thread; PCM is delivered synchronously in bounded blocks.
+ */
+internal class OfflineMixRenderCoordinator(
+    private val context: Context,
+    private val decoderFactory: (Context) -> OfflineTrackDecoder = { OfflineTrackDecoder(it) },
+) {
+    fun render(
+        plan: OfflineMixRenderPlan,
+        cacheDirectory: File,
+        dspSession: OfflineDspSession? = null,
+        shouldContinue: () -> Boolean = { true },
+        onPcmBlock: (outputStartFrame: Long, stereoPcm16: ShortArray) -> Unit,
+    ): OfflineMixRenderResult {
+        if (!cacheDirectory.exists() && !cacheDirectory.mkdirs()) {
+            return OfflineMixRenderResult(
+                OfflineMixRenderResult.Status.FAILED,
+                0L,
+                "Could not create offline render cache directory.",
+            )
+        }
+        if (!cacheDirectory.isDirectory) {
+            return OfflineMixRenderResult(
+                OfflineMixRenderResult.Status.FAILED,
+                0L,
+                "Offline render cache path is not a directory.",
+            )
+        }
+
+        val spoolFiles = mutableListOf<File>()
+        val spools = mutableListOf<OfflinePcmSpool>()
+        try {
+            val decoder = decoderFactory(context.applicationContext)
+            for (track in plan.tracks) {
+                if (!shouldContinue()) {
+                    return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, 0L)
+                }
+                val spoolFile = File.createTempFile("resonate-export-", ".pcm", cacheDirectory)
+                spoolFiles += spoolFile
+                val prepared = OfflineTrackPreparer.prepare(
+                    spoolFile = spoolFile,
+                    targetSampleRate = plan.sampleRate,
+                    shouldContinue = shouldContinue,
+                    decode = { onPcmBlock ->
+                        decoder.decode(Uri.parse(track.sourceUri), onPcmBlock)
+                    },
+                )
+                if (prepared.status != OfflineDecodeResult.Status.COMPLETED) {
+                    val status = if (prepared.status == OfflineDecodeResult.Status.CANCELLED) {
+                        OfflineMixRenderResult.Status.CANCELLED
+                    } else {
+                        OfflineMixRenderResult.Status.FAILED
+                    }
+                    return OfflineMixRenderResult(status, 0L, prepared.detail)
+                }
+                val preparedTrack = prepared.preparedTrack
+                    ?: return OfflineMixRenderResult(
+                        OfflineMixRenderResult.Status.FAILED,
+                        0L,
+                        "Track preparation completed without a spool.",
+                    )
+                if (preparedTrack.sampleRate != plan.sampleRate ||
+                    preparedTrack.frameCount < track.sourceEndFrame) {
+                    return OfflineMixRenderResult(
+                        OfflineMixRenderResult.Status.FAILED,
+                        0L,
+                        "Decoded track ${track.songId} is shorter than its planned source window.",
+                    )
+                }
+                spools += OfflinePcmSpool.openExisting(preparedTrack.file)
+            }
+
+            if (!shouldContinue()) {
+                return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, 0L)
+            }
+            return OfflineMixPcmRenderer().render(
+                tracks = spools,
+                transitions = plan.rendererTransitions(),
+                totalFrames = plan.totalFrames,
+                dspSession = dspSession,
+                shouldContinue = shouldContinue,
+                onPcmBlock = onPcmBlock,
+            )
+        } catch (error: Exception) {
+            return OfflineMixRenderResult(
+                OfflineMixRenderResult.Status.FAILED,
+                0L,
+                error.message ?: "Offline mix preparation or rendering failed.",
+            )
+        } finally {
+            spools.forEach { spool -> try { spool.close() } catch (_: Exception) {} }
+            spoolFiles.forEach { file -> file.delete() }
+        }
+    }
+}
