@@ -27,7 +27,7 @@ class OfflineId3TagTest {
         while (offset < tag.size) {
             val id = String(tag, offset, 4, Charsets.US_ASCII)
             frameIds += id
-            val frameSize = readInt(tag, offset + 4)
+            val frameSize = decodeSyncSafe(tag, offset + 4)
             val contentOffset = offset + 10
             assertEquals(3, tag[contentOffset].toInt())
             offset = contentOffset + frameSize
@@ -57,9 +57,4 @@ class OfflineId3TagTest {
             ((bytes[offset + 2].toInt() and 0x7f) shl 7) or
             (bytes[offset + 3].toInt() and 0x7f)
 
-    private fun readInt(bytes: ByteArray, offset: Int): Int =
-        ((bytes[offset].toInt() and 0xff) shl 24) or
-            ((bytes[offset + 1].toInt() and 0xff) shl 16) or
-            ((bytes[offset + 2].toInt() and 0xff) shl 8) or
-            (bytes[offset + 3].toInt() and 0xff)
 }
