@@ -29,23 +29,34 @@ internal object OfflineId3Tag {
             add(textFrame("TPE1", metadata.artists.joinToString("; ")))
             add(textFrame("TALB", metadata.album))
             add(textFrame("TENC", metadata.encoder))
-            add(textFrame("TXXX", "TRACKLISTING\u0000" + metadata.trackListing.joinToString("\n")))
+            add(userTextFrame("TRACKLISTING", metadata.trackListing.joinToString("\n")))
         }
         val payload = frames.fold(ByteArray(0)) { acc, frame -> acc + frame }
         require(payload.size <= MAX_TAG_BYTES) { "ID3 metadata exceeds the supported tag size." }
         val header = byteArrayOf(
             'I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(),
             4, 0, 0,
-            syncSafe(payload.size),
-            syncSafe(payload.size shr 7),
-            syncSafe(payload.size shr 14),
-            syncSafe(payload.size shr 21),
+            syncSafeByte(payload.size, 21),
+            syncSafeByte(payload.size, 14),
+            syncSafeByte(payload.size, 7),
+            syncSafeByte(payload.size, 0),
         )
         return header + payload
     }
 
-    private fun textFrame(id: String, value: String): ByteArray {
-        val content = byteArrayOf(3) + value.toByteArray(Charsets.UTF_8)
+    private fun userTextFrame(description: String, value: String): ByteArray {
+        val content = byteArrayOf(3) +
+            description.toByteArray(Charsets.UTF_8) +
+            byteArrayOf(0) +
+            value.toByteArray(Charsets.UTF_8)
+        return frame("TXXX", content)
+    }
+
+    private fun textFrame(id: String, value: String): ByteArray =
+        frame(id, byteArrayOf(3) + value.toByteArray(Charsets.UTF_8))
+
+    private fun frame(id: String, content: ByteArray): ByteArray {
+        require(id.length == 4)
         val size = content.size
         val frameHeader = byteArrayOf(
             id[0].code.toByte(), id[1].code.toByte(), id[2].code.toByte(), id[3].code.toByte(),
@@ -55,8 +66,8 @@ internal object OfflineId3Tag {
         return frameHeader + content
     }
 
-    private fun syncSafe(value: Int): Byte =
-        ((value ushr 21) and 0x7f).toByte()
+    private fun syncSafeByte(value: Int, shift: Int): Byte =
+        ((value ushr shift) and 0x7f).toByte()
 
     private const val MAX_TAG_BYTES = 1024 * 1024
 }
