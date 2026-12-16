@@ -1,0 +1,193 @@
+package com.Aetherion.Resonate.export
+
+import android.app.NotificationManager
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.WorkerParameters
+import com.Aetherion.Resonate.TaskNotificationPublisher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** Process-death-resilient WorkManager execution for an immutable offline mix export. */
+internal class OfflineMixExportWorker(
+    appContext: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val jobId = inputData.getString(KEY_JOB_ID)
+            ?: return@withContext Result.failure(Data.Builder().putString("error", "Missing export job ID.").build())
+        val job = try {
+            OfflineMixExportJobStore.load(applicationContext, jobId)
+        } catch (error: Exception) {
+            return@withContext fail(jobId, error.message ?: "Export job descriptor is invalid.")
+        } ?: return@withContext fail(jobId, "Export job descriptor is missing.")
+
+        if (OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)) {
+            return@withContext cancel(jobId)
+        }
+
+        try {
+            val plan = OfflineMixRenderPlan.fromJson(job.planJson)
+            val stagingDirectory = File(applicationContext.cacheDir, "mix_export_staging").apply {
+                require(isDirectory || mkdirs()) { "Could not create mix export staging directory." }
+            }
+            val pcmCache = File(applicationContext.cacheDir, "mix_export_pcm/$jobId").apply {
+                require(isDirectory || mkdirs()) { "Could not create mix PCM cache." }
+            }
+            val stagedMp3 = File(stagingDirectory, "$jobId.mp3")
+
+            OfflineMixExportJobStore.updateState(
+                applicationContext,
+                jobId,
+                OfflineMixExportJobStore.State("running"),
+            )
+            TaskNotificationPublisher.post(
+                applicationContext,
+                jobId,
+                "Exporting DJ mix",
+                "Preparing tracks for offline MP3 rendering.",
+                "running",
+                true,
+                0,
+                1000,
+            )
+
+            val result = OfflineMixMp3ExportRunner(applicationContext).export(
+                plan = plan,
+                cacheDirectory = pcmCache,
+                destinationFile = stagedMp3,
+                metadata = job.metadata,
+                bitrateKbps = job.bitrateKbps,
+                nativeApi = OfflineLameJni,
+                shouldContinue = {
+                    !isStopped && !OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)
+                },
+                onProgress = { rendered, total ->
+                    val progress = if (total <= 0L) 0 else
+                        ((rendered.coerceAtMost(total) * 1000L) / total).toInt()
+                    OfflineMixExportJobStore.updateState(
+                        applicationContext,
+                        jobId,
+                        OfflineMixExportJobStore.State("running", renderedFrames = rendered),
+                    )
+                    setProgressAsync(
+                        Data.Builder()
+                            .putLong("renderedFrames", rendered)
+                            .putLong("totalFrames", total)
+                            .putInt("progressPermille", progress)
+                            .build(),
+                    )
+                    TaskNotificationPublisher.post(
+                        applicationContext,
+                        jobId,
+                        "Exporting DJ mix",
+                        "Rendering and encoding \${progress / 10}% complete.",
+                        "running",
+                        true,
+                        progress,
+                        1000,
+                    )
+                },
+            )
+
+            if (result.status == OfflineMixMp3ExportRunner.Result.Status.CANCELLED) {
+                if (OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)) {
+                    return@withContext cancel(jobId)
+                }
+                OfflineMixExportJobStore.updateState(
+                    applicationContext,
+                    jobId,
+                    OfflineMixExportJobStore.State("queued", renderedFrames = 0L, detail = "WorkManager interrupted the export; it will resume."),
+                )
+                TaskNotificationPublisher.post(
+                    applicationContext,
+                    jobId,
+                    "Mix export paused",
+                    "Android interrupted the export. WorkManager will retry it.",
+                    "paused",
+                    false,
+                )
+                return@withContext Result.retry()
+            }
+
+            if (result.status != OfflineMixMp3ExportRunner.Result.Status.COMPLETED) {
+                return@withContext fail(jobId, result.detail ?: "Offline mix rendering failed.")
+            }
+
+            val publishedUri = OfflineMixMediaStorePublisher.publish(
+                context = applicationContext,
+                stagedFile = stagedMp3,
+                displayName = job.displayName,
+                metadata = OfflineMixMediaStorePublisher.Metadata(
+                    title = job.metadata.title,
+                    artists = job.metadata.artists,
+                    album = job.metadata.album,
+                ),
+            )
+            stagedMp3.delete()
+            OfflineMixExportJobStore.updateState(
+                applicationContext,
+                jobId,
+                OfflineMixExportJobStore.State(
+                    status = "completed",
+                    renderedFrames = plan.totalFrames,
+                    outputUri = publishedUri.toString(),
+                ),
+            )
+            OfflineMixExportJobStore.deleteDescriptor(applicationContext, jobId)
+            TaskNotificationPublisher.post(
+                applicationContext,
+                jobId,
+                "DJ mix exported",
+                "Your MP3 mix is available in Music/Resonate.",
+                "completed",
+                false,
+                1000,
+                1000,
+            )
+            Result.success(
+                Data.Builder()
+                    .putString("outputUri", publishedUri.toString())
+                    .putLong("renderedFrames", plan.totalFrames)
+                    .build(),
+            )
+        } catch (error: Exception) {
+            fail(jobId, error.message ?: "Offline mix export failed.")
+        }
+    }
+
+    private fun fail(jobId: String, detail: String): Result {
+        OfflineMixExportJobStore.updateState(
+            applicationContext,
+            jobId,
+            OfflineMixExportJobStore.State("failed", detail = detail.take(240)),
+        )
+        TaskNotificationPublisher.post(
+            applicationContext,
+            jobId,
+            "Mix export failed",
+            detail.take(240),
+            "failed",
+            false,
+        )
+        return Result.failure(Data.Builder().putString("error", detail.take(240)).build())
+    }
+
+    private fun cancel(jobId: String): Result {
+        OfflineMixExportJobStore.updateState(
+            applicationContext,
+            jobId,
+            OfflineMixExportJobStore.State("cancelled"),
+        )
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(TaskNotificationPublisher.notificationId(jobId))
+        return Result.failure(Data.Builder().putString("cancelled", "true").build())
+    }
+
+    companion object {
+        const val KEY_JOB_ID = "resonate_mix_export_job_id_v1"
+    }
+}
