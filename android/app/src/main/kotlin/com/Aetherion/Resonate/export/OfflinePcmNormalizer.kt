@@ -26,6 +26,9 @@ internal class OfflinePcmNormalizer(
     private var previousLeft = 0
     private var previousRight = 0
     private var hasPreviousFrame = false
+    private var pendingLeft = 0
+    private var pendingRight = 0
+    private var hasPendingOutput = false
     private var finished = false
 
     init {
@@ -53,8 +56,14 @@ internal class OfflinePcmNormalizer(
 
         val expectedFramesForAvailableInput = ((blockStart + frameCount).toDouble() *
             targetSampleRate / sourceSampleRate).roundToLong()
-        while (nextSourcePosition < lastAvailableFrame.toDouble() &&
-            outputFramesEmitted < expectedFramesForAvailableInput) {
+        if (hasPendingOutput && outputFramesEmitted < expectedFramesForAvailableInput) {
+            output[outputSamples++] = pendingLeft.toShort()
+            output[outputSamples++] = pendingRight.toShort()
+            outputFramesEmitted++
+            hasPendingOutput = false
+        }
+
+        while (nextSourcePosition < lastAvailableFrame.toDouble()) {
             val leftIndex = floor(nextSourcePosition).toLong()
             val rightIndex = leftIndex + 1L
             val fraction = (nextSourcePosition - leftIndex).toFloat()
@@ -65,9 +74,18 @@ internal class OfflinePcmNormalizer(
             val rightB = if (sourceChannels == 1) rightA else
                 sampleAt(samples, blockStart, frameCount, rightIndex, 1)
 
-            output[outputSamples++] = interpolate(leftA, rightA, fraction)
-            output[outputSamples++] = interpolate(leftB, rightB, fraction)
-            outputFramesEmitted++
+            val normalizedLeft = interpolate(leftA, rightA, fraction).toInt()
+            val normalizedRight = interpolate(leftB, rightB, fraction).toInt()
+            if (outputFramesEmitted < expectedFramesForAvailableInput && !hasPendingOutput) {
+                output[outputSamples++] = normalizedLeft.toShort()
+                output[outputSamples++] = normalizedRight.toShort()
+                outputFramesEmitted++
+            } else {
+                check(!hasPendingOutput) { "Resampler exceeded its one-frame look-behind budget." }
+                pendingLeft = normalizedLeft
+                pendingRight = normalizedRight
+                hasPendingOutput = true
+            }
             nextSourcePosition += sourceFramesPerOutputFrame
         }
 
@@ -96,6 +114,13 @@ internal class OfflinePcmNormalizer(
         val output = ShortArray(remaining.toInt() * 2)
         var offset = 0
         val lastIndex = sourceFramesSeen - 1L
+
+        if (hasPendingOutput && outputFramesEmitted < expectedFrames) {
+            output[offset++] = pendingLeft.toShort()
+            output[offset++] = pendingRight.toShort()
+            outputFramesEmitted++
+        }
+        hasPendingOutput = false
 
         while (outputFramesEmitted < expectedFrames) {
             val position = nextSourcePosition.coerceAtMost(lastIndex.toDouble())
