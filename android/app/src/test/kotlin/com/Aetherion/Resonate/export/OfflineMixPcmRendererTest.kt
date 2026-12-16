@@ -31,7 +31,7 @@ class OfflineMixPcmRendererTest {
                     onPcmBlock = { start, samples -> blocks += start to samples },
                 )
 
-                assertEquals(OfflineMixPcmRendererTestStatus.COMPLETED, result.status)
+                assertEquals(OfflineMixRenderResult.Status.COMPLETED, result.status)
                 assertEquals(8L, result.renderedFrames)
                 assertEquals(listOf(0L, 2L, 4L), blocks.map { it.first })
                 assertEquals(1_000.toShort(), blocks[0].second[0])
@@ -63,7 +63,7 @@ class OfflineMixPcmRendererTest {
                     shouldContinue = { emittedBlocks == 0 },
                     onPcmBlock = { _, _ -> emittedBlocks++ },
                 )
-                assertEquals(OfflineMixPcmRendererTestStatus.CANCELLED, result.status)
+                assertEquals(OfflineMixRenderResult.Status.CANCELLED, result.status)
                 assertEquals(2L, result.renderedFrames)
                 assertEquals(1, emittedBlocks)
             } finally {
@@ -87,7 +87,7 @@ class OfflineMixPcmRendererTest {
                     totalFrames = 3,
                     onPcmBlock = { _, _ -> },
                 )
-                assertEquals(OfflineMixPcmRendererTestStatus.FAILED, result.status)
+                assertEquals(OfflineMixRenderResult.Status.FAILED, result.status)
                 assertEquals(0L, result.renderedFrames)
             } finally {
                 spool.close()
@@ -97,17 +97,7 @@ class OfflineMixPcmRendererTest {
         }
     }
 
-    private fun openSpool(file: File): OfflinePcmSpool {
-        // The production spool constructor creates/truncates, so the test
-        // uses a fresh copy for the read-only render input.
-        val copy = File.createTempFile("resonate-render-copy-", ".pcm")
-        file.copyTo(copy, overwrite = true)
-        return OfflinePcmSpool.openExistingForTest(copy)
-    }
+    private fun openSpool(file: File): OfflinePcmSpool =
+        OfflinePcmSpool.openExisting(file)
 
-    private object OfflineMixPcmRendererTestStatus {
-        val COMPLETED = OfflineMixPcmRendererResultStatus.COMPLETED
-        val CANCELLED = OfflineMixPcmRendererResultStatus.CANCELLED
-        val FAILED = OfflineMixPcmRendererResultStatus.FAILED
-    }
 }
