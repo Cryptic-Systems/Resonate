@@ -59,7 +59,7 @@ class OfflineMixPcmRendererTest {
         try {
             OfflinePcmSpool(files[0]).use { it.appendStereoPcm16(ShortArray(8) { 1_000 }) }
             OfflinePcmSpool(files[1]).use { it.appendStereoPcm16(ShortArray(12) { 2_000 }) }
-            OfflinePcmSpool(files[2]).use { it.appendStereoPcm16(ShortArray(4) { 3_000 }) }
+            OfflinePcmSpool(files[2]).use { it.appendStereoPcm16(ShortArray(8) { 3_000 }) }
             val tracks = files.map(::openSpool)
             try {
                 val blocks = mutableListOf<Pair<Long, ShortArray>>()
