@@ -1,12 +1,40 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/song.dart';
 import 'database_helper.dart';
 import 'dj_analysis_service.dart';
 import 'dj_waveform_chunk_analysis_service.dart';
 import 'resonate_diagnostics.dart';
+
+/// Stable cursor policy for the foreground DJ-analysis backlog.
+/// The checkpoint is local task state, not portable backup data.
+class DjIdleAnalysisCheckpoint {
+  static const fingerprintKey = 'dj_idle_analysis_checkpoint_fingerprint_v1';
+  static const songIdKey = 'dj_idle_analysis_checkpoint_song_id_v1';
+
+  static String fingerprint(List<String> orderedSongIds) {
+    // FNV-1a 32-bit keeps arithmetic portable across Dart VM targets.
+    var hash = 0x811c9dc5;
+    for (final codeUnit in orderedSongIds.join('\\n').codeUnits) {
+      hash = ((hash ^ codeUnit) * 0x01000193) & 0xFFFFFFFF;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
+  static int resumeIndex({
+    required List<String> orderedSongIds,
+    required String currentFingerprint,
+    required String? storedFingerprint,
+    required String? lastSongId,
+  }) {
+    if (storedFingerprint != currentFingerprint || lastSongId == null) return 0;
+    final lastIndex = orderedSongIds.indexOf(lastSongId);
+    return lastIndex < 0 ? 0 : lastIndex + 1;
+  }
+}
 
 /// Foreground-only BPM/key tag scan when DJ Mode library analysis is active.
 ///
@@ -238,11 +266,34 @@ class DjIdleAnalysisService {
           'foregroundOnly': true,
         },
       );
-      final songs = await _db.getAllSongs();
-      for (final song in songs) {
+      final songs = (await _db.getAllSongs())
+        ..sort((a, b) => a.id.compareTo(b.id));
+      final songIds = songs.map((song) => song.id).toList(growable: false);
+      final checkpointFingerprint = DjIdleAnalysisCheckpoint.fingerprint(songIds);
+      final prefs = await SharedPreferences.getInstance();
+      final storedFingerprint = prefs.getString(DjIdleAnalysisCheckpoint.fingerprintKey);
+      final storedSongId = prefs.getString(DjIdleAnalysisCheckpoint.songIdKey);
+      final startIndex = DjIdleAnalysisCheckpoint.resumeIndex(
+        orderedSongIds: songIds,
+        currentFingerprint: checkpointFingerprint,
+        storedFingerprint: storedFingerprint,
+        lastSongId: storedSongId,
+      );
+      if (storedFingerprint != checkpointFingerprint ||
+          (storedSongId != null && !songIds.contains(storedSongId))) {
+        // Clear the old cursor before publishing the new fingerprint. A crash
+        // between these writes must restart safely, never resume in a new list.
+        await prefs.remove(DjIdleAnalysisCheckpoint.songIdKey);
+      }
+      await prefs.setString(DjIdleAnalysisCheckpoint.fingerprintKey, checkpointFingerprint);
+      for (var songIndex = startIndex; songIndex < songs.length; songIndex++) {
+        final song = songs[songIndex];
         if (_stopRequested || (isStillIdle != null && !isStillIdle())) break;
         if (_scanned >= maxSongs) break;
-        if (song.filePath.trim().isEmpty) continue;
+        if (song.filePath.trim().isEmpty) {
+          await prefs.setString(DjIdleAnalysisCheckpoint.songIdKey, song.id);
+          continue;
+        }
         try {
           final existing = await _analysis.getAnalysis(song.id);
           final hasUsableTags = existing != null &&
@@ -265,6 +316,7 @@ class DjIdleAnalysisService {
               hasWaveformProfile &&
               hasPsychicReport &&
               !psychicRetryDue) {
+            await prefs.setString(DjIdleAnalysisCheckpoint.songIdKey, song.id);
             continue;
           }
 
@@ -279,6 +331,7 @@ class DjIdleAnalysisService {
                   !hasWaveformProfile ||
                   !hasUsableTags ||
                   !hasSectionProfile)) {
+            await prefs.setString(DjIdleAnalysisCheckpoint.songIdKey, song.id);
             continue;
           }
           final lastAttempt = _lastProfileAttemptAt[song.id];
@@ -293,6 +346,7 @@ class DjIdleAnalysisService {
               !hasUsableTags &&
               existing.analyzedAt != null &&
               now.difference(existing.analyzedAt!) < _retryCooldown) {
+            await prefs.setString(DjIdleAnalysisCheckpoint.songIdKey, song.id);
             continue;
           }
 
@@ -366,6 +420,14 @@ class DjIdleAnalysisService {
             );
           }
         }
+        // Advance only after this song's analysis attempt has really settled.
+        // If stop/background interruption raced the decode, leave the cursor on
+        // the previous completed song so this item is retried on the next pass.
+        if (!_stopRequested && (isStillIdle?.call() ?? true)) {
+          await prefs.setString(DjIdleAnalysisCheckpoint.songIdKey, song.id);
+        } else {
+          break;
+        }
         // A deck-loaded track takes priority over the library backlog. Drain
         // its full waveform as soon as the current serial profile decode settles.
         if (_priorityWaveformTracks.isNotEmpty &&
@@ -377,6 +439,12 @@ class DjIdleAnalysisService {
         }
         // Yield to the UI and re-check stop state before the next song.
         await Future<void>.delayed(const Duration(milliseconds: 120));
+      }
+      // A completed catalogue pass clears the cursor. If the app was killed
+      // before this point, the last committed song ID resumes the next pass.
+      final savedCursor = prefs.getString(DjIdleAnalysisCheckpoint.songIdKey);
+      if (songs.isEmpty || (savedCursor != null && savedCursor == songs.last.id)) {
+        await prefs.remove(DjIdleAnalysisCheckpoint.songIdKey);
       }
       // Waveform extraction is a separate serial pass after compact profile
       // analysis. A single idle opportunity may decode only a tiny bounded
