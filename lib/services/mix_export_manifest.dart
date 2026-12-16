@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import '../dj_engine/core/dj_types.dart';
 import 'dj_session_coordinator.dart';
 
 /// Immutable, versioned contract between DJ mix planning and offline rendering.
