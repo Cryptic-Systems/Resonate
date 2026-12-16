@@ -63,13 +63,14 @@ internal class OfflineMixMp3ExportRunner(
                 temporary.delete()
                 return Result(Result.Status.CANCELLED)
             }
-            encoder = OfflineMp3Encoder.open(
+            val activeEncoder = OfflineMp3Encoder.open(
                 outputFile = temporary,
                 metadata = metadata,
                 sampleRate = plan.sampleRate,
                 bitrateKbps = bitrateKbps,
                 nativeApi = nativeApi,
             )
+            encoder = activeEncoder
             val render = renderMix(
                 plan,
                 cacheDirectory,
@@ -77,12 +78,12 @@ internal class OfflineMixMp3ExportRunner(
                 shouldContinue,
             ) { _, pcm ->
                 if (!shouldContinue()) throw ExportCancelledException()
-                encoder.encodeBlock(pcm)
-                onProgress(encoder.inputFrames, plan.totalFrames)
+                activeEncoder.encodeBlock(pcm)
+                onProgress(activeEncoder.inputFrames, plan.totalFrames)
             }
             if (render.status == OfflineMixRenderResult.Status.CANCELLED || !shouldContinue()) {
-                encoder.abort()
-                encoder.close()
+                activeEncoder.abort()
+                activeEncoder.close()
                 return Result(Result.Status.CANCELLED, renderedFrames = render.renderedFrames, detail = render.detail)
             }
             if (render.status != OfflineMixRenderResult.Status.COMPLETED ||
@@ -97,8 +98,8 @@ internal class OfflineMixMp3ExportRunner(
                 )
             }
 
-            encoder.finish()
-            encoder.close()
+            activeEncoder.finish()
+            activeEncoder.close()
             encoder = null
             if (!shouldContinue()) {
                 temporary.delete()
