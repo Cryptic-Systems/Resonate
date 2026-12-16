@@ -55,6 +55,7 @@ internal class OfflineMixExportWorker(
                 1000,
             )
 
+            var lastProgressPermille = -10
             val result = OfflineMixMp3ExportRunner(applicationContext).export(
                 plan = plan,
                 cacheDirectory = pcmCache,
@@ -68,29 +69,32 @@ internal class OfflineMixExportWorker(
                 onProgress = { rendered, total ->
                     val progress = if (total <= 0L) 0 else
                         ((rendered.coerceAtMost(total) * 1000L) / total).toInt()
-                    OfflineMixExportJobStore.updateState(
-                        applicationContext,
-                        jobId,
-                        OfflineMixExportJobStore.State("running", renderedFrames = rendered, totalFrames = total),
-                    )
-                    setProgressAsync(
-                        Data.Builder()
-                            .putLong("renderedFrames", rendered)
-                            .putLong("totalFrames", total)
-                            .putInt("progressPermille", progress)
-                            .build(),
-                    )
-                    TaskNotificationPublisher.post(
-                        applicationContext,
-                        jobId,
-                        "Exporting DJ mix",
-                        "Rendering and encoding ${progress / 10}% complete.",
-                        "running",
-                        true,
-                        progress,
-                        1000,
-                    )
-                },
+                    if (progress == 1000 || progress - lastProgressPermille >= 10) {
+                        lastProgressPermille = progress
+                        OfflineMixExportJobStore.updateState(
+                            applicationContext,
+                            jobId,
+                            OfflineMixExportJobStore.State("running", renderedFrames = rendered, totalFrames = total),
+                        )
+                        setProgressAsync(
+                            Data.Builder()
+                                .putLong("renderedFrames", rendered)
+                                .putLong("totalFrames", total)
+                                .putInt("progressPermille", progress)
+                                .build(),
+                        )
+                        TaskNotificationPublisher.post(
+                            applicationContext,
+                            jobId,
+                            "Exporting DJ mix",
+                            "Rendering and encoding ${progress / 10}% complete.",
+                            "running",
+                            true,
+                            progress,
+                            1000,
+                        )
+                    }
+                }
             )
 
             if (result.status == OfflineMixMp3ExportRunner.Result.Status.CANCELLED) {
