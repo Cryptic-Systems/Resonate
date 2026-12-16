@@ -196,6 +196,29 @@ internal class OfflineMixExportWorker(
                     .putLong("renderedFrames", plan.totalFrames)
                     .build(),
             )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            if (OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)) {
+                return@withContext cancel(jobId)
+            }
+            // Android/WorkManager interruption is not an export failure. Keep
+            // verified prepared PCM so the next attempt can reuse it.
+            OfflineMixExportJobStore.updateState(
+                applicationContext,
+                jobId,
+                OfflineMixExportJobStore.State(
+                    "queued",
+                    detail = "WorkManager interrupted the export; the next attempt will reuse prepared tracks.",
+                ),
+            )
+            TaskNotificationPublisher.post(
+                applicationContext,
+                jobId,
+                "Mix export paused",
+                "Android interrupted the export. WorkManager will retry it.",
+                "paused",
+                false,
+            )
+            throw cancelled
         } catch (error: Exception) {
             fail(jobId, error.message ?: "Offline mix export failed.")
         }
