@@ -84,7 +84,7 @@ class MixExportManifest {
       bitrateKbps: bitrateKbps,
       tracks: tracks,
       transitions: transitions,
-      dspSettings: Map<String, Object?>.unmodifiable(dspSettings),
+      dspSettings: _freezeMap(dspSettings),
     );
     manifest.validate();
     return manifest;
@@ -111,7 +111,7 @@ class MixExportManifest {
       bitrateKbps: _integer(map['bitrateKbps'], 'bitrateKbps'),
       tracks: rawTracks.map((value) => MixExportTrack.fromJson(value)).toList(growable: false),
       transitions: rawTransitions.map((value) => MixExportTransition.fromJson(value)).toList(growable: false),
-      dspSettings: Map<String, Object?>.from(rawDsp),
+      dspSettings: _freezeMap(Map<String, Object?>.from(rawDsp)),
     );
     manifest.validate();
     return manifest;
@@ -173,6 +173,23 @@ class MixExportManifest {
     }
     // Ensure settings can be persisted and reconstructed without runtime objects.
     jsonEncode(dspSettings);
+  }
+
+  static Map<String, Object?> _freezeMap(Map<String, Object?> value) =>
+      Map<String, Object?>.unmodifiable(value.map(
+        (key, item) => MapEntry(key, _freezeJsonValue(item)),
+      ));
+
+  static Object? _freezeJsonValue(Object? value) {
+    if (value is Map) {
+      return Map<String, Object?>.unmodifiable(value.map(
+        (key, item) => MapEntry(key.toString(), _freezeJsonValue(item)),
+      ));
+    }
+    if (value is List) {
+      return List<Object?>.unmodifiable(value.map(_freezeJsonValue));
+    }
+    return value;
   }
 
   static int _integer(Object? value, String field) {
