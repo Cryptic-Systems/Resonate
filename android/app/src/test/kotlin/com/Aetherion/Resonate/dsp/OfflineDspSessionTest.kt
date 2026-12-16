@@ -59,6 +59,8 @@ class OfflineDspSessionTest {
         assertTrue(session.processPcm16(ByteBuffer.allocateDirect(16), 4))
         assertFalse(session.processPcm16(ByteBuffer.allocate(16), 4))
         assertFalse(session.processPcm16(ByteBuffer.allocateDirect(14), 4))
+        val offsetBuffer = ByteBuffer.allocateDirect(20).apply { position(2); limit(18) }
+        assertFalse(session.processPcm16(offsetBuffer, 4))
         assertFalse(session.processPcm16(ByteBuffer.allocateDirect(16), 0))
         assertEquals(listOf(40L), api.processed)
         session.close()
