@@ -1,0 +1,46 @@
+package com.Aetherion.Resonate.export
+
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+
+/** Validates and reuses fully prepared per-track PCM spools across WorkManager retries. */
+internal object OfflinePreparedTrackCache {
+    fun fingerprint(track: OfflineMixRenderPlan.Track, sampleRate: Int): String {
+        val canonical = listOf(track.songId, track.sourceUri, track.durationFrames, track.sourceStartFrame, track.sourceEndFrame, sampleRate).joinToString("\u0000")
+        val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    fun load(spoolFile: File, expectedFingerprint: String, sampleRate: Int, minimumFrames: Long): OfflinePreparedTrack? {
+        val metadataFile = metadataFile(spoolFile)
+        if (!spoolFile.isFile || !metadataFile.isFile) { discard(spoolFile); return null }
+        return try {
+            val json = JSONObject(metadataFile.readText(Charsets.UTF_8))
+            require(json.optInt("schemaVersion") == 1)
+            require(json.getString("fingerprint") == expectedFingerprint)
+            require(json.getInt("sampleRate") == sampleRate)
+            val frames = json.getLong("frameCount")
+            require(frames >= minimumFrames && frames > 0L)
+            require(spoolFile.length() == Math.multiplyExact(frames, BYTES_PER_STEREO_FRAME))
+            OfflinePreparedTrack(spoolFile, frames, sampleRate)
+        } catch (_: Exception) { discard(spoolFile); null }
+    }
+
+    fun save(spool: OfflinePreparedTrack, fingerprint: String) {
+        require(spool.sampleRate in 8_000..96_000 && spool.frameCount > 0L)
+        require(spool.file.isFile && spool.file.length() == Math.multiplyExact(spool.frameCount, BYTES_PER_STEREO_FRAME))
+        val destination = metadataFile(spool.file)
+        val temporary = File.createTempFile(".${destination.name}-", ".pending", destination.parentFile)
+        try {
+            val json = JSONObject().put("schemaVersion", 1).put("fingerprint", fingerprint).put("sampleRate", spool.sampleRate).put("frameCount", spool.frameCount)
+            FileOutputStream(temporary).use { output -> output.write(json.toString().toByteArray(Charsets.UTF_8)); output.flush(); output.fd.sync() }
+            if (!temporary.renameTo(destination)) throw IllegalStateException("Could not commit prepared PCM cache metadata.")
+        } catch (error: Throwable) { temporary.delete(); throw error }
+    }
+
+    fun discard(spoolFile: File) { spoolFile.delete(); metadataFile(spoolFile).delete() }
+    private fun metadataFile(spoolFile: File) = File(spoolFile.parentFile, "${spoolFile.name}.json")
+    private const val BYTES_PER_STEREO_FRAME = 4L
+}
