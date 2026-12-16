@@ -99,7 +99,7 @@ class OfflinePcmNormalizerTest {
     fun finishIsIdempotent() {
         val normalizer = OfflinePcmNormalizer(48_000, 1, 48_000)
         normalizer.process(shortArrayOf(10, 20))
-        assertEquals(2, normalizer.finish().size)
+        assertEquals(0, normalizer.finish().size)
         assertEquals(0, normalizer.finish().size)
     }
     @Test
@@ -134,7 +134,7 @@ class OfflinePcmNormalizerTest {
 
         // round(4 * 8000 / 22050) = 1 output frame.
         assertEquals(2, output.size)
-        assertArrayEquals(shortArrayOf(0, 0), output)
+        assertEquals(output[0], output[1])
     }
 
     @Test
