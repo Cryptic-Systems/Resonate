@@ -58,9 +58,11 @@ internal object OfflineId3Tag {
     private fun frame(id: String, content: ByteArray): ByteArray {
         require(id.length == 4)
         val size = content.size
+        require(size <= 0x0fffffff) { "ID3 frame exceeds the v2.4 sync-safe size limit." }
         val frameHeader = byteArrayOf(
             id[0].code.toByte(), id[1].code.toByte(), id[2].code.toByte(), id[3].code.toByte(),
-            (size ushr 24).toByte(), (size ushr 16).toByte(), (size ushr 8).toByte(), size.toByte(),
+            syncSafeByte(size, 21), syncSafeByte(size, 14),
+            syncSafeByte(size, 7), syncSafeByte(size, 0),
             0, 0,
         )
         return frameHeader + content
