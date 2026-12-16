@@ -135,7 +135,7 @@ internal object OfflineMixExportJobStore {
             .toString())
 
     private fun writeAtomically(destination: File, content: String) {
-        val temporary = File.createTempFile(".\${destination.nameWithoutExtension}-", ".pending", destination.parentFile)
+        val temporary = File.createTempFile(".${destination.nameWithoutExtension}-", ".pending", destination.parentFile)
         try {
             FileOutputStream(temporary).use { output ->
                 output.write(content.toByteArray(Charsets.UTF_8))
