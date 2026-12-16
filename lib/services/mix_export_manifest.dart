@@ -139,7 +139,7 @@ class MixExportManifest {
     if (mixRevision < 1 || createdAt == null || !createdAt.isUtc) {
       throw const FormatException('Invalid mix revision or creation timestamp.');
     }
-    if (sampleRate < 32000 || sampleRate > 96000 || channels != 2 ||
+    if (!const {32000, 44100, 48000}.contains(sampleRate) || channels != 2 ||
         !const {128, 192, 256, 320}.contains(bitrateKbps)) {
       throw const FormatException('Unsupported MP3 render configuration.');
     }
