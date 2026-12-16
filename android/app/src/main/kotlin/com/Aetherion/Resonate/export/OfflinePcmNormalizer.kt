@@ -1,18 +1,19 @@
 package com.Aetherion.Resonate.export
 
-import kotlin.math.ceil
+import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.math.sin
 
 /**
- * Stateful, bounded-memory PCM16 normalizer for offline mix rendering.
+ * Streaming windowed-sinc PCM16 resampler.
  *
- * Converts mono/stereo source frames to stereo at the requested output rate.
- * Linear interpolation state is retained across calls, so decoder block
- * boundaries do not reset the resampling phase or create discontinuities.
- * The final endpoint is extended by its last sample when required to produce
- * the rounded duration-preserving output frame count.
+ * Uses a Blackman-windowed low-pass sinc kernel with a cutoff scaled for
+ * downsampling. A bounded rolling source-frame window is retained across
+ * decoder blocks; output is therefore independent of decoder block partitioning.
+ * The final edge is extended with the last source sample to preserve the
+ * manifest's rounded duration-derived frame count.
  */
 internal class OfflinePcmNormalizer(
     private val sourceSampleRate: Int,
@@ -20,140 +21,115 @@ internal class OfflinePcmNormalizer(
     private val targetSampleRate: Int,
 ) {
     private val sourceFramesPerOutputFrame: Double
+    private val cutoff: Double
+    private val radius = FILTER_RADIUS
+    private val sourceWindow = HashMap<Long, Frame>()
     private var sourceFramesSeen = 0L
     private var outputFramesEmitted = 0L
     private var nextSourcePosition = 0.0
-    private var previousLeft = 0
-    private var previousRight = 0
-    private var hasPreviousFrame = false
-    private var pendingLeft = 0
-    private var pendingRight = 0
-    private var hasPendingOutput = false
+    private var firstFrame: Frame? = null
+    private var lastFrame: Frame? = null
     private var finished = false
+
+    private data class Frame(val left: Int, val right: Int)
 
     init {
         require(sourceSampleRate in 8_000..192_000) { "Unsupported source sample rate." }
         require(targetSampleRate in 8_000..96_000) { "Unsupported target sample rate." }
         require(sourceChannels in 1..2) { "Only mono and stereo PCM are supported." }
         sourceFramesPerOutputFrame = sourceSampleRate.toDouble() / targetSampleRate
+        cutoff = minOf(1.0, targetSampleRate.toDouble() / sourceSampleRate) * 0.94
     }
 
-    /** Returns interleaved stereo PCM16. Input samples are not retained after this call. */
+    /** Returns interleaved stereo PCM16. Only the filter's bounded history is retained. */
     fun process(samples: ShortArray): ShortArray {
         check(!finished) { "Normalizer has already been finished." }
         require(samples.size % sourceChannels == 0) { "Input contains a partial PCM frame." }
-        val frameCount = samples.size / sourceChannels
-        if (frameCount == 0) return ShortArray(0)
+        val frames = samples.size / sourceChannels
+        if (frames == 0) return ShortArray(0)
 
-        val blockStart = sourceFramesSeen
-        val lastAvailableFrame = blockStart + frameCount - 1L
-        val estimatedFrames = ceil(
-            ((lastAvailableFrame - nextSourcePosition).coerceAtLeast(0.0) /
-                sourceFramesPerOutputFrame)
-        ).toInt() + 2
-        val output = ShortArray(estimatedFrames * 2)
-        var outputSamples = 0
-
-        val expectedFramesForAvailableInput = ((blockStart + frameCount).toDouble() *
-            targetSampleRate / sourceSampleRate).roundToLong()
-        if (hasPendingOutput && outputFramesEmitted < expectedFramesForAvailableInput) {
-            output[outputSamples++] = pendingLeft.toShort()
-            output[outputSamples++] = pendingRight.toShort()
-            outputFramesEmitted++
-            hasPendingOutput = false
+        for (index in 0 until frames) {
+            val sampleOffset = index * sourceChannels
+            val left = samples[sampleOffset].toInt()
+            val right = if (sourceChannels == 1) left else samples[sampleOffset + 1].toInt()
+            val frame = Frame(left, right)
+            val absoluteIndex = sourceFramesSeen++
+            if (firstFrame == null) firstFrame = frame
+            lastFrame = frame
+            sourceWindow[absoluteIndex] = frame
         }
-
-        while (nextSourcePosition < lastAvailableFrame.toDouble()) {
-            val leftIndex = floor(nextSourcePosition).toLong()
-            val rightIndex = leftIndex + 1L
-            val fraction = (nextSourcePosition - leftIndex).toFloat()
-            val leftA = sampleAt(samples, blockStart, frameCount, leftIndex, 0)
-            val rightA = sampleAt(samples, blockStart, frameCount, rightIndex, 0)
-            val leftB = if (sourceChannels == 1) leftA else
-                sampleAt(samples, blockStart, frameCount, leftIndex, 1)
-            val rightB = if (sourceChannels == 1) rightA else
-                sampleAt(samples, blockStart, frameCount, rightIndex, 1)
-
-            val normalizedLeft = interpolate(leftA, rightA, fraction).toInt()
-            val normalizedRight = interpolate(leftB, rightB, fraction).toInt()
-            if (outputFramesEmitted < expectedFramesForAvailableInput && !hasPendingOutput) {
-                output[outputSamples++] = normalizedLeft.toShort()
-                output[outputSamples++] = normalizedRight.toShort()
-                outputFramesEmitted++
-            } else {
-                check(!hasPendingOutput) { "Resampler exceeded its one-frame look-behind budget." }
-                pendingLeft = normalizedLeft
-                pendingRight = normalizedRight
-                hasPendingOutput = true
-            }
-            nextSourcePosition += sourceFramesPerOutputFrame
-        }
-
-        val lastOffset = (frameCount - 1) * sourceChannels
-        previousLeft = samples[lastOffset].toInt()
-        previousRight = if (sourceChannels == 1) previousLeft else samples[lastOffset + 1].toInt()
-        hasPreviousFrame = true
-        sourceFramesSeen += frameCount
-
-        return if (outputSamples == output.size) output else output.copyOf(outputSamples)
+        return emitAvailable(final = false)
     }
 
-    /**
-     * Flushes the final endpoint and returns the remaining stereo frames.
-     * The output length is round(inputFrames * targetRate / sourceRate).
-     */
+    /** Flushes the right edge and returns the remaining duration-preserving frames. */
     fun finish(): ShortArray {
         if (finished) return ShortArray(0)
         finished = true
-        if (!hasPreviousFrame || sourceFramesSeen == 0L) return ShortArray(0)
+        if (sourceFramesSeen == 0L) return ShortArray(0)
+        return emitAvailable(final = true)
+    }
 
+    private fun emitAvailable(final: Boolean): ShortArray {
         val expectedFrames = (sourceFramesSeen.toDouble() * targetSampleRate /
             sourceSampleRate).roundToLong()
-        val remaining = (expectedFrames - outputFramesEmitted).coerceAtLeast(0L)
-        require(remaining <= Int.MAX_VALUE / 2) { "Final PCM block is too large." }
-        val output = ShortArray(remaining.toInt() * 2)
-        var offset = 0
-        val lastIndex = sourceFramesSeen - 1L
-
-        if (hasPendingOutput && outputFramesEmitted < expectedFrames) {
-            output[offset++] = pendingLeft.toShort()
-            output[offset++] = pendingRight.toShort()
-            outputFramesEmitted++
-        }
-        hasPendingOutput = false
-
-        while (outputFramesEmitted < expectedFrames) {
-            val position = nextSourcePosition.coerceAtMost(lastIndex.toDouble())
-            val leftIndex = floor(position).toLong().coerceAtMost(lastIndex)
-            val fraction = (position - leftIndex).toFloat()
-            val left = if (leftIndex == lastIndex) previousLeft else error("Unexpected unflushed source frame.")
-            // At flush time only the final source frame is retained. Positions
-            // still requiring an earlier frame should have been emitted in process().
-            output[offset++] = interpolate(left, left, fraction)
-            output[offset++] = interpolate(previousRight, previousRight, fraction)
+        val available = if (final) {
+            expectedFrames - outputFramesEmitted
+        } else {
+            var count = 0L
+            var position = nextSourcePosition
+            val lastIndex = sourceFramesSeen - 1L
+            while (position + radius <= lastIndex.toDouble()) {
+                count++
+                position += sourceFramesPerOutputFrame
+            }
+            count
+        }.coerceAtLeast(0L)
+        require(available <= Int.MAX_VALUE / 2) { "Resampled PCM block is too large." }
+        val output = ShortArray(available.toInt() * 2)
+        var write = 0
+        repeat(available.toInt()) {
+            val center = floor(nextSourcePosition).toLong()
+            var leftSum = 0.0
+            var rightSum = 0.0
+            var weightSum = 0.0
+            for (tap in -radius..radius) {
+                val sourceIndex = center + tap
+                val distance = nextSourcePosition - sourceIndex
+                val normalizedDistance = distance / radius
+                if (kotlin.math.abs(normalizedDistance) > 1.0) continue
+                val window = 0.42 + 0.5 * kotlin.math.cos(PI * normalizedDistance) +
+                    0.08 * kotlin.math.cos(2.0 * PI * normalizedDistance)
+                val weight = cutoff * sinc(cutoff * distance) * window
+                val frame = when {
+                    sourceIndex < 0L -> firstFrame!!
+                    sourceIndex >= sourceFramesSeen -> lastFrame!!
+                    else -> sourceWindow[sourceIndex]
+                        ?: throw IllegalStateException("Resampler history was discarded too early.")
+                }
+                leftSum += frame.left * weight
+                rightSum += frame.right * weight
+                weightSum += weight
+            }
+            val left = if (kotlin.math.abs(weightSum) < 1e-12) 0 else (leftSum / weightSum).roundToInt()
+            val right = if (kotlin.math.abs(weightSum) < 1e-12) 0 else (rightSum / weightSum).roundToInt()
+            output[write++] = left.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            output[write++] = right.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
             outputFramesEmitted++
             nextSourcePosition += sourceFramesPerOutputFrame
+        }
+
+        val earliestNeeded = floor(nextSourcePosition).toLong() - radius - 1L
+        val iterator = sourceWindow.keys.iterator()
+        while (iterator.hasNext()) {
+            if (iterator.next() < earliestNeeded) iterator.remove()
         }
         return output
     }
 
-    private fun sampleAt(
-        block: ShortArray,
-        blockStart: Long,
-        blockFrames: Int,
-        frameIndex: Long,
-        channel: Int,
-    ): Int {
-        if (frameIndex == blockStart - 1L && hasPreviousFrame) {
-            return if (channel == 0) previousLeft else previousRight
-        }
-        require(frameIndex >= blockStart && frameIndex < blockStart + blockFrames) {
-            "Resampler requested a frame outside the current block."
-        }
-        val sourceChannel = if (sourceChannels == 1) 0 else channel
-        return block[(frameIndex - blockStart).toInt() * sourceChannels + sourceChannel].toInt()
-    }
+    private fun sinc(value: Double): Double =
+        if (kotlin.math.abs(value) < 1e-12) 1.0 else sin(PI * value) / (PI * value)
 
-    private fun interpolate(a: Int, b: Int, fraction: Float): Short =
-        (a + (b - a) * fraction).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+    private companion object {
+        const val FILTER_RADIUS = 16
+    }
 }
