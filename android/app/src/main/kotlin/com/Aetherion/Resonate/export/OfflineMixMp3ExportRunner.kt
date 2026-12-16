@@ -1,0 +1,137 @@
+package com.Aetherion.Resonate.export
+
+import android.content.Context
+import com.Aetherion.Resonate.dsp.OfflineDspSession
+import java.io.File
+
+/**
+ * End-to-end synchronous worker body: render PCM -> stream LAME -> finalize ->
+ * validate -> atomically publish. The caller supplies WorkManager/job lifecycle.
+ */
+internal class OfflineMixMp3ExportRunner(
+    context: Context,
+    private val renderMix: (
+        plan: OfflineMixRenderPlan,
+        cacheDirectory: File,
+        dspSession: OfflineDspSession?,
+        shouldContinue: () -> Boolean,
+        onPcmBlock: (Long, ShortArray) -> Unit,
+    ) -> OfflineMixRenderResult = { plan, cache, dsp, shouldContinue, onBlock ->
+        OfflineMixRenderCoordinator(context.applicationContext).render(
+            plan = plan,
+            cacheDirectory = cache,
+            dspSession = dsp,
+            shouldContinue = shouldContinue,
+            onPcmBlock = onBlock,
+        )
+    },
+) {
+    data class Result(
+        val status: Status,
+        val outputFile: File? = null,
+        val renderedFrames: Long = 0L,
+        val detail: String? = null,
+    ) {
+        enum class Status { COMPLETED, CANCELLED, FAILED }
+    }
+
+    fun export(
+        plan: OfflineMixRenderPlan,
+        cacheDirectory: File,
+        destinationFile: File,
+        metadata: OfflineId3Tag.Metadata,
+        bitrateKbps: Int,
+        nativeApi: OfflineMp3Encoder.NativeApi,
+        dspSession: OfflineDspSession? = null,
+        shouldContinue: () -> Boolean = { true },
+        onProgress: (renderedFrames: Long, totalFrames: Long) -> Unit = { _, _ -> },
+    ): Result {
+        val parent = destinationFile.parentFile
+            ?: return Result(Result.Status.FAILED, detail = "Export destination has no parent directory.")
+        if (!parent.exists() && !parent.mkdirs()) {
+            return Result(Result.Status.FAILED, detail = "Could not create export destination directory.")
+        }
+        val temporary = try {
+            File.createTempFile(".resonate-mix-", ".pending.mp3", parent)
+        } catch (error: Exception) {
+            return Result(Result.Status.FAILED, detail = error.message ?: "Could not stage MP3 output.")
+        }
+
+        var encoder: OfflineMp3Encoder? = null
+        try {
+            if (!shouldContinue()) {
+                temporary.delete()
+                return Result(Result.Status.CANCELLED)
+            }
+            encoder = OfflineMp3Encoder.open(
+                outputFile = temporary,
+                metadata = metadata,
+                sampleRate = plan.sampleRate,
+                bitrateKbps = bitrateKbps,
+                nativeApi = nativeApi,
+            )
+            val render = renderMix(
+                plan,
+                cacheDirectory,
+                dspSession,
+                shouldContinue,
+            ) { _, pcm ->
+                if (!shouldContinue()) throw ExportCancelledException()
+                encoder.encodeBlock(pcm)
+                onProgress(encoder.inputFrames, plan.totalFrames)
+            }
+            if (render.status == OfflineMixRenderResult.Status.CANCELLED || !shouldContinue()) {
+                encoder.abort()
+                encoder.close()
+                return Result(Result.Status.CANCELLED, renderedFrames = render.renderedFrames, detail = render.detail)
+            }
+            if (render.status != OfflineMixRenderResult.Status.COMPLETED ||
+                render.renderedFrames != plan.totalFrames ||
+                encoder.inputFrames != plan.totalFrames) {
+                encoder.abort()
+                encoder.close()
+                return Result(
+                    Result.Status.FAILED,
+                    renderedFrames = render.renderedFrames,
+                    detail = render.detail ?: "Rendered PCM length does not match the immutable export plan.",
+                )
+            }
+
+            encoder.finish()
+            encoder.close()
+            encoder = null
+            if (!shouldContinue()) {
+                temporary.delete()
+                return Result(Result.Status.CANCELLED, renderedFrames = render.renderedFrames)
+            }
+            val published = OfflineMp3Publisher.publish(
+                temporaryFile = temporary,
+                destinationFile = destinationFile,
+                expectedSampleRate = plan.sampleRate,
+                expectedBitrateKbps = bitrateKbps,
+                expectedPcmFrames = plan.totalFrames,
+            )
+            onProgress(plan.totalFrames, plan.totalFrames)
+            return Result(
+                Result.Status.COMPLETED,
+                outputFile = published.file,
+                renderedFrames = render.renderedFrames,
+            )
+        } catch (_: ExportCancelledException) {
+            encoder?.abort()
+            encoder?.close()
+            temporary.delete()
+            return Result(Result.Status.CANCELLED)
+        } catch (error: Exception) {
+            try { encoder?.abort() } catch (_: Exception) {}
+            try { encoder?.close() } catch (_: Exception) {}
+            temporary.delete()
+            return Result(
+                Result.Status.FAILED,
+                detail = error.message ?: "Offline MP3 export failed.",
+            )
+        }
+    }
+
+    private class ExportCancelledException : RuntimeException()
+}
