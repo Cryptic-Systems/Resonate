@@ -43,7 +43,7 @@ internal class OfflinePcmSpool private constructor(file: File, truncate: Boolean
         if (samples.isEmpty()) return
 
         val bytes = ByteBuffer.allocate(samples.size * Short.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
-        samples.forEach(bytes::putShort)
+        for (sample in samples) bytes.putShort(sample)
         randomAccessFile.seek(randomAccessFile.length())
         randomAccessFile.write(bytes.array())
         frameCount += samples.size / CHANNELS
