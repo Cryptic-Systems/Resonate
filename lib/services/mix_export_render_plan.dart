@@ -67,9 +67,9 @@ class MixExportRenderPlan {
     return MixExportRenderPlan._(Map.unmodifiable({
       'sampleRate': timeline.sampleRate,
       'totalFrames': timeline.totalFrames,
-      'tracks': List.unmodifiable(tracks.map(Map<String, Object?>.unmodifiable)),
+      'tracks': List.unmodifiable(tracks.map((item) => Map<String, Object?>.unmodifiable(item))),
       'transitions': List.unmodifiable(
-        transitions.map(Map<String, Object?>.unmodifiable),
+        transitions.map((item) => Map<String, Object?>.unmodifiable(item)),
       ),
     }));
   }
