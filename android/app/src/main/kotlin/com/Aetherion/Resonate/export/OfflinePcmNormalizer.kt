@@ -3,6 +3,7 @@ package com.Aetherion.Resonate.export
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * Stateful, bounded-memory PCM16 normalizer for offline mix rendering.
@@ -99,15 +100,10 @@ internal class OfflinePcmNormalizer(
             val rightIndex = (leftIndex + 1L).coerceAtMost(lastIndex)
             val fraction = (position - leftIndex).toFloat()
             val left = if (leftIndex == lastIndex) previousLeft else error("Unexpected unflushed source frame.")
-            val right = if (rightIndex == lastIndex) previousRight else previousRight
             // At flush time only the final source frame is retained. Positions
             // still requiring an earlier frame should have been emitted in process().
-            output[offset++] = interpolate(left, right, fraction)
-            output[offset++] = interpolate(
-                if (sourceChannels == 1) left else previousRight,
-                if (sourceChannels == 1) right else previousRight,
-                fraction,
-            )
+            output[offset++] = interpolate(left, left, fraction)
+            output[offset++] = interpolate(previousRight, previousRight, fraction)
             outputFramesEmitted++
             nextSourcePosition += sourceFramesPerOutputFrame
         }
