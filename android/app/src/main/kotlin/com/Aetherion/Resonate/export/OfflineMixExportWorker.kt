@@ -84,7 +84,7 @@ internal class OfflineMixExportWorker(
                         applicationContext,
                         jobId,
                         "Exporting DJ mix",
-                        "Rendering and encoding \${progress / 10}% complete.",
+                        "Rendering and encoding ${progress / 10}% complete.",
                         "running",
                         true,
                         progress,
