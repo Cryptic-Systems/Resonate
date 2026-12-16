@@ -82,6 +82,53 @@ class MixExportRenderPlan {
       (milliseconds * sampleRate / 1000).round();
 }
 
+
+/// User-facing ID3 metadata captured with the immutable export job.
+class MixExportMetadata {
+  const MixExportMetadata({
+    required this.title,
+    required this.artists,
+    required this.album,
+    required this.trackListing,
+    this.encoder = 'Resonate',
+  });
+
+  final String title;
+  final List<String> artists;
+  final String album;
+  final List<String> trackListing;
+  final String encoder;
+
+  Map<String, Object?> toMap() => {
+    'title': title,
+    'artists': List<String>.unmodifiable(artists),
+    'album': album,
+    'trackListing': List<String>.unmodifiable(trackListing),
+    'encoder': encoder,
+  };
+}
+
+/// Durable native WorkManager job state.
+class MixExportJobStatus {
+  const MixExportJobStatus({
+    required this.status,
+    required this.renderedFrames,
+    required this.totalFrames,
+    this.detail,
+    this.outputUri,
+  });
+
+  final String status;
+  final int renderedFrames;
+  final int totalFrames;
+  final String? detail;
+  final String? outputUri;
+
+  double get progress => totalFrames <= 0
+      ? 0
+      : (renderedFrames / totalFrames).clamp(0.0, 1.0);
+}
+
 /// Thin platform bridge. Native validation runs off the Android UI thread.
 class MixExportRenderPlanBridge {
   MixExportRenderPlanBridge._();
@@ -102,4 +149,58 @@ class MixExportRenderPlanBridge {
     }
     return result.map((key, value) => MapEntry(key.toString(), value));
   }
+
+  static Future<String> enqueue({
+    required MixExportRenderPlan plan,
+    required MixExportMetadata metadata,
+    required int bitrateKbps,
+    required String displayName,
+  }) async {
+    await validate(plan);
+    if (displayName.trim().isEmpty || !displayName.toLowerCase().endsWith('.mp3')) {
+      throw ArgumentError.value(displayName, 'displayName', 'A non-empty .mp3 filename is required.');
+    }
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'enqueueOfflineMixExport',
+      {
+        'planJson': plan.toJson(),
+        'metadata': metadata.toMap(),
+        'bitrateKbps': bitrateKbps,
+        'displayName': displayName,
+      },
+    );
+    final jobId = result?['jobId'];
+    if (jobId is! String || jobId.isEmpty) {
+      throw PlatformException(
+        code: 'OFFLINE_MIX_EXPORT_ENQUEUE_FAILED',
+        message: 'Android did not return an export job identifier.',
+      );
+    }
+    return jobId;
+  }
+
+  static Future<void> cancel(String jobId) async {
+    if (jobId.trim().isEmpty) throw ArgumentError.value(jobId, 'jobId');
+    await _channel.invokeMethod<bool>(
+      'cancelOfflineMixExport',
+      {'jobId': jobId},
+    );
+  }
+
+  static Future<MixExportJobStatus?> status(String jobId) async {
+    if (jobId.trim().isEmpty) throw ArgumentError.value(jobId, 'jobId');
+    final result = await _channel.invokeMapMethod<Object?, Object?>(
+      'getOfflineMixExportStatus',
+      {'jobId': jobId},
+    );
+    if (result == null) return null;
+    return MixExportJobStatus(
+      status: result['status'] as String? ?? 'unknown',
+      renderedFrames: (result['renderedFrames'] as num?)?.toInt() ?? 0,
+      totalFrames: (result['totalFrames'] as num?)?.toInt() ?? 0,
+      detail: result['detail'] as String?,
+      outputUri: result['outputUri'] as String?,
+    );
+  }
 }
+
