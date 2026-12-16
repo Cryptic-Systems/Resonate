@@ -136,8 +136,9 @@ internal class OfflineMp3Encoder private constructor(
             require(handle != 0L) { "Native MP3 encoder could not be initialized." }
             var stream: OutputStream? = null
             try {
-                stream = BufferedOutputStream(FileOutputStream(outputFile), 64 * 1024)
-                val encoder = OfflineMp3Encoder(outputFile, stream, nativeApi, handle)
+                val openedStream = BufferedOutputStream(FileOutputStream(outputFile), 64 * 1024)
+                stream = openedStream
+                val encoder = OfflineMp3Encoder(outputFile, openedStream, nativeApi, handle)
                 encoder.writeBytes(id3Tag)
                 return encoder
             } catch (error: Throwable) {
