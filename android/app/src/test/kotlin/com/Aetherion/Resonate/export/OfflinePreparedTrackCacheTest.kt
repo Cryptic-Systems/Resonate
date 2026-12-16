@@ -31,6 +31,20 @@ class OfflinePreparedTrackCacheTest {
         } finally { directory.deleteRecursively() }
     }
 
+    @Test fun discardsCacheWhenSpoolContentChangesWithoutLengthChange() {
+        val directory = createTempDir(prefix = "resonate-pcm-cache-corrupt-")
+        try {
+            val file = File(directory, "track-000.pcm")
+            file.writeBytes(ByteArray(9_000 * 4))
+            val fingerprint = OfflinePreparedTrackCache.fingerprint(track(), 48_000)
+            OfflinePreparedTrackCache.save(OfflinePreparedTrack(file, 9_000L, 48_000), fingerprint)
+            file.writeBytes(ByteArray(9_000 * 4) { if (it == 100) 1 else 0 })
+
+            assertNull(OfflinePreparedTrackCache.load(file, fingerprint, 48_000, 8_500L))
+            assertTrue(!file.exists())
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun discardsCacheWhenSpoolLengthDoesNotMatchMetadata() {
         val directory = createTempDir(prefix = "resonate-pcm-cache-short-")
         try {
