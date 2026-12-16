@@ -159,6 +159,18 @@ class AudioFileService {
     }
   }
 
+  /// Reads a same-directory LRC/TXT sidecar for a MediaStore-backed audio URI.
+  /// Native MediaStore lookup avoids passing content:// URIs to dart:io File.
+  static Future<String?> readLyricsSidecar(String audioUri, String extension) async {
+    if (!const {'lrc', 'txt'}.contains(extension.toLowerCase())) {
+      throw ArgumentError.value(extension, 'extension', 'Expected lrc or txt');
+    }
+    return _channel.invokeMethod<String>(
+      'readLyricsSidecar',
+      {'uri': audioUri, 'extension': extension.toLowerCase()},
+    );
+  }
+
   static Future<int> getMusicFileCount() async => (await scanAudioFiles()).length;
   static Future<Map<String, dynamic>> getStorageInfo() async { try { final songs = await scanAudioFiles(); final size = await _channel.invokeMethod<int>('getAudioSize', {'folders': (await getSelectedFolders()).map((folder) => folder['uri']!).toList()}) ?? 0; return {'totalSize': size, 'formattedSize': formatBytes(size), 'fileCount': songs.length}; } catch (_) { return {'totalSize': 0, 'formattedSize': '0 B', 'fileCount': 0}; } }
   static String formatBytes(int bytes) { if (bytes <= 0) return '0 B'; const suffixes = ['B', 'KB', 'MB', 'GB', 'TB']; double value = bytes.toDouble(); var index = 0; while (value >= 1024 && index < suffixes.length - 1) { value /= 1024; index++; } return '${value.toStringAsFixed(index == 0 ? 0 : 2)} ${suffixes[index]}'; }
