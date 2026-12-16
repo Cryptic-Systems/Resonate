@@ -1,6 +1,8 @@
 package com.Aetherion.Resonate
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -10,6 +12,21 @@ class AudioFormatRecognitionPolicyTest {
         listOf("track.MP3", "album.flac", "disc.dsf", "disc.dff", "song.wv", "song.tta", "recording.caf", "mix.eac3", "track.mka", "book.m4b").forEach { name ->
             assertTrue("Expected $name to be discovered", AudioFormatRecognitionPolicy.isRecognized(name, "application/octet-stream"))
         }
+    }
+
+    @Test
+    fun mapsPrimaryStorageDocumentIdsToMediaStoreRelativePaths() {
+        assertEquals("Music/", AudioFormatRecognitionPolicy.relativeParentPath("primary:Music/track.flac"))
+        assertEquals("Music/Jazz/", AudioFormatRecognitionPolicy.relativeParentPath("primary:Music/Jazz/track.flac"))
+        assertEquals("Music/", AudioFormatRecognitionPolicy.relativeParentPath("primary:/Music/track.flac/"))
+    }
+
+    @Test
+    fun rejectsDocumentIdsWithoutReliablePrimaryRelativePath() {
+        assertNull(AudioFormatRecognitionPolicy.relativeParentPath("primary:track.flac"))
+        assertNull(AudioFormatRecognitionPolicy.relativeParentPath("1234-ABCD:Music/track.flac"))
+        assertNull(AudioFormatRecognitionPolicy.relativeParentPath("raw:/storage/emulated/0/Music/track.flac"))
+        assertNull(AudioFormatRecognitionPolicy.relativeParentPath(""))
     }
 
     @Test
