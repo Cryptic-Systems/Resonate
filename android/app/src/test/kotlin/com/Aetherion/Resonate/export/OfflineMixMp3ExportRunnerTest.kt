@@ -59,6 +59,13 @@ class OfflineMixMp3ExportRunnerTest {
                 OfflineMixRenderResult(OfflineMixRenderResult.Status.COMPLETED, 2304L)
             },
             publishFile = publisher(),
+            decodeOutput = { _, _ ->
+                OfflineDecodeResult(
+                    OfflineDecodeResult.Status.COMPLETED,
+                    decodedFrames = 2304L,
+                    format = OfflinePcmFormat(44_100, 2),
+                )
+            },
         )
 
         val result = runner.export(
