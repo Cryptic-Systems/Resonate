@@ -69,7 +69,7 @@ class MixExportManifest {
         steps: plan.steps.map((step) => MixExportStep(
           action: step.action,
           atMs: step.atMs,
-          parameters: Map<String, Object?>.from(step.parameters),
+          parameters: _freezeMap(Map<String, Object?>.from(step.parameters)),
         )).toList(growable: false),
       );
     }).toList(growable: false);
@@ -163,7 +163,8 @@ class MixExportManifest {
       if (transition.outgoingSongId != ids[i] || transition.incomingSongId != ids[i + 1]) {
         throw const FormatException('Transition order does not match the reviewed track order.');
       }
-      if (transition.durationMs < 0 || transition.outgoingStartMs < 0 ||
+      if (!const {'outroIntro', 'phraseBlend', 'breakdownDrop', 'beatBlend', 'energyBridge', 'safeCrossfade'}.contains(transition.kind) ||
+          transition.durationMs < 0 || transition.outgoingStartMs < 0 ||
           transition.incomingStartMs < 0 || !transition.confidence.isFinite ||
           transition.confidence < 0 || transition.confidence > 1) {
         throw const FormatException('Transition contains invalid timing or confidence.');
@@ -282,7 +283,9 @@ class MixExportTransition {
       throw const FormatException('Invalid transition confidence.');
     }
     final rawSteps = map['steps'];
-    if (rawSteps is! List) throw const FormatException('Invalid transition steps.');
+    if (rawSteps is! List || map['fallback'] is! bool) {
+      throw const FormatException('Invalid transition steps or fallback flag.');
+    }
     return MixExportTransition(
       outgoingSongId: MixExportManifest._string(map['outgoingSongId'], 'outgoingSongId'),
       incomingSongId: MixExportManifest._string(map['incomingSongId'], 'incomingSongId'),
@@ -291,7 +294,7 @@ class MixExportTransition {
       incomingStartMs: MixExportManifest._integer(map['incomingStartMs'], 'incomingStartMs'),
       durationMs: MixExportManifest._integer(map['durationMs'], 'durationMs'),
       confidence: confidence.toDouble(),
-      fallback: map['fallback'] == true,
+      fallback: map['fallback'] as bool,
       fallbackReason: map['fallbackReason'] is String ? map['fallbackReason'] as String : '',
       steps: rawSteps.map((step) => MixExportStep.fromJson(step)).toList(growable: false),
     );
@@ -319,7 +322,9 @@ class MixExportStep {
     return MixExportStep(
       action: MixExportManifest._string(map['action'], 'action'),
       atMs: MixExportManifest._integer(map['atMs'], 'atMs'),
-      parameters: Map<String, Object?>.from(parameters),
+      parameters: MixExportManifest._freezeMap(
+        Map<String, Object?>.from(parameters),
+      ),
     );
   }
 }
