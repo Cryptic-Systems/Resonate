@@ -95,7 +95,7 @@ class MixExportRenderPlanBridge {
       {'planJson': plan.toJson()},
     );
     if (result == null || result['valid'] != true) {
-      throw const PlatformException(
+      throw PlatformException(
         code: 'INVALID_OFFLINE_MIX_RENDER_PLAN',
         message: 'Native renderer did not confirm the render plan.',
       );
