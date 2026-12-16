@@ -25,6 +25,22 @@ internal class OfflineMixExportWorker(
             return@withContext fail(jobId, error.message ?: "Export job descriptor is invalid.")
         } ?: return@withContext fail(jobId, "Export job descriptor is missing.")
 
+        val priorState = OfflineMixExportJobStore.readState(applicationContext, jobId)
+        if (priorState?.status == "completed" && !priorState.outputUri.isNullOrBlank()) {
+            TaskNotificationPublisher.post(
+                applicationContext,
+                jobId,
+                "DJ mix exported",
+                "Your MP3 mix is available in Music/Resonate.",
+                "completed",
+                false,
+                1000,
+                1000,
+            )
+            return@withContext Result.success(
+                Data.Builder().putString("outputUri", priorState.outputUri).build(),
+            )
+        }
         if (OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)) {
             return@withContext cancel(jobId)
         }
@@ -34,8 +50,14 @@ internal class OfflineMixExportWorker(
             val stagingDirectory = File(applicationContext.cacheDir, "mix_export_staging").apply {
                 require(isDirectory || mkdirs()) { "Could not create mix export staging directory." }
             }
-            val pcmCache = File(applicationContext.cacheDir, "mix_export_pcm/$jobId").apply {
-                require(isDirectory || mkdirs()) { "Could not create mix PCM cache." }
+            val pcmCache = File(applicationContext.cacheDir, "mix_export_pcm/$jobId")
+            // A process death can leave partial spools behind; this worker restarts
+            // rendering from the immutable plan, so stale per-job PCM is disposable.
+            if (pcmCache.exists()) require(pcmCache.deleteRecursively()) {
+                "Could not clear an interrupted mix PCM cache."
+            }
+            require(pcmCache.isDirectory || pcmCache.mkdirs()) {
+                "Could not create mix PCM cache."
             }
             val stagedMp3 = File(stagingDirectory, "$jobId.mp3")
 
@@ -119,6 +141,15 @@ internal class OfflineMixExportWorker(
 
             if (result.status != OfflineMixMp3ExportRunner.Result.Status.COMPLETED) {
                 return@withContext fail(jobId, result.detail ?: "Offline mix rendering failed.")
+            }
+            if (isStopped) {
+                stagedMp3.delete()
+                OfflineMixExportJobStore.updateState(
+                    applicationContext,
+                    jobId,
+                    OfflineMixExportJobStore.State("queued", totalFrames = plan.totalFrames, detail = "WorkManager interrupted final publication; it will retry."),
+                )
+                return@withContext Result.retry()
             }
 
             val publishedUri = OfflineMixMediaStorePublisher.publish(
