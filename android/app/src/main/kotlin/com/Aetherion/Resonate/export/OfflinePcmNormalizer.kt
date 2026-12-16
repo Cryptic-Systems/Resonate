@@ -51,7 +51,10 @@ internal class OfflinePcmNormalizer(
         val output = ShortArray(estimatedFrames * 2)
         var outputSamples = 0
 
-        while (nextSourcePosition < lastAvailableFrame.toDouble()) {
+        val expectedFramesForAvailableInput = ((blockStart + frameCount).toDouble() *
+            targetSampleRate / sourceSampleRate).roundToLong()
+        while (nextSourcePosition < lastAvailableFrame.toDouble() &&
+            outputFramesEmitted < expectedFramesForAvailableInput) {
             val leftIndex = floor(nextSourcePosition).toLong()
             val rightIndex = leftIndex + 1L
             val fraction = (nextSourcePosition - leftIndex).toFloat()
