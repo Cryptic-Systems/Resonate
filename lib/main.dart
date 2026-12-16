@@ -254,6 +254,15 @@ ThemeData _theme(Brightness brightness, {bool pureBlack = false}) {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Make the bundled encoder license and corresponding-source offer visible
+  // through Flutter's standard About > Licenses surface.
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString('assets/licenses/LAME-COPYING.txt');
+    yield LicenseEntryWithLineBreaks(['LAME 3.100'], license);
+    final sourceOffer = await rootBundle.loadString('assets/licenses/LAME-SOURCE-OFFER.txt');
+    yield LicenseEntryWithLineBreaks(['LAME 3.100 source offer'], sourceOffer);
+  });
+
   // Capture framework and uncaught asynchronous failures in the local flight
   // recorder, while preserving Flutter's normal error presentation.
   FlutterError.onError = (details) {
