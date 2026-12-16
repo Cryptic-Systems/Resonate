@@ -75,4 +75,29 @@ class OfflinePcmNormalizerTest {
         assertEquals(2, normalizer.finish().size)
         assertEquals(0, normalizer.finish().size)
     }
+    @Test
+    fun outputIsIndependentOfDecoderBlockPartitioning() {
+        val source = ShortArray(513 * 2) { index ->
+            ((index * 97) % 60_001 - 30_000).toShort()
+        }
+
+        fun render(blockFrames: Int): ShortArray {
+            val normalizer = OfflinePcmNormalizer(44_100, 2, 48_000)
+            val chunks = mutableListOf<ShortArray>()
+            var frameOffset = 0
+            while (frameOffset < source.size / 2) {
+                val count = minOf(blockFrames, source.size / 2 - frameOffset)
+                val start = frameOffset * 2
+                chunks += normalizer.process(source.copyOfRange(start, start + count * 2))
+                frameOffset += count
+            }
+            chunks += normalizer.finish()
+            return chunks.fold(ShortArray(0)) { acc, chunk -> acc + chunk }
+        }
+
+        assertArrayEquals(render(1), render(17))
+        assertArrayEquals(render(1), render(128))
+        assertArrayEquals(render(1), render(513))
+    }
+
 }
