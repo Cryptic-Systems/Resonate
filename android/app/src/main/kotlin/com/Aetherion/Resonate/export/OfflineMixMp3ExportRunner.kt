@@ -25,6 +25,10 @@ internal class OfflineMixMp3ExportRunner(
             onPcmBlock = onBlock,
         )
     },
+    private val publishFile: (File, File, Int, Int, Long) -> OfflineMp3Publisher.PublishedFile =
+        { temporary, destination, sampleRate, bitrate, frames ->
+            OfflineMp3Publisher.publish(temporary, destination, sampleRate, bitrate, frames)
+        },
 ) {
     data class Result(
         val status: Status,
@@ -105,12 +109,12 @@ internal class OfflineMixMp3ExportRunner(
                 temporary.delete()
                 return Result(Result.Status.CANCELLED, renderedFrames = render.renderedFrames)
             }
-            val published = OfflineMp3Publisher.publish(
-                temporaryFile = temporary,
-                destinationFile = destinationFile,
-                expectedSampleRate = plan.sampleRate,
-                expectedBitrateKbps = bitrateKbps,
-                expectedPcmFrames = plan.totalFrames,
+            val published = publishFile(
+                temporary,
+                destinationFile,
+                plan.sampleRate,
+                bitrateKbps,
+                plan.totalFrames,
             )
             onProgress(plan.totalFrames, plan.totalFrames)
             return Result(
