@@ -100,4 +100,36 @@ class OfflinePcmNormalizerTest {
         assertArrayEquals(render(1), render(513))
     }
 
+    @Test
+    fun shortDownsampledTracksRespectRoundedDurationFrameBudget() {
+        val normalizer = OfflinePcmNormalizer(22_050, 1, 8_000)
+        val output = normalizer.process(shortArrayOf(0, 1_000, 2_000, 3_000)) + normalizer.finish()
+
+        // round(4 * 8000 / 22050) = 1 output frame.
+        assertEquals(2, output.size)
+        assertArrayEquals(shortArrayOf(0, 0), output)
+    }
+
+    @Test
+    fun downsampleOutputBudgetIsIndependentOfBlockPartitioning() {
+        val source = ShortArray(97) { (it * 311 - 12_000).toShort() }
+
+        fun render(blockFrames: Int): ShortArray {
+            val normalizer = OfflinePcmNormalizer(22_050, 1, 8_000)
+            val chunks = mutableListOf<ShortArray>()
+            var offset = 0
+            while (offset < source.size) {
+                val count = minOf(blockFrames, source.size - offset)
+                chunks += normalizer.process(source.copyOfRange(offset, offset + count))
+                offset += count
+            }
+            chunks += normalizer.finish()
+            return chunks.fold(ShortArray(0)) { acc, chunk -> acc + chunk }
+        }
+
+        assertArrayEquals(render(1), render(3))
+        assertArrayEquals(render(1), render(16))
+        assertArrayEquals(render(1), render(97))
+    }
+
 }
