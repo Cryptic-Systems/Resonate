@@ -83,7 +83,7 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
       final safeName = widget.scopeLabel
           .replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '')
           .trim()
-          .replaceAll(RegExp(r'\\s+'), ' ');
+          .replaceAll(RegExp(r'\s+'), ' ');
       final mixName = safeName.isEmpty ? 'Resonate DJ Mix' : '$safeName Mix';
       final metadata = MixExportMetadata(
         title: mixName,
