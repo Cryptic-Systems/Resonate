@@ -29,7 +29,6 @@ FetchContent_Declare(
     lame_3100
     URL https://deb.debian.org/debian/pool/main/l/lame/lame_3.100.orig.tar.gz
     URL_HASH SHA256=ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 FetchContent_GetProperties(lame_3100)
 if(NOT lame_3100_POPULATED)
