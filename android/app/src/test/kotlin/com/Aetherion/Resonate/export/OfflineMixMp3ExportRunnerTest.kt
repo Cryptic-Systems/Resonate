@@ -103,6 +103,31 @@ class OfflineMixMp3ExportRunnerTest {
     }
 
     @Test
+    fun rejectsUndecodableMp3BeforePublishing() {
+        val directory = createTempDir(prefix = "resonate-export-decode-failure-")
+        val destination = File(directory, "offline-mix.mp3")
+        val native = FakeNative()
+        val runner = OfflineMixMp3ExportRunner(
+            context = null,
+            renderMix = { _, _, _, _, onBlock ->
+                onBlock(0L, ShortArray(2304 * 2))
+                OfflineMixRenderResult(OfflineMixRenderResult.Status.COMPLETED, 2304L)
+            },
+            publishFile = publisher(),
+            decodeOutput = { _, _ ->
+                OfflineDecodeResult(OfflineDecodeResult.Status.FAILED, detail = "Decoder rejected test MP3.")
+            },
+        )
+
+        val result = runner.export(plan(), directory, destination, metadata(), 128, native)
+
+        assertEquals(OfflineMixMp3ExportRunner.Result.Status.FAILED, result.status)
+        assertFalse(destination.exists())
+        assertEquals(1, native.destroyed)
+        directory.deleteRecursively()
+    }
+
+    @Test
     fun rejectsRenderedFrameCountMismatchBeforePublishing() {
         val directory = createTempDir(prefix = "resonate-export-short-")
         val destination = File(directory, "offline-mix.mp3")
