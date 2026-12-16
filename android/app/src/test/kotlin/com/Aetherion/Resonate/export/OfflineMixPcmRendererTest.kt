@@ -32,11 +32,12 @@ class OfflineMixPcmRendererTest {
 
                 assertEquals(OfflineMixRenderResult.Status.COMPLETED, result.status)
                 assertEquals(8L, result.renderedFrames)
-                assertEquals(listOf(0L, 2L, 4L), blocks.map { it.first })
+                assertEquals(listOf(0L, 2L, 4L, 6L), blocks.map { it.first })
                 assertEquals(1_000.toShort(), blocks[0].second[0])
                 assertEquals(1_000.toShort(), blocks[1].second[0])
                 assertEquals(2_000.toShort(), blocks[1].second[2])
                 assertEquals(2_000.toShort(), blocks[2].second[0])
+                assertEquals(2_000.toShort(), blocks[3].second[0])
             } finally {
                 first.close()
                 second.close()
