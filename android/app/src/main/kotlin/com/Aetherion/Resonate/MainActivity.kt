@@ -394,6 +394,7 @@ class MainActivity : FlutterActivity() {
                                         mapOf(
                                             "status" to it.status,
                                             "renderedFrames" to it.renderedFrames,
+                                            "totalFrames" to it.totalFrames,
                                             "detail" to it.detail,
                                             "outputUri" to it.outputUri,
                                         )
