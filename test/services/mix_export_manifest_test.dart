@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/services/mix_export_manifest.dart';
+import 'package:resonate/services/mix_export_timeline.dart';
 
 Map<String, Object?> _manifest() => {
   'schemaVersion': 1,
