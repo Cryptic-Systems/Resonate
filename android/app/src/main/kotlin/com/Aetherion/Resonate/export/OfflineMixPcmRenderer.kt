@@ -54,6 +54,10 @@ internal class OfflineMixPcmRenderer(
         var renderedFrames = 0L
 
         fun emitSingle(track: OfflinePcmSpool, outputStart: Long, sourceStart: Long, frames: Long): Boolean {
+            require(sourceStart >= 0L && frames >= 0L && sourceStart <= track.frameCount &&
+                frames <= track.frameCount - sourceStart) {
+                "Single-track render segment exceeds its prepared PCM source."
+            }
             var offset = 0L
             while (offset < frames) {
                 if (!shouldContinue()) return false
@@ -73,8 +77,9 @@ internal class OfflineMixPcmRenderer(
             for (index in transitions.indices) {
                 val transition = transitions[index]
                 if (transition.outputStartFrame < outputCursor ||
+                    transition.outputStartFrame > totalFrames ||
                     transition.durationFrames <= 0L ||
-                    transition.outputStartFrame + transition.durationFrames > totalFrames
+                    transition.durationFrames > totalFrames - transition.outputStartFrame
                 ) {
                     return OfflineMixRenderResult(
                         OfflineMixRenderResult.Status.FAILED,
@@ -104,6 +109,15 @@ internal class OfflineMixPcmRenderer(
                         OfflineMixRenderResult.Status.CANCELLED,
                         renderedFrames,
                     )
+                }
+
+                require(transition.outgoingSourceStartFrame >= 0L &&
+                    transition.incomingSourceStartFrame >= 0L &&
+                    transition.outgoingSourceStartFrame <= tracks[index].frameCount &&
+                    transition.durationFrames <= tracks[index].frameCount - transition.outgoingSourceStartFrame &&
+                    transition.incomingSourceStartFrame <= tracks[index + 1].frameCount &&
+                    transition.durationFrames <= tracks[index + 1].frameCount - transition.incomingSourceStartFrame) {
+                    "Transition exceeds a prepared PCM source."
                 }
 
                 var transitionOffset = 0L
