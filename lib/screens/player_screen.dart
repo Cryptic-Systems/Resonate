@@ -299,7 +299,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     runSpacing: 4,
                     children: [
                       ResonateModeChip(dense: false),
-                      DjModeStatusChip(dense: false, showWhenOff: true, interactive: false),
+                      DjModeStatusChip(dense: false),
                     ],
                   ),
                   const SizedBox(height: 6),
