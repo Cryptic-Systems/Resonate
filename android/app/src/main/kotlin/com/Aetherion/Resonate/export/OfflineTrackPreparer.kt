@@ -32,7 +32,8 @@ internal object OfflineTrackPreparer {
 
         try {
             require(targetSampleRate in 8_000..96_000) { "Unsupported output sample rate." }
-            spool = OfflinePcmSpool(spoolFile)
+            val activeSpool = OfflinePcmSpool(spoolFile)
+            spool = activeSpool
             val decoded = decode { samples, format, _ ->
                 if (!shouldContinue()) {
                     false
@@ -42,7 +43,7 @@ internal object OfflineTrackPreparer {
                         sourceChannels = format.channels,
                         targetSampleRate = targetSampleRate,
                     ).also { normalizer = it }
-                    spool.appendStereoPcm16(activeNormalizer.process(samples))
+                    activeSpool.appendStereoPcm16(activeNormalizer.process(samples))
                     true
                 }
             }
@@ -56,8 +57,8 @@ internal object OfflineTrackPreparer {
                     OfflineDecodeResult.Status.FAILED,
                     detail = "Decoder completed without delivering PCM blocks.",
                 )
-            spool.appendStereoPcm16(activeNormalizer.finish())
-            if (spool.frameCount <= 0L) {
+            activeSpool.appendStereoPcm16(activeNormalizer.finish())
+            if (activeSpool.frameCount <= 0L) {
                 return OfflineTrackPreparationResult(
                     OfflineDecodeResult.Status.FAILED,
                     detail = "Normalized track contains no PCM frames.",
@@ -66,7 +67,7 @@ internal object OfflineTrackPreparer {
 
             val result = OfflinePreparedTrack(
                 file = spoolFile,
-                frameCount = spool.frameCount,
+                frameCount = activeSpool.frameCount,
                 sampleRate = targetSampleRate,
             )
             keepFile = true
