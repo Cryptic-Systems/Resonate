@@ -64,4 +64,5 @@ set_target_properties(lame_jni PROPERTIES
     VISIBILITY_INLINES_HIDDEN ON
 )
 find_library(m-lib m)
+target_link_libraries(lame_mp3 PRIVATE ${m-lib})
 target_link_libraries(lame_jni PRIVATE lame_mp3 ${m-lib})
