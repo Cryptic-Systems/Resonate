@@ -36,7 +36,7 @@ class OfflineMixPcmRendererTest {
                 assertEquals(listOf(0L, 2L, 4L), blocks.map { it.first })
                 assertEquals(1_000.toShort(), blocks[0].second[0])
                 assertEquals(1_000.toShort(), blocks[1].second[0])
-                assertTrue(blocks[1].second[2].toInt() in 2_120..2_122)
+                assertEquals(2_000.toShort(), blocks[1].second[2])
                 assertEquals(2_000.toShort(), blocks[2].second[0])
             } finally {
                 first.close()
