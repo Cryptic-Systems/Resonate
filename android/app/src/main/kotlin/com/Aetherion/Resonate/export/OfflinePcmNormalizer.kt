@@ -47,6 +47,22 @@ internal class OfflinePcmNormalizer(
         require(samples.size % sourceChannels == 0) { "Input contains a partial PCM frame." }
         val frames = samples.size / sourceChannels
         if (frames == 0) return ShortArray(0)
+        if (sourceSampleRate == targetSampleRate) {
+            val output = ShortArray(frames * 2)
+            for (index in 0 until frames) {
+                val sampleOffset = index * sourceChannels
+                val left = samples[sampleOffset].toInt()
+                val right = if (sourceChannels == 1) left else samples[sampleOffset + 1].toInt()
+                output[index * 2] = left.toShort()
+                output[index * 2 + 1] = right.toShort()
+                val frame = Frame(left, right)
+                if (firstFrame == null) firstFrame = frame
+                lastFrame = frame
+            }
+            sourceFramesSeen += frames
+            outputFramesEmitted += frames
+            return output
+        }
 
         for (index in 0 until frames) {
             val sampleOffset = index * sourceChannels
