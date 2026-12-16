@@ -42,7 +42,7 @@ internal class OfflineMixExportWorker(
             OfflineMixExportJobStore.updateState(
                 applicationContext,
                 jobId,
-                OfflineMixExportJobStore.State("running"),
+                OfflineMixExportJobStore.State("running", totalFrames = plan.totalFrames),
             )
             TaskNotificationPublisher.post(
                 applicationContext,
@@ -71,7 +71,7 @@ internal class OfflineMixExportWorker(
                     OfflineMixExportJobStore.updateState(
                         applicationContext,
                         jobId,
-                        OfflineMixExportJobStore.State("running", renderedFrames = rendered),
+                        OfflineMixExportJobStore.State("running", renderedFrames = rendered, totalFrames = total),
                     )
                     setProgressAsync(
                         Data.Builder()
@@ -134,6 +134,7 @@ internal class OfflineMixExportWorker(
                 OfflineMixExportJobStore.State(
                     status = "completed",
                     renderedFrames = plan.totalFrames,
+                    totalFrames = plan.totalFrames,
                     outputUri = publishedUri.toString(),
                 ),
             )
