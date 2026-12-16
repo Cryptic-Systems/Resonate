@@ -10,7 +10,10 @@ import java.io.IOException
 import java.nio.ByteOrder
 
 internal object OfflineDecodePolicy {
-    fun supportsUri(uri: Uri): Boolean = uri.scheme in setOf("content", "file", "android.resource")
+    fun supportsUri(uri: Uri): Boolean = supportsScheme(uri.scheme)
+
+    /** Pure scheme policy kept separate so it can be tested on the JVM without Android Uri stubs. */
+    fun supportsScheme(scheme: String?): Boolean = scheme in setOf("content", "file", "android.resource")
 
     fun supportsPcm(sampleRate: Int, channels: Int, encoding: Int): Boolean =
         sampleRate in 8_000..192_000 &&
