@@ -93,7 +93,7 @@ void main() {
       expect(result, isNotNull);
       expect(result!.isTimed, isTrue);
       expect(result.lines.single.text, 'Content-backed line');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      binding.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null);
     });
 
