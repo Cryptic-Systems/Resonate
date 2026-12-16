@@ -49,7 +49,7 @@ jbyteArray toByteArray(JNIEnv* env, const std::vector<unsigned char>& bytes, siz
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_Aetherion_Resonate_export_OfflineLameJni_nativeCreate(
     JNIEnv* env, jclass, jint sampleRate, jint bitrateKbps) {
-    if (sampleRate < 32000 || sampleRate > 96000 ||
+    if ((sampleRate != 32000 && sampleRate != 44100 && sampleRate != 48000) ||
         (bitrateKbps != 128 && bitrateKbps != 192 &&
          bitrateKbps != 256 && bitrateKbps != 320)) {
         throwIllegalState(env, "Unsupported LAME output configuration.");
