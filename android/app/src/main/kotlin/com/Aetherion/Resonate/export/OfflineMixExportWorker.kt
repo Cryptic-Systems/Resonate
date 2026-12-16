@@ -47,6 +47,14 @@ internal class OfflineMixExportWorker(
 
         try {
             val plan = OfflineMixRenderPlan.fromJson(job.planJson)
+            setForeground(
+                TaskNotificationPublisher.foregroundInfo(
+                    applicationContext,
+                    jobId,
+                    "Exporting DJ mix",
+                    "Preparing tracks for offline MP3 rendering.",
+                ),
+            )
             val stagingDirectory = File(applicationContext.cacheDir, "mix_export_staging").apply {
                 require(isDirectory || mkdirs()) { "Could not create mix export staging directory." }
             }
