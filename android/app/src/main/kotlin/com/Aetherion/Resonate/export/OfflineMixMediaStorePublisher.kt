@@ -36,7 +36,7 @@ internal object OfflineMixMediaStorePublisher {
 
         val resolver = context.contentResolver
         val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val relativePath = "\${Environment.DIRECTORY_MUSIC}/Resonate/"
+        val relativePath = "${Environment.DIRECTORY_MUSIC}/Resonate/"
         val existing = findByName(resolver, collection, displayName, relativePath)
         for ((uri, pending) in existing) {
             if (!pending && sameContent(resolver, uri, stagedFile)) {
@@ -95,7 +95,7 @@ internal object OfflineMixMediaStorePublisher {
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.IS_PENDING,
         )
-        val selection = "\${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND \${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+        val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
         resolver.query(
             collection,
             projection,
