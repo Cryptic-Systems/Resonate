@@ -13,6 +13,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.documentfile.provider.DocumentFile
 import android.provider.DocumentsContract
 import android.provider.Settings
+import com.Aetherion.Resonate.export.OfflineMixRenderPlan
 import com.Aetherion.Resonate.media.PermissionHelper
 import com.Aetherion.Resonate.media.Media3PlaybackBridge
 import com.Aetherion.Resonate.media.AudioCommunicationGuard
@@ -141,6 +142,9 @@ class MainActivity : FlutterActivity() {
     // Serialize backup I/O away from Flutter's platform/UI thread.
     private val backupIoExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ResonateBackupIO").apply { isDaemon = true }
+    }
+    private val exportPlanExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ResonateExportPlan").apply { isDaemon = true }
     }
     private val lyricsIoExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ResonateLyricsIO").apply { isDaemon = true }
@@ -312,6 +316,33 @@ class MainActivity : FlutterActivity() {
                     lyricsIoExecutor.execute {
                         val lyrics = try { readLyricsSidecar(audioUri, extension) } catch (_: Throwable) { null }
                         runOnUiThread { result.success(lyrics) }
+                    }
+                }
+                "validateOfflineMixRenderPlan" -> {
+                    val planJson = call.argument<String>("planJson") ?: ""
+                    exportPlanExecutor.execute {
+                        try {
+                            val plan = OfflineMixRenderPlan.fromJson(planJson)
+                            runOnUiThread {
+                                result.success(
+                                    mapOf(
+                                        "valid" to true,
+                                        "sampleRate" to plan.sampleRate,
+                                        "totalFrames" to plan.totalFrames,
+                                        "trackCount" to plan.tracks.size,
+                                        "transitionCount" to plan.transitions.size,
+                                    ),
+                                )
+                            }
+                        } catch (error: Throwable) {
+                            runOnUiThread {
+                                result.error(
+                                    "INVALID_OFFLINE_MIX_RENDER_PLAN",
+                                    error.message ?: "Offline mix render plan validation failed.",
+                                    null,
+                                )
+                            }
+                        }
                     }
                 }
                 "scanAudioPage" -> folderScanHandler.scanAudioPageAsync(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Number>("afterId")?.toLong() ?: 0L, call.argument<Int>("pageSize") ?: 200, call.argument<Boolean>("includeNonMusic") ?: false, result)
