@@ -345,6 +345,66 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "enqueueOfflineMixExport" -> {
+                    val planJson = call.argument<String>("planJson") ?: ""
+                    val metadata = call.argument<Map<String, Any?>>("metadata") ?: emptyMap()
+                    val title = metadata["title"] as? String ?: ""
+                    val album = metadata["album"] as? String ?: ""
+                    val artists = (metadata["artists"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                    val trackListing = (metadata["trackListing"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                    val encoder = metadata["encoder"] as? String ?: "Resonate"
+                    val bitrate = call.argument<Number>("bitrateKbps")?.toInt() ?: 320
+                    val displayName = call.argument<String>("displayName") ?: ""
+                    exportPlanExecutor.execute {
+                        try {
+                            val jobId = OfflineMixExportScheduler.enqueue(
+                                applicationContext,
+                                planJson,
+                                OfflineId3Tag.Metadata(title, artists, album, trackListing, encoder),
+                                bitrate,
+                                displayName,
+                            )
+                            runOnUiThread { result.success(mapOf("jobId" to jobId, "status" to "queued")) }
+                        } catch (error: Throwable) {
+                            runOnUiThread {
+                                result.error("OFFLINE_MIX_EXPORT_ENQUEUE_FAILED", error.message, null)
+                            }
+                        }
+                    }
+                }
+                "cancelOfflineMixExport" -> {
+                    val jobId = call.argument<String>("jobId") ?: ""
+                    exportPlanExecutor.execute {
+                        try {
+                            OfflineMixExportScheduler.cancel(applicationContext, jobId)
+                            runOnUiThread { result.success(true) }
+                        } catch (error: Throwable) {
+                            runOnUiThread { result.error("OFFLINE_MIX_EXPORT_CANCEL_FAILED", error.message, null) }
+                        }
+                    }
+                }
+                "getOfflineMixExportStatus" -> {
+                    val jobId = call.argument<String>("jobId") ?: ""
+                    exportPlanExecutor.execute {
+                        try {
+                            val state = OfflineMixExportJobStore.readState(applicationContext, jobId)
+                            runOnUiThread {
+                                result.success(
+                                    state?.let {
+                                        mapOf(
+                                            "status" to it.status,
+                                            "renderedFrames" to it.renderedFrames,
+                                            "detail" to it.detail,
+                                            "outputUri" to it.outputUri,
+                                        )
+                                    },
+                                )
+                            }
+                        } catch (error: Throwable) {
+                            runOnUiThread { result.error("OFFLINE_MIX_EXPORT_STATUS_FAILED", error.message, null) }
+                        }
+                    }
+                }
                 "scanAudioPage" -> folderScanHandler.scanAudioPageAsync(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Number>("afterId")?.toLong() ?: 0L, call.argument<Int>("pageSize") ?: 200, call.argument<Boolean>("includeNonMusic") ?: false, result)
                 "scanAudio" -> result.success(folderScanHandler.scanAudio(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Boolean>("includeNonMusic") ?: false))
                 "scanModeFolder" -> folderScanHandler.scanModeFolderAsync(call.argument<String>("folderUri") ?: "", result)
