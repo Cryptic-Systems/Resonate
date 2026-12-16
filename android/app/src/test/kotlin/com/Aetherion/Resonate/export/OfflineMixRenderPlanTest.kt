@@ -20,23 +20,32 @@ class OfflineMixRenderPlanTest {
 
     @Test
     fun rejectsTransitionWhoseTrackIdentityDoesNotMatchOrder() {
-        assertInvalid(validPlan().replace("\\"incomingSongId\\":\\"b\\"", "\\"incomingSongId\\":\\"not-track-b\\""))
+        assertInvalid(validPlan().replace("\"incomingSongId\":\"b\"", "\"incomingSongId\":\"not-track-b\""))
     }
 
     @Test
     fun rejectsTransitionThatExceedsPreparedSourceWindow() {
-        assertInvalid(validPlan().replace("\\"durationFrames\\":2", "\\"durationFrames\\":20"))
+        assertInvalid(validPlan().replace("\"durationFrames\":2", "\"durationFrames\":20"))
     }
 
     @Test
     fun rejectsIncomingPlacementThatDoesNotMatchTransitionOutput() {
-        assertInvalid(validPlan().replace("\\"outputStartFrame\\":8", "\\"outputStartFrame\\":9"))
+        assertInvalid(validPlan().replace("\"outputStartFrame\":8,\"sourceStartFrame\"", "\"outputStartFrame\":9,\"sourceStartFrame\""))
     }
 
     @Test
     fun rejectsNetworkAndDuplicateTrackSources() {
         assertInvalid(validPlan().replace("content://media/a", "https://example.invalid/a.mp3"))
-        assertInvalid(validPlan().replace("\\"songId\\":\\"b\\"", "\\"songId\\":\\"a\\""))
+        assertInvalid(validPlan().replace("\"songId\":\"b\"", "\"songId\":\"a\""))
+    }
+
+    private fun assertInvalid(raw: String) {
+        try {
+            OfflineMixRenderPlan.fromJson(raw)
+            throw AssertionError("Expected invalid render plan to be rejected.")
+        } catch (_: IllegalArgumentException) {
+            // Expected validation failure.
+        }
     }
 
     private fun validPlan() = """
