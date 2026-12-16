@@ -1,0 +1,156 @@
+package com.Aetherion.Resonate.export
+
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Strict native-side snapshot of the Dart manifest + sample-frame timeline.
+ * This is the only plan shape accepted by the offline renderer bridge.
+ */
+internal data class OfflineMixRenderPlan(
+    val sampleRate: Int,
+    val totalFrames: Long,
+    val tracks: List<Track>,
+    val transitions: List<Transition>,
+) {
+    data class Track(
+        val songId: String,
+        val sourceUri: String,
+        val durationFrames: Long,
+        val sourceStartFrame: Long,
+        val sourceEndFrame: Long,
+    )
+
+    data class Transition(
+        val outgoingSongId: String,
+        val incomingSongId: String,
+        val outputStartFrame: Long,
+        val durationFrames: Long,
+        val outgoingSourceStartFrame: Long,
+        val incomingSourceStartFrame: Long,
+    ) {
+        fun toRendererTransition() = OfflineRenderTransition(
+            outputStartFrame = outputStartFrame,
+            durationFrames = durationFrames,
+            outgoingSourceStartFrame = outgoingSourceStartFrame,
+            incomingSourceStartFrame = incomingSourceStartFrame,
+        )
+    }
+
+    fun rendererTransitions(): List<OfflineRenderTransition> =
+        transitions.map(Transition::toRendererTransition)
+
+    companion object {
+        fun fromJson(raw: String): OfflineMixRenderPlan {
+            require(raw.length <= MAX_PLAN_JSON_CHARS) { "Render plan is too large." }
+            val root = JSONObject(raw)
+            val rate = root.requiredInt("sampleRate")
+            require(rate in 32_000..96_000) { "Unsupported render sample rate." }
+            val totalFrames = root.requiredLong("totalFrames")
+            require(totalFrames > 0L) { "Render duration must be positive." }
+
+            val rawTracks = root.getJSONArray("tracks")
+            require(rawTracks.length() in 2..500) { "Render plan must contain 2–500 tracks." }
+            val tracks = (0 until rawTracks.length()).map { index ->
+                val item = rawTracks.getJSONObject(index)
+                val id = item.requiredString("songId")
+                val uriText = item.requiredString("sourceUri")
+                val uri = Uri.parse(uriText)
+                require(uri.scheme in SUPPORTED_URI_SCHEMES) { "Unsupported source URI scheme for $id." }
+                val duration = item.requiredLong("durationFrames")
+                val sourceStart = item.requiredLong("sourceStartFrame")
+                val sourceEnd = item.requiredLong("sourceEndFrame")
+                require(duration > 0L && sourceStart >= 0L && sourceEnd > sourceStart &&
+                    sourceEnd <= duration) { "Invalid source window for $id." }
+                Track(id, uriText, duration, sourceStart, sourceEnd)
+            }
+            require(tracks.map { it.songId }.toSet().size == tracks.size) {
+                "Render plan track IDs must be unique."
+            }
+
+            val rawTransitions = root.getJSONArray("transitions")
+            require(rawTransitions.length() == tracks.size - 1) {
+                "Render plan requires exactly one transition per adjacent track pair."
+            }
+            val transitions = (0 until rawTransitions.length()).map { index ->
+                val item = rawTransitions.getJSONObject(index)
+                val outgoingId = item.requiredString("outgoingSongId")
+                val incomingId = item.requiredString("incomingSongId")
+                require(outgoingId == tracks[index].songId &&
+                    incomingId == tracks[index + 1].songId) {
+                    "Transition order does not match the selected track order."
+                }
+                val outputStart = item.requiredLong("outputStartFrame")
+                val duration = item.requiredLong("durationFrames")
+                val outgoingStart = item.requiredLong("outgoingSourceStartFrame")
+                val incomingStart = item.requiredLong("incomingSourceStartFrame")
+                require(outputStart >= 0L && duration > 0L &&
+                    outputStart <= totalFrames && duration <= totalFrames - outputStart) {
+                    "Transition exceeds the output timeline."
+                }
+                val outgoing = tracks[index]
+                val incoming = tracks[index + 1]
+                require(outgoingStart >= outgoing.sourceStartFrame &&
+                    outgoingStart <= outgoing.sourceEndFrame &&
+                    duration <= outgoing.sourceEndFrame - outgoingStart &&
+                    incomingStart >= incoming.sourceStartFrame &&
+                    incomingStart <= incoming.sourceEndFrame &&
+                    duration <= incoming.sourceEndFrame - incomingStart) {
+                    "Transition exceeds a prepared source window."
+                }
+                val expectedOutputStart = Math.addExact(
+                    tracks[index].outputStartForCue(outgoingStart),
+                    0L,
+                )
+                require(outputStart == expectedOutputStart) {
+                    "Transition output position does not match the outgoing source cue."
+                }
+                Transition(outgoingId, incomingId, outputStart, duration, outgoingStart, incomingStart)
+            }
+
+            // The timeline is contiguous in output time; source gaps are permitted only
+            // where the manifest explicitly places the next transition cue.
+            for (index in transitions.indices) {
+                if (index > 0) {
+                    require(transitions[index].outputStartFrame >=
+                        transitions[index - 1].outputStartFrame + transitions[index - 1].durationFrames) {
+                        "Transition windows overlap or are out of order."
+                    }
+                }
+            }
+            val finalTrack = tracks.last()
+            require(totalFrames >= transitions.last().outputStartFrame +
+                transitions.last().durationFrames) { "Final track window exceeds output duration." }
+
+            return OfflineMixRenderPlan(rate, totalFrames, tracks, transitions)
+        }
+
+        private fun Track.outputStartForCue(sourceCue: Long): Long =
+            Math.addExact(sourceStartFrame, sourceCue - sourceStartFrame)
+
+        private const val MAX_PLAN_JSON_CHARS = 2 * 1024 * 1024
+        private val SUPPORTED_URI_SCHEMES = setOf("content", "file", "android.resource")
+
+        private fun JSONObject.requiredString(key: String): String {
+            val value = opt(key)
+            require(value is String && value.isNotBlank()) { "Missing or invalid $key." }
+            return value
+        }
+
+        private fun JSONObject.requiredLong(key: String): Long {
+            val value = opt(key)
+            require(value is Number) { "Missing or invalid $key." }
+            val number = (value as Number).toDouble()
+            require(number.isFinite() && number >= 0.0 && number <= Long.MAX_VALUE.toDouble() &&
+                number % 1.0 == 0.0) { "Invalid integer $key." }
+            return number.toLong()
+        }
+
+        private fun JSONObject.requiredInt(key: String): Int {
+            val value = requiredLong(key)
+            require(value <= Int.MAX_VALUE) { "Invalid integer $key." }
+            return value.toInt()
+        }
+    }
+}
