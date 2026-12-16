@@ -24,8 +24,9 @@ internal class TimestampedDjAudioSink(
     /** Media-time position reported by Media3's AudioTrack playback-head tracker. */
     fun audibleMediaPositionUs(): Long? {
         if (resetForRelease) return null
-        val positionUs = delegate.getCurrentPositionUs(false)
-        return positionUs.takeIf { it != C.TIME_UNSET && it >= 0L }
+        return AudioSinkPositionReadPolicy.read {
+            delegate.getCurrentPositionUs(false)
+        }
     }
     override fun configure(
         inputFormat: Format,
