@@ -163,11 +163,6 @@ internal class FolderScanHandler(
             val rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
             val results = mutableListOf<Map<String, Any?>>()
             val visited = mutableSetOf<String>()
-            val audioExtensions = setOf(
-                "aac", "aif", "aiff", "alac", "amr", "ape", "flac", "m4a",
-                "m4b", "m4p", "mid", "midi", "mp3", "oga", "ogg", "opus",
-                "wav", "wma", "3ga"
-            )
             fun visit(documentId: String, depth: Int) {
                 if (depth > 32 || !visited.add(documentId)) return
                 val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
@@ -199,8 +194,7 @@ internal class FolderScanHandler(
                             visit(childId, depth + 1)
                             continue
                         }
-                        val extension = name.substringAfterLast('.', "").lowercase()
-                        if (!mime.startsWith("audio/") && extension !in audioExtensions) continue
+                        if (!AudioFormatRecognitionPolicy.isRecognized(name, mime)) continue
                         val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
                         var title = name.substringBeforeLast('.', name).ifBlank { "Unknown Title" }
                         var artist = "Unknown Artist"
