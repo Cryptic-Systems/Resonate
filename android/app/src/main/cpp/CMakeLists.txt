@@ -36,15 +36,15 @@ if(NOT lame_3100_POPULATED)
 endif()
 
 file(GLOB LAME_ENCODER_SOURCES CONFIGURE_DEPENDS
-    "\${lame_3100_SOURCE_DIR}/libmp3lame/*.c"
+    "${lame_3100_SOURCE_DIR}/libmp3lame/*.c"
 )
 list(FILTER LAME_ENCODER_SOURCES EXCLUDE REGEX "/mpglib_interface\\.c$")
 
-add_library(lame_mp3 STATIC \${LAME_ENCODER_SOURCES})
+add_library(lame_mp3 STATIC ${LAME_ENCODER_SOURCES})
 target_include_directories(lame_mp3 PRIVATE
-    "\${CMAKE_CURRENT_SOURCE_DIR}/lame_config"
-    "\${lame_3100_SOURCE_DIR}/include"
-    "\${lame_3100_SOURCE_DIR}/libmp3lame"
+    "${CMAKE_CURRENT_SOURCE_DIR}/lame_config"
+    "${lame_3100_SOURCE_DIR}/include"
+    "${lame_3100_SOURCE_DIR}/libmp3lame"
 )
 target_compile_definitions(lame_mp3 PRIVATE HAVE_CONFIG_H)
 target_compile_options(lame_mp3 PRIVATE -w -ffp-contract=off)
@@ -61,4 +61,4 @@ set_target_properties(lame_jni PROPERTIES
     VISIBILITY_INLINES_HIDDEN ON
 )
 find_library(m-lib m)
-target_link_libraries(lame_jni PRIVATE lame_mp3 \${m-lib})
+target_link_libraries(lame_jni PRIVATE lame_mp3 ${m-lib})
