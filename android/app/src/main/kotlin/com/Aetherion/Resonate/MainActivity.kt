@@ -1546,6 +1546,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         backupIoExecutor.shutdown()
+        // Drain accepted lyrics lookups; a retained FlutterEngine still owns
+        // their MethodChannel results during configuration recreation.
+        lyricsIoExecutor.shutdown()
         // FlutterActivity retains its FlutterEngine during configuration
         // changes. The Media3 bridge is bound to that engine's messenger, so
         // keep it alive when only this Activity instance is being recreated.
