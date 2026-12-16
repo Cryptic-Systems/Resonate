@@ -6,7 +6,7 @@ import 'package:resonate/models/song.dart';
 import 'package:resonate/services/lyrics_service.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   group('LyricsService.parseLrc', () {
     test('parses and sorts timed lines', () {
       final lines = LyricsService.parseLrc(
@@ -74,7 +74,7 @@ void main() {
 
     test('loads timed lyrics from a MediaStore content URI', () async {
       const channel = MethodChannel('com.aetherion.resonate/media_store');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      binding.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
         expect(call.method, 'readLyricsSidecar');
         expect(call.arguments, {'uri': 'content://media/external/audio/media/42', 'extension': 'lrc'});
