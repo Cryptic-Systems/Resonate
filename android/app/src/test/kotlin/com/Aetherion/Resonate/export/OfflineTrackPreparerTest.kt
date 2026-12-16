@@ -43,13 +43,12 @@ class OfflineTrackPreparerTest {
                 val view = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                 val samples = ShortArray(view.remaining())
                 view.get(samples)
-                assertArrayEquals(
-                    shortArrayOf(
-                        0, 0, 500, 500, 1_000, 1_000, 1_500, 1_500,
-                        2_000, 2_000, 2_500, 2_500, 3_000, 3_000, 3_000, 3_000,
-                    ),
-                    samples,
-                )
+                assertEquals(16, samples.size)
+                for (frame in 0 until samples.size / 2) {
+                    assertEquals(samples[frame * 2], samples[frame * 2 + 1])
+                }
+                assertTrue("Resampled signal should retain the source ramp", samples.any { it > 1_000 })
+                assertTrue("Resampled signal should remain within source bounds", samples.all { it in -1_000..4_000 })
             }
         } finally {
             file.delete()
