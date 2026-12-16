@@ -68,6 +68,10 @@ internal data class OfflineMixRenderPlan(
             require(tracks.map { it.songId }.toSet().size == tracks.size) {
                 "Render plan track IDs must be unique."
             }
+            require(tracks.first().outputStartFrame == 0L &&
+                tracks.first().sourceStartFrame == 0L) {
+                "The first track must begin at the start of the output and source."
+            }
 
             val rawTransitions = root.getJSONArray("transitions")
             require(rawTransitions.length() == tracks.size - 1) {
@@ -91,7 +95,8 @@ internal data class OfflineMixRenderPlan(
                 }
                 val outgoing = tracks[index]
                 val incoming = tracks[index + 1]
-                require(outgoingStart >= outgoing.sourceStartFrame &&
+                require(incomingStart == incoming.sourceStartFrame &&
+                    outgoingStart >= outgoing.sourceStartFrame &&
                     outgoingStart <= outgoing.sourceEndFrame &&
                     duration <= outgoing.sourceEndFrame - outgoingStart &&
                     incomingStart >= incoming.sourceStartFrame &&
