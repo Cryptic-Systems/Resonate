@@ -1,5 +1,7 @@
 package com.Aetherion.Resonate.dsp
 
+import com.aetherion.resonate.dsp.DspEngineJni
+
 import java.nio.ByteBuffer
 
 /**
@@ -35,7 +37,7 @@ internal class OfflineDspSession private constructor(
             return@synchronized false
         }
         try {
-            api.process(current, block, frames, channels, sampleRate) == 0
+            api.process(current, block, frames, channels, sampleRate.toDouble()) == 0
         } catch (_: Throwable) {
             false
         }
