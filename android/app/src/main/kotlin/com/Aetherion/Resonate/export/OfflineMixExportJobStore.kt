@@ -21,6 +21,7 @@ internal object OfflineMixExportJobStore {
     data class State(
         val status: String,
         val renderedFrames: Long = 0L,
+        val totalFrames: Long = 0L,
         val detail: String? = null,
         val outputUri: String? = null,
     )
@@ -86,6 +87,7 @@ internal object OfflineMixExportJobStore {
         val json = JSONObject()
             .put("status", state.status)
             .put("renderedFrames", state.renderedFrames)
+            .put("totalFrames", state.totalFrames)
             .put("detail", state.detail)
             .put("outputUri", state.outputUri)
         writeAtomically(stateFile(context, id), json.toString())
@@ -99,6 +101,7 @@ internal object OfflineMixExportJobStore {
         return State(
             status = json.getString("status"),
             renderedFrames = json.optLong("renderedFrames", 0L),
+            totalFrames = json.optLong("totalFrames", 0L),
             detail = json.optString("detail").takeIf { it.isNotBlank() },
             outputUri = json.optString("outputUri").takeIf { it.isNotBlank() },
         )
@@ -126,6 +129,7 @@ internal object OfflineMixExportJobStore {
         writeAtomically(stateFile(context, id), JSONObject()
             .put("status", state.status)
             .put("renderedFrames", state.renderedFrames)
+            .put("totalFrames", state.totalFrames)
             .put("detail", state.detail)
             .put("outputUri", state.outputUri)
             .toString())
