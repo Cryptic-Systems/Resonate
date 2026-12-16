@@ -1,0 +1,78 @@
+package com.Aetherion.Resonate.export
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class OfflinePcmNormalizerTest {
+    @Test
+    fun preservesStereoSamplesAcrossDecoderBlockBoundaries() {
+        val normalizer = OfflinePcmNormalizer(48_000, 2, 48_000)
+
+        val first = normalizer.process(shortArrayOf(100, -100, 1_000, -1_000))
+        val second = normalizer.process(shortArrayOf(2_000, -2_000, 3_000, -3_000))
+        val final = normalizer.finish()
+
+        assertArrayEquals(
+            shortArrayOf(100, -100, 1_000, -1_000, 2_000, -2_000, 3_000, -3_000),
+            first + second + final,
+        )
+    }
+
+    @Test
+    fun convertsMonoToStereoAndUpsamplesWithContinuousInterpolation() {
+        val normalizer = OfflinePcmNormalizer(24_000, 1, 48_000)
+
+        val output = normalizer.process(shortArrayOf(0, 1_000, 2_000)) + normalizer.finish()
+
+        assertEquals(6 * 2, output.size)
+        assertArrayEquals(
+            shortArrayOf(0, 0, 500, 500, 1_000, 1_000, 1_500, 1_500, 2_000, 2_000, 2_000, 2_000),
+            output,
+        )
+    }
+
+    @Test
+    fun downsamplesWithRoundedDurationPreservingFrameCount() {
+        val normalizer = OfflinePcmNormalizer(48_000, 1, 24_000)
+
+        val output = normalizer.process(shortArrayOf(0, 1_000, 2_000, 3_000, 4_000)) + normalizer.finish()
+
+        assertEquals(3 * 2, output.size)
+        assertArrayEquals(shortArrayOf(0, 0, 2_000, 2_000, 4_000, 4_000), output)
+    }
+
+    @Test
+    fun retainsSilenceAndNeverExceedsPcm16Bounds() {
+        val silence = OfflinePcmNormalizer(44_100, 2, 48_000)
+        assertArrayEquals(ShortArray(8), silence.process(ShortArray(8)) + silence.finish())
+
+        val extremes = OfflinePcmNormalizer(48_000, 1, 48_000)
+        val output = extremes.process(shortArrayOf(Short.MIN_VALUE, Short.MAX_VALUE)) + extremes.finish()
+        assertArrayEquals(
+            shortArrayOf(Short.MIN_VALUE, Short.MIN_VALUE, Short.MAX_VALUE, Short.MAX_VALUE),
+            output,
+        )
+    }
+
+    @Test
+    fun rejectsPartialFramesAndInputAfterFinish() {
+        val normalizer = OfflinePcmNormalizer(48_000, 2, 48_000)
+        assertThrows(IllegalArgumentException::class.java) {
+            normalizer.process(shortArrayOf(1, 2, 3))
+        }
+        normalizer.finish()
+        assertThrows(IllegalStateException::class.java) {
+            normalizer.process(shortArrayOf(1, 2))
+        }
+    }
+
+    @Test
+    fun finishIsIdempotent() {
+        val normalizer = OfflinePcmNormalizer(48_000, 1, 48_000)
+        normalizer.process(shortArrayOf(10, 20))
+        assertEquals(2, normalizer.finish().size)
+        assertEquals(0, normalizer.finish().size)
+    }
+}
