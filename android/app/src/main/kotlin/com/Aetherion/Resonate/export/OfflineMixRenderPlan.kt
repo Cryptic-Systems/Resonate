@@ -1,7 +1,6 @@
 package com.Aetherion.Resonate.export
 
 import android.net.Uri
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -18,6 +17,7 @@ internal data class OfflineMixRenderPlan(
         val songId: String,
         val sourceUri: String,
         val durationFrames: Long,
+        val outputStartFrame: Long,
         val sourceStartFrame: Long,
         val sourceEndFrame: Long,
     )
@@ -59,11 +59,12 @@ internal data class OfflineMixRenderPlan(
                 val uri = Uri.parse(uriText)
                 require(uri.scheme in SUPPORTED_URI_SCHEMES) { "Unsupported source URI scheme for $id." }
                 val duration = item.requiredLong("durationFrames")
+                val outputStart = item.requiredLong("outputStartFrame")
                 val sourceStart = item.requiredLong("sourceStartFrame")
                 val sourceEnd = item.requiredLong("sourceEndFrame")
-                require(duration > 0L && sourceStart >= 0L && sourceEnd > sourceStart &&
+                require(duration > 0L && outputStart >= 0L && sourceStart >= 0L && sourceEnd > sourceStart &&
                     sourceEnd <= duration) { "Invalid source window for $id." }
-                Track(id, uriText, duration, sourceStart, sourceEnd)
+                Track(id, uriText, duration, outputStart, sourceStart, sourceEnd)
             }
             require(tracks.map { it.songId }.toSet().size == tracks.size) {
                 "Render plan track IDs must be unique."
@@ -100,7 +101,7 @@ internal data class OfflineMixRenderPlan(
                     "Transition exceeds a prepared source window."
                 }
                 val expectedOutputStart = Math.addExact(
-                    tracks[index].outputStartForCue(outgoingStart),
+                    Math.addExact(outgoing.outputStartFrame, outgoingStart - outgoing.sourceStartFrame),
                     0L,
                 )
                 require(outputStart == expectedOutputStart) {
@@ -119,15 +120,20 @@ internal data class OfflineMixRenderPlan(
                     }
                 }
             }
-            val finalTrack = tracks.last()
+            for (index in transitions.indices) {
+                require(tracks[index + 1].outputStartFrame == transitions[index].outputStartFrame) {
+                    "Incoming track placement does not align with its transition."
+                }
+            }
+            val last = tracks.last()
+            require(totalFrames == last.outputStartFrame + last.sourceEndFrame - last.sourceStartFrame) {
+                "Total output frames do not match the final track placement."
+            }
             require(totalFrames >= transitions.last().outputStartFrame +
                 transitions.last().durationFrames) { "Final track window exceeds output duration." }
 
             return OfflineMixRenderPlan(rate, totalFrames, tracks, transitions)
         }
-
-        private fun Track.outputStartForCue(sourceCue: Long): Long =
-            Math.addExact(sourceStartFrame, sourceCue - sourceStartFrame)
 
         private const val MAX_PLAN_JSON_CHARS = 2 * 1024 * 1024
         private val SUPPORTED_URI_SCHEMES = setOf("content", "file", "android.resource")
