@@ -35,6 +35,7 @@ internal class OfflineMp3Encoder private constructor(
         private set
     var outputBytes: Long = 0L
         private set
+    private var nativeHandleDestroyed = false
 
     @Synchronized
     fun encodeBlock(interleavedStereoPcm16: ShortArray) {
@@ -58,6 +59,7 @@ internal class OfflineMp3Encoder private constructor(
         try {
             writeBytes(nativeApi.finish(nativeHandle))
             output.flush()
+            destroyNativeHandle()
             state = State.FINISHED
         } catch (error: Throwable) {
             abortInternal()
@@ -67,7 +69,7 @@ internal class OfflineMp3Encoder private constructor(
 
     @Synchronized
     fun abort() {
-        if (state == State.CLOSED || state == State.ABORTED) return
+        if (state != State.OPEN) return
         abortInternal()
     }
 
@@ -78,7 +80,7 @@ internal class OfflineMp3Encoder private constructor(
         try {
             output.close()
         } finally {
-            nativeApi.destroy(nativeHandle)
+            destroyNativeHandle()
             state = State.CLOSED
         }
     }
@@ -93,10 +95,16 @@ internal class OfflineMp3Encoder private constructor(
         try {
             output.close()
         } finally {
-            nativeApi.destroy(nativeHandle)
+            destroyNativeHandle()
             outputFile.delete()
             state = State.ABORTED
         }
+    }
+
+    private fun destroyNativeHandle() {
+        if (nativeHandleDestroyed) return
+        nativeHandleDestroyed = true
+        nativeApi.destroy(nativeHandle)
     }
 
     companion object {
