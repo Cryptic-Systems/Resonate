@@ -168,16 +168,7 @@ internal data class OfflineMixRenderPlan(
                 is Byte, is Short, is Int, is Long -> number.toLong().also {
                     require(it >= 0L) { "Invalid integer $key." }
                 }
-                else -> {
-                    val doubleValue = number.toDouble()
-                    require(
-                        doubleValue.isFinite() &&
-                            doubleValue >= 0.0 &&
-                            doubleValue < Long.MAX_VALUE.toDouble() &&
-                            doubleValue % 1.0 == 0.0,
-                    ) { "Invalid integer $key." }
-                    doubleValue.toLong()
-                }
+                else -> throw IllegalArgumentException("Invalid integer $key.")
             }
         }
 
