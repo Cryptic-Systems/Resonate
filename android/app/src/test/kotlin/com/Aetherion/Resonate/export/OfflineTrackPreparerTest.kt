@@ -40,8 +40,9 @@ class OfflineTrackPreparerTest {
             RandomAccessFile(file, "r").use { input ->
                 val bytes = ByteArray(8 * 2 * Short.SIZE_BYTES)
                 input.readFully(bytes)
-                val samples = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-                    .asShortBuffer().let { view -> ShortArray(view.remaining()).also(view::get) }
+                val view = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                val samples = ShortArray(view.remaining())
+                view.get(samples)
                 assertArrayEquals(
                     shortArrayOf(
                         0, 0, 500, 500, 1_000, 1_000, 1_500, 1_500,
