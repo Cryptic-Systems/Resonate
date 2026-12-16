@@ -115,10 +115,17 @@ internal class OfflineMixMp3ExportRunner(
                 return Result(Result.Status.CANCELLED, renderedFrames = render.renderedFrames)
             }
             val decoded = decodeOutput(temporary, shouldContinue)
+            if (decoded.status == OfflineDecodeResult.Status.CANCELLED && !shouldContinue()) {
+                temporary.delete()
+                return Result(Result.Status.CANCELLED, renderedFrames = render.renderedFrames)
+            }
             require(decoded.status == OfflineDecodeResult.Status.COMPLETED) {
                 decoded.detail ?: "Android could not decode the completed MP3 export."
             }
-            require(decoded.format?.sampleRate == plan.sampleRate && decoded.format.channels == 2) {
+            val decodedFormat = requireNotNull(decoded.format) {
+                "Android MP3 decoder did not report an output format."
+            }
+            require(decodedFormat.sampleRate == plan.sampleRate && decodedFormat.channels == 2) {
                 "Decoded MP3 output format does not match the export manifest."
             }
             val decodeToleranceFrames = 2L * 1152L
