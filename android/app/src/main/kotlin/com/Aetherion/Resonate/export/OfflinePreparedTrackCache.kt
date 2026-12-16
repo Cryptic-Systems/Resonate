@@ -35,7 +35,7 @@ internal object OfflinePreparedTrackCache {
         val destination = metadataFile(spool.file)
         val temporary = File.createTempFile(".${destination.name}-", ".pending", destination.parentFile)
         try {
-            val json = JSONObject().put("schemaVersion", 1).put("fingerprint", fingerprint).put("sampleRate", spool.sampleRate).put("frameCount", spool.frameCount)
+            val json = JSONObject().put("schemaVersion", 1).put("fingerprint", fingerprint).put("sampleRate", spool.sampleRate).put("frameCount", spool.frameCount).put("sha256", sha256(spool.file))
             FileOutputStream(temporary).use { output -> output.write(json.toString().toByteArray(Charsets.UTF_8)); output.flush(); output.fd.sync() }
             if (!temporary.renameTo(destination)) throw IllegalStateException("Could not commit prepared PCM cache metadata.")
         } catch (error: Throwable) { temporary.delete(); throw error }
