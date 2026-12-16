@@ -12,7 +12,8 @@ import java.nio.ByteOrder
  * can then read only the source windows needed for each output block instead
  * of retaining whole songs in heap memory.
  */
-internal class OfflinePcmSpool(file: File) : AutoCloseable {
+internal class OfflinePcmSpool private constructor(file: File, truncate: Boolean) : AutoCloseable {
+    constructor(file: File) : this(file, true)
     private val randomAccessFile: RandomAccessFile
     private var closed = false
 
@@ -24,7 +25,14 @@ internal class OfflinePcmSpool(file: File) : AutoCloseable {
             "Could not create PCM spool directory."
         }
         randomAccessFile = RandomAccessFile(file, "rw")
-        randomAccessFile.setLength(0L)
+        if (truncate) {
+            randomAccessFile.setLength(0L)
+        } else {
+            require(randomAccessFile.length() % BYTES_PER_FRAME == 0L) {
+                "Existing PCM spool has a partial stereo frame."
+            }
+            frameCount = randomAccessFile.length() / BYTES_PER_FRAME
+        }
     }
 
     @Synchronized
@@ -72,6 +80,11 @@ internal class OfflinePcmSpool(file: File) : AutoCloseable {
     }
 
     companion object {
+        fun openExisting(file: File): OfflinePcmSpool {
+            require(file.isFile) { "PCM spool file does not exist." }
+            return OfflinePcmSpool(file, truncate = false)
+        }
+
         private const val CHANNELS = 2
         private const val BYTES_PER_FRAME = CHANNELS * Short.SIZE_BYTES
     }
