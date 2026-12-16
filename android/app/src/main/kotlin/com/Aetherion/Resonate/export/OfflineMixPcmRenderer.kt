@@ -199,7 +199,7 @@ internal class OfflineMixPcmRenderer(
         if (session == null) return true
         val buffer = ByteBuffer.allocateDirect(samples.size * Short.SIZE_BYTES)
             .order(ByteOrder.LITTLE_ENDIAN)
-        samples.forEach(buffer::putShort)
+        for (sample in samples) buffer.putShort(sample)
         buffer.flip()
         if (!session.processPcm16(buffer, frames)) return false
         buffer.position(0)
