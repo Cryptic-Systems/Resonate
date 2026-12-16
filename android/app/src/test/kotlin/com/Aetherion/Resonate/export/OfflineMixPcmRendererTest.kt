@@ -48,6 +48,100 @@ class OfflineMixPcmRendererTest {
         }
     }
 
+
+    @Test
+    fun rendersThreeTrackChainWithGapAndContinuousSourceCues() {
+        val files = listOf(
+            File.createTempFile("resonate-render-chain-a-", ".pcm"),
+            File.createTempFile("resonate-render-chain-b-", ".pcm"),
+            File.createTempFile("resonate-render-chain-c-", ".pcm"),
+        )
+        try {
+            OfflinePcmSpool(files[0]).use { it.appendStereoPcm16(ShortArray(8) { 1_000 }) }
+            OfflinePcmSpool(files[1]).use { it.appendStereoPcm16(ShortArray(12) { 2_000 }) }
+            OfflinePcmSpool(files[2]).use { it.appendStereoPcm16(ShortArray(4) { 3_000 }) }
+            val tracks = files.map(::openSpool)
+            try {
+                val blocks = mutableListOf<Pair<Long, ShortArray>>()
+                val result = OfflineMixPcmRenderer(blockFrames = 2).render(
+                    tracks = tracks,
+                    transitions = listOf(
+                        OfflineRenderTransition(
+                            outputStartFrame = 2,
+                            durationFrames = 2,
+                            outgoingSourceStartFrame = 2,
+                            incomingSourceStartFrame = 0,
+                        ),
+                        OfflineRenderTransition(
+                            outputStartFrame = 6,
+                            durationFrames = 2,
+                            outgoingSourceStartFrame = 4,
+                            incomingSourceStartFrame = 0,
+                        ),
+                    ),
+                    totalFrames = 10,
+                    onPcmBlock = { start, samples -> blocks += start to samples },
+                )
+
+                assertEquals(OfflineMixRenderResult.Status.COMPLETED, result.status)
+                assertEquals(10L, result.renderedFrames)
+                assertEquals(listOf(0L, 2L, 4L, 6L, 8L), blocks.map { it.first })
+                assertEquals(1_000.toShort(), blocks[0].second[0])
+                // First crossfade begins with the outgoing deck and ends on the incoming deck.
+                assertEquals(1_000.toShort(), blocks[1].second[0])
+                assertEquals(2_000.toShort(), blocks[1].second[2])
+                // The gap is filled by the active middle track, continuing at source frame 2.
+                assertEquals(2_000.toShort(), blocks[2].second[0])
+                assertEquals(2_000.toShort(), blocks[2].second[2])
+                // The second crossfade hands off to track C, followed by its final section.
+                assertEquals(2_000.toShort(), blocks[3].second[0])
+                assertEquals(3_000.toShort(), blocks[3].second[2])
+                assertEquals(3_000.toShort(), blocks[4].second[0])
+            } finally {
+                tracks.forEach { it.close() }
+            }
+        } finally {
+            files.forEach { it.delete() }
+        }
+    }
+
+    @Test
+    fun rejectsDiscontinuousOutgoingCueBeforeEmittingThatTransition() {
+        val firstFile = File.createTempFile("resonate-render-cue-a-", ".pcm")
+        val secondFile = File.createTempFile("resonate-render-cue-b-", ".pcm")
+        try {
+            OfflinePcmSpool(firstFile).use { it.appendStereoPcm16(ShortArray(12) { 1_000 }) }
+            OfflinePcmSpool(secondFile).use { it.appendStereoPcm16(ShortArray(12) { 2_000 }) }
+            val first = openSpool(firstFile)
+            val second = openSpool(secondFile)
+            try {
+                var emittedFrames = 0L
+                val result = OfflineMixPcmRenderer(blockFrames = 2).render(
+                    tracks = listOf(first, second),
+                    transitions = listOf(
+                        OfflineRenderTransition(
+                            outputStartFrame = 4,
+                            durationFrames = 2,
+                            outgoingSourceStartFrame = 5,
+                            incomingSourceStartFrame = 0,
+                        ),
+                    ),
+                    totalFrames = 8,
+                    onPcmBlock = { _, samples -> emittedFrames += samples.size / 2 },
+                )
+                assertEquals(OfflineMixRenderResult.Status.FAILED, result.status)
+                assertEquals(0L, result.renderedFrames)
+                assertEquals(0L, emittedFrames)
+            } finally {
+                first.close()
+                second.close()
+            }
+        } finally {
+            firstFile.delete()
+            secondFile.delete()
+        }
+    }
+
     @Test
     fun stopsBetweenBlocksWhenCancellationIsRequested() {
         val file = File.createTempFile("resonate-render-cancel-", ".pcm")
