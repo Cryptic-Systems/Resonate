@@ -22,8 +22,8 @@ target_compile_options(dsp_jni PRIVATE -O2 -fPIC -fno-exceptions -fno-rtti)
 target_link_libraries(dsp_jni PRIVATE dsp_engine ${log-lib})
 
 
-# Pinned LAME 3.100 encoder-only build. The archive is integrity-checked and
-# MPGLIB is excluded so no GPL decoder code is linked into the application.
+# Pinned LAME 3.100 encoder-only shared-library build. Keeping LAME in its own
+# replaceable .so avoids embedding it into the JNI bridge. MPGLIB is excluded.
 include(FetchContent)
 FetchContent_Declare(
     lame_3100
@@ -40,7 +40,7 @@ file(GLOB LAME_ENCODER_SOURCES CONFIGURE_DEPENDS
 )
 list(FILTER LAME_ENCODER_SOURCES EXCLUDE REGEX "/mpglib_interface\\.c$")
 
-add_library(lame_mp3 STATIC ${LAME_ENCODER_SOURCES})
+add_library(lame_mp3 SHARED ${LAME_ENCODER_SOURCES})
 target_include_directories(lame_mp3 PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/lame_config"
     "${lame_3100_SOURCE_DIR}/include"
@@ -50,7 +50,7 @@ target_compile_definitions(lame_mp3 PRIVATE HAVE_CONFIG_H)
 target_compile_options(lame_mp3 PRIVATE -w -ffp-contract=off)
 set_target_properties(lame_mp3 PROPERTIES
     POSITION_INDEPENDENT_CODE ON
-    C_VISIBILITY_PRESET hidden
+    C_VISIBILITY_PRESET default
 )
 
 add_library(lame_jni SHARED lame_jni.cpp)
