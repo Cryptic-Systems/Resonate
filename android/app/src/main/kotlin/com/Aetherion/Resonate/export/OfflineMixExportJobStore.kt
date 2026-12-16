@@ -152,6 +152,6 @@ internal object OfflineMixExportJobStore {
     private fun JSONArray.toStringList(): List<String> =
         (0 until length()).map { getString(it) }
 
-    private fun isValidId(id: String): Boolean =
-        id.matches(Regex("[0-9a-fA-F-]{36}"))
+    internal fun isValidId(id: String): Boolean =
+        id.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"))
 }
