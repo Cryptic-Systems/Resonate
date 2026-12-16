@@ -31,8 +31,8 @@ class OfflinePcmMixerTest {
             outgoing, incoming, outputStartFrame = 0,
             crossfadeStartFrame = 0, crossfadeDurationFrames = 4,
         )
-        assertEquals(14142, mixed[4].toInt(), 1)
-        assertEquals(14142, mixed[5].toInt(), 1)
+        assertEquals(14142.0, mixed[4].toDouble(), 1.0)
+        assertEquals(14142.0, mixed[5].toDouble(), 1.0)
     }
 
     @Test
