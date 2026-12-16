@@ -38,12 +38,20 @@ internal object OfflineMixMediaStorePublisher {
         val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val relativePath = "${Environment.DIRECTORY_MUSIC}/Resonate/"
         val existing = findByName(resolver, collection, displayName, relativePath)
-        for ((uri, pending) in existing) {
-            if (!pending && sameContent(resolver, uri, stagedFile)) {
-                return uri
+        val matchingCompleted = existing.firstOrNull { (uri, pending) ->
+            !pending && sameContent(resolver, uri, stagedFile)
+        }
+        if (matchingCompleted != null) {
+            // A retry after publication is idempotent. Remove only stale duplicates
+            // after finding the already-complete matching item.
+            existing.filter { it.first != matchingCompleted.first }.forEach { (uri, _) ->
+                resolver.delete(uri, null, null)
             }
-            // Pending rows are remnants of interrupted prior attempts. A completed
-            // row with different content is replaced only after the new file is ready.
+            return matchingCompleted.first
+        }
+        val previousCompleted = existing.filter { !it.second }.map { it.first }
+        // Pending rows are remnants of interrupted attempts and are never user-visible.
+        existing.filter { it.second }.forEach { (uri, _) ->
             require(resolver.delete(uri, null, null) == 1) {
                 "Could not clean up an earlier incomplete MP3 export."
             }
@@ -77,6 +85,9 @@ internal object OfflineMixMediaStorePublisher {
             require(resolver.update(uri, published, null, null) == 1) {
                 "Android could not publish the completed MP3."
             }
+            // The old completed export remains intact until this replacement is
+            // fully copied, digest-verified and visible in MediaStore.
+            previousCompleted.forEach { previous -> resolver.delete(previous, null, null) }
             return uri
         } catch (error: Throwable) {
             resolver.delete(uri, null, null)
