@@ -123,7 +123,7 @@ internal class OfflineMp3Encoder private constructor(
             bitrateKbps: Int,
             nativeApi: NativeApi,
         ): OfflineMp3Encoder {
-            require(sampleRate in 32_000..96_000) { "Unsupported MP3 sample rate." }
+            require(sampleRate in setOf(32_000, 44_100, 48_000)) { "Unsupported MP3 sample rate." }
             require(bitrateKbps in setOf(128, 192, 256, 320)) { "Unsupported MP3 bitrate." }
             val id3Tag = OfflineId3Tag.encode(metadata)
             require(!outputFile.exists() || outputFile.delete()) {
