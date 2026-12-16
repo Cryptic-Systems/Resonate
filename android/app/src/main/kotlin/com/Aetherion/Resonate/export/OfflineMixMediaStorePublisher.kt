@@ -107,18 +107,19 @@ internal object OfflineMixMediaStorePublisher {
             MediaStore.MediaColumns.IS_PENDING,
         )
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
-        resolver.query(
+        val cursor = resolver.query(
             collection,
             projection,
             selection,
             arrayOf(displayName, relativePath),
             null,
-        )?.use { cursor ->
-            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-            val pendingColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.IS_PENDING)
-            while (cursor.moveToNext()) {
-                result += Uri.withAppendedPath(collection, cursor.getLong(idColumn).toString()) to
-                    (cursor.getInt(pendingColumn) != 0)
+        ) ?: throw IllegalStateException("Android could not inspect existing Resonate exports.")
+        cursor.use {
+            val idColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val pendingColumn = it.getColumnIndexOrThrow(MediaStore.MediaColumns.IS_PENDING)
+            while (it.moveToNext()) {
+                result += Uri.withAppendedPath(collection, it.getLong(idColumn).toString()) to
+                    (it.getInt(pendingColumn) != 0)
             }
         }
         return result
