@@ -91,4 +91,45 @@ void main() {
       expect(() => MixExportManifest.fromJson(jsonEncode(raw)), throwsFormatException);
     });
   });
+  
+  group('MixExportTimeline', () {
+    test('places adjacent tracks and overlaps on exact sample frames', () {
+      final manifest = MixExportManifest.fromJson(jsonEncode(_manifest()));
+      final timeline = MixExportTimeline.build(manifest);
+
+      expect(timeline.sampleRate, 44100);
+      expect(timeline.tracks, hasLength(2));
+      expect(timeline.transitions, hasLength(1));
+      expect(timeline.transitions.single.outputStartFrame, (176000 * 44100 / 1000).round());
+      expect(timeline.transitions.single.durationFrames, (4000 * 44100 / 1000).round());
+      expect(timeline.tracks[1].outputStartFrame, timeline.transitions.single.outputStartFrame);
+      expect(timeline.totalFrames, ((176000 + 190000) * 44100 / 1000).round());
+    });
+
+    test('uses a bounded safe fade when a fallback has no duration', () {
+      final raw = _manifest();
+      final transition = Map<String, Object?>.from((raw['transitions'] as List).single as Map);
+      transition['durationMs'] = 0;
+      raw['transitions'] = [transition];
+      final timeline = MixExportTimeline.build(
+        MixExportManifest.fromJson(jsonEncode(raw)),
+        fallbackCrossfadeMs: 6000,
+      );
+
+      expect(timeline.transitions.single.fallback, isTrue);
+      expect(timeline.transitions.single.durationFrames, (6000 * 44100 / 1000).round());
+    });
+
+    test('rejects a cue beyond the outgoing track', () {
+      final raw = _manifest();
+      final transition = Map<String, Object?>.from((raw['transitions'] as List).single as Map);
+      transition['outgoingStartMs'] = 181000;
+      raw['transitions'] = [transition];
+      expect(
+        () => MixExportTimeline.build(MixExportManifest.fromJson(jsonEncode(raw))),
+        throwsFormatException,
+      );
+    });
+  });
+
 }
