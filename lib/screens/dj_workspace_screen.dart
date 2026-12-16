@@ -1161,69 +1161,31 @@ margin: EdgeInsets.zero,
           const SizedBox(height: 14),
           const Divider(height: 1),
           const SizedBox(height: 12),
-          AnimatedSwitcher(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 480),
-            reverseDuration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 260),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              final slide = Tween<Offset>(
-                begin: const Offset(0, 0.14),
-                end: Offset.zero,
-              ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(position: slide, child: child),
-              );
-            },
-            child: Column(
-              key: ValueKey<String>(
-                '${incomingSong?.id ?? 'unresolved'}|${incomingStatus}',
-              ),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('INCOMING MIX', style: theme.textTheme.labelSmall),
-                const SizedBox(height: 4),
-                Text(
-                  incomingSong?.title ??
-                      (incomingUnverified || incomingIdentityAmbiguous
-                          ? 'Track details unavailable'
-                          : 'No incoming track'),
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (incomingSong != null)
-                  Text(
-                    incomingSong!.artist,
-                    style: theme.textTheme.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(
-                      incomingReady ? Icons.check_circle_rounded : Icons.graphic_eq_rounded,
-                      size: 15,
-                      color: incomingReady ? theme.colorScheme.tertiary : theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(incomingStatus, style: theme.textTheme.bodySmall)),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                _EngineVolumeMeter(
-                  label: 'Incoming · Engine ${incomingEngine ?? '—'}',
-                  gain: incomingGain,
-                  color: const Color(0xFF8EA7FF),
-                ),
-              ],
+          Text('INCOMING MIX', style: theme.textTheme.labelSmall),
+          const SizedBox(height: 4),
+          Text(
+            incomingSong?.title ??
+                (incomingUnverified || incomingIdentityAmbiguous
+                    ? 'Track details unavailable'
+                    : 'No incoming track'),
+            style: theme.textTheme.titleSmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (incomingSong != null)
+            Text(
+              incomingSong!.artist,
+              style: theme.textTheme.bodySmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
+          const SizedBox(height: 6),
+          Text(incomingStatus, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 10),
+          _EngineVolumeMeter(
+            label: 'Incoming · Engine ${incomingEngine ?? '—'}',
+            gain: incomingGain,
+            color: const Color(0xFF8EA7FF),
           ),
           if (liveSpectrum != null && liveSpectrum!.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -1397,6 +1359,28 @@ class _DeckPerformancePanel extends StatelessWidget {
               isPlaying: false,
               unresolvedIdentityLabel: standbyIdentityLabel,
             );
+            final animatedStandbyDeck = AnimatedSwitcher(
+              duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 480),
+              reverseDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final slide = Tween<Offset>(
+                  begin: const Offset(0, 0.14),
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: slide, child: child),
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<String>(
+                  standbySong?.id ?? standbyIdentityLabel ?? 'standby-empty',
+                ),
+                child: standbyDeck,
+              ),
+            );
 
             // Keep both decks side by side on normal screens, but give each
             // deck the full card width on compact windows to preserve readable
@@ -1407,7 +1391,7 @@ class _DeckPerformancePanel extends StatelessWidget {
                 children: [
                   activeDeck,
                   const SizedBox(height: 8),
-                  standbyDeck,
+                  animatedStandbyDeck,
                 ],
               );
             }
@@ -1416,7 +1400,7 @@ class _DeckPerformancePanel extends StatelessWidget {
               children: [
                 Expanded(child: activeDeck),
                 const SizedBox(width: 8),
-                Expanded(child: standbyDeck),
+                Expanded(child: animatedStandbyDeck),
               ],
             );
           },
