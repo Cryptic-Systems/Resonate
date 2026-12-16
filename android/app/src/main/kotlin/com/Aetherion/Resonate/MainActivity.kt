@@ -138,7 +138,12 @@ class MainActivity : FlutterActivity() {
     private val permissionHelper by lazy { PermissionHelper(this) }
     private val effectsChannelHandler = AudioEffectsChannelHandler.shared
     private var media3PlaybackBridge: Media3PlaybackBridge? = null
-    private val pcmAnalysisHandler = PcmAnalysisHandler(this)
+    // Activity properties are initialized before Android attaches the base Context.
+    // Defer handler construction until the first platform-channel use, when the
+    // Activity has a valid applicationContext; the handler stores only that app scope.
+    private val pcmAnalysisHandler by lazy(LazyThreadSafetyMode.NONE) {
+        PcmAnalysisHandler(applicationContext)
+    }
     private val folderScanHandler = FolderScanHandler(this) { permissionHelper.hasAudioPermission() }
     private val psychicAnalysisExecutor = Executors.newSingleThreadExecutor()
     private val psychicCalibrationExecutor = Executors.newSingleThreadExecutor()
