@@ -48,6 +48,22 @@ void main() {
       expect(() => restored.tracks.add(restored.tracks.first), throwsUnsupportedError);
     });
 
+    test('deep-freezes nested DSP settings restored from JSON', () {
+      final decoded = MixExportManifest.fromJson(jsonEncode(_manifest()));
+      final nested = decoded.dspSettings['nested'];
+      expect(nested, isNull);
+
+      final raw = _manifest()..['dspSettings'] = {
+        'masterEnabled': true,
+        'eq': {'gains': [0.0, 1.0, 2.0]},
+      };
+      final restored = MixExportManifest.fromJson(jsonEncode(raw));
+      final eq = restored.dspSettings['eq'] as Map;
+      final gains = eq['gains'] as List;
+      expect(() => eq['gains'] = <double>[], throwsUnsupportedError);
+      expect(() => gains.add(3.0), throwsUnsupportedError);
+    });
+
     test('rejects a transition that does not match adjacent track order', () {
       final raw = _manifest();
       final transitions = raw['transitions'] as List;
