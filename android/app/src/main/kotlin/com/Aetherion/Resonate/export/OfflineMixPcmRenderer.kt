@@ -1,0 +1,200 @@
+package com.Aetherion.Resonate.export
+
+import com.Aetherion.Resonate.dsp.OfflineDspSession
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+internal data class OfflineRenderTransition(
+    val outputStartFrame: Long,
+    val durationFrames: Long,
+    val outgoingSourceStartFrame: Long,
+    val incomingSourceStartFrame: Long,
+)
+
+internal data class OfflineMixRenderResult(
+    val status: Status,
+    val renderedFrames: Long,
+    val detail: String? = null,
+) {
+    enum class Status { COMPLETED, CANCELLED, FAILED }
+}
+
+/**
+ * Sequential, bounded-memory renderer for already prepared normalized tracks.
+ *
+ * It emits the outgoing-only section, each adjacent equal-power transition,
+ * and the final incoming-only section in timeline order. One isolated DSP
+ * session processes the continuous output stream; live playback is untouched.
+ */
+internal class OfflineMixPcmRenderer(
+    private val blockFrames: Int = DEFAULT_BLOCK_FRAMES,
+) {
+    init {
+        require(blockFrames in 1..MAX_BLOCK_FRAMES) { "Render block size must be 1–4096 frames." }
+    }
+
+    fun render(
+        tracks: List<OfflinePcmSpool>,
+        transitions: List<OfflineRenderTransition>,
+        totalFrames: Long,
+        dspSession: OfflineDspSession? = null,
+        shouldContinue: () -> Boolean = { true },
+        onPcmBlock: (outputStartFrame: Long, stereoPcm16: ShortArray) -> Unit,
+    ): OfflineMixRenderResult {
+        if (tracks.isEmpty() || transitions.size != tracks.size - 1 || totalFrames <= 0L) {
+            return OfflineMixRenderResult(
+                OfflineMixRenderResult.Status.FAILED,
+                0L,
+                "Render plan must contain tracks and one transition per adjacent pair.",
+            )
+        }
+
+        var outputCursor = 0L
+        var activeSourceCursor = 0L
+        var renderedFrames = 0L
+
+        fun emitSingle(track: OfflinePcmSpool, outputStart: Long, sourceStart: Long, frames: Long): Boolean {
+            var offset = 0L
+            while (offset < frames) {
+                if (!shouldContinue()) return false
+                val count = minOf(blockFrames.toLong(), frames - offset).toInt()
+                val pcm = track.readFrames(sourceStart + offset, count)
+                if (!processDsp(dspSession, pcm, count)) {
+                    throw IllegalStateException("Offline DSP processing failed.")
+                }
+                onPcmBlock(outputStart + offset, pcm)
+                offset += count
+                renderedFrames += count
+            }
+            return true
+        }
+
+        try {
+            for (index in transitions.indices) {
+                val transition = transitions[index]
+                if (transition.outputStartFrame < outputCursor ||
+                    transition.durationFrames <= 0L ||
+                    transition.outputStartFrame + transition.durationFrames > totalFrames
+                ) {
+                    return OfflineMixRenderResult(
+                        OfflineMixRenderResult.Status.FAILED,
+                        renderedFrames,
+                        "Transition windows are not ordered or exceed the output timeline.",
+                    )
+                }
+
+                val outgoingSourceAtTransition = activeSourceCursor +
+                    (transition.outputStartFrame - outputCursor)
+                if (transition.outgoingSourceStartFrame != outgoingSourceAtTransition) {
+                    return OfflineMixRenderResult(
+                        OfflineMixRenderResult.Status.FAILED,
+                        renderedFrames,
+                        "Outgoing transition cue does not continue the preceding track segment.",
+                    )
+                }
+
+                if (!emitSingle(
+                        tracks[index],
+                        outputCursor,
+                        activeSourceCursor,
+                        transition.outputStartFrame - outputCursor,
+                    )
+                ) {
+                    return OfflineMixRenderResult(
+                        OfflineMixRenderResult.Status.CANCELLED,
+                        renderedFrames,
+                    )
+                }
+
+                var transitionOffset = 0L
+                while (transitionOffset < transition.durationFrames) {
+                    if (!shouldContinue()) {
+                        return OfflineMixRenderResult(
+                            OfflineMixRenderResult.Status.CANCELLED,
+                            renderedFrames,
+                        )
+                    }
+                    val count = minOf(
+                        blockFrames.toLong(),
+                        transition.durationFrames - transitionOffset,
+                    ).toInt()
+                    val outgoing = tracks[index].readFrames(
+                        transition.outgoingSourceStartFrame + transitionOffset,
+                        count,
+                    )
+                    val incoming = tracks[index + 1].readFrames(
+                        transition.incomingSourceStartFrame + transitionOffset,
+                        count,
+                    )
+                    val mixed = OfflinePcmMixer.mixStereoPcm16(
+                        outgoing = outgoing,
+                        incoming = incoming,
+                        outputStartFrame = transition.outputStartFrame + transitionOffset,
+                        crossfadeStartFrame = transition.outputStartFrame,
+                        crossfadeDurationFrames = transition.durationFrames,
+                    )
+                    if (!processDsp(dspSession, mixed, count)) {
+                        throw IllegalStateException("Offline DSP processing failed.")
+                    }
+                    onPcmBlock(transition.outputStartFrame + transitionOffset, mixed)
+                    transitionOffset += count
+                    renderedFrames += count
+                }
+
+                outputCursor = transition.outputStartFrame + transition.durationFrames
+                activeSourceCursor = transition.incomingSourceStartFrame + transition.durationFrames
+            }
+
+            if (outputCursor > totalFrames) {
+                return OfflineMixRenderResult(
+                    OfflineMixRenderResult.Status.FAILED,
+                    renderedFrames,
+                    "Rendered transition sequence exceeds output duration.",
+                )
+            }
+            if (!emitSingle(
+                    tracks.last(),
+                    outputCursor,
+                    activeSourceCursor,
+                    totalFrames - outputCursor,
+                )
+            ) {
+                return OfflineMixRenderResult(
+                    OfflineMixRenderResult.Status.CANCELLED,
+                    renderedFrames,
+                )
+            }
+            return OfflineMixRenderResult(
+                OfflineMixRenderResult.Status.COMPLETED,
+                renderedFrames,
+            )
+        } catch (error: Exception) {
+            return OfflineMixRenderResult(
+                OfflineMixRenderResult.Status.FAILED,
+                renderedFrames,
+                error.message ?: "Offline PCM rendering failed.",
+            )
+        }
+    }
+
+    private fun processDsp(
+        session: OfflineDspSession?,
+        samples: ShortArray,
+        frames: Int,
+    ): Boolean {
+        if (session == null) return true
+        val buffer = ByteBuffer.allocateDirect(samples.size * Short.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN)
+        samples.forEach(buffer::putShort)
+        buffer.flip()
+        if (!session.processPcm16(buffer, frames)) return false
+        buffer.position(0)
+        buffer.asShortBuffer().get(samples)
+        return true
+    }
+
+    private companion object {
+        const val DEFAULT_BLOCK_FRAMES = 2048
+        const val MAX_BLOCK_FRAMES = 4096
+    }
+}
