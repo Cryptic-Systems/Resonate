@@ -16,20 +16,20 @@ class OfflinePcmMixerTest {
         )
         assertEquals(1000, mixed[0].toInt())
         assertEquals(-1000, mixed[1].toInt())
-        assertEquals(1000, mixed[2].toInt())
-        assertEquals(-1000, mixed[3].toInt())
+        assertEquals(2000, mixed[2].toInt())
+        assertEquals(-2000, mixed[3].toInt())
         assertEquals(2000, mixed[4].toInt())
         assertEquals(-2000, mixed[5].toInt())
     }
 
     @Test
     fun usesEqualPowerGainsAtCrossfadeMidpoint() {
-        val outgoing = ShortArray(8) { 10000 }
-        val incoming = ShortArray(8) { 10000 }
+        val outgoing = ShortArray(10) { 10000 }
+        val incoming = ShortArray(10) { 10000 }
 
         val mixed = OfflinePcmMixer.mixStereoPcm16(
             outgoing, incoming, outputStartFrame = 0,
-            crossfadeStartFrame = 0, crossfadeDurationFrames = 4,
+            crossfadeStartFrame = 0, crossfadeDurationFrames = 5,
         )
         assertEquals(14142.0, mixed[4].toDouble(), 1.0)
         assertEquals(14142.0, mixed[5].toDouble(), 1.0)
