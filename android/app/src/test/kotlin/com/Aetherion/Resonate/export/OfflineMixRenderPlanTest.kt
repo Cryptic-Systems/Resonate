@@ -1,8 +1,6 @@
 package com.Aetherion.Resonate.export
 
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class OfflineMixRenderPlanTest {
@@ -22,44 +20,23 @@ class OfflineMixRenderPlanTest {
 
     @Test
     fun rejectsTransitionWhoseTrackIdentityDoesNotMatchOrder() {
-        val root = JSONObject(validPlan())
-        val transitions = root.getJSONArray("transitions")
-        transitions.getJSONObject(0).put("incomingSongId", "not-track-b")
-        assertThrows(IllegalArgumentException::class.java) {
-            OfflineMixRenderPlan.fromJson(root.toString())
-        }
+        assertInvalid(validPlan().replace("\\"incomingSongId\\":\\"b\\"", "\\"incomingSongId\\":\\"not-track-b\\""))
     }
 
     @Test
     fun rejectsTransitionThatExceedsPreparedSourceWindow() {
-        val root = JSONObject(validPlan())
-        root.getJSONArray("transitions").getJSONObject(0).put("durationFrames", 20)
-        assertThrows(IllegalArgumentException::class.java) {
-            OfflineMixRenderPlan.fromJson(root.toString())
-        }
+        assertInvalid(validPlan().replace("\\"durationFrames\\":2", "\\"durationFrames\\":20"))
     }
 
     @Test
     fun rejectsIncomingPlacementThatDoesNotMatchTransitionOutput() {
-        val root = JSONObject(validPlan())
-        root.getJSONArray("tracks").getJSONObject(1).put("outputStartFrame", 9)
-        assertThrows(IllegalArgumentException::class.java) {
-            OfflineMixRenderPlan.fromJson(root.toString())
-        }
+        assertInvalid(validPlan().replace("\\"outputStartFrame\\":8", "\\"outputStartFrame\\":9"))
     }
 
     @Test
     fun rejectsNetworkAndDuplicateTrackSources() {
-        val network = JSONObject(validPlan())
-        network.getJSONArray("tracks").getJSONObject(0).put("sourceUri", "https://example.invalid/a.mp3")
-        assertThrows(IllegalArgumentException::class.java) {
-            OfflineMixRenderPlan.fromJson(network.toString())
-        }
-        val duplicate = JSONObject(validPlan())
-        duplicate.getJSONArray("tracks").getJSONObject(1).put("songId", "a")
-        assertThrows(IllegalArgumentException::class.java) {
-            OfflineMixRenderPlan.fromJson(duplicate.toString())
-        }
+        assertInvalid(validPlan().replace("content://media/a", "https://example.invalid/a.mp3"))
+        assertInvalid(validPlan().replace("\\"songId\\":\\"b\\"", "\\"songId\\":\\"a\\""))
     }
 
     private fun validPlan() = """
