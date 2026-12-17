@@ -23,7 +23,7 @@ class OfflineMixStorageBudgetTest {
         assertEquals(80_000L, estimate.pcmBytes)
         assertTrue(estimate.mp3Bytes > 0L)
         assertEquals(
-            estimate.pcmBytes + estimate.mp3Bytes * 2L + 64L * 1024L * 1024L,
+            estimate.pcmBytes + estimate.mp3Bytes * 3L + 64L * 1024L * 1024L,
             estimate.requiredFreeBytes,
         )
     }
