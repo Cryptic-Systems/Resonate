@@ -61,7 +61,7 @@ internal class OfflineMixMp3ExportRunner(
             return Result(Result.Status.FAILED, detail = "Could not create export destination directory.")
         }
         val temporary = try {
-            File.createTempFile(".resonate-mix-", ".pending.mp3", parent)
+            File.createTempFile(".${destinationFile.nameWithoutExtension}-", ".pending.mp3", parent)
         } catch (error: Exception) {
             return Result(Result.Status.FAILED, detail = error.message ?: "Could not stage MP3 output.")
         }
