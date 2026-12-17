@@ -57,6 +57,7 @@ internal class OfflineMixRenderCoordinator(
                         spoolFile = spoolFile,
                         targetSampleRate = plan.sampleRate,
                         shouldContinue = shouldContinue,
+                        maxOutputFrames = track.sourceEndFrame,
                         decode = { onPcmBlock -> decoder.decode(sourceUri, onPcmBlock) },
                     )
                     if (prepared.status != OfflineDecodeResult.Status.COMPLETED) {
