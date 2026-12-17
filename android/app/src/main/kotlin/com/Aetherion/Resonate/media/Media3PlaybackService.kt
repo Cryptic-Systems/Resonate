@@ -127,6 +127,12 @@ class Media3PlaybackService : MediaSessionService() {
     // The sink playback-head clock is the only permitted source for a future
     // release-tail splice boundary; ExoPlayer currentPosition may be decoder-ahead.
     private val timestampedSinksByDeck = ConcurrentHashMap<String, TimestampedDjAudioSink>()
+
+    /** Remove and permanently invalidate a sink before its physical player is released. */
+    private fun retireTimestampedSink(deckId: String) {
+        timestampedSinksByDeck.remove(deckId)?.retire()
+    }
+
     private val scratchOutputRouteGeneration = DjScratchOutputRouteGeneration()
     private val djScratchReleaseOwnership = DjScratchReleaseTailOwnership()
     private lateinit var djScratchReleaseLifecycle: DjScratchReleaseLifecycle
@@ -895,6 +901,7 @@ class Media3PlaybackService : MediaSessionService() {
             DspEngineRegistry.setDeckTrack(retiringDeckId, null)
             DspEngineSinkHook.suspendDeck(retiringDeckId)
             DspEngineSinkHook.forgetDeck(retiringDeckId)
+            retireTimestampedSink(retiringDeckId)
             standby.release()
         }
         // Clearing the DJ queues suspends both physical DSP processors.
@@ -2614,6 +2621,7 @@ class Media3PlaybackService : MediaSessionService() {
                         DspEngineSinkHook.suspendDeck(outgoingDeckId)
                     } else {
                         standbyPlayer = null
+                        retireTimestampedSink(outgoingDeckId)
                         oldPlayer.release()
                         DspEngineSinkHook.forgetDeck(outgoingDeckId)
                     }
@@ -2750,6 +2758,7 @@ class Media3PlaybackService : MediaSessionService() {
                 standbyPlayer = null
                 DspEngineSinkHook.suspendDeck(retiringDeckId)
                 DspEngineSinkHook.forgetDeck(retiringDeckId)
+                retireTimestampedSink(retiringDeckId)
                 standby.release()
             }
         }
@@ -2789,6 +2798,7 @@ class Media3PlaybackService : MediaSessionService() {
             standbyPlayer = null
             retiredStandby?.let { retired ->
                 retired.pause()
+                retireTimestampedSink("B")
                 retired.release()
             }
             DspEngineRegistry.setDeckTrack("B", null)
@@ -2811,6 +2821,7 @@ class Media3PlaybackService : MediaSessionService() {
         standbyPlayer = null
         retiredPrimary?.let { retired ->
             retired.pause()
+            retireTimestampedSink("A")
             retired.release()
         }
         DspEngineRegistry.setDeckTrack("A", null)
@@ -2847,6 +2858,7 @@ class Media3PlaybackService : MediaSessionService() {
         mediaSession?.setPlayer(primary)
 
         outgoing.pause()
+        retireTimestampedSink("B")
         outgoing.release()
         DspEngineSinkHook.suspendDeck("B")
         DspEngineSinkHook.forgetDeck("B")
@@ -3181,6 +3193,8 @@ class Media3PlaybackService : MediaSessionService() {
         stopTransitionPreview()
         DspEngineSinkHook.suspendDeck("A")
         DspEngineSinkHook.suspendDeck("B")
+        retireTimestampedSink("A")
+        retireTimestampedSink("B")
         if (::activePlayer.isInitialized) activePlayer.release()
         standbyPlayer?.release()
         standbyPlayer = null
