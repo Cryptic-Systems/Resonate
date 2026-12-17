@@ -28,12 +28,16 @@ internal data class OfflineMixRenderPlan(
         val durationFrames: Long,
         val outgoingSourceStartFrame: Long,
         val incomingSourceStartFrame: Long,
+        val bassDuckAmount: Double? = null,
+        val bassDuckDurationFrames: Long? = null,
     ) {
         fun toRendererTransition() = OfflineRenderTransition(
             outputStartFrame = outputStartFrame,
             durationFrames = durationFrames,
             outgoingSourceStartFrame = outgoingSourceStartFrame,
             incomingSourceStartFrame = incomingSourceStartFrame,
+            bassDuckAmount = bassDuckAmount,
+            bassDuckDurationFrames = bassDuckDurationFrames,
         )
     }
 
@@ -89,6 +93,24 @@ internal data class OfflineMixRenderPlan(
                 val duration = item.requiredLong("durationFrames")
                 val outgoingStart = item.requiredLong("outgoingSourceStartFrame")
                 val incomingStart = item.requiredLong("incomingSourceStartFrame")
+                val rawBassDuckAmount = item.opt("bassDuckAmount")
+                val rawBassDuckDuration = item.opt("bassDuckDurationFrames")
+                val bassDuckAmount: Double?
+                val bassDuckDurationFrames: Long?
+                if (rawBassDuckAmount == null && rawBassDuckDuration == null) {
+                    bassDuckAmount = null
+                    bassDuckDurationFrames = null
+                } else {
+                    require(rawBassDuckAmount is Number && rawBassDuckDuration is Number) {
+                        "Incoming bass duck must provide both amount and duration."
+                    }
+                    bassDuckAmount = (rawBassDuckAmount as Number).toDouble()
+                    bassDuckDurationFrames = (rawBassDuckDuration as Number).toLong()
+                    require(bassDuckAmount.isFinite() && bassDuckAmount > 0.0 && bassDuckAmount <= 1.0 &&
+                        bassDuckDurationFrames > 0L && bassDuckDurationFrames <= duration) {
+                        "Incoming bass duck is outside the transition window."
+                    }
+                }
                 require(outputStart >= 0L && duration > 0L &&
                     outputStart <= totalFrames && duration <= totalFrames - outputStart) {
                     "Transition exceeds the output timeline."
@@ -111,7 +133,10 @@ internal data class OfflineMixRenderPlan(
                 require(outputStart == expectedOutputStart) {
                     "Transition output position does not match the outgoing source cue."
                 }
-                Transition(outgoingId, incomingId, outputStart, duration, outgoingStart, incomingStart)
+                Transition(
+                    outgoingId, incomingId, outputStart, duration, outgoingStart, incomingStart,
+                    bassDuckAmount, bassDuckDurationFrames,
+                )
             }
 
             // The timeline is contiguous in output time; source gaps are permitted only
