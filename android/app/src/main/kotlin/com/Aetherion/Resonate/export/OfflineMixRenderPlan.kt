@@ -11,6 +11,8 @@ internal data class OfflineMixRenderPlan(
     val totalFrames: Long,
     val tracks: List<Track>,
     val transitions: List<Transition>,
+    /** Canonical enqueue-time DSP settings JSON; parsed only by the offline DSP configurator. */
+    val dspSettingsJson: String = "{}",
 ) {
     data class Track(
         val songId: String,
@@ -51,6 +53,7 @@ internal data class OfflineMixRenderPlan(
             val rate = root.requiredInt("sampleRate")
             require(rate in setOf(32_000, 44_100, 48_000)) { "Unsupported MP3 render sample rate." }
             val totalFrames = root.requiredLong("totalFrames")
+            val dspSettings = root.optJSONObject("dspSettings") ?: JSONObject()
             require(totalFrames > 0L) { "Render duration must be positive." }
 
             val rawTracks = root.getJSONArray("tracks")
@@ -177,7 +180,7 @@ internal data class OfflineMixRenderPlan(
                 "Final track window exceeds output duration."
             }
 
-            return OfflineMixRenderPlan(rate, totalFrames, tracks, transitions)
+            return OfflineMixRenderPlan(rate, totalFrames, tracks, transitions, dspSettings.toString())
         }
 
         private const val MAX_PLAN_JSON_CHARS = 2 * 1024 * 1024
