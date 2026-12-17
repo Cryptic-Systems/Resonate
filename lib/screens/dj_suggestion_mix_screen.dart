@@ -10,6 +10,7 @@ import '../providers/music_provider.dart';
 import '../models/song.dart';
 import '../services/dj_session_coordinator.dart';
 import '../services/mix_export_manifest.dart';
+import '../services/mix_export_naming.dart';
 import '../services/mix_export_render_plan.dart';
 import '../services/resonate_diagnostics.dart';
 import '../services/mix_export_timeline.dart';
@@ -90,16 +91,7 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
           .where((artist) => artist.isNotEmpty)
           .toSet()
           .toList(growable: false);
-      final normalizedName = widget.scopeLabel
-          .replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '')
-          .trim()
-          .replaceAll(RegExp(r'\s+'), ' ');
-      // Keep the complete filename comfortably below common filesystem and
-      // MediaStore limits even when a playlist name is unusually long.
-      final safeName = normalizedName.length > 120
-          ? normalizedName.substring(0, 120).trimRight()
-          : normalizedName;
-      final mixName = safeName.isEmpty ? 'Resonate DJ Mix' : '$safeName Mix';
+      final mixName = mixExportNameForScope(widget.scopeLabel);
       final metadata = MixExportMetadata(
         title: mixName,
         artists: artists.isEmpty ? const ['Various Artists'] : artists,
@@ -114,7 +106,7 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
         plan: renderPlan,
         metadata: metadata,
         bitrateKbps: MixExportManifest.defaultBitrateKbps,
-        displayName: '${mixName.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim()}.mp3',
+        displayName: '$mixName.mp3',
       );
       unawaited(ResonateDiagnostics.record('mix_export_queued', {
         'trackCount': _mix.orderedSongs.length,
