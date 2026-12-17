@@ -128,7 +128,7 @@ internal object OfflineMixExportJobStore {
         state?.takeIf { it.status == "completed" }?.outputUri?.takeIf { it.isNotBlank() }
 
     internal fun isTerminal(state: State?): Boolean =
-        state?.status in setOf("completed", "failed", "cancelled")
+        state != null && state.status in setOf("completed", "failed", "cancelled")
 
     private fun descriptorFile(context: Context, id: String): File =
         File(jobDirectory(context), "$id.json")
