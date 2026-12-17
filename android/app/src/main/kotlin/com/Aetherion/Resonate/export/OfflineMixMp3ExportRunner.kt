@@ -32,7 +32,7 @@ internal class OfflineMixMp3ExportRunner(
         },
     private val decodeOutput: (File, () -> Boolean) -> OfflineDecodeResult = { file, shouldContinue ->
         OfflineTrackDecoder(requireNotNull(context).applicationContext)
-            .decode(Uri.fromFile(file)) { _, _, _ -> shouldContinue() }
+            .decode(Uri.fromFile(file), onPcmBlock = { _, _, _ -> shouldContinue() }, shouldContinue = shouldContinue)
     },
 ) {
     data class Result(
