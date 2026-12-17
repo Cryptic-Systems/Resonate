@@ -165,6 +165,9 @@ class MixExportTimeline {
           window.outputEndFrame > incoming.outputEndFrame) {
         throw FormatException('Transition exceeds a track output window.');
       }
+      if (i > 0 && window.outputStartFrame < windows[i - 1].outputEndFrame) {
+        throw FormatException('Adjacent transition windows overlap.');
+      }
     }
 
     return MixExportTimeline(
