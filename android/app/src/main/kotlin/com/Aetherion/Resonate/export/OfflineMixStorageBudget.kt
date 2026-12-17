@@ -14,7 +14,7 @@ internal object OfflineMixStorageBudget {
         require(bitrateKbps in setOf(128, 192, 256, 320)) { "Unsupported MP3 bitrate." }
         val pcmBytesBig = plan.tracks.fold(BigInteger.ZERO) { total, track ->
             require(track.sourceEndFrame > 0L) { "Track source window must be positive." }
-            total + BigInteger.valueOf(track.sourceEndFrame) * BYTES_PER_STEREO_FRAME
+            total.add(BigInteger.valueOf(track.sourceEndFrame).multiply(BigInteger.valueOf(BYTES_PER_STEREO_FRAME)))
         }
         require(pcmBytesBig <= MAX_PCM_CACHE_BYTES_BIG) {
             "This mix requires more than the 1 GiB temporary PCM safety limit."
@@ -22,10 +22,10 @@ internal object OfflineMixStorageBudget {
         val mp3Numerator = BigInteger.valueOf(plan.totalFrames)
             .multiply(BigInteger.valueOf(bitrateKbps.toLong() * 1_000L))
         val mp3Denominator = BigInteger.valueOf(plan.sampleRate.toLong() * 8L)
-        val mp3BytesBig = mp3Numerator.add(mp3Denominator - BigInteger.ONE).divide(mp3Denominator)
+        val mp3BytesBig = mp3Numerator.add(mp3Denominator.subtract(BigInteger.ONE)).divide(mp3Denominator)
         // The render pipeline temporarily holds an encoder output and a validated
         // staged MP3 before MediaStore publication. Reserve both copies plus headroom.
-        val requiredBig = pcmBytesBig + (mp3BytesBig * TWO) + RESERVE_BYTES_BIG
+        val requiredBig = pcmBytesBig.add(mp3BytesBig.multiply(TWO)).add(RESERVE_BYTES_BIG)
         require(requiredBig <= LONG_MAX) { "Estimated export storage requirement is too large." }
         return Estimate(
             pcmBytes = pcmBytesBig.toLong(),
