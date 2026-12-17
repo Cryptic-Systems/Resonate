@@ -19,6 +19,36 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
+    fun acceptsThreeTrackTimelineWithIncomingOverlapConsumedBeforeNextCue() {
+        val plan = OfflineMixRenderPlan.fromJson(
+            """
+            {
+              "sampleRate": 44100,
+              "totalFrames": 360,
+              "tracks": [
+                {"songId":"a","sourceUri":"content://media/a","durationFrames":180,
+                 "outputStartFrame":0,"sourceStartFrame":0,"sourceEndFrame":180},
+                {"songId":"b","sourceUri":"content://media/b","durationFrames":188,
+                 "outputStartFrame":176,"sourceStartFrame":5,"sourceEndFrame":188},
+                {"songId":"c","sourceUri":"content://media/c","durationFrames":180,
+                 "outputStartFrame":180,"sourceStartFrame":0,"sourceEndFrame":180}
+              ],
+              "transitions": [
+                {"outgoingSongId":"a","incomingSongId":"b","outputStartFrame":176,
+                 "durationFrames":4,"outgoingSourceStartFrame":176,"incomingSourceStartFrame":5},
+                {"outgoingSongId":"b","incomingSongId":"c","outputStartFrame":180,
+                 "durationFrames":4,"outgoingSourceStartFrame":9,"incomingSourceStartFrame":0}
+              ]
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(2, plan.transitions.size)
+        assertEquals(9L, plan.transitions[1].outgoingSourceStartFrame)
+        assertEquals(180L, plan.transitions[1].outputStartFrame)
+    }
+
+    @Test
     fun rejectsTransitionWhoseTrackIdentityDoesNotMatchOrder() {
         assertInvalid(validPlan().replace("\"incomingSongId\":\"b\"", "\"incomingSongId\":\"not-track-b\""))
     }
