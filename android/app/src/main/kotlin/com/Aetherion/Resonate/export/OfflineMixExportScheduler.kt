@@ -56,7 +56,22 @@ internal object OfflineMixExportScheduler {
     fun cancel(context: Context, jobId: String) {
         val appContext = context.applicationContext
         if (!OfflineMixExportJobStore.requestCancellation(appContext, jobId)) return
-        WorkManager.getInstance(appContext).cancelUniqueWork(workName(jobId))
+        // Wait for WorkManager to persist cancellation. A queued worker may never
+        // run, so it cannot be relied upon to turn cancel_requested into cancelled.
+        try {
+            WorkManager.getInstance(appContext)
+                .cancelUniqueWork(workName(jobId))
+                .result
+                .get()
+            OfflineMixExportJobStore.updateState(
+                appContext,
+                jobId,
+                OfflineMixExportJobStore.State("cancelled"),
+            )
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw interrupted
+        }
     }
 
     internal fun workName(jobId: String): String = "resonate_mix_export_$jobId"
