@@ -45,6 +45,9 @@ internal object OfflineMixExportScheduler {
                 id,
                 OfflineMixExportJobStore.State("failed", detail = error.message ?: "Could not enqueue export."),
             )
+            // Keep the failure state for the UI, but discard the immutable
+            // descriptor because no worker owns this request.
+            OfflineMixExportJobStore.deleteDescriptor(appContext, id)
             throw error
         }
         return id
