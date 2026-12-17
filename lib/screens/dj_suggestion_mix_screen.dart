@@ -93,7 +93,7 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
       final normalizedName = widget.scopeLabel
           .replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '')
           .trim()
-          .replaceAll(RegExp(r'\\s+'), ' ');
+          .replaceAll(RegExp(r'\s+'), ' ');
       // Keep the complete filename comfortably below common filesystem and
       // MediaStore limits even when a playlist name is unusually long.
       final safeName = normalizedName.length > 120
