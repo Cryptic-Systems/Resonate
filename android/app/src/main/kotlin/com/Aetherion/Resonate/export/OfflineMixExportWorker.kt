@@ -2,6 +2,7 @@ package com.Aetherion.Resonate.export
 
 import android.app.NotificationManager
 import android.content.Context
+import android.os.StatFs
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.WorkerParameters
@@ -86,6 +87,17 @@ internal class OfflineMixExportWorker(
             require(clearStagedArtifacts(jobId)) {
                 "Could not remove incomplete MP3 staging files from an earlier attempt."
             }
+            val reusablePcmBytes = pcmCache.listFiles()
+                ?.asSequence()
+                ?.filter { it.isFile && it.extension == "pcm" }
+                ?.fold(0L) { total, file -> Math.addExact(total, file.length()) }
+                ?: 0L
+            OfflineMixStorageBudget.requireAvailable(
+                plan = plan,
+                bitrateKbps = job.bitrateKbps,
+                availableBytes = StatFs(applicationContext.cacheDir.absolutePath).availableBytes,
+                reusablePcmBytes = reusablePcmBytes,
+            )
 
             OfflineMixExportJobStore.updateState(
                 applicationContext,
