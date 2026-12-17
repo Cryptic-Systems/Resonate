@@ -19,6 +19,11 @@ internal class OfflineMixExportWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val jobId = inputData.getString(KEY_JOB_ID)
             ?: return@withContext Result.failure(Data.Builder().putString("error", "Missing export job ID.").build())
+        if (!OfflineMixExportJobStore.isValidId(jobId)) {
+            return@withContext Result.failure(
+                Data.Builder().putString("error", "Invalid export job ID.").build(),
+            )
+        }
         // Read the durable terminal state before the descriptor. The descriptor
         // is intentionally deleted after successful publication; WorkManager can
         // still redeliver the request if the process dies before it acknowledges
