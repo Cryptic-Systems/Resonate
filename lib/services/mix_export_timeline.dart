@@ -129,9 +129,10 @@ class MixExportTimeline {
       // Do not consume the reserved tail in this transition. The next
       // transition's source cursor begins after this overlap has completed.
       final incomingAvailable = incomingEnd - incomingCue - minimumTailFrames;
-      final requestedDuration = transition.durationMs > 0
-          ? _frames(transition.durationMs, rate)
-          : _frames(fallbackCrossfadeMs, rate);
+      final usedFallbackDuration = transition.durationMs <= 0;
+      final requestedDuration = usedFallbackDuration
+          ? _frames(fallbackCrossfadeMs, rate)
+          : _frames(transition.durationMs, rate);
       final overlap = requestedDuration < outgoingAvailable
           ? (requestedDuration < incomingAvailable ? requestedDuration : incomingAvailable)
           : (outgoingAvailable < incomingAvailable ? outgoingAvailable : incomingAvailable);
@@ -140,13 +141,20 @@ class MixExportTimeline {
         throw FormatException('Transition has no renderable overlap.');
       }
 
+      // Any cue or duration reconciliation changes the approved candidate's
+      // timing. Label it honestly as a safe fallback rather than implying its
+      // full DJ transition plan was executed unchanged.
+      final requiresFallback = transition.fallback ||
+          cueWasReconciled ||
+          usedFallbackDuration ||
+          overlap < requestedDuration;
       windows.add(MixExportTransitionWindow(
         outgoingSongId: transition.outgoingSongId,
         incomingSongId: transition.incomingSongId,
         outputStartFrame: transitionStart,
         durationFrames: overlap,
-        fallback: transition.fallback || cueWasReconciled,
-        kind: cueWasReconciled ? 'safeCrossfade' : transition.kind,
+        fallback: requiresFallback,
+        kind: requiresFallback ? 'safeCrossfade' : transition.kind,
       ));
 
       // The next source cursor is reached only after the complete incoming
