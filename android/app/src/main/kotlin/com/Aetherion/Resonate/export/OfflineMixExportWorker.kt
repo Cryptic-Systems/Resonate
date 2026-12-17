@@ -35,7 +35,7 @@ internal class OfflineMixExportWorker(
         }
         val completedOutput = OfflineMixExportJobStore.completedOutput(priorState)
         if (completedOutput != null) {
-            clearStagedArtifacts(jobId)
+            cleanupCompletedArtifacts(jobId)
             TaskNotificationPublisher.post(
                 applicationContext,
                 jobId,
@@ -206,8 +206,7 @@ internal class OfflineMixExportWorker(
                     outputUri = publishedUri.toString(),
                 ),
             )
-            pcmCache.deleteRecursively()
-            OfflineMixExportJobStore.deleteDescriptor(applicationContext, jobId)
+            cleanupCompletedArtifacts(jobId)
             TaskNotificationPublisher.post(
                 applicationContext,
                 jobId,
@@ -260,7 +259,7 @@ internal class OfflineMixExportWorker(
             OfflineMixExportJobStore.readState(applicationContext, jobId)
         }.getOrNull())
         if (completedOutput != null) {
-            clearStagedArtifacts(jobId)
+            cleanupCompletedArtifacts(jobId)
             return Result.success(
                 Data.Builder().putString("outputUri", completedOutput).build(),
             )
@@ -296,6 +295,18 @@ internal class OfflineMixExportWorker(
         return Result.failure(Data.Builder().putString("cancelled", "true").build())
     }
 
+
+    /**
+     * Completed output is already durable in MediaStore and the terminal state
+     * is written before this cleanup runs. It is therefore safe to remove all
+     * per-job working data during normal completion or idempotent redelivery.
+     * Keep the small state record: the UI uses it to display the output URI.
+     */
+    private fun cleanupCompletedArtifacts(jobId: String) {
+        clearStagedArtifacts(jobId)
+        File(applicationContext.cacheDir, "mix_export_pcm/$jobId").deleteRecursively()
+        OfflineMixExportJobStore.deleteDescriptor(applicationContext, jobId)
+    }
 
     private fun clearStagedArtifacts(jobId: String): Boolean {
         val directory = File(applicationContext.cacheDir, "mix_export_staging")
