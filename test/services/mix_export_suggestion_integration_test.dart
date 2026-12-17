@@ -40,6 +40,55 @@ DjSessionTransition _transition({
 );
 
 void main() {
+  test('phrase-aligned candidate cues survive unchanged into the native render plan', () {
+    final songs = [
+      _song('phrase-out', 180000),
+      _song('phrase-in', 180000),
+    ];
+    final suggestion = DjSuggestionMix(
+      scope: DjSessionScope.library,
+      scopeId: null,
+      sourceSongs: songs,
+      orderedSongs: songs,
+      profiles: const {},
+      transitions: [
+        _transition(
+          outgoing: 'phrase-out',
+          incoming: 'phrase-in',
+          outgoingStartMs: 172000,
+          incomingStartMs: 16000,
+        ),
+      ],
+      analysisCoverage: 1,
+      usedDjArrangement: true,
+      revision: 1,
+    );
+
+    final manifest = MixExportManifest.fromSuggestion(
+      mix: suggestion,
+      dspSettings: const {},
+      createdAt: DateTime.utc(2026, 12, 17),
+    );
+    final timeline = MixExportTimeline.build(manifest);
+    final plan = MixExportRenderPlan.fromTimeline(
+      manifest: manifest,
+      timeline: timeline,
+    ).toMap();
+
+    expect(timeline.transitions.single.fallback, isFalse);
+    expect(timeline.transitions.single.kind, 'phraseBlend');
+    final nativeTracks = plan['tracks'] as List;
+    final nativeTransition = (plan['transitions'] as List).single as Map;
+    expect((nativeTracks[1] as Map)['sourceStartFrame'],
+        (16000 * 44100 / 1000).round());
+    expect(nativeTransition['outgoingSourceStartFrame'],
+        (172000 * 44100 / 1000).round());
+    expect(nativeTransition['incomingSourceStartFrame'],
+        (16000 * 44100 / 1000).round());
+    expect(nativeTransition['durationFrames'],
+        (4000 * 44100 / 1000).round());
+  });
+
   test('export timeline honors planner extended crossfade duration', () {
     final songs = [
       _song('a', 180000),
