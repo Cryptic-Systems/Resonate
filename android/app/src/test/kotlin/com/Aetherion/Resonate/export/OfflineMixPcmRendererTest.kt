@@ -106,6 +106,56 @@ class OfflineMixPcmRendererTest {
     }
 
     @Test
+    fun appliesIncomingBassDuckOnlyToThePlannedCrossfadeWindow() {
+        val files = listOf(
+            File.createTempFile("resonate-bass-duck-out-", ".pcm"),
+            File.createTempFile("resonate-bass-duck-in-", ".pcm"),
+        )
+        try {
+            OfflinePcmSpool(files[0]).use { it.appendStereoPcm16(ShortArray(16) { 0 }) }
+            OfflinePcmSpool(files[1]).use { it.appendStereoPcm16(ShortArray(16) { 10_000 }) }
+            val tracks = files.map(::openSpool)
+            try {
+                val duckedBlocks = mutableListOf<Pair<Long, ShortArray>>()
+                val ducked = OfflineMixPcmRenderer(blockFrames = 1).render(
+                    tracks = tracks,
+                    transitions = listOf(OfflineRenderTransition(
+                        outputStartFrame = 0,
+                        durationFrames = 4,
+                        outgoingSourceStartFrame = 0,
+                        incomingSourceStartFrame = 0,
+                        bassDuckAmount = 0.35,
+                        bassDuckDurationFrames = 2,
+                    )),
+                    totalFrames = 8,
+                    sampleRate = 44_100,
+                    onPcmBlock = { start, samples -> duckedBlocks += start to samples },
+                )
+                val baselineBlocks = mutableListOf<Pair<Long, ShortArray>>()
+                val baseline = OfflineMixPcmRenderer(blockFrames = 1).render(
+                    tracks = tracks,
+                    transitions = listOf(OfflineRenderTransition(
+                        outputStartFrame = 0,
+                        durationFrames = 4,
+                        outgoingSourceStartFrame = 0,
+                        incomingSourceStartFrame = 0,
+                    )),
+                    totalFrames = 8,
+                    onPcmBlock = { start, samples -> baselineBlocks += start to samples },
+                )
+                assertEquals(OfflineMixRenderResult.Status.COMPLETED, ducked.status)
+                assertEquals(OfflineMixRenderResult.Status.COMPLETED, baseline.status)
+                assert(duckedBlocks[1].second[0] < baselineBlocks[1].second[0])
+                assertEquals(baselineBlocks[4].second[0], duckedBlocks[4].second[0])
+            } finally {
+                tracks.forEach { it.close() }
+            }
+        } finally {
+            files.forEach { it.delete() }
+        }
+    }
+
+    @Test
     fun rejectsDiscontinuousOutgoingCueBeforeEmittingThatTransition() {
         val firstFile = File.createTempFile("resonate-render-cue-a-", ".pcm")
         val secondFile = File.createTempFile("resonate-render-cue-b-", ".pcm")
