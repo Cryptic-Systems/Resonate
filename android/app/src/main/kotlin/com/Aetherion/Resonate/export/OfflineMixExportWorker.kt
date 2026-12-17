@@ -284,31 +284,27 @@ internal class OfflineMixExportWorker(
     }
 
     private fun fail(jobId: String, detail: String): Result {
-        // Never downgrade a published export if cleanup/notification work fails
-        // after the durable completed state was written.
-        val completedOutput = OfflineMixExportJobStore.completedOutput(runCatching {
-            OfflineMixExportJobStore.readState(applicationContext, jobId)
-        }.getOrNull())
+        // Arbitrate against cancellation and publication under the job-store
+        // lock. This must be one atomic transition, not a read followed by a
+        // separate update, otherwise cancellation can land between them.
+        val finalState = OfflineMixExportJobStore.finalizeFailure(
+            applicationContext,
+            jobId,
+            detail,
+        )
+        val completedOutput = OfflineMixExportJobStore.completedOutput(finalState)
         if (completedOutput != null) {
             cleanupCompletedArtifacts(jobId)
             return Result.success(
                 Data.Builder().putString("outputUri", completedOutput).build(),
             )
         }
-        // A normal exception can race with a user's cancellation request.
-        // State updates deliberately reject "failed" after cancel_requested;
-        // finalize the cancellation here instead of leaving a permanent
-        // cancel_requested record with its descriptor already deleted.
-        if (OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)) {
+        if (finalState.status == "cancelled") {
             return cancel(jobId)
         }
+
         clearStagedArtifacts(jobId)
         File(applicationContext.cacheDir, "mix_export_pcm/$jobId").deleteRecursively()
-        OfflineMixExportJobStore.updateState(
-            applicationContext,
-            jobId,
-            OfflineMixExportJobStore.State("failed", detail = detail.take(240)),
-        )
         // The terminal state and failure detail are durable; the immutable plan
         // descriptor is no longer needed and can be large for long playlists.
         OfflineMixExportJobStore.deleteDescriptor(applicationContext, jobId)
