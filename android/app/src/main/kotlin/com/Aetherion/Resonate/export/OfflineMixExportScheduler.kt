@@ -34,11 +34,14 @@ internal object OfflineMixExportScheduler {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         try {
+            // The method-channel caller waits on this scheduler from a dedicated
+            // background executor. Await WorkManager's database operation so the
+            // UI is not told "queued" before the request is durably accepted.
             WorkManager.getInstance(appContext).enqueueUniqueWork(
                 workName(id),
                 ExistingWorkPolicy.KEEP,
                 request,
-            )
+            ).result.get()
         } catch (error: Throwable) {
             OfflineMixExportJobStore.updateState(
                 appContext,
