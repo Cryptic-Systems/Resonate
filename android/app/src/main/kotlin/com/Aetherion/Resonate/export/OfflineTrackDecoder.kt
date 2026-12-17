@@ -47,6 +47,7 @@ internal class OfflineTrackDecoder(private val context: Context) {
     fun decode(
         uri: Uri,
         onPcmBlock: (samples: ShortArray, format: OfflinePcmFormat, presentationTimeUs: Long) -> Boolean,
+        shouldContinue: () -> Boolean = { true },
     ): OfflineDecodeResult {
         if (!OfflineDecodePolicy.supportsUri(uri)) {
             return OfflineDecodeResult(OfflineDecodeResult.Status.UNSUPPORTED, detail = "Unsupported source URI scheme.")
@@ -85,6 +86,9 @@ internal class OfflineTrackDecoder(private val context: Context) {
             codec.start()
 
             while (!outputEos) {
+                if (!shouldContinue()) {
+                    return OfflineDecodeResult(OfflineDecodeResult.Status.CANCELLED, decodedFrames, outputFormat)
+                }
                 if (!inputEos) {
                     val inputIndex = codec.dequeueInputBuffer(CODEC_TIMEOUT_US)
                     if (inputIndex >= 0) {
