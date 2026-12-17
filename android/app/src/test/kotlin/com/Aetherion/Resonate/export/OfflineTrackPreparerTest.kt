@@ -145,7 +145,7 @@ class OfflineTrackPreparerTest {
         try {
             assertEquals(OfflineDecodeResult.Status.COMPLETED, result.status)
             assertEquals(3L, result.preparedTrack?.frameCount)
-            assertEquals(12L, file.length() / 4L)
+            assertEquals(12L, file.length())
         } finally {
             file.delete()
         }
