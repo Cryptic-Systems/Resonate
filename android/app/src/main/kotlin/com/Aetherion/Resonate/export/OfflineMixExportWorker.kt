@@ -295,6 +295,13 @@ internal class OfflineMixExportWorker(
                 Data.Builder().putString("outputUri", completedOutput).build(),
             )
         }
+        // A normal exception can race with a user's cancellation request.
+        // State updates deliberately reject "failed" after cancel_requested;
+        // finalize the cancellation here instead of leaving a permanent
+        // cancel_requested record with its descriptor already deleted.
+        if (OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)) {
+            return cancel(jobId)
+        }
         clearStagedArtifacts(jobId)
         File(applicationContext.cacheDir, "mix_export_pcm/$jobId").deleteRecursively()
         OfflineMixExportJobStore.updateState(
