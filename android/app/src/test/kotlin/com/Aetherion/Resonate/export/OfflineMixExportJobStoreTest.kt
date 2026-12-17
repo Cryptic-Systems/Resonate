@@ -77,6 +77,18 @@ class OfflineMixExportJobStoreTest {
     }
 
     @Test
+    fun cancellationRemainsAStopSignalAfterSchedulerFinalizesQueuedWork() {
+        assertTrue(OfflineMixExportJobStore.isCancellationInProgress(
+            OfflineMixExportJobStore.State("cancel_requested")))
+        assertTrue(OfflineMixExportJobStore.isCancellationInProgress(
+            OfflineMixExportJobStore.State("cancelled")))
+        assertFalse(OfflineMixExportJobStore.isCancellationInProgress(
+            OfflineMixExportJobStore.State("queued")))
+        assertFalse(OfflineMixExportJobStore.isCancellationInProgress(
+            OfflineMixExportJobStore.State("completed")))
+    }
+
+    @Test
     fun terminalStatesCannotBeDowngradedByLateWorkerCallbacks() {
         for (terminal in listOf("completed", "failed", "cancelled")) {
             assertFalse(
