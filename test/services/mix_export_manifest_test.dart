@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/services/mix_export_manifest.dart';
+import 'package:resonate/services/mix_export_render_plan.dart';
 import 'package:resonate/services/mix_export_timeline.dart';
 
 Map<String, Object?> _manifest() => {
@@ -151,9 +152,8 @@ void main() {
       };
       raw['transitions'] = [first, second];
 
-      final timeline = MixExportTimeline.build(
-        MixExportManifest.fromJson(jsonEncode(raw)),
-      );
+      final manifest = MixExportManifest.fromJson(jsonEncode(raw));
+      final timeline = MixExportTimeline.build(manifest);
 
       // The second candidate wanted to rewind track B from 5s to 1s.
       // The export schedule instead starts that transition at B's current
@@ -163,6 +163,19 @@ void main() {
       expect(timeline.transitions[1].fallback, isTrue);
       expect(timeline.transitions[1].kind, 'safeCrossfade');
       expect(timeline.transitions[1].durationFrames, greaterThan(0));
+
+      // The Dart-to-native contract must preserve the reconciled source frame;
+      // native validation remains strict and must not see a backwards cue.
+      final renderPlan = MixExportRenderPlan.fromTimeline(
+        manifest: manifest,
+        timeline: timeline,
+      ).toMap();
+      final nativeTracks = renderPlan['tracks'] as List;
+      final nativeTransitions = renderPlan['transitions'] as List;
+      expect((nativeTracks[1] as Map)['sourceStartFrame'],
+          (5000 * 44100 / 1000).round());
+      expect((nativeTransitions[1] as Map)['outgoingSourceStartFrame'],
+          (5000 * 44100 / 1000).round());
     });
 
     test('rejects a cue beyond the outgoing track', () {
