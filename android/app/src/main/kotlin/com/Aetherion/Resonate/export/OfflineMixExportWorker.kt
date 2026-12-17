@@ -35,7 +35,7 @@ internal class OfflineMixExportWorker(
         }
         val completedOutput = OfflineMixExportJobStore.completedOutput(priorState)
         if (completedOutput != null) {
-            stagedOutputFile(jobId).delete()
+            clearStagedArtifacts(jobId)
             TaskNotificationPublisher.post(
                 applicationContext,
                 jobId,
@@ -80,11 +80,11 @@ internal class OfflineMixExportWorker(
                 "Could not create mix PCM cache."
             }
             val stagedMp3 = File(stagingDirectory, "$jobId.mp3")
-            // A prior attempt may have died after rendering but before publication.
-            // This attempt always renders from frame zero, so discard that stale
-            // complete output rather than allowing it to accumulate or be reused.
-            require(!stagedMp3.exists() || stagedMp3.delete()) {
-                "Could not remove an incomplete MP3 staging file from an earlier attempt."
+            // A prior attempt may have died while encoding or after rendering.
+            // This attempt always renders from frame zero, so remove only this
+            // job's stale output and temporary encoder files before restarting.
+            require(clearStagedArtifacts(jobId)) {
+                "Could not remove incomplete MP3 staging files from an earlier attempt."
             }
 
             OfflineMixExportJobStore.updateState(
@@ -225,7 +225,7 @@ internal class OfflineMixExportWorker(
                     .build(),
             )
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            stagedOutputFile(jobId).delete()
+            clearStagedArtifacts(jobId)
             if (OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)) {
                 return@withContext cancel(jobId)
             }
@@ -260,12 +260,12 @@ internal class OfflineMixExportWorker(
             OfflineMixExportJobStore.readState(applicationContext, jobId)
         }.getOrNull())
         if (completedOutput != null) {
-            stagedOutputFile(jobId).delete()
+            clearStagedArtifacts(jobId)
             return Result.success(
                 Data.Builder().putString("outputUri", completedOutput).build(),
             )
         }
-        stagedOutputFile(jobId).delete()
+        clearStagedArtifacts(jobId)
         File(applicationContext.cacheDir, "mix_export_pcm/$jobId").deleteRecursively()
         OfflineMixExportJobStore.updateState(
             applicationContext,
@@ -284,7 +284,7 @@ internal class OfflineMixExportWorker(
     }
 
     private fun cancel(jobId: String): Result {
-        stagedOutputFile(jobId).delete()
+        clearStagedArtifacts(jobId)
         File(applicationContext.cacheDir, "mix_export_pcm/$jobId").deleteRecursively()
         OfflineMixExportJobStore.updateState(
             applicationContext,
@@ -294,6 +294,23 @@ internal class OfflineMixExportWorker(
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.cancel(TaskNotificationPublisher.notificationId(jobId))
         return Result.failure(Data.Builder().putString("cancelled", "true").build())
+    }
+
+
+    private fun clearStagedArtifacts(jobId: String): Boolean {
+        val directory = File(applicationContext.cacheDir, "mix_export_staging")
+        var cleared = true
+        val output = stagedOutputFile(jobId)
+        if (output.exists() && !output.delete()) cleared = false
+        directory.listFiles()?.forEach { file ->
+            if (file.name.startsWith(".$jobId-") &&
+                file.name.endsWith(".pending.mp3") &&
+                file.exists() && !file.delete()
+            ) {
+                cleared = false
+            }
+        }
+        return cleared
     }
 
     private fun stagedOutputFile(jobId: String): File =
