@@ -45,7 +45,8 @@ internal object OfflineMixStorageBudget {
         val reusable = reusablePcmBytes.coerceAtMost(estimate.pcmBytes)
         val effectiveBytes = BigInteger.valueOf(availableBytes) + BigInteger.valueOf(reusable)
         if (effectiveBytes < BigInteger.valueOf(estimate.requiredFreeBytes)) {
-            val requiredMiB = (estimate.requiredFreeBytes + MEBIBYTE - 1L) / MEBIBYTE
+            val requiredMiB = estimate.requiredFreeBytes / MEBIBYTE +
+                if (estimate.requiredFreeBytes % MEBIBYTE == 0L) 0L else 1L
             val availableMiB = (effectiveBytes / BigInteger.valueOf(MEBIBYTE)).toLong()
             throw IllegalStateException(
                 "Not enough free storage for this mix. Approximately ${requiredMiB} MiB is required; ${availableMiB} MiB is available. Free space and try again.",
