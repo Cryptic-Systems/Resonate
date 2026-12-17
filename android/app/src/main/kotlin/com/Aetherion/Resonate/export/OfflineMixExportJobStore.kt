@@ -47,8 +47,18 @@ internal object OfflineMixExportJobStore {
                 .put("album", job.metadata.album)
                 .put("trackListing", JSONArray(job.metadata.trackListing))
                 .put("encoder", job.metadata.encoder))
-        writeAtomically(descriptorFile(context, job.id), json.toString())
-        writeState(context, job.id, State("queued"))
+        val descriptor = descriptorFile(context, job.id)
+        val state = stateFile(context, job.id)
+        try {
+            writeAtomically(descriptor, json.toString())
+            writeState(context, job.id, State("queued"))
+        } catch (error: Throwable) {
+            // A partially created job must never be mistaken for an enqueued
+            // export. Remove both records so a later request cannot inherit it.
+            descriptor.delete()
+            state.delete()
+            throw error
+        }
     }
 
     fun load(context: Context, id: String): Job? {
