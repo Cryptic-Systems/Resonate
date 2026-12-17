@@ -40,6 +40,56 @@ DjSessionTransition _transition({
 );
 
 void main() {
+  test('export timeline honors planner extended crossfade duration', () {
+    final songs = [
+      _song('a', 180000),
+      _song('b', 180000),
+    ];
+    final suggestion = DjSuggestionMix(
+      scope: DjSessionScope.library,
+      scopeId: null,
+      sourceSongs: songs,
+      orderedSongs: songs,
+      profiles: const {},
+      transitions: [
+        DjSessionTransition(
+          outgoingSongId: 'a',
+          incomingSongId: 'b',
+          plan: DjExecutionPlan(
+            candidate: DjTransitionCandidate(
+              kind: DjTransitionKind.phraseBlend,
+              outgoingStartMs: 175000,
+              incomingStartMs: 0,
+              durationMs: 4000,
+              score: 0.8,
+              confidence: 0.8,
+            ),
+            steps: const [
+              DjExecutionStep(action: 'prepare_incoming', atMs: 0, parameters: {'seekMs': 0}),
+              DjExecutionStep(action: 'start_incoming', atMs: 0),
+              DjExecutionStep(action: 'extend_crossfade', atMs: 0, parameters: {'durationMs': 5000}),
+              DjExecutionStep(action: 'phrase_align', atMs: 0, parameters: {'kind': 'phraseBlend'}),
+              DjExecutionStep(action: 'trigger_sfx', atMs: 2500, parameters: {'kind': 'phraseBlend', 'snapped': true}),
+              DjExecutionStep(action: 'complete_transition', atMs: 5000),
+            ],
+          ),
+        ),
+      ],
+      analysisCoverage: 1,
+      usedDjArrangement: true,
+      revision: 1,
+    );
+
+    final manifest = MixExportManifest.fromSuggestion(
+      mix: suggestion,
+      dspSettings: const {},
+      createdAt: DateTime.utc(2026, 12, 17),
+    );
+    expect(manifest.transitions.single.durationMs, 5000);
+    final timeline = MixExportTimeline.build(manifest);
+    expect(timeline.transitions.single.durationFrames, (5000 * 44100 / 1000).round());
+  });
+
   test('real suggestion mix reconciles a middle-track cue before native enqueue', () {
     final songs = [
       _song('a', 180000),
