@@ -59,7 +59,7 @@ class MixExportRenderPlan {
       if (bassDuckSteps.length > 1) {
         throw const FormatException('Transition has multiple incoming bass-duck instructions.');
       }
-      final bassDuck = bassDuckSteps.isEmpty ? null : bassDuckSteps.single;
+      final bassDuck = window.fallback || bassDuckSteps.isEmpty ? null : bassDuckSteps.single;
       final bassDuckAmount = bassDuck?.parameters['amount'];
       final bassDuckDurationMs = bassDuck?.parameters['durationMs'];
       if (bassDuck != null &&
