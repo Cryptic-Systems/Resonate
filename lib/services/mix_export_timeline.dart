@@ -155,7 +155,7 @@ class MixExportTimeline {
       currentSourceStart = incomingCue + overlap;
       placements.add(MixExportTrackPlacement(
         songId: incoming.songId,
-        outputStartFrame: currentOutputStart,
+        outputStartFrame: transitionStart,
         sourceStartFrame: incomingCue,
         sourceEndFrame: incomingEnd,
       ));
