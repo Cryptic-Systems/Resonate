@@ -4,6 +4,8 @@ import com.Aetherion.Resonate.dsp.OfflineDspSession
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+internal class OfflineRenderCancelledException : RuntimeException()
+
 internal data class OfflineRenderTransition(
     val outputStartFrame: Long,
     val durationFrames: Long,
@@ -182,6 +184,8 @@ internal class OfflineMixPcmRenderer(
                 OfflineMixRenderResult.Status.COMPLETED,
                 renderedFrames,
             )
+        } catch (_: OfflineRenderCancelledException) {
+            return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, renderedFrames)
         } catch (error: Exception) {
             return OfflineMixRenderResult(
                 OfflineMixRenderResult.Status.FAILED,
