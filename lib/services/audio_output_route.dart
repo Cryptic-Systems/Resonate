@@ -227,6 +227,12 @@ class AudioOutputRouteService extends ChangeNotifier {
               activeRoute['deviceType'] as String? ?? 'unknown',
               activeRoute['deviceName'] as String? ?? '',
             ).$2;
+      final classificationEvidence = activeRoute == null
+          ? 'available_outputs_fallback'
+          : _classificationEvidence(
+              activeDeviceType,
+              activeRoute['deviceName'] as String? ?? '',
+            );
       if (next != _route || label != _deviceLabel ||
           routeDeviceId != _routeDeviceId ||
           activeDeviceType != _activeDeviceType ||
@@ -244,6 +250,7 @@ class AudioOutputRouteService extends ChangeNotifier {
         unawaited(ResonateDiagnostics.record('audio_route_state_changed', {
           'route': next.name,
           'deviceType': activeDeviceType,
+          'classificationEvidence': classificationEvidence,
           if (routeDeviceId != null) 'routeDeviceId': routeDeviceId,
           'deviceName': label.length > 80 ? label.substring(0, 80) : label,
           'psychicDeviceKind': psychic.$1,
@@ -282,6 +289,28 @@ class AudioOutputRouteService extends ChangeNotifier {
     String deviceType,
     String deviceName,
   ) => _classifyActiveOutputRoute(deviceType, deviceName);
+
+  @visibleForTesting
+  static String classificationEvidenceForTesting(
+    String deviceType,
+    String deviceName,
+  ) => _classificationEvidence(deviceType, deviceName);
+
+  static String _classificationEvidence(String deviceType, String deviceName) {
+    if (deviceType == 'car_audio') return 'android_selected_car_audio_type';
+    if (deviceType.startsWith('bluetooth_')) {
+      if (_looksLikeCarBluetoothEndpoint(deviceName)) {
+        return 'bluetooth_device_name_car_heuristic';
+      }
+      if (_looksLikeHeadphones(deviceName)) {
+        return 'bluetooth_device_name_headphone_heuristic';
+      }
+      return 'bluetooth_transport_only';
+    }
+    return deviceType == 'unknown'
+        ? 'android_selected_unknown_type'
+        : 'android_selected_device_type';
+  }
 
   static (AudioOutputRoute, (int, double)) _classifyActiveOutputRoute(
     String deviceType,
