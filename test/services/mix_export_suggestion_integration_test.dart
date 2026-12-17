@@ -66,7 +66,12 @@ void main() {
 
     final manifest = MixExportManifest.fromSuggestion(
       mix: suggestion,
-      dspSettings: const {},
+      dspSettings: const {
+        'version': 7,
+        'masterEnabled': true,
+        'eqEnabled': true,
+        'preampDb': -2.0,
+      },
       createdAt: DateTime.utc(2026, 12, 17),
     );
     final timeline = MixExportTimeline.build(manifest);
@@ -79,6 +84,7 @@ void main() {
     expect(timeline.transitions.single.kind, 'phraseBlend');
     final nativeTracks = plan['tracks'] as List;
     final nativeTransition = (plan['transitions'] as List).single as Map;
+    expect(plan['dspSettings'], manifest.dspSettings);
     expect((nativeTracks[1] as Map)['sourceStartFrame'],
         (16000 * 44100 / 1000).round());
     expect(nativeTransition['outgoingSourceStartFrame'],
