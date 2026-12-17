@@ -152,6 +152,37 @@ class OfflineTrackPreparerTest {
     }
 
     @Test
+    fun cancellationRacingWithDecoderEndOfStreamDoesNotPublishPartialTrack() {
+        val file = File.createTempFile("resonate-late-cancelled-", ".pcm")
+        var continuePreparing = true
+        val result = OfflineTrackPreparer.prepare(
+            spoolFile = file,
+            targetSampleRate = 48_000,
+            maxOutputFrames = 10L,
+            decode = { consume ->
+                assertTrue(consume(
+                    shortArrayOf(100, -100, 200, -200),
+                    OfflinePcmFormat(48_000, 2),
+                    0L,
+                ))
+                // Simulate cancellation immediately after the final decoded block,
+                // while the decoder is processing its EOS output.
+                continuePreparing = false
+                OfflineDecodeResult(
+                    status = OfflineDecodeResult.Status.COMPLETED,
+                    decodedFrames = 2L,
+                    format = OfflinePcmFormat(48_000, 2),
+                )
+            },
+            shouldContinue = { continuePreparing },
+        )
+
+        assertEquals(OfflineDecodeResult.Status.CANCELLED, result.status)
+        assertFalse("Late cancellation must not leave a cacheable partial spool", file.exists())
+        assertTrue(result.preparedTrack == null)
+    }
+
+    @Test
     fun failedDecodeDoesNotPublishPartialTrack() {
         val file = File.createTempFile("resonate-failed-", ".pcm")
         val result = OfflineTrackPreparer.prepare(
