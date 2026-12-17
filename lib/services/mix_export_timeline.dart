@@ -102,8 +102,12 @@ class MixExportTimeline {
       // those overlap in reverse order, the old schedule would rewind the
       // source and fail native source-window validation. Reconcile the outgoing
       // cue forward to the current source cursor instead.
+      final availableOutgoingFrames = outgoingEnd - currentSourceStart;
+      final minimumOutgoingBlendFrames =
+          _frames(2000, rate).clamp(1, availableOutgoingFrames).toInt();
+      final latestOutgoingCue = outgoingEnd - minimumOutgoingBlendFrames;
       final outgoingCue = requestedOutgoingCue
-          .clamp(currentSourceStart, outgoingEnd - 1).toInt();
+          .clamp(currentSourceStart, latestOutgoingCue).toInt();
 
       // A middle track must have source material for both its incoming
       // overlap and its later outgoing transition. Reserve up to two seconds
