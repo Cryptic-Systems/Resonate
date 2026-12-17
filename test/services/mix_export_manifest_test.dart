@@ -198,6 +198,29 @@ void main() {
       expect(timeline.transitions.single.fallback, isTrue);
     });
 
+    test('marks a shortened high-confidence transition as a safe fallback', () {
+      final raw = _manifest();
+      final transition = Map<String, Object?>.from(
+        (raw['transitions'] as List).single as Map)
+        ..['fallback'] = false
+        ..['fallbackReason'] = ''
+        ..['kind'] = 'phraseBlend'
+        ..['steps'] = [
+          {'action': 'crossfade', 'atMs': 176000, 'parameters': <String, Object?>{}},
+        ]
+        ..['durationMs'] = 6000;
+      raw['transitions'] = [transition];
+
+      final timeline = MixExportTimeline.build(
+        MixExportManifest.fromJson(jsonEncode(raw)),
+      );
+
+      expect(timeline.transitions.single.durationFrames,
+          (4000 * 44100 / 1000).round());
+      expect(timeline.transitions.single.fallback, isTrue);
+      expect(timeline.transitions.single.kind, 'safeCrossfade');
+    });
+
     test('rejects a cue beyond the outgoing track', () {
       final raw = _manifest();
       final transition = Map<String, Object?>.from((raw['transitions'] as List).single as Map);
