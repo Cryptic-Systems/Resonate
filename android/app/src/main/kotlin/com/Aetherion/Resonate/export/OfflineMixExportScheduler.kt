@@ -56,7 +56,7 @@ internal object OfflineMixExportScheduler {
     fun cancel(context: Context, jobId: String) {
         val appContext = context.applicationContext
         val currentState = OfflineMixExportJobStore.readState(appContext, jobId)
-        if (OfflineMixExportJobStore.isTerminal(currentState)) return
+        if (OfflineMixExportJobStore.isTerminal(currentState) || currentState?.status == "publishing") return
         OfflineMixExportJobStore.updateState(
             appContext,
             jobId,
