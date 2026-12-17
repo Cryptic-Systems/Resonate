@@ -9,6 +9,7 @@ import '../models/song.dart';
 import '../services/dj_session_coordinator.dart';
 import '../services/mix_export_manifest.dart';
 import '../services/mix_export_render_plan.dart';
+import '../services/resonate_diagnostics.dart';
 import '../services/mix_export_timeline.dart';
 
 /// Review surface for a proposed DJ sequence. Reordering changes only this
@@ -62,6 +63,11 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
   Future<void> _exportMix() async {
     if (_exporting || _mix.orderedSongs.length < 2) return;
     setState(() => _exporting = true);
+    var exportStage = 'manifest';
+    unawaited(ResonateDiagnostics.record('mix_export_started', {
+      'trackCount': _mix.orderedSongs.length,
+      'scopeType': widget.scopeLabel.isNotEmpty ? 'named' : 'default',
+    }));
     try {
       // This first device-validation path intentionally renders the approved
       // timeline as equal-power crossfades. DJ-specific step execution and
@@ -70,7 +76,9 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
         mix: _mix,
         dspSettings: const <String, Object?>{},
       );
+      exportStage = 'timeline';
       final timeline = MixExportTimeline.build(manifest);
+      exportStage = 'render_plan';
       final renderPlan = MixExportRenderPlan.fromTimeline(
         manifest: manifest,
         timeline: timeline,
@@ -94,12 +102,19 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
             '${index + 1}. ${_mix.orderedSongs[index].title} — ${_mix.orderedSongs[index].artist}',
         ],
       );
+      exportStage = 'native_validation_and_enqueue';
       final jobId = await MixExportRenderPlanBridge.enqueue(
         plan: renderPlan,
         metadata: metadata,
         bitrateKbps: MixExportManifest.defaultBitrateKbps,
         displayName: '${mixName.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim()}.mp3',
       );
+      unawaited(ResonateDiagnostics.record('mix_export_queued', {
+        'trackCount': _mix.orderedSongs.length,
+        'sampleRate': renderPlan.sampleRate,
+        'totalFrames': renderPlan.totalFrames,
+        'jobIdPrefix': jobId.substring(0, jobId.length < 8 ? jobId.length : 8),
+      }));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -108,9 +123,16 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
         ),
       );
     } catch (error) {
+      final errorText = error.toString();
+      unawaited(ResonateDiagnostics.record('mix_export_start_failed', {
+        'stage': exportStage,
+        'errorType': error.runtimeType.toString(),
+        'error': errorText.substring(0, errorText.length > 240 ? 240 : errorText.length),
+        'trackCount': _mix.orderedSongs.length,
+      }));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not start MP3 export: $error')),
+        SnackBar(content: Text('Could not start MP3 export ($exportStage): $error')),
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
