@@ -15,14 +15,17 @@ internal object OfflineId3Tag {
     )
 
     fun encode(metadata: Metadata): ByteArray {
-        require(metadata.title.isNotBlank()) { "Mix title is required." }
-        require(metadata.album.isNotBlank()) { "Mix album name is required." }
-        require(metadata.artists.isNotEmpty() && metadata.artists.all(String::isNotBlank)) {
+        requireCleanText(metadata.title, "Mix title")
+        requireCleanText(metadata.album, "Mix album name")
+        requireCleanText(metadata.encoder, "Encoder name")
+        require(metadata.artists.isNotEmpty()) {
             "At least one non-empty artist is required."
         }
-        require(metadata.trackListing.isNotEmpty() && metadata.trackListing.all(String::isNotBlank)) {
+        metadata.artists.forEach { requireCleanText(it, "Artist name") }
+        require(metadata.trackListing.isNotEmpty()) {
             "Track listing must contain non-empty entries."
         }
+        metadata.trackListing.forEach { requireCleanText(it, "Track listing entry") }
 
         val frames = buildList {
             add(textFrame("TIT2", metadata.title))
@@ -42,6 +45,13 @@ internal object OfflineId3Tag {
             syncSafeByte(payload.size, 0),
         )
         return header + payload
+    }
+
+    private fun requireCleanText(value: String, label: String) {
+        require(value.isNotBlank()) { "$label is required." }
+        require(value.none(Character::isISOControl)) {
+            "$label contains a control character that is unsafe in ID3 text frames."
+        }
     }
 
     private fun userTextFrame(description: String, value: String): ByteArray {
