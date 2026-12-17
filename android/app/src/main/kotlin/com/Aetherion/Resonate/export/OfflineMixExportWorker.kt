@@ -2,6 +2,7 @@ package com.Aetherion.Resonate.export
 
 import android.app.NotificationManager
 import android.content.Context
+import android.net.Uri
 import android.os.StatFs
 import androidx.work.CoroutineWorker
 import androidx.work.Data
@@ -87,11 +88,25 @@ internal class OfflineMixExportWorker(
             require(clearStagedArtifacts(jobId)) {
                 "Could not remove incomplete MP3 staging files from an earlier attempt."
             }
-            val reusablePcmBytes = pcmCache.listFiles()
-                ?.asSequence()
-                ?.filter { it.isFile && it.extension == "pcm" }
-                ?.fold(0L) { total, file -> Math.addExact(total, file.length()) }
-                ?: 0L
+            // Credit only cache files that pass the same fingerprint, exact
+            // frame-count, length and digest checks used by the renderer. A
+            // process-death partial spool has no valid metadata and earns no credit.
+            var reusablePcmBytes = 0L
+            for ((index, track) in plan.tracks.withIndex()) {
+                val sourceUri = Uri.parse(track.sourceUri)
+                val revision = runCatching {
+                    OfflineSourceRevision.resolve(applicationContext, sourceUri)
+                }.getOrNull() ?: continue
+                val fingerprint = OfflinePreparedTrackCache.fingerprint(track, plan.sampleRate, revision)
+                val spoolFile = File(pcmCache, "track-${index.toString().padStart(3, '0')}.pcm")
+                val cached = OfflinePreparedTrackCache.load(
+                    spoolFile,
+                    fingerprint,
+                    plan.sampleRate,
+                    track.sourceEndFrame,
+                ) ?: continue
+                reusablePcmBytes = Math.addExact(reusablePcmBytes, cached.file.length())
+            }
             OfflineMixStorageBudget.requireAvailable(
                 plan = plan,
                 bitrateKbps = job.bitrateKbps,
