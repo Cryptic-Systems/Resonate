@@ -97,6 +97,46 @@ class OfflineMixExportJobStoreTest {
     }
 
     @Test
+    fun publicationStateCannotBeCancelledOrRewoundButCanComplete() {
+        val publishing = OfflineMixExportJobStore.State("publishing", renderedFrames = 1200)
+        assertFalse(
+            OfflineMixExportJobStore.shouldApplyStateUpdate(
+                publishing,
+                OfflineMixExportJobStore.State("cancel_requested"),
+            ),
+        )
+        assertFalse(
+            OfflineMixExportJobStore.shouldApplyStateUpdate(
+                publishing,
+                OfflineMixExportJobStore.State("queued"),
+            ),
+        )
+        assertTrue(
+            OfflineMixExportJobStore.shouldApplyStateUpdate(
+                publishing,
+                publishing,
+            ),
+        )
+        assertTrue(
+            OfflineMixExportJobStore.shouldApplyStateUpdate(
+                publishing,
+                OfflineMixExportJobStore.State(
+                    "completed",
+                    renderedFrames = 1200,
+                    totalFrames = 1200,
+                    outputUri = "content://media/external/audio/media/42",
+                ),
+            ),
+        )
+        assertTrue(
+            OfflineMixExportJobStore.shouldApplyStateUpdate(
+                publishing,
+                OfflineMixExportJobStore.State("failed", detail = "MediaStore write failed"),
+            ),
+        )
+    }
+
+    @Test
     fun acceptsCanonicalUuidAndRejectsMalformedIdentifiers() {
         assertTrue(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-446655440000"))
         assertFalse(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-44665544000"))
