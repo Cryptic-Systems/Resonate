@@ -724,7 +724,7 @@ class ResonateBackupService {
       if (value != null) previousPreferences[key] = value;
     }
     var databaseRestoreAttempted = false;
-    var databaseFinalized = false;
+    var restoreCommitted = false;
     var databaseGateHeld = false;
     Object? databaseGateFailure;
     // Persist the pre-restore settings before touching either the database or
@@ -840,13 +840,16 @@ class ResonateBackupService {
         'includeProgress': includeProgress,
         'preferences': previousPreferences,
       }));
+      // From this durable journal write onward, startup recovery must finish
+      // the committed restore. Never roll back merely because a later native
+      // finalization reply was lost or a post-commit cleanup step failed.
+      restoreCommitted = true;
       if (includeProgress) {
         onProgress?.call('Finalizing restored library database…');
         final finalized = await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
         if (finalized != true) {
           throw StateError('Android did not confirm finalization of the restored library database.');
         }
-        databaseFinalized = true;
         // The restored database's scan cursor may not describe the current
         // MediaStore contents or this device's SAF permissions. Start fresh.
         onProgress?.call('Refreshing restored library scan state…');
@@ -856,10 +859,11 @@ class ResonateBackupService {
       await prefs.remove(_restoreJournalKey);
       BackupChangeTracker.changed();
     } catch (error, stackTrace) {
-      // Once native finalization succeeds, the new database is committed and
-      // its rollback copy may no longer exist. Keep the committed journal so
-      // startup can safely retry journal cleanup instead of attempting rollback.
-      if (databaseFinalized) {
+      // The committed journal is the point of no return. A failed or lost
+      // finalization response is ambiguous; leave the journal intact so
+      // startup can retry native finalization and cleanup instead of rolling
+      // back settings or a database that may already be committed.
+      if (restoreCommitted) {
         Error.throwWithStackTrace(RestoreCommittedException(error), stackTrace);
       }
       // Before finalization, retain the applying journal until both database
