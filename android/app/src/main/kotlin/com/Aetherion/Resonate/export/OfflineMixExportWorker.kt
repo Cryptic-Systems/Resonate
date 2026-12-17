@@ -94,11 +94,14 @@ internal class OfflineMixExportWorker(
             var reusablePcmBytes = 0L
             for ((index, track) in plan.tracks.withIndex()) {
                 val sourceUri = Uri.parse(track.sourceUri)
+                val spoolFile = File(pcmCache, "track-${index.toString().padStart(3, '0')}.pcm")
                 val revision = runCatching {
                     OfflineSourceRevision.resolve(applicationContext, sourceUri)
-                }.getOrNull() ?: continue
+                }.getOrNull() ?: run {
+                    OfflinePreparedTrackCache.discard(spoolFile)
+                    continue
+                }
                 val fingerprint = OfflinePreparedTrackCache.fingerprint(track, plan.sampleRate, revision)
-                val spoolFile = File(pcmCache, "track-${index.toString().padStart(3, '0')}.pcm")
                 val cached = OfflinePreparedTrackCache.load(
                     spoolFile,
                     fingerprint,
