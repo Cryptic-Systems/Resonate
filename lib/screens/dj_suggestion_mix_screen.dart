@@ -131,6 +131,26 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
         'errorType': error.runtimeType.toString(),
         'error': errorText.substring(0, errorText.length > 240 ? 240 : errorText.length),
         'trackCount': _mix.orderedSongs.length,
+        // Preserve the exact candidate cue inputs so a device-side rejection
+        // can be traced to a specific adjacent pair and source duration.
+        'transitions': _mix.transitions.asMap().entries.map((entry) {
+          final index = entry.key;
+          final transition = entry.value;
+          final candidate = transition.plan.candidate;
+          final outgoing = _mix.orderedSongs[index];
+          final incoming = _mix.orderedSongs[index + 1];
+          return <String, Object?>{
+            'index': index,
+            'outgoingSongId': transition.outgoingSongId,
+            'incomingSongId': transition.incomingSongId,
+            'outgoingDurationMs': outgoing.duration.inMilliseconds,
+            'incomingDurationMs': incoming.duration.inMilliseconds,
+            'outgoingStartMs': candidate.outgoingStartMs,
+            'incomingStartMs': candidate.incomingStartMs,
+            'blendDurationMs': candidate.durationMs,
+            'fallback': transition.plan.fallback,
+          };
+        }).toList(growable: false),
       }));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
