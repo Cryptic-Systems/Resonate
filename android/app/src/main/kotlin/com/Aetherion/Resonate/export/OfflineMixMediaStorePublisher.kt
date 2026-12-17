@@ -8,6 +8,9 @@ import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
 import java.security.MessageDigest
+import java.io.RandomAccessFile
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /** Publishes a validated MP3 as a pending MediaStore item, then makes it visible. */
 internal object OfflineMixMediaStorePublisher {
@@ -17,7 +20,27 @@ internal object OfflineMixMediaStorePublisher {
         val album: String,
     )
 
+    // A process lock prevents OverlappingFileLockException for concurrent
+    // WorkManager threads; the OS file lock also serializes publication if
+    // Android ever runs export workers in another app process.
+    private val processPublicationLock = ReentrantLock()
+
     fun publish(
+        context: Context,
+        stagedFile: File,
+        displayName: String,
+        metadata: Metadata,
+    ): Uri = processPublicationLock.withLock {
+        val appContext = context.applicationContext
+        val lockFile = File(appContext.filesDir, "mix_export_media_store.publish.lock")
+        RandomAccessFile(lockFile, "rw").use { lock ->
+            lock.channel.lock().use {
+                publishLocked(appContext, stagedFile, displayName, metadata)
+            }
+        }
+    }
+
+    private fun publishLocked(
         context: Context,
         stagedFile: File,
         displayName: String,
