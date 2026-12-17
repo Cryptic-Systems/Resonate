@@ -122,6 +122,49 @@ void main() {
       expect(timeline.transitions.single.durationFrames, (4000 * 44100 / 1000).round());
     });
 
+    test('reconciles reversed incoming and outgoing cues on a middle track', () {
+      final raw = _manifest();
+      raw['tracks'] = [
+        ...(raw['tracks'] as List),
+        {
+          'songId': 'c', 'title': 'C', 'artist': 'Artist C',
+          'album': 'Album', 'sourceUri': 'content://media/c',
+          'durationMs': 180000,
+        },
+      ];
+      final first = Map<String, Object?>.from(
+        (raw['transitions'] as List).single as Map,
+      )..['incomingStartMs'] = 5000;
+      final second = <String, Object?>{
+        'outgoingSongId': 'b',
+        'incomingSongId': 'c',
+        'kind': 'phraseBlend',
+        'outgoingStartMs': 1000,
+        'incomingStartMs': 0,
+        'durationMs': 4000,
+        'confidence': 0.8,
+        'fallback': false,
+        'fallbackReason': '',
+        'steps': [
+          {'action': 'crossfade', 'atMs': 1000, 'parameters': <String, Object?>{}},
+        ],
+      };
+      raw['transitions'] = [first, second];
+
+      final timeline = MixExportTimeline.build(
+        MixExportManifest.fromJson(jsonEncode(raw)),
+      );
+
+      // The second candidate wanted to rewind track B from 5s to 1s.
+      // The export schedule instead starts that transition at B's current
+      // source cursor and marks it as a safe fallback.
+      expect(timeline.tracks[1].sourceStartFrame, (5000 * 44100 / 1000).round());
+      expect(timeline.transitions[1].outputStartFrame, timeline.tracks[1].outputStartFrame);
+      expect(timeline.transitions[1].fallback, isTrue);
+      expect(timeline.transitions[1].kind, 'safeCrossfade');
+      expect(timeline.transitions[1].durationFrames, greaterThan(0));
+    });
+
     test('rejects a cue beyond the outgoing track', () {
       final raw = _manifest();
       final transition = Map<String, Object?>.from((raw['transitions'] as List).single as Map);
