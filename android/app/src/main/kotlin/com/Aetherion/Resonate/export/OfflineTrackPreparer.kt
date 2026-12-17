@@ -46,11 +46,13 @@ internal object OfflineTrackPreparer {
                         targetSampleRate = targetSampleRate,
                     ).also { normalizer = it }
                     appendBounded(activeSpool, activeNormalizer.process(samples), maxOutputFrames)
-                    true
+                    maxOutputFrames == null || activeSpool.frameCount < maxOutputFrames
                 }
             }
 
-            if (decoded.status != OfflineDecodeResult.Status.COMPLETED) {
+            val stoppedAtPlannedLimit = decoded.status == OfflineDecodeResult.Status.CANCELLED &&
+                maxOutputFrames != null && activeSpool.frameCount == maxOutputFrames && shouldContinue()
+            if (decoded.status != OfflineDecodeResult.Status.COMPLETED && !stoppedAtPlannedLimit) {
                 return OfflineTrackPreparationResult(decoded.status, detail = decoded.detail)
             }
 
