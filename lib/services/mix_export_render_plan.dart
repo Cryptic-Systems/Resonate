@@ -53,6 +53,27 @@ class MixExportRenderPlan {
           window.incomingSongId != manifestTransition.incomingSongId) {
         throw const FormatException('Timeline transition order differs from the export manifest.');
       }
+      final bassDuckSteps = manifestTransition.steps
+          .where((step) => step.action == 'duck_incoming_bass')
+          .toList(growable: false);
+      if (bassDuckSteps.length > 1) {
+        throw const FormatException('Transition has multiple incoming bass-duck instructions.');
+      }
+      final bassDuck = bassDuckSteps.isEmpty ? null : bassDuckSteps.single;
+      final bassDuckAmount = bassDuck?.parameters['amount'];
+      final bassDuckDurationMs = bassDuck?.parameters['durationMs'];
+      if (bassDuck != null &&
+          (bassDuck.atMs != 0 || bassDuckAmount is! num ||
+              !bassDuckAmount.isFinite || bassDuckAmount <= 0 || bassDuckAmount > 1 ||
+              bassDuckDurationMs is! int || bassDuckDurationMs <= 0)) {
+        throw const FormatException('Transition has an invalid incoming bass-duck instruction.');
+      }
+      final bassDuckDurationFrames = bassDuckDurationMs is int
+          ? (bassDuckDurationMs * manifest.sampleRate / 1000).round()
+          : null;
+      if (bassDuckDurationFrames != null && bassDuckDurationFrames > window.durationFrames) {
+        throw const FormatException('Incoming bass duck exceeds the rendered transition window.');
+      }
       transitions.add({
         'outgoingSongId': window.outgoingSongId,
         'incomingSongId': window.incomingSongId,
@@ -61,6 +82,8 @@ class MixExportRenderPlan {
         'outgoingSourceStartFrame':
             outgoing.sourceStartFrame + window.outputStartFrame - outgoing.outputStartFrame,
         'incomingSourceStartFrame': incoming.sourceStartFrame,
+        if (bassDuck != null) 'bassDuckAmount': bassDuckAmount,
+        if (bassDuckDurationFrames != null) 'bassDuckDurationFrames': bassDuckDurationFrames,
       });
     }
 
