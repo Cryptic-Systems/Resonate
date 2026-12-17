@@ -741,7 +741,7 @@ class ResonateBackupService {
         }
       }
 
-    onProgress?.call('Applying playback, appearance, EQ and Intelligence settings…');
+    onProgress?.call('Applying playback and appearance settings…');
     for (final entry in rawSettings.entries) {
       final key = entry.key.toString();
       if (!_isPortablePreference(key)) continue;
@@ -759,6 +759,7 @@ class ResonateBackupService {
       }
     }
 
+    onProgress?.call('Applying EQ and DSP settings…');
     await DspSettings.save(validatedDsp);
     await prefs.setString(
       'equalizer_custom_presets_v1',
@@ -768,6 +769,7 @@ class ResonateBackupService {
       'resonate_custom_sound_profiles_v1',
       jsonEncode(equalizer['customSoundProfiles'] is List ? equalizer['customSoundProfiles'] : const []),
     );
+    onProgress?.call('Applying Intelligence settings…');
     await IntelligenceSettingsStore.importSettings(intelligence);
     final intelligenceValues = intelligence['settings'];
     if (intelligenceValues is Map) {
@@ -802,6 +804,7 @@ class ResonateBackupService {
     }
 
     if (includeProgress) {
+      onProgress?.call('Restoring listening and analysis preferences…');
       final memoryValues = (memoryDocument!['memory'] as Map);
       for (final key in _progressPreferenceKeys) {
         // Older schema-1 backups stored some learned preferences in the
@@ -820,12 +823,14 @@ class ResonateBackupService {
       // Once settings and the optional DB are fully applied, mark the restore
       // committed before deleting the rollback DB. Startup then finishes cleanup
       // rather than reverting a restore that had already completed logically.
+      onProgress?.call('Committing restored data…');
       await prefs.setString(_restoreJournalKey, jsonEncode({
         'phase': 'committed',
         'includeProgress': includeProgress,
         'preferences': previousPreferences,
       }));
       if (includeProgress) {
+        onProgress?.call('Finalizing restored library database…');
         final finalized = await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
         if (finalized != true) {
           throw StateError('Android did not confirm finalization of the restored library database.');
@@ -833,6 +838,7 @@ class ResonateBackupService {
         databaseFinalized = true;
         // The restored database's scan cursor may not describe the current
         // MediaStore contents or this device's SAF permissions. Start fresh.
+        onProgress?.call('Refreshing restored library scan state…');
         await DatabaseHelper().resetLibraryScanCheckpoints();
       }
       onProgress?.call('Finalizing restored settings…');
