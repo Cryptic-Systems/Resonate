@@ -104,8 +104,12 @@ internal data class OfflineMixRenderPlan(
                     require(rawBassDuckAmount is Number && rawBassDuckDuration is Number) {
                         "Incoming bass duck must provide both amount and duration."
                     }
+                    val durationNumber = (rawBassDuckDuration as Number).toDouble()
+                    require(durationNumber.isFinite() && durationNumber == durationNumber.toLong().toDouble()) {
+                        "Incoming bass-duck duration must be an integer frame count."
+                    }
                     bassDuckAmount = (rawBassDuckAmount as Number).toDouble()
-                    bassDuckDurationFrames = (rawBassDuckDuration as Number).toLong()
+                    bassDuckDurationFrames = durationNumber.toLong()
                     require(bassDuckAmount.isFinite() && bassDuckAmount > 0.0 && bassDuckAmount <= 1.0 &&
                         bassDuckDurationFrames > 0L && bassDuckDurationFrames <= duration) {
                         "Incoming bass duck is outside the transition window."
