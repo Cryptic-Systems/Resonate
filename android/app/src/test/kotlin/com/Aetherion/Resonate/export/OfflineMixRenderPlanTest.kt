@@ -32,6 +32,14 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
+    fun rejectsNonObjectDspSettingsSnapshot() {
+        assertInvalid(validPlan().replace(
+            "\"totalFrames\": 18,",
+            "\"totalFrames\": 18,\"dspSettings\":[],",
+        ))
+    }
+
+    @Test
     fun acceptsThreeTrackTimelineWithIncomingOverlapConsumedBeforeNextCue() {
         val plan = OfflineMixRenderPlan.fromJson(
             """
