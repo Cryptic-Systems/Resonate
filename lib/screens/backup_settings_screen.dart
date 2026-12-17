@@ -627,7 +627,16 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         'Creating a safety snapshot of the current app…',
         if (_restoreIncludesProgress)
           'Restoring the saved library and analysis database…',
-        'Applying playback, appearance, EQ and Intelligence settings…',
+        'Applying playback and appearance settings…',
+        'Applying EQ and DSP settings…',
+        'Applying Intelligence settings…',
+        if (_restoreIncludesProgress)
+          'Restoring listening and analysis preferences…',
+        'Committing restored data…',
+        if (_restoreIncludesProgress) ...[
+          'Finalizing restored library database…',
+          'Refreshing restored library scan state…',
+        ],
         'Finalizing restored settings…',
         'Refreshing live playback, Intelligence and listening history…',
       ];
