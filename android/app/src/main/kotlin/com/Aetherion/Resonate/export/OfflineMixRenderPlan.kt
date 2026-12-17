@@ -53,7 +53,11 @@ internal data class OfflineMixRenderPlan(
             val rate = root.requiredInt("sampleRate")
             require(rate in setOf(32_000, 44_100, 48_000)) { "Unsupported MP3 render sample rate." }
             val totalFrames = root.requiredLong("totalFrames")
-            val dspSettings = root.optJSONObject("dspSettings") ?: JSONObject()
+            val rawDspSettings = root.opt("dspSettings")
+            require(rawDspSettings == null || rawDspSettings is JSONObject) {
+                "DSP settings snapshot must be a JSON object."
+            }
+            val dspSettings = rawDspSettings as? JSONObject ?: JSONObject()
             require(totalFrames > 0L) { "Render duration must be positive." }
 
             val rawTracks = root.getJSONArray("tracks")
