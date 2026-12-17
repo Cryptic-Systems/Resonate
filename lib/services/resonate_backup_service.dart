@@ -594,12 +594,15 @@ class ResonateBackupService {
           status: 'completed',
           ongoing: false,
         );
-      } catch (_) {
+      } catch (error) {
+        final committed = error is RestoreCommittedException;
         await TaskNotificationService.update(
           taskId: 'backup_restore',
           title: 'Resonate restore',
-          detail: 'Restore failed or was rolled back. Your previous library remains protected.',
-          status: 'failed',
+          detail: committed
+              ? 'Restored data is committed. Final cleanup will resume when Resonate next starts.'
+              : 'Restore failed or was rolled back. Your previous library remains protected.',
+          status: committed ? 'paused' : 'failed',
           ongoing: false,
         );
         rethrow;
