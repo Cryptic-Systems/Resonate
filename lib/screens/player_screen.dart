@@ -768,8 +768,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     },
                     onChangeEnd: (value) {
                       previewSpeed = value;
-                      playback.setSpeed(value);
                       setDialogState(() {});
+                      // Apply the selected rate once, then pause at the
+                      // release boundary. This avoids rate changes during
+                      // pointer movement and leaves playback stopped for
+                      // the user to resume deliberately.
+                      unawaited(() async {
+                        await playback.setSpeed(value);
+                        await playback.music.pause(
+                          source: 'speed_slider_release',
+                        );
+                      }());
                     },
                   ),
                 ],
