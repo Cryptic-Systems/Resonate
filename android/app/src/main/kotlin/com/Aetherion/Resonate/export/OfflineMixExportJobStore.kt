@@ -131,6 +131,16 @@ internal object OfflineMixExportJobStore {
         state?.takeIf { it.status == "completed" }?.outputUri?.takeIf { it.isNotBlank() }
 
     @Synchronized
+    fun requestCancellation(context: Context, id: String): Boolean {
+        require(isValidId(id)) { "Invalid export job ID." }
+        val current = readState(context, id) ?: return false
+        if (current.status == "publishing" || isTerminal(current) ||
+            current.status == "cancel_requested") return false
+        writeState(context, id, current.copy(status = "cancel_requested"))
+        return true
+    }
+
+    @Synchronized
     fun beginPublication(context: Context, id: String): Boolean {
         require(isValidId(id)) { "Invalid export job ID." }
         val current = readState(context, id) ?: return false
