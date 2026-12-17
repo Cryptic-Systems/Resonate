@@ -125,7 +125,10 @@ internal object OfflineMixExportJobStore {
     }
 
     fun isCancelRequested(context: Context, id: String): Boolean =
-        readState(context, id)?.status == "cancel_requested"
+        isCancellationInProgress(readState(context, id))
+
+    internal fun isCancellationInProgress(state: State?): Boolean =
+        state?.status in setOf("cancel_requested", "cancelled")
 
     internal fun completedOutput(state: State?): String? =
         state?.takeIf { it.status == "completed" }?.outputUri?.takeIf { it.isNotBlank() }
