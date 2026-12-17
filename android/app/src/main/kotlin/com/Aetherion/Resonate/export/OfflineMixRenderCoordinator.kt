@@ -41,21 +41,30 @@ internal class OfflineMixRenderCoordinator(
             for ((index, track) in plan.tracks.withIndex()) {
                 if (!shouldContinue()) return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, 0L)
                 val spoolFile = File(cacheDirectory, "track-${index.toString().padStart(3, '0')}.pcm")
-                val fingerprint = OfflinePreparedTrackCache.fingerprint(track, plan.sampleRate)
-                val cachedTrack = OfflinePreparedTrackCache.load(spoolFile, fingerprint, plan.sampleRate, track.sourceEndFrame)
+                val sourceUri = Uri.parse(track.sourceUri)
+                val sourceRevision = OfflineSourceRevision.resolve(context.applicationContext, sourceUri)
+                // Cache only when the source exposes a trustworthy revision.
+                // Missing provider metadata means decode afresh on every attempt.
+                val fingerprint = sourceRevision?.let {
+                    OfflinePreparedTrackCache.fingerprint(track, plan.sampleRate, it)
+                }
+                val cachedTrack = fingerprint?.let {
+                    OfflinePreparedTrackCache.load(spoolFile, it, plan.sampleRate, track.sourceEndFrame)
+                }
+                if (fingerprint == null) OfflinePreparedTrackCache.discard(spoolFile)
                 val preparedTrack = cachedTrack ?: run {
                     val prepared = OfflineTrackPreparer.prepare(
                         spoolFile = spoolFile,
                         targetSampleRate = plan.sampleRate,
                         shouldContinue = shouldContinue,
-                        decode = { onPcmBlock -> decoder.decode(Uri.parse(track.sourceUri), onPcmBlock) },
+                        decode = { onPcmBlock -> decoder.decode(sourceUri, onPcmBlock) },
                     )
                     if (prepared.status != OfflineDecodeResult.Status.COMPLETED) {
                         val status = if (prepared.status == OfflineDecodeResult.Status.CANCELLED) OfflineMixRenderResult.Status.CANCELLED else OfflineMixRenderResult.Status.FAILED
                         return OfflineMixRenderResult(status, 0L, prepared.detail)
                     }
                     val ready = prepared.preparedTrack ?: return OfflineMixRenderResult(OfflineMixRenderResult.Status.FAILED, 0L, "Track preparation completed without a spool.")
-                    OfflinePreparedTrackCache.save(ready, fingerprint)
+                    if (fingerprint != null) OfflinePreparedTrackCache.save(ready, fingerprint)
                     ready
                 }
                 if (preparedTrack.sampleRate != plan.sampleRate ||
