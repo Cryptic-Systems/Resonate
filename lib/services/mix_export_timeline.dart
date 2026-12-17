@@ -100,16 +100,16 @@ class MixExportTimeline {
       // source and fail native source-window validation. Reconcile the outgoing
       // cue forward to the current source cursor instead.
       final outgoingCue = requestedOutgoingCue
-          .clamp(currentSourceStart, outgoingEnd - 1);
+          .clamp(currentSourceStart, outgoingEnd - 1).toInt();
 
       // Preserve at least one second of a middle track for its following
       // transition. A candidate incoming cue beyond that safe boundary is
       // moved earlier; the timeline records the transition as a fallback.
       final minimumTailFrames = i < manifest.transitions.length - 1
-          ? (_frames(1000, rate)).clamp(1, incomingEnd)
+          ? (_frames(1000, rate)).clamp(1, incomingEnd).toInt()
           : 1;
-      final latestIncomingCue = (incomingEnd - minimumTailFrames).clamp(0, incomingEnd - 1);
-      final incomingCue = requestedIncomingCue.clamp(0, latestIncomingCue);
+      final latestIncomingCue = (incomingEnd - minimumTailFrames).clamp(0, incomingEnd - 1).toInt();
+      final incomingCue = requestedIncomingCue.clamp(0, latestIncomingCue).toInt();
 
       final cueWasReconciled = outgoingCue != requestedOutgoingCue ||
           incomingCue != requestedIncomingCue;
