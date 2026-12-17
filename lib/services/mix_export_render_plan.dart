@@ -90,6 +90,8 @@ class MixExportRenderPlan {
     return MixExportRenderPlan._(Map.unmodifiable({
       'sampleRate': timeline.sampleRate,
       'totalFrames': timeline.totalFrames,
+      // Keep the enqueue-time DSP snapshot inside the immutable native job.
+      'dspSettings': manifest.dspSettings,
       'tracks': List.unmodifiable(tracks.map((item) => Map<String, Object?>.unmodifiable(item))),
       'transitions': List.unmodifiable(
         transitions.map((item) => Map<String, Object?>.unmodifiable(item)),
