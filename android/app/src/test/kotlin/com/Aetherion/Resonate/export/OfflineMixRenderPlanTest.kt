@@ -69,6 +69,10 @@ class OfflineMixRenderPlanTest {
             "\\"incomingSourceStartFrame\\":0}",
             "\\"incomingSourceStartFrame\\":0,\\"bassDuckAmount\\":0.35,\\"bassDuckDurationFrames\\":3}",
         ))
+        assertInvalid(validPlan().replace(
+            "\\"incomingSourceStartFrame\\":0}",
+            "\\"incomingSourceStartFrame\\":0,\\"bassDuckAmount\\":0.35,\\"bassDuckDurationFrames\\":1.5}",
+        ))
     }
 
     @Test
