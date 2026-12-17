@@ -102,20 +102,26 @@ class MixExportTimeline {
       final outgoingCue = requestedOutgoingCue
           .clamp(currentSourceStart, outgoingEnd - 1).toInt();
 
-      // Preserve at least one second of a middle track for its following
-      // transition. A candidate incoming cue beyond that safe boundary is
-      // moved earlier; the timeline records the transition as a fallback.
-      final minimumTailFrames = i < manifest.transitions.length - 1
-          ? (_frames(1000, rate)).clamp(1, incomingEnd).toInt()
-          : 1;
-      final latestIncomingCue = (incomingEnd - minimumTailFrames).clamp(0, incomingEnd - 1).toInt();
+      // A middle track must have source material for both its incoming
+      // overlap and its later outgoing transition. Reserve up to two seconds
+      // after the incoming overlap, adapting for short tracks.
+      final hasFollowingTransition = i < manifest.transitions.length - 1;
+      final minimumTailFrames = hasFollowingTransition
+          ? _frames(2000, rate).clamp(0, incomingEnd ~/ 2).toInt()
+          : 0;
+      final latestIncomingCue = (incomingEnd - minimumTailFrames -
+              (hasFollowingTransition ? 1 : 0))
+          .clamp(0, incomingEnd - 1)
+          .toInt();
       final incomingCue = requestedIncomingCue.clamp(0, latestIncomingCue).toInt();
 
       final cueWasReconciled = outgoingCue != requestedOutgoingCue ||
           incomingCue != requestedIncomingCue;
       final transitionStart = currentOutputStart + outgoingCue - currentSourceStart;
       final outgoingAvailable = outgoingEnd - outgoingCue;
-      final incomingAvailable = incomingEnd - incomingCue;
+      // Do not consume the reserved tail in this transition. The next
+      // transition's source cursor begins after this overlap has completed.
+      final incomingAvailable = incomingEnd - incomingCue - minimumTailFrames;
       final requestedDuration = transition.durationMs > 0
           ? _frames(transition.durationMs, rate)
           : _frames(fallbackCrossfadeMs, rate);
@@ -137,7 +143,7 @@ class MixExportTimeline {
       ));
 
       currentOutputStart = transitionStart;
-      currentSourceStart = incomingCue;
+      currentSourceStart = incomingCue + overlap;
       placements.add(MixExportTrackPlacement(
         songId: incoming.songId,
         outputStartFrame: currentOutputStart,
