@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio_effects_bridge.dart';
+import 'resonate_diagnostics.dart';
 
 /// Where audio is actually going — drives EQ / live DSP delivery policy.
 enum AudioOutputRoute {
@@ -238,6 +239,16 @@ class AudioOutputRouteService extends ChangeNotifier {
         _psychicDetectedDeviceKind = psychic.$1;
         _psychicDetectionConfidence = psychic.$2;
         debugPrint('AudioOutputRoute → $routeLabel ($label)');
+        // Keep the selected native route details in the local flight recorder.
+        // Available-but-inactive devices are never included in this event.
+        unawaited(ResonateDiagnostics.record('audio_route_state_changed', {
+          'route': next.name,
+          'deviceType': activeDeviceType,
+          if (routeDeviceId != null) 'routeDeviceId': routeDeviceId,
+          'deviceName': label.length > 80 ? label.substring(0, 80) : label,
+          'psychicDeviceKind': psychic.$1,
+          'psychicConfidence': psychic.$2,
+        }));
         // Route identity changes invalidate plans and refresh native device context.
         unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
           psychicRouteIdentity,
