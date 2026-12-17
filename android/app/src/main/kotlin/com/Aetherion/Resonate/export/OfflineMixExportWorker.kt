@@ -8,6 +8,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.WorkerParameters
 import com.Aetherion.Resonate.TaskNotificationPublisher
+import com.Aetherion.Resonate.dsp.OfflineDspSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -134,14 +135,21 @@ internal class OfflineMixExportWorker(
                 1000,
             )
 
-            var lastProgressPermille = -10
-            val result = OfflineMixMp3ExportRunner(applicationContext).export(
+            val dspSession = OfflineDspSession.create(plan.sampleRate, 2)
+                ?: return@withContext fail(jobId, "Could not create the isolated offline DSP engine.")
+            val result = try {
+                if (!dspSession.configure(plan.dspSettingsJson)) {
+                    return@withContext fail(jobId, "The saved DSP settings could not be applied to the offline render engine.")
+                }
+                var lastProgressPermille = -10
+                OfflineMixMp3ExportRunner(applicationContext).export(
                 plan = plan,
                 cacheDirectory = pcmCache,
                 destinationFile = stagedMp3,
                 metadata = job.metadata,
                 bitrateKbps = job.bitrateKbps,
                 nativeApi = OfflineLameJni,
+                dspSession = dspSession,
                 shouldContinue = {
                     !isStopped && !OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)
                 },
@@ -174,7 +182,11 @@ internal class OfflineMixExportWorker(
                         )
                     }
                 }
-            )
+                )
+            } finally {
+                // One DSP handle spans the entire render, including transitions.
+                dspSession.close()
+            }
 
             if (result.status == OfflineMixMp3ExportRunner.Result.Status.CANCELLED) {
                 if (OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)) {
