@@ -50,6 +50,12 @@ internal object OfflineTrackPreparer {
                 }
             }
 
+            // Cancellation can race with the decoder's final output/EOS event.
+            // Do not turn a late stop into a successful (and cacheable) short track.
+            if (!shouldContinue()) {
+                return OfflineTrackPreparationResult(OfflineDecodeResult.Status.CANCELLED)
+            }
+
             val stoppedAtPlannedLimit = decoded.status == OfflineDecodeResult.Status.CANCELLED &&
                 maxOutputFrames != null && activeSpool.frameCount == maxOutputFrames && shouldContinue()
             if (decoded.status != OfflineDecodeResult.Status.COMPLETED && !stoppedAtPlannedLimit) {
@@ -67,6 +73,10 @@ internal object OfflineTrackPreparer {
                     OfflineDecodeResult.Status.FAILED,
                     detail = "Normalized track contains no PCM frames.",
                 )
+            }
+
+            if (!shouldContinue()) {
+                return OfflineTrackPreparationResult(OfflineDecodeResult.Status.CANCELLED)
             }
 
             val result = OfflinePreparedTrack(
