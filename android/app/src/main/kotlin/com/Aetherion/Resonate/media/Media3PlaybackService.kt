@@ -3197,8 +3197,6 @@ class Media3PlaybackService : MediaSessionService() {
         stopTransitionPreview()
         DspEngineSinkHook.suspendDeck("A")
         DspEngineSinkHook.suspendDeck("B")
-        retireTimestampedSink("A")
-        retireTimestampedSink("B")
         if (::activePlayer.isInitialized) activePlayer.release()
         standbyPlayer?.release()
         standbyPlayer = null
