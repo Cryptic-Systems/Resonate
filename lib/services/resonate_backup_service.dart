@@ -835,11 +835,17 @@ class ResonateBackupService {
       // committed before deleting the rollback DB. Startup then finishes cleanup
       // rather than reverting a restore that had already completed logically.
       onProgress?.call('Committing restored data…');
-      await prefs.setString(_restoreJournalKey, jsonEncode({
-        'phase': 'committed',
-        'includeProgress': includeProgress,
-        'preferences': previousPreferences,
-      }));
+      final committedJournalSaved = await prefs.setString(
+        _restoreJournalKey,
+        jsonEncode({
+          'phase': 'committed',
+          'includeProgress': includeProgress,
+          'preferences': previousPreferences,
+        }),
+      );
+      if (!committedJournalSaved) {
+        throw StateError('Could not durably record the committed restore journal.');
+      }
       // From this durable journal write onward, startup recovery must finish
       // the committed restore. Never roll back merely because a later native
       // finalization reply was lost or a post-commit cleanup step failed.
