@@ -18,7 +18,7 @@ internal object OfflinePreparedTrackCache {
         return digest.joinToString("") { "%02x".format(it) }
     }
 
-    fun load(spoolFile: File, expectedFingerprint: String, sampleRate: Int, minimumFrames: Long): OfflinePreparedTrack? {
+    fun load(spoolFile: File, expectedFingerprint: String, sampleRate: Int, expectedFrames: Long): OfflinePreparedTrack? {
         val metadataFile = metadataFile(spoolFile)
         if (!spoolFile.isFile || !metadataFile.isFile) { discard(spoolFile); return null }
         return try {
@@ -27,7 +27,7 @@ internal object OfflinePreparedTrackCache {
             require(json.getString("fingerprint") == expectedFingerprint)
             require(json.getInt("sampleRate") == sampleRate)
             val frames = json.getLong("frameCount")
-            require(frames >= minimumFrames && frames > 0L)
+            require(frames == expectedFrames && frames > 0L)
             require(spoolFile.length() == Math.multiplyExact(frames, BYTES_PER_STEREO_FRAME))
             require(json.getString("sha256") == sha256(spoolFile))
             OfflinePreparedTrack(spoolFile, frames, sampleRate)
