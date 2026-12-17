@@ -11,6 +11,8 @@ internal data class OfflineRenderTransition(
     val durationFrames: Long,
     val outgoingSourceStartFrame: Long,
     val incomingSourceStartFrame: Long,
+    val bassDuckAmount: Double? = null,
+    val bassDuckDurationFrames: Long? = null,
 )
 
 internal data class OfflineMixRenderResult(
@@ -39,6 +41,7 @@ internal class OfflineMixPcmRenderer(
         tracks: List<OfflinePcmSpool>,
         transitions: List<OfflineRenderTransition>,
         totalFrames: Long,
+        sampleRate: Int = 44_100,
         dspSession: OfflineDspSession? = null,
         shouldContinue: () -> Boolean = { true },
         onPcmBlock: (outputStartFrame: Long, stereoPcm16: ShortArray) -> Unit,
@@ -122,6 +125,9 @@ internal class OfflineMixPcmRenderer(
                     "Transition exceeds a prepared PCM source."
                 }
 
+                val bassDuck = if (transition.bassDuckAmount != null && transition.bassDuckDurationFrames != null) {
+                    OfflineBassDuckProcessor(sampleRate, transition.bassDuckAmount, transition.bassDuckDurationFrames)
+                } else null
                 var transitionOffset = 0L
                 while (transitionOffset < transition.durationFrames) {
                     if (!shouldContinue()) {
@@ -142,6 +148,7 @@ internal class OfflineMixPcmRenderer(
                         transition.incomingSourceStartFrame + transitionOffset,
                         count,
                     )
+                    bassDuck?.process(incoming, count, transitionOffset)
                     val mixed = OfflinePcmMixer.mixStereoPcm16(
                         outgoing = outgoing,
                         incoming = incoming,
