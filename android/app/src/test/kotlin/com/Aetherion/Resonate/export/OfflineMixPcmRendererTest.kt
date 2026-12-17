@@ -169,6 +169,28 @@ class OfflineMixPcmRendererTest {
     }
 
     @Test
+    fun callbackCancellationIsReportedAsCancellationNotRenderFailure() {
+        val file = File.createTempFile("resonate-render-callback-cancel-", ".pcm")
+        try {
+            OfflinePcmSpool(file).use { it.appendStereoPcm16(ShortArray(20) { 500 }) }
+            val spool = openSpool(file)
+            try {
+                val result = OfflineMixPcmRenderer(blockFrames = 2).render(
+                    tracks = listOf(spool),
+                    transitions = emptyList(),
+                    totalFrames = 10,
+                    onPcmBlock = { _, _ -> throw OfflineRenderCancelledException() },
+                )
+                assertEquals(OfflineMixRenderResult.Status.CANCELLED, result.status)
+            } finally {
+                spool.close()
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun rejectsTrackRangesThatExceedPreparedPcm() {
         val file = File.createTempFile("resonate-render-range-", ".pcm")
         try {
