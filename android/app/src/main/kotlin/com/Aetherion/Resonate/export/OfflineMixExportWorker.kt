@@ -28,7 +28,8 @@ internal class OfflineMixExportWorker(
         } catch (error: Exception) {
             return@withContext fail(jobId, error.message ?: "Export job state is invalid.")
         }
-        if (priorState?.status == "completed" && !priorState.outputUri.isNullOrBlank()) {
+        val completedOutput = OfflineMixExportJobStore.completedOutput(priorState)
+        if (completedOutput != null) {
             TaskNotificationPublisher.post(
                 applicationContext,
                 jobId,
@@ -40,7 +41,7 @@ internal class OfflineMixExportWorker(
                 1000,
             )
             return@withContext Result.success(
-                Data.Builder().putString("outputUri", priorState.outputUri).build(),
+                Data.Builder().putString("outputUri", completedOutput).build(),
             )
         }
         val job = try {
@@ -235,14 +236,12 @@ internal class OfflineMixExportWorker(
     private fun fail(jobId: String, detail: String): Result {
         // Never downgrade a published export if cleanup/notification work fails
         // after the durable completed state was written.
-        val completed = runCatching {
+        val completedOutput = OfflineMixExportJobStore.completedOutput(runCatching {
             OfflineMixExportJobStore.readState(applicationContext, jobId)
-        }.getOrNull()?.takeIf {
-            it.status == "completed" && !it.outputUri.isNullOrBlank()
-        }
-        if (completed != null) {
+        }.getOrNull())
+        if (completedOutput != null) {
             return Result.success(
-                Data.Builder().putString("outputUri", completed.outputUri).build(),
+                Data.Builder().putString("outputUri", completedOutput).build(),
             )
         }
         File(applicationContext.cacheDir, "mix_export_pcm/$jobId").deleteRecursively()
