@@ -86,6 +86,7 @@ internal class OfflineMixRenderCoordinator(
                 tracks = spools,
                 transitions = plan.rendererTransitions(),
                 totalFrames = plan.totalFrames,
+                sampleRate = plan.sampleRate,
                 dspSession = dspSession,
                 shouldContinue = shouldContinue,
                 onPcmBlock = onPcmBlock,
