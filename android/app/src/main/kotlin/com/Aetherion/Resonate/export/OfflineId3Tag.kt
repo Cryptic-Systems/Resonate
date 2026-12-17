@@ -49,7 +49,7 @@ internal object OfflineId3Tag {
 
     private fun requireCleanText(value: String, label: String) {
         require(value.isNotBlank()) { "$label is required." }
-        require(value.none(Character::isISOControl)) {
+        require(value.none { Character.isISOControl(it) }) {
             "$label contains a control character that is unsafe in ID3 text frames."
         }
     }
