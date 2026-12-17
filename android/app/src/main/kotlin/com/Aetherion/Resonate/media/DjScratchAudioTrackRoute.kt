@@ -101,7 +101,9 @@ internal class DjScratchAudioTrackRoute {
         android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "bluetooth_sco"
         android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
         android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER -> "bluetooth_le"
-        android.media.AudioDeviceInfo.TYPE_BUS -> "car_audio"
+        // TYPE_BUS is a generic Android bus endpoint, not proof of a vehicle.
+        // Some OEMs expose ordinary built-in routes this way; keep it unknown.
+        android.media.AudioDeviceInfo.TYPE_BUS -> "unknown"
         android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
         android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "usb_audio"
         android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "usb_headset"
