@@ -60,6 +60,43 @@ class OfflineMixExportJobStoreTest {
     }
 
     @Test
+    fun progressCannotOverwriteAUserCancellationRequest() {
+        val cancelling = OfflineMixExportJobStore.State("cancel_requested")
+        assertFalse(
+            OfflineMixExportJobStore.shouldApplyStateUpdate(
+                cancelling,
+                OfflineMixExportJobStore.State("running", renderedFrames = 500),
+            ),
+        )
+        assertTrue(
+            OfflineMixExportJobStore.shouldApplyStateUpdate(
+                cancelling,
+                OfflineMixExportJobStore.State("cancelled"),
+            ),
+        )
+    }
+
+    @Test
+    fun terminalStatesCannotBeDowngradedByLateWorkerCallbacks() {
+        for (terminal in listOf("completed", "failed", "cancelled")) {
+            assertFalse(
+                "$terminal must not be downgraded",
+                OfflineMixExportJobStore.shouldApplyStateUpdate(
+                    OfflineMixExportJobStore.State(terminal),
+                    OfflineMixExportJobStore.State("running"),
+                ),
+            )
+            assertTrue(
+                "$terminal may be idempotently reaffirmed",
+                OfflineMixExportJobStore.shouldApplyStateUpdate(
+                    OfflineMixExportJobStore.State(terminal),
+                    OfflineMixExportJobStore.State(terminal),
+                ),
+            )
+        }
+    }
+
+    @Test
     fun acceptsCanonicalUuidAndRejectsMalformedIdentifiers() {
         assertTrue(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-446655440000"))
         assertFalse(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-44665544000"))
