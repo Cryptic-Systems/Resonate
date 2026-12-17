@@ -32,7 +32,7 @@ internal object OfflineMixExportJobStore {
         require(isValidId(job.id)) { "Invalid export job ID." }
         OfflineMixRenderPlan.fromJson(job.planJson)
         require(job.bitrateKbps in setOf(128, 192, 256, 320)) { "Unsupported MP3 bitrate." }
-        require(job.displayName.endsWith(".mp3", ignoreCase = true)) { "Export filename must end in .mp3." }
+        OfflineMixDisplayName.requireValid(job.displayName)
         OfflineId3Tag.encode(job.metadata)
 
         val json = JSONObject()
