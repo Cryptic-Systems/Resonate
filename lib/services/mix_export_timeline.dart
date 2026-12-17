@@ -90,6 +90,9 @@ class MixExportTimeline {
       final requestedOutgoingCue = _frames(transition.outgoingStartMs, rate);
       final requestedIncomingCue = _frames(transition.incomingStartMs, rate);
 
+      if (requestedOutgoingCue >= outgoingEnd || requestedIncomingCue >= incomingEnd) {
+        throw FormatException('Transition cue falls outside its track bounds.');
+      }
       if (outgoingEnd <= currentSourceStart || incomingEnd <= 0) {
         throw FormatException('Transition has no remaining source audio.');
       }
