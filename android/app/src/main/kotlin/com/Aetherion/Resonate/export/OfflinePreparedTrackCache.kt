@@ -7,8 +7,13 @@ import java.security.MessageDigest
 
 /** Validates and reuses fully prepared per-track PCM spools across WorkManager retries. */
 internal object OfflinePreparedTrackCache {
-    fun fingerprint(track: OfflineMixRenderPlan.Track, sampleRate: Int): String {
-        val canonical = listOf(track.songId, track.sourceUri, track.durationFrames, track.sourceStartFrame, track.sourceEndFrame, sampleRate).joinToString("\u0000")
+    fun fingerprint(
+        track: OfflineMixRenderPlan.Track,
+        sampleRate: Int,
+        sourceRevision: String,
+    ): String {
+        require(sourceRevision.isNotBlank()) { "Source revision must be stable and non-empty." }
+        val canonical = listOf(track.songId, track.sourceUri, track.durationFrames, track.sourceStartFrame, track.sourceEndFrame, sampleRate, sourceRevision).joinToString("\u0000")
         val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }
