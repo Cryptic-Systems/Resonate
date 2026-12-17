@@ -178,6 +178,37 @@ class OfflineMixExportJobStoreTest {
     }
 
     @Test
+    fun failureFinalizationAtomicallyPreservesCancellationAndCompletedOutput() {
+        val cancelRequested = OfflineMixExportJobStore.failureFinalState(
+            OfflineMixExportJobStore.State("cancel_requested"),
+            "decoder failed",
+        )
+        assertTrue(cancelRequested.status == "cancelled")
+
+        val completed = OfflineMixExportJobStore.State(
+            status = "completed",
+            outputUri = "content://media/external/audio/media/42",
+        )
+        assertTrue(
+            OfflineMixExportJobStore.failureFinalState(completed, "late cleanup error") ==
+                completed,
+        )
+
+        assertTrue(
+            OfflineMixExportJobStore.failureFinalState(
+                OfflineMixExportJobStore.State("running"),
+                "decoder failed",
+            ).status == "failed",
+        )
+        assertTrue(
+            OfflineMixExportJobStore.failureFinalState(
+                OfflineMixExportJobStore.State("publishing"),
+                "MediaStore write failed",
+            ).status == "failed",
+        )
+    }
+
+    @Test
     fun acceptsCanonicalUuidAndRejectsMalformedIdentifiers() {
         assertTrue(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-446655440000"))
         assertFalse(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-44665544000"))
