@@ -271,6 +271,9 @@ internal class OfflineMixExportWorker(
             jobId,
             OfflineMixExportJobStore.State("failed", detail = detail.take(240)),
         )
+        // The terminal state and failure detail are durable; the immutable plan
+        // descriptor is no longer needed and can be large for long playlists.
+        OfflineMixExportJobStore.deleteDescriptor(applicationContext, jobId)
         TaskNotificationPublisher.post(
             applicationContext,
             jobId,
@@ -290,6 +293,8 @@ internal class OfflineMixExportWorker(
             jobId,
             OfflineMixExportJobStore.State("cancelled"),
         )
+        // Preserve the compact terminal state for UI/history, not the full plan.
+        OfflineMixExportJobStore.deleteDescriptor(applicationContext, jobId)
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.cancel(TaskNotificationPublisher.notificationId(jobId))
         return Result.failure(Data.Builder().putString("cancelled", "true").build())
