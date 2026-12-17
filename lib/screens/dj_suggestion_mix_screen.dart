@@ -8,6 +8,7 @@ import '../providers/dj_mode_provider.dart';
 import '../navigation/shell_nav.dart';
 import '../providers/music_provider.dart';
 import '../models/song.dart';
+import '../models/dsp_settings.dart';
 import '../services/dj_session_coordinator.dart';
 import '../services/mix_export_manifest.dart';
 import '../services/mix_export_naming.dart';
@@ -75,9 +76,12 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
       // This first device-validation path intentionally renders the approved
       // timeline as equal-power crossfades. DJ-specific step execution and
       // offline DSP parity remain separate validation work.
+      // Capture the canonical DSP preference snapshot at enqueue time. The
+      // immutable job must not inherit later changes made during queueing.
+      final dspSnapshot = await DspSettings.load();
       final manifest = MixExportManifest.fromSuggestion(
         mix: _mix,
-        dspSettings: const <String, Object?>{},
+        dspSettings: dspSnapshot.toJson(),
       );
       exportStage = 'timeline';
       final timeline = MixExportTimeline.build(manifest);
