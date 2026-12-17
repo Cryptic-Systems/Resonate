@@ -114,6 +114,12 @@ internal object OfflineMixExportJobStore {
     fun isCancelRequested(context: Context, id: String): Boolean =
         readState(context, id)?.status == "cancel_requested"
 
+    internal fun completedOutput(state: State?): String? =
+        state?.takeIf { it.status == "completed" }?.outputUri?.takeIf { it.isNotBlank() }
+
+    internal fun isTerminal(state: State?): Boolean =
+        state?.status in setOf("completed", "failed", "cancelled")
+
     private fun descriptorFile(context: Context, id: String): File =
         File(jobDirectory(context), "$id.json")
 
