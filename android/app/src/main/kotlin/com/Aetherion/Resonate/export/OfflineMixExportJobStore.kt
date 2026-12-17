@@ -146,6 +146,26 @@ internal object OfflineMixExportJobStore {
         return true
     }
 
+    /**
+     * Atomically arbitrates a worker failure against cancellation/publication.
+     * A separate read-then-update in the worker would leave a race where a
+     * cancellation request lands between the check and the failed-state write.
+     */
+    @Synchronized
+    fun finalizeFailure(context: Context, id: String, detail: String): State {
+        require(isValidId(id)) { "Invalid export job ID." }
+        val current = readState(context, id)
+        val next = failureFinalState(current, detail)
+        if (next != current) writeState(context, id, next)
+        return next
+    }
+
+    internal fun failureFinalState(current: State?, detail: String): State = when {
+        completedOutput(current) != null -> current!!
+        isCancellationInProgress(current) -> State("cancelled")
+        else -> State("failed", detail = detail.take(240))
+    }
+
     @Synchronized
     fun beginPublication(context: Context, id: String): Boolean {
         require(isValidId(id)) { "Invalid export job ID." }
