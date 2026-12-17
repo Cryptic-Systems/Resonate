@@ -180,6 +180,24 @@ void main() {
           greaterThanOrEqualTo(timeline.transitions[0].outputEndFrame));
     });
 
+    test('moves a late in-bounds cue back to preserve a usable blend', () {
+      final raw = _manifest();
+      final transition = Map<String, Object?>.from(
+        (raw['transitions'] as List).single as Map,
+      )..['outgoingStartMs'] = 179000;
+      raw['transitions'] = [transition];
+
+      final timeline = MixExportTimeline.build(
+        MixExportManifest.fromJson(jsonEncode(raw)),
+      );
+
+      expect(timeline.transitions.single.outputStartFrame,
+          (178000 * 44100 / 1000).round());
+      expect(timeline.transitions.single.durationFrames,
+          (2000 * 44100 / 1000).round());
+      expect(timeline.transitions.single.fallback, isTrue);
+    });
+
     test('rejects a cue beyond the outgoing track', () {
       final raw = _manifest();
       final transition = Map<String, Object?>.from((raw['transitions'] as List).single as Map);
