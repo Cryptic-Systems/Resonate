@@ -743,10 +743,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     BuildContext context,
     PlaybackFeaturesProvider playback,
   ) async {
-    // Preview the thumb locally while dragging. Reconfiguring Media3 and
-    // writing preferences for every pointer tick can produce audible rate
-    // discontinuities; commit exactly once when the gesture is released.
-    var previewSpeed = playback.speed;
     await showDialog<void>(
       context: context,
       builder: (_) {
@@ -757,28 +753,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('${previewSpeed.toStringAsFixed(2)}×'),
+                  Text('${playback.speed.toStringAsFixed(2)}×'),
                   Slider(
                     min: 0.5,
                     max: 2,
                     divisions: 30,
-                    value: previewSpeed.clamp(0.5, 2.0).toDouble(),
+                    value: playback.speed.clamp(0.5, 2.0).toDouble(),
                     onChanged: (value) {
-                      setDialogState(() => previewSpeed = value);
-                    },
-                    onChangeEnd: (value) {
-                      previewSpeed = value;
+                      // Match the pitch control: apply every pointer update
+                      // immediately while playback continues uninterrupted.
+                      unawaited(playback.setSpeed(value));
                       setDialogState(() {});
-                      // Apply the selected rate once, then pause at the
-                      // release boundary. This avoids rate changes during
-                      // pointer movement and leaves playback stopped for
-                      // the user to resume deliberately.
-                      unawaited(() async {
-                        await playback.setSpeed(value);
-                        await playback.music.pause(
-                          source: 'speed_slider_release',
-                        );
-                      }());
                     },
                   ),
                 ],
