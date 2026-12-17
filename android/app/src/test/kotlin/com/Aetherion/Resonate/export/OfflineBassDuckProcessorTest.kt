@@ -19,11 +19,11 @@ class OfflineBassDuckProcessorTest {
     }
 
     @Test
-    fun preservesHighFrequencyResidualWhileDuckingLowFrequencyComponent() {
+    fun appliesTheSameEnvelopeToBothStereoChannels() {
         val processor = OfflineBassDuckProcessor(sampleRate = 44_100, amount = 0.5, durationFrames = 44_100)
-        val samples = ShortArray(2) { 8_000 }
+        val samples = shortArrayOf(8_000, 4_000)
         processor.process(samples, frames = 1, offsetFrames = 0)
         assertEquals(4_000, samples[0].toInt())
-        assertEquals(4_000, samples[1].toInt())
+        assertEquals(2_000, samples[1].toInt())
     }
 }
