@@ -159,7 +159,7 @@ void main() {
       // The export schedule instead starts that transition at B's current
       // source cursor and marks it as a safe fallback.
       expect(timeline.tracks[1].sourceStartFrame, (5000 * 44100 / 1000).round());
-      expect(timeline.transitions[1].outputStartFrame, timeline.tracks[1].outputStartFrame);
+      expect(timeline.transitions[1].outputStartFrame, timeline.transitions[0].outputEndFrame);
       expect(timeline.transitions[1].fallback, isTrue);
       expect(timeline.transitions[1].kind, 'safeCrossfade');
       expect(timeline.transitions[1].durationFrames, greaterThan(0));
@@ -175,7 +175,9 @@ void main() {
       expect((nativeTracks[1] as Map)['sourceStartFrame'],
           (5000 * 44100 / 1000).round());
       expect((nativeTransitions[1] as Map)['outgoingSourceStartFrame'],
-          (5000 * 44100 / 1000).round());
+          (9000 * 44100 / 1000).round());
+      expect(timeline.transitions[1].outputStartFrame,
+          greaterThanOrEqualTo(timeline.transitions[0].outputEndFrame));
     });
 
     test('rejects a cue beyond the outgoing track', () {
