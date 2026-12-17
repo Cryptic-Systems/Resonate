@@ -126,6 +126,32 @@ class OfflineTrackPreparerTest {
     }
 
     @Test
+    fun decoderCancellationAtPlannedFrameLimitIsSuccessfulBoundedPreparation() {
+        val file = File.createTempFile("resonate-early-stop-", ".pcm")
+        val result = OfflineTrackPreparer.prepare(
+            spoolFile = file,
+            targetSampleRate = 48_000,
+            maxOutputFrames = 3L,
+            decode = { consume ->
+                val accepted = consume(
+                    ShortArray(80) { (it * 17).toShort() },
+                    OfflinePcmFormat(48_000, 2),
+                    0L,
+                )
+                assertFalse("Decoder should stop once the planned source window is ready", accepted)
+                OfflineDecodeResult(OfflineDecodeResult.Status.CANCELLED)
+            },
+        )
+        try {
+            assertEquals(OfflineDecodeResult.Status.COMPLETED, result.status)
+            assertEquals(3L, result.preparedTrack?.frameCount)
+            assertEquals(12L, file.length() / 4L)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun failedDecodeDoesNotPublishPartialTrack() {
         val file = File.createTempFile("resonate-failed-", ".pcm")
         val result = OfflineTrackPreparer.prepare(
