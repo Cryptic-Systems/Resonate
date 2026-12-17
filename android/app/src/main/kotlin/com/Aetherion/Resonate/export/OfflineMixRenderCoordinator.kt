@@ -58,7 +58,7 @@ internal class OfflineMixRenderCoordinator(
                         targetSampleRate = plan.sampleRate,
                         shouldContinue = shouldContinue,
                         maxOutputFrames = track.sourceEndFrame,
-                        decode = { onPcmBlock -> decoder.decode(sourceUri, onPcmBlock) },
+                        decode = { onPcmBlock -> decoder.decode(sourceUri, onPcmBlock, shouldContinue) },
                     )
                     if (prepared.status != OfflineDecodeResult.Status.COMPLETED) {
                         val status = if (prepared.status == OfflineDecodeResult.Status.CANCELLED) OfflineMixRenderResult.Status.CANCELLED else OfflineMixRenderResult.Status.FAILED
