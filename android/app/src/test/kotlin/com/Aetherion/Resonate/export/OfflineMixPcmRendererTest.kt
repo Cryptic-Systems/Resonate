@@ -263,6 +263,62 @@ class OfflineMixPcmRendererTest {
         }
     }
 
+
+    @Test
+    fun usesOneConfiguredOfflineDspHandleAcrossAllSectionsAndTransitions() {
+        val firstFile = File.createTempFile("resonate-render-dsp-a-", ".pcm")
+        val secondFile = File.createTempFile("resonate-render-dsp-b-", ".pcm")
+        val processedHandles = mutableListOf<Long>()
+        val destroyedHandles = mutableListOf<Long>()
+        val api = object : com.Aetherion.Resonate.dsp.OfflineDspSession.NativeApi {
+            override fun ensureLoaded() = true
+            override fun create(sampleRate: Double, channels: Int) = 77L
+            override fun configure(
+                handle: Long,
+                config: com.Aetherion.Resonate.dsp.OfflineDspConfiguration,
+            ) = true
+            override fun process(
+                handle: Long,
+                buffer: java.nio.ByteBuffer,
+                frames: Int,
+                channels: Int,
+                sampleRate: Double,
+            ): Int {
+                processedHandles += handle
+                return 0
+            }
+            override fun destroy(handle: Long) { destroyedHandles += handle }
+        }
+        try {
+            OfflinePcmSpool(firstFile).use { it.appendStereoPcm16(ShortArray(12) { 1000 }) }
+            OfflinePcmSpool(secondFile).use { it.appendStereoPcm16(ShortArray(12) { 2000 }) }
+            val first = openSpool(firstFile)
+            val second = openSpool(secondFile)
+            val dsp = com.Aetherion.Resonate.dsp.OfflineDspSession.create(44_100, 2, api)!!
+            try {
+                assertEquals(true, dsp.configure("{}"))
+                val result = OfflineMixPcmRenderer(blockFrames = 2).render(
+                    tracks = listOf(first, second),
+                    transitions = listOf(OfflineRenderTransition(2, 2, 2, 0)),
+                    totalFrames = 8,
+                    dspSession = dsp,
+                    onPcmBlock = { _, _ -> },
+                )
+                assertEquals(OfflineMixRenderResult.Status.COMPLETED, result.status)
+                assertEquals(listOf(77L, 77L, 77L, 77L), processedHandles)
+                assertTrue(destroyedHandles.isEmpty())
+            } finally {
+                dsp.close()
+                first.close()
+                second.close()
+            }
+            assertEquals(listOf(77L), destroyedHandles)
+        } finally {
+            firstFile.delete()
+            secondFile.delete()
+        }
+    }
+
     private fun openSpool(file: File): OfflinePcmSpool =
         OfflinePcmSpool.openExisting(file)
 }
