@@ -86,7 +86,7 @@ internal class OfflineMixMp3ExportRunner(
                 dspSession,
                 shouldContinue,
             ) { _, pcm ->
-                if (!shouldContinue()) throw ExportCancelledException()
+                if (!shouldContinue()) throw OfflineRenderCancelledException()
                 activeEncoder.encodeBlock(pcm)
                 onProgress(activeEncoder.inputFrames, plan.totalFrames)
             }
@@ -151,7 +151,7 @@ internal class OfflineMixMp3ExportRunner(
                 outputFile = published.file,
                 renderedFrames = render.renderedFrames,
             )
-        } catch (_: ExportCancelledException) {
+        } catch (_: OfflineRenderCancelledException) {
             encoder?.abort()
             encoder?.close()
             temporary.delete()
@@ -167,5 +167,4 @@ internal class OfflineMixMp3ExportRunner(
         }
     }
 
-    private class ExportCancelledException : RuntimeException()
 }
