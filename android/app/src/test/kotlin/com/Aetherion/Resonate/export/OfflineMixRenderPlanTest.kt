@@ -19,6 +19,19 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
+    fun preservesEnqueueTimeDspSettingsSnapshot() {
+        val raw = validPlan().replace(
+            "\"totalFrames\": 18,",
+            "\"totalFrames\": 18,\"dspSettings\":{\"version\":7,\"eqEnabled\":true,\"preampDb\":-2.0},",
+        )
+        val plan = OfflineMixRenderPlan.fromJson(raw)
+        val settings = org.json.JSONObject(plan.dspSettingsJson)
+        assertEquals(7, settings.getInt("version"))
+        assertEquals(true, settings.getBoolean("eqEnabled"))
+        assertEquals(-2.0, settings.getDouble("preampDb"), 0.0)
+    }
+
+    @Test
     fun acceptsThreeTrackTimelineWithIncomingOverlapConsumedBeforeNextCue() {
         val plan = OfflineMixRenderPlan.fromJson(
             """
