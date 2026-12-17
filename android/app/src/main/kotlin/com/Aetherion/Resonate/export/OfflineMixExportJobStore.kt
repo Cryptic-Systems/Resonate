@@ -92,7 +92,7 @@ internal object OfflineMixExportJobStore {
     @Synchronized
     fun updateState(context: Context, id: String, state: State) {
         require(isValidId(id)) { "Invalid export job ID." }
-        require(state.status in setOf("queued", "running", "paused", "cancel_requested", "cancelled", "completed", "failed")) {
+        require(state.status in setOf("queued", "running", "paused", "publishing", "cancel_requested", "cancelled", "completed", "failed")) {
             "Invalid export job state."
         }
         val current = readState(context, id)
@@ -130,9 +130,24 @@ internal object OfflineMixExportJobStore {
     internal fun completedOutput(state: State?): String? =
         state?.takeIf { it.status == "completed" }?.outputUri?.takeIf { it.isNotBlank() }
 
+    @Synchronized
+    fun beginPublication(context: Context, id: String): Boolean {
+        require(isValidId(id)) { "Invalid export job ID." }
+        val current = readState(context, id) ?: return false
+        if (current.status == "cancel_requested" || isTerminal(current)) return false
+        if (current.status != "publishing") {
+            writeState(context, id, current.copy(status = "publishing"))
+        }
+        return true
+    }
+
     internal fun shouldApplyStateUpdate(current: State?, next: State): Boolean {
         if (current == null) return true
         if (current.status == "cancel_requested" && next.status != "cancelled") {
+            return false
+        }
+        if (current.status == "publishing" &&
+            next.status !in setOf("publishing", "completed", "failed")) {
             return false
         }
         if (isTerminal(current) && current.status != next.status) return false
