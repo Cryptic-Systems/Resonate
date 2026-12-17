@@ -3176,7 +3176,11 @@ class Media3PlaybackService : MediaSessionService() {
             val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
             audioManager.unregisterAudioDeviceCallback(scratchAudioDeviceCallback)
         }
-        timestampedSinksByDeck.clear()
+        // Permanently retire each deck wrapper before releasing its player.
+        // Clearing the map alone would leave wrappers active inside Media3 and
+        // allow late callbacks to query a released AudioTrack.
+        retireTimestampedSink("A")
+        retireTimestampedSink("B")
         // Do not instantiate the lazy scratch sources merely to tear them down.
         // A service that never used platter PCM should not register fresh DSP
         // sources while destruction is already in progress.
