@@ -20,10 +20,11 @@ internal class TimestampedDjAudioSink(
     private val outputRoute: DjScratchAudioTrackRoute,
 ) : AudioSink by delegate {
     @Volatile private var resetForRelease = false
+    @Volatile private var retired = false
 
     /** Media-time position reported by Media3's AudioTrack playback-head tracker. */
     fun audibleMediaPositionUs(): Long? {
-        if (resetForRelease) return null
+        if (retired || resetForRelease) return null
         return AudioSinkPositionReadPolicy.read {
             delegate.getCurrentPositionUs(false)
         }
@@ -37,7 +38,7 @@ internal class TimestampedDjAudioSink(
         // current timestamp timeline must remain untouched.
         delegate.configure(inputFormat, specifiedBufferSize, outputChannels)
         outputRoute.clear()
-        resetForRelease = false
+        if (!retired) resetForRelease = false
         ledger.configure(
             sampleRate = inputFormat.sampleRate,
             channelCount = inputFormat.channelCount,
@@ -76,6 +77,18 @@ internal class TimestampedDjAudioSink(
     /** Actual selected platform route for output-device intelligence. */
     fun actualSelectedOutputRoute(): DjScratchAudioTrackRoute.Snapshot? =
         outputRoute.outputSnapshot()
+
+    /**
+     * Permanently detach this wrapper from a physical deck before its player is
+     * released. Unlike reset(), retirement cannot be undone by a later
+     * configure() callback from a stale renderer reference.
+     */
+    fun retire() {
+        retired = true
+        resetForRelease = true
+        outputRoute.clear()
+        ledger.clear()
+    }
 
     override fun reset() {
         resetForRelease = true
