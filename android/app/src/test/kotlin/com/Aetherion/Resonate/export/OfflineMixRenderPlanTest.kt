@@ -49,6 +49,29 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
+    fun parsesAndPreservesValidatedIncomingBassDuck() {
+        val raw = validPlan().replace(
+            "\\"incomingSourceStartFrame\\":0}",
+            "\\"incomingSourceStartFrame\\":0,\\"bassDuckAmount\\":0.35,\\"bassDuckDurationFrames\\":1}",
+        )
+        val transition = OfflineMixRenderPlan.fromJson(raw).rendererTransitions().single()
+        assertEquals(0.35, transition.bassDuckAmount!!, 0.0)
+        assertEquals(1L, transition.bassDuckDurationFrames)
+    }
+
+    @Test
+    fun rejectsInvalidIncomingBassDuckParameters() {
+        assertInvalid(validPlan().replace(
+            "\\"incomingSourceStartFrame\\":0}",
+            "\\"incomingSourceStartFrame\\":0,\\"bassDuckAmount\\":1.5,\\"bassDuckDurationFrames\\":1}",
+        ))
+        assertInvalid(validPlan().replace(
+            "\\"incomingSourceStartFrame\\":0}",
+            "\\"incomingSourceStartFrame\\":0,\\"bassDuckAmount\\":0.35,\\"bassDuckDurationFrames\\":3}",
+        ))
+    }
+
+    @Test
     fun rejectsTransitionWhoseTrackIdentityDoesNotMatchOrder() {
         assertInvalid(validPlan().replace("\"incomingSongId\":\"b\"", "\"incomingSongId\":\"not-track-b\""))
     }
