@@ -70,6 +70,17 @@ bool? _safeBool(SharedPreferences prefs, String key) {
   return value is bool ? value : null;
 }
 
+/// Indicates that the new database/settings are committed but a post-commit
+/// finalization step needs the startup recovery journal to finish its work.
+class RestoreCommittedException implements Exception {
+  const RestoreCommittedException(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'Restore data is committed; finalization needs recovery: $cause';
+}
+
 class ResonateBackupService {
   ResonateBackupService._();
 
@@ -849,7 +860,7 @@ class ResonateBackupService {
       // its rollback copy may no longer exist. Keep the committed journal so
       // startup can safely retry journal cleanup instead of attempting rollback.
       if (databaseFinalized) {
-        Error.throwWithStackTrace(error, stackTrace);
+        Error.throwWithStackTrace(RestoreCommittedException(error), stackTrace);
       }
       // Before finalization, retain the applying journal until both database
       // and preferences have been restored to their pre-restore state.
