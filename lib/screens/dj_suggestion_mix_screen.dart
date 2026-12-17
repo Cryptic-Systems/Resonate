@@ -90,10 +90,15 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
           .where((artist) => artist.isNotEmpty)
           .toSet()
           .toList(growable: false);
-      final safeName = widget.scopeLabel
+      final normalizedName = widget.scopeLabel
           .replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '')
           .trim()
-          .replaceAll(RegExp(r'\s+'), ' ');
+          .replaceAll(RegExp(r'\\s+'), ' ');
+      // Keep the complete filename comfortably below common filesystem and
+      // MediaStore limits even when a playlist name is unusually long.
+      final safeName = normalizedName.length > 120
+          ? normalizedName.substring(0, 120).trimRight()
+          : normalizedName;
       final mixName = safeName.isEmpty ? 'Resonate DJ Mix' : '$safeName Mix';
       final metadata = MixExportMetadata(
         title: mixName,
