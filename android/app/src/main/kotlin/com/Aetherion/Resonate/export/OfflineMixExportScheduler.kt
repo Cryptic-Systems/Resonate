@@ -55,13 +55,7 @@ internal object OfflineMixExportScheduler {
 
     fun cancel(context: Context, jobId: String) {
         val appContext = context.applicationContext
-        val currentState = OfflineMixExportJobStore.readState(appContext, jobId)
-        if (OfflineMixExportJobStore.isTerminal(currentState) || currentState?.status == "publishing") return
-        OfflineMixExportJobStore.updateState(
-            appContext,
-            jobId,
-            OfflineMixExportJobStore.State("cancel_requested"),
-        )
+        if (!OfflineMixExportJobStore.requestCancellation(appContext, jobId)) return
         WorkManager.getInstance(appContext).cancelUniqueWork(workName(jobId))
     }
 
