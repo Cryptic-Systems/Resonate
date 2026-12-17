@@ -49,10 +49,7 @@ internal object OfflineMixMediaStorePublisher {
         require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             "Public MP3 export requires Android 10 or later."
         }
-        require(displayName.endsWith(".mp3", ignoreCase = true) &&
-            displayName.none { it == '/' || it == '\\' || it.code < 0x20 }) {
-            "Invalid MP3 display name."
-        }
+        OfflineMixDisplayName.requireValid(displayName)
         require(metadata.title.isNotBlank() && metadata.album.isNotBlank() &&
             metadata.artists.isNotEmpty()) { "MP3 metadata is incomplete." }
         require(stagedFile.isFile && stagedFile.length() > 0L) { "Staged MP3 file is missing." }
