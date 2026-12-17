@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../dj_engine/core/dj_types.dart';
 import 'dj_session_coordinator.dart';
 
 /// Immutable, versioned contract between DJ mix planning and offline rendering.
@@ -62,7 +63,10 @@ class MixExportManifest {
         kind: plan.candidate.kind.name,
         outgoingStartMs: plan.candidate.outgoingStartMs,
         incomingStartMs: plan.candidate.incomingStartMs,
-        durationMs: plan.candidate.durationMs,
+        durationMs: _effectiveDurationMs(
+          candidateDurationMs: plan.candidate.durationMs,
+          steps: plan.steps,
+        ),
         confidence: plan.candidate.confidence,
         fallback: plan.fallback,
         fallbackReason: plan.reason,
@@ -88,6 +92,23 @@ class MixExportManifest {
     );
     manifest.validate();
     return manifest;
+  }
+
+  static int _effectiveDurationMs({
+    required int candidateDurationMs,
+    required List<DjExecutionStep> steps,
+  }) {
+    final extensions = steps.where((step) => step.action == 'extend_crossfade');
+    if (extensions.isEmpty) return candidateDurationMs;
+    if (extensions.length != 1) {
+      throw const FormatException('Transition has multiple crossfade duration overrides.');
+    }
+    final step = extensions.single;
+    final duration = step.parameters['durationMs'];
+    if (step.atMs != 0 || duration is! int || duration < candidateDurationMs) {
+      throw const FormatException('Transition has an invalid extended crossfade duration.');
+    }
+    return duration;
   }
 
   factory MixExportManifest.fromJson(String raw) {
