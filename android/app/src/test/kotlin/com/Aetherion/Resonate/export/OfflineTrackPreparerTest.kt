@@ -4,7 +4,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -75,6 +74,32 @@ class OfflineTrackPreparerTest {
 
         assertEquals(OfflineDecodeResult.Status.CANCELLED, result.status)
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun cancellationAfterDecodedBlocksRemovesTheEntirePartialSpool() {
+        val file = File.createTempFile("resonate-mid-cancelled-", ".pcm")
+        var continuePreparing = true
+        var deliveredBlocks = 0
+
+        val result = OfflineTrackPreparer.prepare(
+            spoolFile = file,
+            targetSampleRate = 48_000,
+            decode = { consume ->
+                val format = OfflinePcmFormat(48_000, 2)
+                assertTrue(consume(shortArrayOf(100, -100, 200, -200), format, 0L))
+                deliveredBlocks++
+                continuePreparing = false
+                assertFalse(consume(shortArrayOf(300, -300, 400, -400), format, 83_333L))
+                OfflineDecodeResult(OfflineDecodeResult.Status.CANCELLED)
+            },
+            shouldContinue = { continuePreparing },
+        )
+
+        assertEquals(1, deliveredBlocks)
+        assertEquals(OfflineDecodeResult.Status.CANCELLED, result.status)
+        assertFalse("A cancelled preparation must not leave a reusable partial spool", file.exists())
+        assertTrue(result.preparedTrack == null)
     }
 
     @Test
