@@ -65,7 +65,9 @@ internal object OfflineMixMediaStorePublisher {
             // A retry after publication is idempotent. Remove only stale duplicates
             // after finding the already-complete matching item.
             existing.filter { it.first != matchingCompleted.first }.forEach { (uri, _) ->
-                resolver.delete(uri, null, null)
+                // Duplicate cleanup is housekeeping; it must never turn an
+                // already-verified completed export into a failed job.
+                runCatching { resolver.delete(uri, null, null) }
             }
             return matchingCompleted.first
         }
@@ -88,6 +90,7 @@ internal object OfflineMixMediaStorePublisher {
         }
         val uri = resolver.insert(collection, values)
             ?: throw IllegalStateException("Android could not create the exported MP3 media item.")
+        var isVisible = false
         try {
             val expectedDigest = digest(stagedFile)
             resolver.openOutputStream(uri, "w")?.use { output ->
@@ -105,12 +108,18 @@ internal object OfflineMixMediaStorePublisher {
             require(resolver.update(uri, published, null, null) == 1) {
                 "Android could not publish the completed MP3."
             }
+            isVisible = true
             // The old completed export remains intact until this replacement is
-            // fully copied, digest-verified and visible in MediaStore.
-            previousCompleted.forEach { previous -> resolver.delete(previous, null, null) }
+            // fully copied, digest-verified and visible in MediaStore. Cleanup
+            // after visibility is best-effort and cannot invalidate the new item.
+            previousCompleted.forEach { previous ->
+                runCatching { resolver.delete(previous, null, null) }
+            }
             return uri
         } catch (error: Throwable) {
-            resolver.delete(uri, null, null)
+            // Before visibility, remove the incomplete pending row. After
+            // visibility, preserve the verified output even if housekeeping fails.
+            if (!isVisible) runCatching { resolver.delete(uri, null, null) }
             throw error
         }
     }
