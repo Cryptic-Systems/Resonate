@@ -112,14 +112,14 @@ class OfflineTrackPreparerTest {
             decode = { consume ->
                 val format = OfflinePcmFormat(48_000, 2)
                 assertTrue(consume(shortArrayOf(100, -100, 200, -200), format, 0L))
-                assertTrue(consume(shortArrayOf(300, -300, 400, -400), format, 83_333L))
+                assertFalse("Decoder must stop once the three-frame source window is full", consume(shortArrayOf(300, -300, 400, -400), format, 83_333L))
                 OfflineDecodeResult(OfflineDecodeResult.Status.COMPLETED, decodedFrames = 4, format = format)
             },
         )
         try {
             assertEquals(OfflineDecodeResult.Status.COMPLETED, result.status)
             assertEquals(3L, result.preparedTrack?.frameCount)
-            assertEquals(12L, file.length() / 4L)
+            assertEquals(12L, file.length())
         } finally {
             file.delete()
         }
