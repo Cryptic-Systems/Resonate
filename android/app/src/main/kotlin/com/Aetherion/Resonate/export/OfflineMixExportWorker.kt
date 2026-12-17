@@ -97,7 +97,8 @@ internal class OfflineMixExportWorker(
                 val spoolFile = File(pcmCache, "track-${index.toString().padStart(3, '0')}.pcm")
                 val revision = runCatching {
                     OfflineSourceRevision.resolve(applicationContext, sourceUri)
-                }.getOrNull() ?: run {
+                }.getOrNull()
+                if (revision == null) {
                     OfflinePreparedTrackCache.discard(spoolFile)
                     continue
                 }
