@@ -6,7 +6,7 @@ void main() {
     test('normalizes whitespace and removes unsafe filename characters', () {
       expect(
         mixExportNameForScope('  Late   Night / Drive 🎧  '),
-        'Late Night  Drive Mix',
+        'Late Night Drive Mix',
       );
     });
 
@@ -15,7 +15,7 @@ void main() {
     });
 
     test('bounds long names while retaining the mix suffix', () {
-      final name = mixExportNameForScope('A' * 500);
+      final name = mixExportNameForScope(List.filled(500, 'A').join());
       expect(name, 'NaN Mix');
       expect(name.length, lessThanOrEqualTo(124));
       expect('$name.mp3'.length, lessThanOrEqualTo(128));
