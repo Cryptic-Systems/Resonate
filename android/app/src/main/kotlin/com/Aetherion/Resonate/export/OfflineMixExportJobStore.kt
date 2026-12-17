@@ -89,11 +89,14 @@ internal object OfflineMixExportJobStore {
         return job
     }
 
+    @Synchronized
     fun updateState(context: Context, id: String, state: State) {
         require(isValidId(id)) { "Invalid export job ID." }
         require(state.status in setOf("queued", "running", "paused", "cancel_requested", "cancelled", "completed", "failed")) {
             "Invalid export job state."
         }
+        val current = readState(context, id)
+        if (!shouldApplyStateUpdate(current, state)) return
         val json = JSONObject()
             .put("status", state.status)
             .put("renderedFrames", state.renderedFrames)
@@ -126,6 +129,15 @@ internal object OfflineMixExportJobStore {
 
     internal fun completedOutput(state: State?): String? =
         state?.takeIf { it.status == "completed" }?.outputUri?.takeIf { it.isNotBlank() }
+
+    internal fun shouldApplyStateUpdate(current: State?, next: State): Boolean {
+        if (current == null) return true
+        if (current.status == "cancel_requested" && next.status != "cancelled") {
+            return false
+        }
+        if (isTerminal(current) && current.status != next.status) return false
+        return true
+    }
 
     internal fun isTerminal(state: State?): Boolean =
         state != null && state.status in setOf("completed", "failed", "cancelled")
