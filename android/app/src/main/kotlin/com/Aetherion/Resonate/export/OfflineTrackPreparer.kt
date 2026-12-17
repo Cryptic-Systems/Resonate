@@ -25,6 +25,7 @@ internal object OfflineTrackPreparer {
         targetSampleRate: Int,
         decode: (onPcmBlock: (ShortArray, OfflinePcmFormat, Long) -> Boolean) -> OfflineDecodeResult,
         shouldContinue: () -> Boolean = { true },
+        maxOutputFrames: Long? = null,
     ): OfflineTrackPreparationResult {
         var spool: OfflinePcmSpool? = null
         var normalizer: OfflinePcmNormalizer? = null
@@ -32,6 +33,7 @@ internal object OfflineTrackPreparer {
 
         try {
             require(targetSampleRate in 8_000..96_000) { "Unsupported output sample rate." }
+            require(maxOutputFrames == null || maxOutputFrames > 0L) { "Maximum output frames must be positive." }
             val activeSpool = OfflinePcmSpool(spoolFile)
             spool = activeSpool
             val decoded = decode { samples, format, _ ->
@@ -43,7 +45,7 @@ internal object OfflineTrackPreparer {
                         sourceChannels = format.channels,
                         targetSampleRate = targetSampleRate,
                     ).also { normalizer = it }
-                    activeSpool.appendStereoPcm16(activeNormalizer.process(samples))
+                    appendBounded(activeSpool, activeNormalizer.process(samples), maxOutputFrames)
                     true
                 }
             }
@@ -57,7 +59,7 @@ internal object OfflineTrackPreparer {
                     OfflineDecodeResult.Status.FAILED,
                     detail = "Decoder completed without delivering PCM blocks.",
                 )
-            activeSpool.appendStereoPcm16(activeNormalizer.finish())
+            appendBounded(activeSpool, activeNormalizer.finish(), maxOutputFrames)
             if (activeSpool.frameCount <= 0L) {
                 return OfflineTrackPreparationResult(
                     OfflineDecodeResult.Status.FAILED,
@@ -88,5 +90,18 @@ internal object OfflineTrackPreparer {
             }
             if (!keepFile) spoolFile.delete()
         }
+    }
+
+    private fun appendBounded(spool: OfflinePcmSpool, samples: ShortArray, maxFrames: Long?) {
+        if (samples.isEmpty()) return
+        if (maxFrames == null) {
+            spool.appendStereoPcm16(samples)
+            return
+        }
+        val remainingFrames = (maxFrames - spool.frameCount).coerceAtLeast(0L)
+        if (remainingFrames == 0L) return
+        val maxSamples = remainingFrames.coerceAtMost((Int.MAX_VALUE / 2).toLong()) * 2L
+        val sampleCount = minOf(samples.size.toLong(), maxSamples).toInt()
+        if (sampleCount > 0) spool.appendStereoPcm16(if (sampleCount == samples.size) samples else samples.copyOf(sampleCount))
     }
 }
