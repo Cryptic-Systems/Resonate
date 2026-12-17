@@ -171,6 +171,12 @@ internal class OfflineMixExportWorker(
                 return@withContext Result.retry()
             }
 
+            // Once publication starts, cancellation is deliberately closed:
+            // a pending MediaStore row must be completed or safely retried, not
+            // abandoned because a late cancel request raced with publication.
+            if (!OfflineMixExportJobStore.beginPublication(applicationContext, jobId)) {
+                return@withContext cancel(jobId)
+            }
             val publishedUri = OfflineMixMediaStorePublisher.publish(
                 context = applicationContext,
                 stagedFile = stagedMp3,
