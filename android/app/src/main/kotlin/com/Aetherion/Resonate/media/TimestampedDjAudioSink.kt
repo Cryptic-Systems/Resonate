@@ -7,6 +7,7 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
 import com.aetherion.resonate.dsp.DjScratchTimestampLedger
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Captures the source PCM format and input PTS before DefaultAudioSink applies
@@ -19,12 +20,11 @@ internal class TimestampedDjAudioSink(
     private val ledger: DjScratchTimestampLedger,
     private val outputRoute: DjScratchAudioTrackRoute,
 ) : AudioSink by delegate {
-    @Volatile private var resetForRelease = false
-    @Volatile private var retired = false
+    private val lifecycle = TimestampedAudioSinkLifecycle()
 
     /** Media-time position reported by Media3's AudioTrack playback-head tracker. */
     fun audibleMediaPositionUs(): Long? {
-        if (retired || resetForRelease) return null
+        if (!lifecycle.canReadPosition()) return null
         return AudioSinkPositionReadPolicy.read {
             delegate.getCurrentPositionUs(false)
         }
@@ -38,7 +38,7 @@ internal class TimestampedDjAudioSink(
         // current timestamp timeline must remain untouched.
         delegate.configure(inputFormat, specifiedBufferSize, outputChannels)
         outputRoute.clear()
-        if (!retired) resetForRelease = false
+        lifecycle.onConfigure()
         ledger.configure(
             sampleRate = inputFormat.sampleRate,
             channelCount = inputFormat.channelCount,
@@ -84,16 +84,43 @@ internal class TimestampedDjAudioSink(
      * configure() callback from a stale renderer reference.
      */
     fun retire() {
-        retired = true
-        resetForRelease = true
+        lifecycle.retire()
         outputRoute.clear()
         ledger.clear()
     }
 
     override fun reset() {
-        resetForRelease = true
+        lifecycle.onReset()
         outputRoute.clear()
         ledger.clear()
         delegate.reset()
+    }
+}
+
+
+/** Thread-safe reset/configure/retire fence for asynchronous Media3 callbacks. */
+internal class TimestampedAudioSinkLifecycle {
+    private companion object {
+        const val ACTIVE = 0
+        const val RESET = 1
+        const val RETIRED = 2
+    }
+
+    private val state = AtomicInteger(ACTIVE)
+
+    fun canReadPosition(): Boolean = state.get() == ACTIVE
+
+    /** A normal renderer reset can be followed by a valid reconfiguration. */
+    fun onReset() {
+        state.compareAndSet(ACTIVE, RESET)
+    }
+
+    /** A late configure callback must never revive a permanently retired sink. */
+    fun onConfigure() {
+        state.compareAndSet(RESET, ACTIVE)
+    }
+
+    fun retire() {
+        state.set(RETIRED)
     }
 }
