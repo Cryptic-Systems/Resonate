@@ -23,9 +23,9 @@ internal object OfflineMixStorageBudget {
             .multiply(BigInteger.valueOf(bitrateKbps.toLong() * 1_000L))
         val mp3Denominator = BigInteger.valueOf(plan.sampleRate.toLong() * 8L)
         val mp3BytesBig = mp3Numerator.add(mp3Denominator.subtract(BigInteger.ONE)).divide(mp3Denominator)
-        // The render pipeline temporarily holds an encoder output and a validated
-        // staged MP3 before MediaStore publication. Reserve both copies plus headroom.
-        val requiredBig = pcmBytesBig.add(mp3BytesBig.multiply(TWO)).add(RESERVE_BYTES_BIG)
+        // Reserve for the staged MP3, the pending MediaStore copy, and the
+        // previous published export which is retained until replacement commits.
+        val requiredBig = pcmBytesBig.add(mp3BytesBig.multiply(THREE)).add(RESERVE_BYTES_BIG)
         require(requiredBig <= LONG_MAX) { "Estimated export storage requirement is too large." }
         return Estimate(
             pcmBytes = pcmBytesBig.toLong(),
@@ -58,7 +58,7 @@ internal object OfflineMixStorageBudget {
     private val MAX_PCM_CACHE_BYTES_BIG = BigInteger.valueOf(MAX_PCM_CACHE_BYTES)
     private val LONG_MAX = BigInteger.valueOf(Long.MAX_VALUE)
     private val RESERVE_BYTES_BIG = BigInteger.valueOf(RESERVE_BYTES)
-    private val TWO = BigInteger.valueOf(2L)
+    private val THREE = BigInteger.valueOf(3L)
     private const val BYTES_PER_STEREO_FRAME = 4L
     private const val MAX_PCM_CACHE_BYTES = 1_073_741_824L
     private const val RESERVE_BYTES = 64L * 1024L * 1024L
