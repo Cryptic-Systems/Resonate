@@ -87,14 +87,32 @@ class MixExportTimeline {
       final incoming = manifest.tracks[i + 1];
       final outgoingEnd = _frames(outgoing.durationMs, rate);
       final incomingEnd = _frames(incoming.durationMs, rate);
-      final outgoingCue = _frames(transition.outgoingStartMs, rate);
-      final incomingCue = _frames(transition.incomingStartMs, rate);
+      final requestedOutgoingCue = _frames(transition.outgoingStartMs, rate);
+      final requestedIncomingCue = _frames(transition.incomingStartMs, rate);
 
-      if (outgoingCue < currentSourceStart || outgoingCue >= outgoingEnd ||
-          incomingCue >= incomingEnd) {
-        throw FormatException('Transition cue falls outside its track source window.');
+      if (outgoingEnd <= currentSourceStart || incomingEnd <= 0) {
+        throw FormatException('Transition has no remaining source audio.');
       }
 
+      // A middle track has two independently planned cues: the incoming cue
+      // from the previous transition and this transition's outgoing cue. If
+      // those overlap in reverse order, the old schedule would rewind the
+      // source and fail native source-window validation. Reconcile the outgoing
+      // cue forward to the current source cursor instead.
+      final outgoingCue = requestedOutgoingCue
+          .clamp(currentSourceStart, outgoingEnd - 1);
+
+      // Preserve at least one second of a middle track for its following
+      // transition. A candidate incoming cue beyond that safe boundary is
+      // moved earlier; the timeline records the transition as a fallback.
+      final minimumTailFrames = i < manifest.transitions.length - 1
+          ? (_frames(1000, rate)).clamp(1, incomingEnd)
+          : 1;
+      final latestIncomingCue = (incomingEnd - minimumTailFrames).clamp(0, incomingEnd - 1);
+      final incomingCue = requestedIncomingCue.clamp(0, latestIncomingCue);
+
+      final cueWasReconciled = outgoingCue != requestedOutgoingCue ||
+          incomingCue != requestedIncomingCue;
       final transitionStart = currentOutputStart + outgoingCue - currentSourceStart;
       final outgoingAvailable = outgoingEnd - outgoingCue;
       final incomingAvailable = incomingEnd - incomingCue;
@@ -114,8 +132,8 @@ class MixExportTimeline {
         incomingSongId: transition.incomingSongId,
         outputStartFrame: transitionStart,
         durationFrames: overlap,
-        fallback: transition.fallback,
-        kind: transition.kind,
+        fallback: transition.fallback || cueWasReconciled,
+        kind: cueWasReconciled ? 'safeCrossfade' : transition.kind,
       ));
 
       currentOutputStart = transitionStart;
