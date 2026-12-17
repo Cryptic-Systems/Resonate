@@ -59,7 +59,7 @@ class OfflineId3TagTest {
             album = "Resonate Mixes",
             trackListing = listOf("Artist One - Track A"),
         )
-        val invalidValues = listOf("bad\\u0000text", "bad\\ntext", "bad\\u007ftext")
+        val invalidValues = listOf("bad\u0000text", "bad\ntext", "bad\u007ftext")
         invalidValues.forEach { invalid ->
             val invalidTitle = valid.copy(title = invalid)
             try {
