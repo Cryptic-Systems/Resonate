@@ -51,6 +51,33 @@ class OfflineId3TagTest {
         }
     }
 
+    @Test
+    fun rejectsControlCharactersThatCanCorruptId3TextFrames() {
+        val valid = OfflineId3Tag.Metadata(
+            title = "Night Drive",
+            artists = listOf("Artist One"),
+            album = "Resonate Mixes",
+            trackListing = listOf("Artist One - Track A"),
+        )
+        val invalidValues = listOf("bad\\u0000text", "bad\\ntext", "bad\\u007ftext")
+        invalidValues.forEach { invalid ->
+            val invalidTitle = valid.copy(title = invalid)
+            try {
+                OfflineId3Tag.encode(invalidTitle)
+                throw AssertionError("Expected unsafe title to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+            val invalidTrack = valid.copy(trackListing = listOf(invalid))
+            try {
+                OfflineId3Tag.encode(invalidTrack)
+                throw AssertionError("Expected unsafe track listing entry to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        }
+    }
+
     private fun decodeSyncSafe(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0x7f) shl 21) or
             ((bytes[offset + 1].toInt() and 0x7f) shl 14) or
