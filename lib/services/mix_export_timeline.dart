@@ -149,7 +149,9 @@ class MixExportTimeline {
         kind: cueWasReconciled ? 'safeCrossfade' : transition.kind,
       ));
 
-      currentOutputStart = transitionStart;
+      // The next source cursor is reached only after the complete incoming
+      // overlap has been rendered, so advance both clocks by that window.
+      currentOutputStart = transitionStart + overlap;
       currentSourceStart = incomingCue + overlap;
       placements.add(MixExportTrackPlacement(
         songId: incoming.songId,
