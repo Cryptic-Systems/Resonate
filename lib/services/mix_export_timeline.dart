@@ -109,11 +109,11 @@ class MixExportTimeline {
       // overlap and its later outgoing transition. Reserve up to two seconds
       // after the incoming overlap, adapting for short tracks.
       final hasFollowingTransition = i < manifest.transitions.length - 1;
-      final minimumTailFrames = hasFollowingTransition
+      final minimumBlendFrames = hasFollowingTransition
           ? _frames(2000, rate).clamp(0, incomingEnd ~/ 2).toInt()
           : 0;
-      final latestIncomingCue = (incomingEnd - minimumTailFrames -
-              (hasFollowingTransition ? 1 : 0))
+      final minimumTailFrames = minimumBlendFrames;
+      final latestIncomingCue = (incomingEnd - minimumBlendFrames - minimumTailFrames)
           .clamp(0, incomingEnd - 1)
           .toInt();
       final incomingCue = requestedIncomingCue.clamp(0, latestIncomingCue).toInt();
