@@ -3197,6 +3197,12 @@ class Media3PlaybackService : MediaSessionService() {
         stopTransitionPreview()
         DspEngineSinkHook.suspendDeck("A")
         DspEngineSinkHook.suspendDeck("B")
+        // Service destruction is the final ownership boundary for both
+        // physical Media3 decks. Retire their timestamp wrappers before
+        // releasing either player so late renderer callbacks cannot keep
+        // reading stale AudioTrack clocks or route snapshots.
+        retireTimestampedSink("A")
+        retireTimestampedSink("B")
         if (::activePlayer.isInitialized) activePlayer.release()
         standbyPlayer?.release()
         standbyPlayer = null
