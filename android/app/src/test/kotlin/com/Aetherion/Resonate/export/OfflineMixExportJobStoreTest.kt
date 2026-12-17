@@ -137,6 +137,35 @@ class OfflineMixExportJobStoreTest {
     }
 
     @Test
+    fun cancellationArbitrationRejectsPublishingAndTerminalJobs() {
+        assertTrue(
+            OfflineMixExportJobStore.canRequestCancellation(
+                OfflineMixExportJobStore.State("queued"),
+            ),
+        )
+        assertTrue(
+            OfflineMixExportJobStore.canRequestCancellation(
+                OfflineMixExportJobStore.State("running"),
+            ),
+        )
+        for (status in listOf(
+            "publishing",
+            "cancel_requested",
+            "completed",
+            "failed",
+            "cancelled",
+        )) {
+            assertFalse(
+                "$status must reject a new cancellation request",
+                OfflineMixExportJobStore.canRequestCancellation(
+                    OfflineMixExportJobStore.State(status),
+                ),
+            )
+        }
+        assertFalse(OfflineMixExportJobStore.canRequestCancellation(null))
+    }
+
+    @Test
     fun acceptsCanonicalUuidAndRejectsMalformedIdentifiers() {
         assertTrue(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-446655440000"))
         assertFalse(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-44665544000"))
