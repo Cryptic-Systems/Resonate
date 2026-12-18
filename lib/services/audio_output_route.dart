@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio_effects_bridge.dart';
@@ -31,7 +32,7 @@ enum AudioOutputRoute {
 /// AudioSession exposes available outputs, which can include connected but
 /// inactive endpoints. The selected AudioTrack route is authoritative; when it
 /// is unresolved, classification stays conservative.
-class AudioOutputRouteService extends ChangeNotifier {
+class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver {
   AudioOutputRouteService._();
   static final AudioOutputRouteService instance = AudioOutputRouteService._();
 
@@ -141,6 +142,7 @@ class AudioOutputRouteService extends ChangeNotifier {
   }
 
   Future<void> _startInternal() async {
+    WidgetsBinding.instance.addObserver(this);
     try {
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -175,6 +177,7 @@ class AudioOutputRouteService extends ChangeNotifier {
       _started = true;
     } catch (e) {
       _started = false;
+      WidgetsBinding.instance.removeObserver(this);
       _debounce?.cancel();
       _debounce = null;
       _routePoll?.cancel();
@@ -251,7 +254,20 @@ class AudioOutputRouteService extends ChangeNotifier {
   }
 
   /// Force a refresh (e.g. after play starts or session attaches).
-  Future<void> refreshNow() => refresh();
+  Future<void> refreshNow() {
+    _lastRefreshAt = null;
+    return refresh();
+  }
+
+  /// Android can suspend Dart timers while the app is backgrounded. Re-read
+  /// Media3's selected AudioTrack route immediately on resume rather than
+  /// waiting for the next periodic poll or an EQ screen to be opened.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _started) {
+      unawaited(refreshNow());
+    }
+  }
 
   static AudioOutputRoute _classifyUnresolvedOutputs(List<AudioDevice> devices) {
     // With no selected AudioTrack route, only the absence of external outputs
@@ -394,6 +410,7 @@ class AudioOutputRouteService extends ChangeNotifier {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _startRetry?.cancel();
     _debounce?.cancel();
     _routePoll?.cancel();
