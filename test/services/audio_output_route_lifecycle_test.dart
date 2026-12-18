@@ -3,6 +3,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/services/audio_output_route.dart';
 
 void main() {
+  test('empty available-device list remains unresolved, not built-in speaker', () {
+    expect(
+      AudioOutputRouteService.classifyUnresolvedOutputTypesForTesting(
+        const <AudioDeviceType>[],
+      ),
+      AudioOutputRoute.unknown,
+    );
+  });
+
+  test('only built-in available outputs permit the speaker fallback', () {
+    expect(
+      AudioOutputRouteService.classifyUnresolvedOutputTypesForTesting([
+        AudioDeviceType.builtInSpeaker,
+        AudioDeviceType.builtInEarpiece,
+      ]),
+      AudioOutputRoute.builtInSpeaker,
+    );
+  });
+
+  test('a connected Bluetooth output does not identify the active route', () {
+    expect(
+      AudioOutputRouteService.classifyUnresolvedOutputTypesForTesting([
+        AudioDeviceType.builtInSpeaker,
+        AudioDeviceType.bluetoothA2dp,
+      ]),
+      AudioOutputRoute.unknown,
+    );
+  });
+
   test('selected output route is refreshed when app resumes', () {
     expect(
       AudioOutputRouteService.shouldRefreshOnLifecycleState(

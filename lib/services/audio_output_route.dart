@@ -273,14 +273,23 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
     }
   }
 
-  static AudioOutputRoute _classifyUnresolvedOutputs(List<AudioDevice> devices) {
-    // With no selected AudioTrack route, only the absence of external outputs
-    // is conclusive. Multiple available endpoints are not evidence of which one
-    // is active, so keep Psychic on its conservative unknown profile.
-    if (devices.isEmpty ||
-        devices.every((device) =>
-            device.type == AudioDeviceType.builtInSpeaker ||
-            device.type == AudioDeviceType.builtInEarpiece)) {
+  static AudioOutputRoute _classifyUnresolvedOutputs(List<AudioDevice> devices) =>
+      classifyUnresolvedOutputTypesForTesting(
+        devices.map((device) => device.type),
+      );
+
+  @visibleForTesting
+  static AudioOutputRoute classifyUnresolvedOutputTypesForTesting(
+    Iterable<AudioDeviceType> deviceTypes,
+  ) {
+    // An empty or mixed list is not proof that the built-in speaker is active.
+    // Only a non-empty set containing exclusively built-in outputs is enough
+    // to make that conservative fallback.
+    final types = deviceTypes.toList(growable: false);
+    if (types.isNotEmpty &&
+        types.every((type) =>
+            type == AudioDeviceType.builtInSpeaker ||
+            type == AudioDeviceType.builtInEarpiece)) {
       return AudioOutputRoute.builtInSpeaker;
     }
     return AudioOutputRoute.unknown;
