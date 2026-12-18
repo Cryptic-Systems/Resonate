@@ -813,10 +813,9 @@ margin: EdgeInsets.zero,
               ],
               _WorkspaceAction(
                 icon: Icons.queue_music_rounded,
-                title: 'Prepare a DJ set',
-                subtitle: 'Build a reviewable library sequence with track-pair transition plans.',
-                loading: _buildingMix,
-                onTap: _buildingMix ? null : _buildLibraryMix,
+                title: 'Create a mix',
+                subtitle: 'Choose your music library or a saved playlist, then build a reviewable mix.',
+                onTap: _openCreateMix,
               ),
               const SizedBox(height: 18),
               ResonateGlassCard(
