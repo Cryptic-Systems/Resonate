@@ -414,20 +414,29 @@ class Media3PhysicalGainDiagnostics {
 }
 
 class Media3PlaybackClient {
+  static const EventChannel _defaultEventChannel =
+      EventChannel('com.aetherion.resonate/media3_events');
+  // EventChannel.receiveBroadcastStream() installs a native handler per stream
+  // instance. Share one default stream so independent playback and route
+  // observers cannot replace one another's handler.
+  static final Stream<dynamic> _defaultEventStream =
+      _defaultEventChannel.receiveBroadcastStream();
+
   Media3PlaybackClient({
     MethodChannel? methodChannel,
     EventChannel? eventChannel,
   })  : _methodChannel = methodChannel ??
             const MethodChannel('com.aetherion.resonate/media3'),
-        _eventChannel = eventChannel ??
-            const EventChannel('com.aetherion.resonate/media3_events');
+        _eventChannel = eventChannel ?? _defaultEventChannel;
 
   final MethodChannel _methodChannel;
   final EventChannel _eventChannel;
   Media3PlaybackState? _lastObservedState;
 
-  Stream<Media3PlaybackState> get states => _eventChannel
-      .receiveBroadcastStream()
+  Stream<Media3PlaybackState> get states =>
+      (identical(_eventChannel, _defaultEventChannel)
+              ? _defaultEventStream
+              : _eventChannel.receiveBroadcastStream())
       .where((event) => event is Map)
       .map((event) {
         final state = Media3PlaybackState.fromMap(
