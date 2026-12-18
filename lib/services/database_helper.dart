@@ -397,6 +397,7 @@ class DatabaseHelper {
   }) async {
     final db = await database;
     await _ensureLibraryScanTables(db);
+    var changed = false;
     final inserted = await db.transaction((txn) async {
       var inserted = 0;
       for (final song in songs) {
@@ -412,7 +413,60 @@ class DatabaseHelper {
           columnSongPlayCount: 0,
           columnSongLastPlayed: null,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
-        if (rowId > 0) inserted++;
+        if (rowId > 0) {
+          inserted++;
+          changed = true;
+        } else {
+          // Refresh only fields owned by the media scan. Replacing the whole
+          // song row would reset play counts and last-played state and could
+          // break favorites, playlists, and listening-history relationships.
+          // Unknown SAF metadata and zero-duration placeholders must not erase
+          // better values already obtained from MediaStore or an earlier scan.
+          final existingRows = await txn.query(
+            tableSongs,
+            columns: [
+              columnSongTitle,
+              columnSongArtist,
+              columnSongAlbum,
+              columnSongDuration,
+            ],
+            where: '$columnSongId = ?',
+            whereArgs: [song.id],
+            limit: 1,
+          );
+          if (existingRows.isNotEmpty) {
+            final existing = existingRows.single;
+            final metadata = <String, Object?>{};
+            if (song.title.isNotEmpty &&
+                song.title != 'Unknown Title' &&
+                existing[columnSongTitle] != song.title) {
+              metadata[columnSongTitle] = song.title;
+            }
+            if (song.artist.isNotEmpty &&
+                song.artist != 'Unknown Artist' &&
+                existing[columnSongArtist] != song.artist) {
+              metadata[columnSongArtist] = song.artist;
+            }
+            if (song.album.isNotEmpty &&
+                song.album != 'Unknown Album' &&
+                existing[columnSongAlbum] != song.album) {
+              metadata[columnSongAlbum] = song.album;
+            }
+            if (song.duration.inMilliseconds > 0 &&
+                existing[columnSongDuration] != song.duration.inMilliseconds) {
+              metadata[columnSongDuration] = song.duration.inMilliseconds;
+            }
+            if (metadata.isNotEmpty) {
+              await txn.update(
+                tableSongs,
+                metadata,
+                where: '$columnSongId = ?',
+                whereArgs: [song.id],
+              );
+              changed = true;
+            }
+          }
+        }
         await txn.insert(_tableLibraryScanSeen, {
           'fingerprint': fingerprint,
           'song_id': song.id,
@@ -426,7 +480,7 @@ class DatabaseHelper {
       );
       return inserted;
     });
-    if (inserted > 0) BackupChangeTracker.changed(progress: true);
+    if (changed) BackupChangeTracker.changed(progress: true);
     return inserted;
   }
 
