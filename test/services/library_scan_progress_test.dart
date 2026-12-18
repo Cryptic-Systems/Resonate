@@ -13,6 +13,12 @@ void main() {
     progress.addSongs([song('content://media/external/audio/media/42')]);
     expect(progress.uniqueCount, 1);
   });
+  test('seeds resumed progress from previously committed song IDs', () {
+    final progress = LibraryScanProgressCounter();
+    progress.addSongIds(['media-1', 'media-2', ' ', 'media-2']);
+    progress.addSongs([song('media-2'), song('media-3')]);
+    expect(progress.uniqueCount, 3);
+  });
   test('counts distinct tracks across scan batches', () {
     final progress = LibraryScanProgressCounter();
     progress.addSongs([song('media-1'), song('media-2')]);

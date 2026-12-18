@@ -104,6 +104,10 @@ class LibraryProvider extends ChangeNotifier {
         'includeNonMusic': false,
       });
       var afterId = await _db.prepareLibraryScan(fingerprint);
+      // Include IDs committed before a previous process interruption.
+      scanProgress.addSongIds(
+        await _db.getLibraryScanDiscoveredSongIds(fingerprint),
+      );
       var hasMore = true;
       while (hasMore && !_disposed) {
         final page = await AudioFileService.scanAudioPage(
