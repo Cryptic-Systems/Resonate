@@ -1,0 +1,261 @@
+package com.Aetherion.Resonate.export
+
+import org.json.JSONObject
+
+/**
+ * Strict native-side snapshot of the Dart manifest + sample-frame timeline.
+ * This is the only plan shape accepted by the offline renderer bridge.
+ */
+internal data class OfflineMixRenderPlan(
+    val sampleRate: Int,
+    val totalFrames: Long,
+    val tracks: List<Track>,
+    val transitions: List<Transition>,
+    /** Canonical enqueue-time DSP settings JSON; parsed only by the offline DSP configurator. */
+    val dspSettingsJson: String = "{}",
+) {
+    data class Track(
+        val songId: String,
+        val sourceUri: String,
+        val durationFrames: Long,
+        val outputStartFrame: Long,
+        val sourceStartFrame: Long,
+        val sourceEndFrame: Long,
+    )
+
+    data class Transition(
+        val outgoingSongId: String,
+        val incomingSongId: String,
+        val outputStartFrame: Long,
+        val durationFrames: Long,
+        val outgoingSourceStartFrame: Long,
+        val incomingSourceStartFrame: Long,
+        val bassDuckAmount: Double? = null,
+        val bassDuckDurationFrames: Long? = null,
+        val sfxAssetId: String? = null,
+        val sfxAssetPath: String? = null,
+        val sfxOutputFrame: Long? = null,
+        val sfxGain: Double? = null,
+    ) {
+        fun toRendererTransition() = OfflineRenderTransition(
+            outputStartFrame = outputStartFrame,
+            durationFrames = durationFrames,
+            outgoingSourceStartFrame = outgoingSourceStartFrame,
+            incomingSourceStartFrame = incomingSourceStartFrame,
+            bassDuckAmount = bassDuckAmount,
+            bassDuckDurationFrames = bassDuckDurationFrames,
+        )
+    }
+
+    fun rendererTransitions(): List<OfflineRenderTransition> =
+        transitions.map(Transition::toRendererTransition)
+
+    companion object {
+        fun fromJson(raw: String): OfflineMixRenderPlan {
+            require(raw.length <= MAX_PLAN_JSON_CHARS) { "Render plan is too large." }
+            val root = JSONObject(raw)
+            val rate = root.requiredInt("sampleRate")
+            require(rate in setOf(32_000, 44_100, 48_000)) { "Unsupported MP3 render sample rate." }
+            val totalFrames = root.requiredLong("totalFrames")
+            val rawDspSettings = root.opt("dspSettings")
+            require(rawDspSettings == null || rawDspSettings is JSONObject) {
+                "DSP settings snapshot must be a JSON object."
+            }
+            val dspSettings = rawDspSettings as? JSONObject ?: JSONObject()
+            require(totalFrames > 0L) { "Render duration must be positive." }
+
+            val rawTracks = root.getJSONArray("tracks")
+            require(rawTracks.length() in 2..500) { "Render plan must contain 2–500 tracks." }
+            val tracks = (0 until rawTracks.length()).map { index ->
+                val item = rawTracks.getJSONObject(index)
+                val id = item.requiredString("songId")
+                val uriText = item.requiredString("sourceUri")
+                val uriScheme = uriText.substringBefore(':', "").lowercase()
+                require(uriScheme in SUPPORTED_URI_SCHEMES) { "Unsupported source URI scheme for $id." }
+                val duration = item.requiredLong("durationFrames")
+                val outputStart = item.requiredLong("outputStartFrame")
+                val sourceStart = item.requiredLong("sourceStartFrame")
+                val sourceEnd = item.requiredLong("sourceEndFrame")
+                require(duration > 0L && outputStart >= 0L && sourceStart >= 0L && sourceEnd > sourceStart &&
+                    sourceEnd <= duration) { "Invalid source window for $id." }
+                Track(id, uriText, duration, outputStart, sourceStart, sourceEnd)
+            }
+            require(tracks.map { it.songId }.toSet().size == tracks.size) {
+                "Render plan track IDs must be unique."
+            }
+            require(tracks.first().outputStartFrame == 0L &&
+                tracks.first().sourceStartFrame == 0L) {
+                "The first track must begin at the start of the output and source."
+            }
+
+            val rawTransitions = root.getJSONArray("transitions")
+            require(rawTransitions.length() == tracks.size - 1) {
+                "Render plan requires exactly one transition per adjacent track pair."
+            }
+            val transitions = (0 until rawTransitions.length()).map { index ->
+                val item = rawTransitions.getJSONObject(index)
+                val outgoingId = item.requiredString("outgoingSongId")
+                val incomingId = item.requiredString("incomingSongId")
+                require(outgoingId == tracks[index].songId &&
+                    incomingId == tracks[index + 1].songId) {
+                    "Transition order does not match the selected track order."
+                }
+                val outputStart = item.requiredLong("outputStartFrame")
+                val duration = item.requiredLong("durationFrames")
+                val outgoingStart = item.requiredLong("outgoingSourceStartFrame")
+                val incomingStart = item.requiredLong("incomingSourceStartFrame")
+                val rawBassDuckAmount = item.opt("bassDuckAmount")
+                val rawBassDuckDuration = item.opt("bassDuckDurationFrames")
+                val bassDuckAmount: Double?
+                val bassDuckDurationFrames: Long?
+                if (rawBassDuckAmount == null && rawBassDuckDuration == null) {
+                    bassDuckAmount = null
+                    bassDuckDurationFrames = null
+                } else {
+                    require(rawBassDuckAmount is Number && rawBassDuckDuration is Number) {
+                        "Incoming bass duck must provide both amount and duration."
+                    }
+                    val durationNumber = (rawBassDuckDuration as Number).toDouble()
+                    require(durationNumber.isFinite() && durationNumber == durationNumber.toLong().toDouble()) {
+                        "Incoming bass-duck duration must be an integer frame count."
+                    }
+                    bassDuckAmount = (rawBassDuckAmount as Number).toDouble()
+                    bassDuckDurationFrames = durationNumber.toLong()
+                    require(bassDuckAmount.isFinite() && bassDuckAmount > 0.0 && bassDuckAmount <= 1.0 &&
+                        bassDuckDurationFrames > 0L && bassDuckDurationFrames <= duration) {
+                        "Incoming bass duck is outside the transition window."
+                    }
+                }
+                require(outputStart >= 0L && duration > 0L &&
+                    outputStart <= totalFrames && duration <= totalFrames - outputStart) {
+                    "Transition exceeds the output timeline."
+                }
+                val outgoing = tracks[index]
+                val incoming = tracks[index + 1]
+                require(incomingStart == incoming.sourceStartFrame &&
+                    outgoingStart >= outgoing.sourceStartFrame &&
+                    outgoingStart <= outgoing.sourceEndFrame &&
+                    duration <= outgoing.sourceEndFrame - outgoingStart &&
+                    incomingStart >= incoming.sourceStartFrame &&
+                    incomingStart <= incoming.sourceEndFrame &&
+                    duration <= incoming.sourceEndFrame - incomingStart) {
+                    "Transition exceeds a prepared source window."
+                }
+                val expectedOutputStart = Math.addExact(
+                    Math.addExact(outgoing.outputStartFrame, outgoingStart - outgoing.sourceStartFrame),
+                    0L,
+                )
+                require(outputStart == expectedOutputStart) {
+                    "Transition output position does not match the outgoing source cue."
+                }
+                val rawSfxAssetId = item.opt("sfxAssetId")
+                val rawSfxAssetPath = item.opt("sfxAssetPath")
+                val rawSfxOutputFrame = item.opt("sfxOutputFrame")
+                val rawSfxGain = item.opt("sfxGain")
+                val sfxFields = listOf(rawSfxAssetId, rawSfxAssetPath, rawSfxOutputFrame, rawSfxGain)
+                val sfxAssetId: String?
+                val sfxAssetPath: String?
+                val sfxOutputFrame: Long?
+                val sfxGain: Double?
+                if (sfxFields.all { it == null }) {
+                    sfxAssetId = null; sfxAssetPath = null; sfxOutputFrame = null; sfxGain = null
+                } else {
+                    require(rawSfxAssetId is String && rawSfxAssetPath is String &&
+                        rawSfxOutputFrame is Number && rawSfxGain is Number) {
+                        "SFX cue must provide asset identity, output frame, and gain together."
+                    }
+                    require(APPROVED_SFX_ASSETS[rawSfxAssetId] == rawSfxAssetPath) {
+                        "SFX cue references an unapproved bundled asset."
+                    }
+                    val parsedSfxOutputFrame = when (rawSfxOutputFrame) {
+                        is Byte, is Short, is Int, is Long -> (rawSfxOutputFrame as Number).toLong()
+                        else -> throw IllegalArgumentException("SFX cue output frame must be an integer.")
+                    }
+                    sfxAssetId = rawSfxAssetId
+                    sfxAssetPath = rawSfxAssetPath
+                    sfxOutputFrame = parsedSfxOutputFrame
+                    sfxGain = (rawSfxGain as Number).toDouble()
+                    require(sfxGain.isFinite() && sfxGain > 0.0 && sfxGain <= 0.12 &&
+                        sfxOutputFrame > outputStart &&
+                        sfxOutputFrame < Math.addExact(outputStart, duration)) {
+                        "SFX cue timing or gain is outside the approved transition window."
+                    }
+                }
+                Transition(
+                    outgoingId, incomingId, outputStart, duration, outgoingStart, incomingStart,
+                    bassDuckAmount, bassDuckDurationFrames,
+                    sfxAssetId, sfxAssetPath, sfxOutputFrame, sfxGain,
+                )
+            }
+
+            // The timeline is contiguous in output time; source gaps are permitted only
+            // where the manifest explicitly places the next transition cue.
+            for (index in transitions.indices) {
+                if (index > 0) {
+                    val previousEnd = Math.addExact(
+                        transitions[index - 1].outputStartFrame,
+                        transitions[index - 1].durationFrames,
+                    )
+                    require(transitions[index].outputStartFrame >= previousEnd) {
+                        "Transition windows overlap or are out of order."
+                    }
+                }
+            }
+            for (index in transitions.indices) {
+                require(tracks[index + 1].outputStartFrame == transitions[index].outputStartFrame) {
+                    "Incoming track placement does not align with its transition."
+                }
+            }
+            val last = tracks.last()
+            val expectedTotalFrames = Math.addExact(
+                last.outputStartFrame,
+                last.sourceEndFrame - last.sourceStartFrame,
+            )
+            require(totalFrames == expectedTotalFrames) {
+                "Total output frames do not match the final track placement."
+            }
+            val finalTransitionEnd = Math.addExact(
+                transitions.last().outputStartFrame,
+                transitions.last().durationFrames,
+            )
+            require(totalFrames >= finalTransitionEnd) {
+                "Final track window exceeds output duration."
+            }
+
+            return OfflineMixRenderPlan(rate, totalFrames, tracks, transitions, dspSettings.toString())
+        }
+
+        private const val MAX_PLAN_JSON_CHARS = 2 * 1024 * 1024
+        private val SUPPORTED_URI_SCHEMES = setOf("content", "file", "android.resource")
+        private val APPROVED_SFX_ASSETS = mapOf(
+            "whoosh" to "assets/sfx/whoosh.wav",
+            "impact" to "assets/sfx/impact.wav",
+            "rewind" to "assets/sfx/rewind.wav",
+            "vinylScratch" to "assets/sfx/vinyl_scratch.wav",
+        )
+
+        private fun JSONObject.requiredString(key: String): String {
+            val value = opt(key)
+            require(value is String && value.isNotBlank()) { "Missing or invalid $key." }
+            return value
+        }
+
+        private fun JSONObject.requiredLong(key: String): Long {
+            val value = opt(key)
+            require(value is Number) { "Missing or invalid $key." }
+            val number = value as Number
+            return when (number) {
+                is Byte, is Short, is Int, is Long -> number.toLong().also {
+                    require(it >= 0L) { "Invalid integer $key." }
+                }
+                else -> throw IllegalArgumentException("Invalid integer $key.")
+            }
+        }
+
+        private fun JSONObject.requiredInt(key: String): Int {
+            val value = requiredLong(key)
+            require(value <= Int.MAX_VALUE) { "Invalid integer $key." }
+            return value.toInt()
+        }
+    }
+}

@@ -73,6 +73,37 @@ void main() {
       }
     });
 
+    test('reports the evidence used for an active route classification', () {
+      expect(
+        AudioOutputRouteService.classificationEvidenceForTesting(
+          'car_audio',
+          'Android Audio',
+        ),
+        'android_selected_car_audio_type',
+      );
+      expect(
+        AudioOutputRouteService.classificationEvidenceForTesting(
+          'bluetooth_a2dp',
+          'Ford Sync',
+        ),
+        'bluetooth_device_name_car_heuristic',
+      );
+      expect(
+        AudioOutputRouteService.classificationEvidenceForTesting(
+          'bluetooth_a2dp',
+          'Oraimo Necklace Lite',
+        ),
+        'bluetooth_transport_only',
+      );
+      expect(
+        AudioOutputRouteService.classificationEvidenceForTesting(
+          'built_in_speaker',
+          'Android Auto',
+        ),
+        'android_selected_device_type',
+      );
+    });
+
     test('keeps ambiguous Bluetooth output on unknown Psychic device profile', () {
       final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
         'bluetooth_a2dp',

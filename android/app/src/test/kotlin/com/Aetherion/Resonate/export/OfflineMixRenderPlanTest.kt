@@ -1,0 +1,189 @@
+package com.Aetherion.Resonate.export
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class OfflineMixRenderPlanTest {
+    @Test
+    fun parsesValidatedTimelineIntoRendererTransitions() {
+        val plan = OfflineMixRenderPlan.fromJson(validPlan())
+        assertEquals(44_100, plan.sampleRate)
+        assertEquals(18L, plan.totalFrames)
+        assertEquals(2, plan.tracks.size)
+        assertEquals(1, plan.rendererTransitions().size)
+        val transition = plan.rendererTransitions().single()
+        assertEquals(8L, transition.outputStartFrame)
+        assertEquals(2L, transition.durationFrames)
+        assertEquals(8L, transition.outgoingSourceStartFrame)
+        assertEquals(0L, transition.incomingSourceStartFrame)
+    }
+
+    @Test
+    fun preservesEnqueueTimeDspSettingsSnapshot() {
+        val raw = validPlan().replace(
+            "\"totalFrames\": 18,",
+            "\"totalFrames\": 18,\"dspSettings\":{\"version\":7,\"eqEnabled\":true,\"preampDb\":-2.0},",
+        )
+        val plan = OfflineMixRenderPlan.fromJson(raw)
+        val settings = org.json.JSONObject(plan.dspSettingsJson)
+        assertEquals(7, settings.getInt("version"))
+        assertEquals(true, settings.getBoolean("eqEnabled"))
+        assertEquals(-2.0, settings.getDouble("preampDb"), 0.0)
+    }
+
+    @Test
+    fun rejectsNonObjectDspSettingsSnapshot() {
+        assertInvalid(validPlan().replace(
+            "\"totalFrames\": 18,",
+            "\"totalFrames\": 18,\"dspSettings\":[],",
+        ))
+    }
+
+    @Test
+    fun acceptsThreeTrackTimelineWithIncomingOverlapConsumedBeforeNextCue() {
+        val plan = OfflineMixRenderPlan.fromJson(
+            """
+            {
+              "sampleRate": 44100,
+              "totalFrames": 360,
+              "tracks": [
+                {"songId":"a","sourceUri":"content://media/a","durationFrames":180,
+                 "outputStartFrame":0,"sourceStartFrame":0,"sourceEndFrame":180},
+                {"songId":"b","sourceUri":"content://media/b","durationFrames":188,
+                 "outputStartFrame":176,"sourceStartFrame":5,"sourceEndFrame":188},
+                {"songId":"c","sourceUri":"content://media/c","durationFrames":180,
+                 "outputStartFrame":180,"sourceStartFrame":0,"sourceEndFrame":180}
+              ],
+              "transitions": [
+                {"outgoingSongId":"a","incomingSongId":"b","outputStartFrame":176,
+                 "durationFrames":4,"outgoingSourceStartFrame":176,"incomingSourceStartFrame":5},
+                {"outgoingSongId":"b","incomingSongId":"c","outputStartFrame":180,
+                 "durationFrames":4,"outgoingSourceStartFrame":9,"incomingSourceStartFrame":0}
+              ]
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(2, plan.transitions.size)
+        assertEquals(9L, plan.transitions[1].outgoingSourceStartFrame)
+        assertEquals(180L, plan.transitions[1].outputStartFrame)
+    }
+
+    @Test
+    fun parsesAndPreservesValidatedSfxCueMetadata() {
+        val raw = validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/rewind.wav\",\"sfxOutputFrame\":9,\"sfxGain\":0.10}",
+        )
+        val transition = OfflineMixRenderPlan.fromJson(raw).transitions.single()
+        assertEquals("rewind", transition.sfxAssetId)
+        assertEquals("assets/sfx/rewind.wav", transition.sfxAssetPath)
+        assertEquals(9L, transition.sfxOutputFrame)
+        assertEquals(0.10, transition.sfxGain!!, 0.0)
+    }
+
+    @Test
+    fun rejectsUnapprovedOrOutOfWindowSfxCueMetadata() {
+        assertInvalid(validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/whoosh.wav\",\"sfxOutputFrame\":9,\"sfxGain\":0.10}",
+        ))
+        assertInvalid(validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/rewind.wav\",\"sfxOutputFrame\":10,\"sfxGain\":0.10}",
+        ))
+    }
+
+    @Test
+    fun rejectsFloatingPointSfxCueFrames() {
+        assertInvalid(validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/rewind.wav\",\"sfxOutputFrame\":9.0,\"sfxGain\":0.10}",
+        ))
+    }
+
+    @Test
+    fun parsesAndPreservesValidatedIncomingBassDuck() {
+        val raw = validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"bassDuckAmount\":0.35,\"bassDuckDurationFrames\":1}",
+        )
+        val transition = OfflineMixRenderPlan.fromJson(raw).rendererTransitions().single()
+        assertEquals(0.35, transition.bassDuckAmount!!, 0.0)
+        assertEquals(1L, transition.bassDuckDurationFrames)
+    }
+
+    @Test
+    fun rejectsInvalidIncomingBassDuckParameters() {
+        assertInvalid(validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"bassDuckAmount\":1.5,\"bassDuckDurationFrames\":1}",
+        ))
+        assertInvalid(validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"bassDuckAmount\":0.35,\"bassDuckDurationFrames\":3}",
+        ))
+        assertInvalid(validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"bassDuckAmount\":0.35,\"bassDuckDurationFrames\":1.5}",
+        ))
+    }
+
+    @Test
+    fun rejectsTransitionWhoseTrackIdentityDoesNotMatchOrder() {
+        assertInvalid(validPlan().replace("\"incomingSongId\":\"b\"", "\"incomingSongId\":\"not-track-b\""))
+    }
+
+    @Test
+    fun rejectsTransitionThatExceedsPreparedSourceWindow() {
+        assertInvalid(validPlan().replace("\"durationFrames\":2", "\"durationFrames\":20"))
+    }
+
+    @Test
+    fun rejectsIncomingPlacementThatDoesNotMatchTransitionOutput() {
+        assertInvalid(validPlan().replace("\"outputStartFrame\":8,\"sourceStartFrame\"", "\"outputStartFrame\":9,\"sourceStartFrame\""))
+    }
+
+    @Test
+    fun rejectsFloatingPointFrameValuesInsteadOfSilentlyRoundingLargeIntegers() {
+        assertInvalid(validPlan().replace("\"totalFrames\": 18", "\"totalFrames\": 18.0"))
+        assertInvalid(validPlan().replace("\"totalFrames\": 18", "\"totalFrames\": 9007199254740992.0"))
+    }
+
+    @Test
+    fun rejectsUnsupportedSampleRatesAtNativeBoundary() {
+        assertInvalid(validPlan().replace("\"sampleRate\": 44100", "\"sampleRate\": 96000"))
+    }
+
+    @Test
+    fun rejectsNetworkAndDuplicateTrackSources() {
+        assertInvalid(validPlan().replace("content://media/a", "https://example.invalid/a.mp3"))
+        assertInvalid(validPlan().replace("\"songId\":\"b\"", "\"songId\":\"a\""))
+    }
+
+    private fun assertInvalid(raw: String) {
+        try {
+            OfflineMixRenderPlan.fromJson(raw)
+            throw AssertionError("Expected invalid render plan to be rejected.")
+        } catch (_: IllegalArgumentException) {
+            // Expected validation failure.
+        }
+    }
+
+    private fun validPlan() = """
+        {
+          "sampleRate": 44100,
+          "totalFrames": 18,
+          "tracks": [
+            {"songId":"a","sourceUri":"content://media/a","durationFrames":10,
+             "outputStartFrame":0,"sourceStartFrame":0,"sourceEndFrame":10},
+            {"songId":"b","sourceUri":"file:///music/b.mp3","durationFrames":10,
+             "outputStartFrame":8,"sourceStartFrame":0,"sourceEndFrame":10}
+          ],
+          "transitions": [
+            {"outgoingSongId":"a","incomingSongId":"b","outputStartFrame":8,
+             "durationFrames":2,"outgoingSourceStartFrame":8,"incomingSourceStartFrame":0}
+          ]
+        }
+    """.trimIndent()
+}

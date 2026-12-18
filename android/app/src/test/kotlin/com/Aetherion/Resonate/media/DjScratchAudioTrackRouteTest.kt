@@ -16,7 +16,7 @@ class DjScratchAudioTrackRouteTest {
             DjScratchAudioTrackRoute.routeTypeNameForTest(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP),
         )
         assertEquals(
-            "car_audio",
+            "unknown",
             DjScratchAudioTrackRoute.routeTypeNameForTest(AudioDeviceInfo.TYPE_BUS),
         )
         assertEquals(

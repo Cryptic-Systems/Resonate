@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio_effects_bridge.dart';
+import 'resonate_diagnostics.dart';
 
 /// Where audio is actually going — drives EQ / live DSP delivery policy.
 enum AudioOutputRoute {
@@ -226,6 +227,12 @@ class AudioOutputRouteService extends ChangeNotifier {
               activeRoute['deviceType'] as String? ?? 'unknown',
               activeRoute['deviceName'] as String? ?? '',
             ).$2;
+      final classificationEvidence = activeRoute == null
+          ? 'available_outputs_fallback'
+          : _classificationEvidence(
+              activeDeviceType,
+              activeRoute['deviceName'] as String? ?? '',
+            );
       if (next != _route || label != _deviceLabel ||
           routeDeviceId != _routeDeviceId ||
           activeDeviceType != _activeDeviceType ||
@@ -238,6 +245,17 @@ class AudioOutputRouteService extends ChangeNotifier {
         _psychicDetectedDeviceKind = psychic.$1;
         _psychicDetectionConfidence = psychic.$2;
         debugPrint('AudioOutputRoute → $routeLabel ($label)');
+        // Keep the selected native route details in the local flight recorder.
+        // Available-but-inactive devices are never included in this event.
+        unawaited(ResonateDiagnostics.record('audio_route_state_changed', {
+          'route': next.name,
+          'deviceType': activeDeviceType,
+          'classificationEvidence': classificationEvidence,
+          if (routeDeviceId != null) 'routeDeviceId': routeDeviceId,
+          'deviceName': label.length > 80 ? label.substring(0, 80) : label,
+          'psychicDeviceKind': psychic.$1,
+          'psychicConfidence': psychic.$2,
+        }));
         // Route identity changes invalidate plans and refresh native device context.
         unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
           psychicRouteIdentity,
@@ -271,6 +289,28 @@ class AudioOutputRouteService extends ChangeNotifier {
     String deviceType,
     String deviceName,
   ) => _classifyActiveOutputRoute(deviceType, deviceName);
+
+  @visibleForTesting
+  static String classificationEvidenceForTesting(
+    String deviceType,
+    String deviceName,
+  ) => _classificationEvidence(deviceType, deviceName);
+
+  static String _classificationEvidence(String deviceType, String deviceName) {
+    if (deviceType == 'car_audio') return 'android_selected_car_audio_type';
+    if (deviceType.startsWith('bluetooth_')) {
+      if (_looksLikeCarBluetoothEndpoint(deviceName)) {
+        return 'bluetooth_device_name_car_heuristic';
+      }
+      if (_looksLikeHeadphones(deviceName)) {
+        return 'bluetooth_device_name_headphone_heuristic';
+      }
+      return 'bluetooth_transport_only';
+    }
+    return deviceType == 'unknown'
+        ? 'android_selected_unknown_type'
+        : 'android_selected_device_type';
+  }
 
   static (AudioOutputRoute, (int, double)) _classifyActiveOutputRoute(
     String deviceType,
