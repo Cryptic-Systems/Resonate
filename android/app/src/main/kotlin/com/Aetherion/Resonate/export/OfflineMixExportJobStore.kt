@@ -51,6 +51,22 @@ internal object OfflineMixExportJobStore {
     internal fun isActiveJobState(status: String?): Boolean =
         status in setOf("queued", "running", "paused", "publishing", "cancel_requested")
 
+    /** Durable descriptors left without live WorkManager work are safe to reschedule. */
+    @Synchronized
+    fun recoverableJobIds(context: Context): List<String> {
+        val files = jobDirectory(context).listFiles()
+            ?: throw IllegalStateException("Could not inspect pending export jobs.")
+        return files.mapNotNull { file ->
+            if (!file.isFile || !file.name.endsWith(".json") || file.name.endsWith(".state.json")) {
+                return@mapNotNull null
+            }
+            val id = file.name.removeSuffix(".json")
+            if (!isValidId(id)) return@mapNotNull null
+            val state = runCatching { readState(context, id) }.getOrNull()
+            if (state == null || isActiveJobState(state.status)) id else null
+        }
+    }
+
     fun save(context: Context, job: Job) {
         require(isValidId(job.id)) { "Invalid export job ID." }
         OfflineMixRenderPlan.fromJson(job.planJson)
