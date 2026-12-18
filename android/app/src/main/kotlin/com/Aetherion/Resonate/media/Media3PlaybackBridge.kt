@@ -1449,6 +1449,7 @@ class Media3PlaybackBridge(
         "auxiliarySoundPlaying" to (Media3PlaybackService.instance?.isAuxiliarySoundPlaying() == true),
         "voiceCuePlaying" to (Media3PlaybackService.instance?.isVoiceCueSoundPlaying() == true),
         "audioSessionId" to (Media3PlaybackService.instance?.activeAudioSessionId() ?: 0),
+        "activeOutputRoute" to Media3PlaybackService.instance?.activeOutputRouteSnapshot(),
         "standbyAudioSessionId" to (Media3PlaybackService.instance?.standbyAudioSessionId() ?: 0),
         "activeDeckId" to (Media3PlaybackService.instance?.activeDeckId() ?: "A"),
         "djDualDeckMode" to (crossfade["djDualDeckMode"] == true),

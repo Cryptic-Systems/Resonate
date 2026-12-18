@@ -118,6 +118,7 @@ class Media3PlaybackState {
     required this.volume,
     this.audioSessionId,
     this.standbyAudioSessionId,
+    this.activeOutputRoute = const <String, Object?>{},
     this.activeDeckId = 'A',
     this.crossfadeStatus = 'idle',
     this.crossfadeProgress = 0.0,
@@ -180,6 +181,7 @@ class Media3PlaybackState {
   final int? audioSessionId;
   /// Prepared standby deck's Android audio session, when allocated.
   final int? standbyAudioSessionId;
+  final Map<String, Object?> activeOutputRoute;
   /// Physical A/B deck currently promoted by the Media3 service.
   final String activeDeckId;
   /// Native A/B transition phase and independently applied physical deck gains.
@@ -236,6 +238,7 @@ class Media3PlaybackState {
     final rawDuration = map['durationMs'];
     final rawAudioDiagnostics = map['audioDiagnostics'];
     final rawDeckA = map['deckA'];
+    final rawActiveOutputRoute = map['activeOutputRoute'];
     final rawDeckB = map['deckB'];
     final audioDiagnostics = rawAudioDiagnostics is Map
         ? Map<Object?, Object?>.from(rawAudioDiagnostics)
@@ -243,6 +246,7 @@ class Media3PlaybackState {
     Map<String, Object?> diagnosticMap(Object? value) => value is Map
         ? Map<String, Object?>.from(value)
         : const <String, Object?>{};
+    final activeOutputRoute = diagnosticMap(rawActiveOutputRoute);
     return Media3PlaybackState(
       connected: boolValue(map['connected']),
       isPlaying: boolValue(map['isPlaying']),
@@ -278,6 +282,7 @@ class Media3PlaybackState {
       standbyAudioSessionId: integerValue(map['standbyAudioSessionId'], 0) > 0
           ? integerValue(map['standbyAudioSessionId'])
           : null,
+      activeOutputRoute: activeOutputRoute,
       activeDeckId: map['activeDeckId'] == 'B' ? 'B' : 'A',
       crossfadeStatus: const {
         'idle', 'preparing', 'waiting_ready', 'ready', 'starting',
@@ -408,26 +413,35 @@ class Media3PhysicalGainDiagnostics {
 }
 
 class Media3PlaybackClient {
+  static const EventChannel _defaultEventChannel =
+      EventChannel('com.aetherion.resonate/media3_events');
+  static final Stream<dynamic> _defaultEventStream =
+      _defaultEventChannel.receiveBroadcastStream();
+
   Media3PlaybackClient({
     MethodChannel? methodChannel,
     EventChannel? eventChannel,
+    bool recordDiagnostics = true,
   })  : _methodChannel = methodChannel ??
             const MethodChannel('com.aetherion.resonate/media3'),
-        _eventChannel = eventChannel ??
-            const EventChannel('com.aetherion.resonate/media3_events');
+        _eventChannel = eventChannel ?? _defaultEventChannel,
+        _recordDiagnosticsEnabled = recordDiagnostics;
 
   final MethodChannel _methodChannel;
   final EventChannel _eventChannel;
+  final bool _recordDiagnosticsEnabled;
   Media3PlaybackState? _lastObservedState;
 
-  Stream<Media3PlaybackState> get states => _eventChannel
-      .receiveBroadcastStream()
+  Stream<Media3PlaybackState> get states =>
+      (identical(_eventChannel, _defaultEventChannel)
+              ? _defaultEventStream
+              : _eventChannel.receiveBroadcastStream())
       .where((event) => event is Map)
       .map((event) {
         final state = Media3PlaybackState.fromMap(
           Map<Object?, Object?>.from(event as Map),
         );
-        _recordNativeDiagnostics(state);
+        if (_recordDiagnosticsEnabled) _recordNativeDiagnostics(state);
         return state;
       });
 
