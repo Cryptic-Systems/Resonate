@@ -88,7 +88,7 @@ class DjAnalysisReadiness {
           segment.endMs <= segment.startMs || segment.peaks.isEmpty ||
           segment.peaks.any((peak) =>
             !peak.isFinite || peak < 0 || peak > 1)) continue;
-      final end = segment.endMs.clamp(0, durationMs);
+      final end = segment.endMs.clamp(0, durationMs).toInt();
       if (end > segment.startMs) {
         intervals.add((start: segment.startMs, end: end));
       }
