@@ -41,7 +41,9 @@ internal object OfflineMixExportJobStore {
             val descriptor = runCatching { JSONObject(file.readText(Charsets.UTF_8)) }.getOrNull() ?: continue
             if (descriptor.optString("displayName") != displayName) continue
             val state = runCatching { readState(context, id) }.getOrNull()
-            if (isActiveJobState(state?.status)) return id
+            // A missing/corrupt state record beside a valid descriptor is not
+            // proof that the job is finished; let the scheduler recover it.
+            if (state == null || isActiveJobState(state.status)) return id
         }
         return null
     }
