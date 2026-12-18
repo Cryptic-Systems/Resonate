@@ -337,21 +337,13 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                     ),
                     const SizedBox(height: 26),
                     Text(
-                      'WORKSPACE TOOLS',
+                      'SPECIALIST TOOLS',
                       style: theme.textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1.0,
                       ),
                     ),
                     const SizedBox(height: 11),
-                    _WorkspaceAction(
-                      icon: Icons.auto_awesome_rounded,
-                      title: 'Create from your library',
-                      subtitle: 'Build a reviewable mix from available tracks, then arrange and export it.',
-                      loading: _buildingMix,
-                      onTap: _buildingMix ? null : _buildLibraryMix,
-                    ),
-                    const SizedBox(height: 10),
                     _WorkspaceAction(
                       icon: Icons.compare_arrows_rounded,
                       title: 'Transition Studio',
