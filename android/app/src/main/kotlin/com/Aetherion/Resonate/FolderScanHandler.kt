@@ -30,17 +30,13 @@ internal class FolderScanHandler(
         }.toSet()
     
         private fun isInSelectedFolder(relativePath: String?, dataPath: String?, prefixes: Set<String>): Boolean {
-            if (prefixes.isEmpty()) return false
-            if (prefixes.contains("")) return true
-            val relative = (relativePath ?: "").trim('/') + "/"
-            if (prefixes.any { relative.startsWith(it) }) return true
-            val absolute = dataPath ?: return false
-            val normalized = absolute.replace('\\', '/').trim('/') + "/"
-            return prefixes.any { p ->
-                val needle = p.trim('/')
-                needle.isNotEmpty() && normalized.contains("/$needle/")
-            }
+            // MediaStore RELATIVE_PATH is volume-relative and can be compared
+            // safely with SAF document paths. DATA is intentionally ignored:
+            // matching a path fragment against an absolute path can cross storage
+            // roots or admit unrelated folders with the same name.
+            return SelectedFolderPathPolicy.matches(relativePath, prefixes)
         }
+
     
         private fun querySelectedAudio(folders: List<String>, minimumDurationMs: Int = 0, includeSize: Boolean = false, includeNonMusic: Boolean = false, afterId: Long = 0L, pageSize: Int = 0): Any {
             if (!hasAudioPermission()) throw SecurityException("Audio library permission is required to scan MediaStore.")
