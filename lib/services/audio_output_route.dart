@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio_effects_bridge.dart';
+import 'media3_playback_client.dart';
 
 /// Where audio is actually going — drives EQ / live DSP delivery policy.
 enum AudioOutputRoute {
@@ -44,6 +45,8 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
   String _activeDeviceType = 'unknown';
   int? _manualPsychicDeviceKind;
   StreamSubscription<AudioDevicesChangedEvent>? _sub;
+  StreamSubscription<Media3PlaybackState>? _media3RouteSub;
+  String _lastObservedNativeRoute = '';
   bool _started = false;
   Future<void>? _startFuture;
   Timer? _startRetry;
@@ -157,6 +160,25 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
         psychicRouteIdentity,
         psychicEffectiveDeviceKind,
       );
+      await _media3RouteSub?.cancel();
+      _media3RouteSub = Media3PlaybackClient().states.listen((state) {
+        final route = state.activeOutputRoute;
+        final signature = [
+          route['deckId'] ?? '',
+          route['routeDeviceId'] ?? '',
+          route['deviceType'] ?? 'unknown',
+          route['deviceName'] ?? '',
+        ].join('|');
+        if (signature != _lastObservedNativeRoute) {
+          _lastObservedNativeRoute = signature;
+          // Native Media3 publishes snapshots on its 250 ms ticker. Refresh
+          // immediately when the selected AudioTrack route changes; retain
+          // the slower timer as recovery if the event stream is unavailable.
+          unawaited(refreshNow());
+        }
+      }, onError: (Object error) {
+        debugPrint('AudioOutputRouteService Media3 route stream failed: $error');
+      });
       await _sub?.cancel();
       _sub = session.devicesChangedEventStream.listen((_) {
         // Debounce OEM bursts of device add/remove during BT handshakes.
@@ -184,6 +206,8 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
       _routePoll = null;
       await _sub?.cancel();
       _sub = null;
+      await _media3RouteSub?.cancel();
+      _media3RouteSub = null;
       debugPrint('AudioOutputRouteService.start failed; retrying shortly: $e');
       _startRetry ??= Timer(const Duration(seconds: 5), () {
         _startRetry = null;
@@ -428,6 +452,8 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
     _debounce?.cancel();
     _routePoll?.cancel();
     unawaited(_sub?.cancel());
+    unawaited(_media3RouteSub?.cancel());
+    _media3RouteSub = null;
     super.dispose();
   }
 }

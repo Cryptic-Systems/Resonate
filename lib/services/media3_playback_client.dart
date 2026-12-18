@@ -118,6 +118,7 @@ class Media3PlaybackState {
     required this.volume,
     this.audioSessionId,
     this.standbyAudioSessionId,
+    this.activeOutputRoute = const <String, Object?>{},
     this.activeDeckId = 'A',
     this.crossfadeStatus = 'idle',
     this.crossfadeProgress = 0.0,
@@ -180,6 +181,8 @@ class Media3PlaybackState {
   final int? audioSessionId;
   /// Prepared standby deck's Android audio session, when allocated.
   final int? standbyAudioSessionId;
+  /// Actual route selected by the canonical Media3 AudioTrack.
+  final Map<String, Object?> activeOutputRoute;
   /// Physical A/B deck currently promoted by the Media3 service.
   final String activeDeckId;
   /// Native A/B transition phase and independently applied physical deck gains.
@@ -237,12 +240,14 @@ class Media3PlaybackState {
     final rawAudioDiagnostics = map['audioDiagnostics'];
     final rawDeckA = map['deckA'];
     final rawDeckB = map['deckB'];
+    final rawActiveOutputRoute = map['activeOutputRoute'];
     final audioDiagnostics = rawAudioDiagnostics is Map
         ? Map<Object?, Object?>.from(rawAudioDiagnostics)
         : const <Object?, Object?>{};
     Map<String, Object?> diagnosticMap(Object? value) => value is Map
         ? Map<String, Object?>.from(value)
         : const <String, Object?>{};
+    final activeOutputRoute = diagnosticMap(rawActiveOutputRoute);
     return Media3PlaybackState(
       connected: boolValue(map['connected']),
       isPlaying: boolValue(map['isPlaying']),
@@ -278,6 +283,7 @@ class Media3PlaybackState {
       standbyAudioSessionId: integerValue(map['standbyAudioSessionId'], 0) > 0
           ? integerValue(map['standbyAudioSessionId'])
           : null,
+      activeOutputRoute: activeOutputRoute,
       activeDeckId: map['activeDeckId'] == 'B' ? 'B' : 'A',
       crossfadeStatus: const {
         'idle', 'preparing', 'waiting_ready', 'ready', 'starting',
