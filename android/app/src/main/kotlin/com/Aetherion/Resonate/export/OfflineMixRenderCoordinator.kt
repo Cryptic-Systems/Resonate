@@ -38,7 +38,7 @@ internal class OfflineMixRenderCoordinator(
         }
 
         val spools = mutableListOf<OfflinePcmSpool>()
-        try {
+        return try {
             val decoder = decoderFactory(context.applicationContext)
             for ((index, track) in plan.tracks.withIndex()) {
                 if (!shouldContinue()) return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, 0L)
