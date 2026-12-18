@@ -57,10 +57,9 @@ internal class FolderScanHandler(
         private fun querySelectedAudio(folders: List<String>, minimumDurationMs: Int = 0, includeSize: Boolean = false, includeNonMusic: Boolean = false, afterId: Long = 0L, pageSize: Int = 0): Any {
             if (!hasAudioPermission()) throw SecurityException("Audio library permission is required to scan MediaStore.")
             val prefixesByVolume = selectedPrefixes(folders)
-            // RELATIVE_PATH was added in Android 10 (API 29). Including it in
-            // the projection on Android 7/8 makes MediaStore queries fail before
-            // any tracks are returned, even though mode-folder playback can work.
-            // Keep the older DATA column as the compatibility fallback.
+            // RELATIVE_PATH and VOLUME_NAME were added in Android 10 (API 29).
+            // Older Android versions still scan the library, while selected
+            // folders are authoritatively enumerated through their SAF trees.
             val projectionColumns = mutableListOf(
                 MediaStore.Audio.Media._ID,
                 MediaStore.Audio.Media.TITLE,
@@ -69,7 +68,6 @@ internal class FolderScanHandler(
                 MediaStore.Audio.Media.DURATION,
                 MediaStore.Audio.Media.DATE_ADDED,
                 MediaStore.Audio.Media.SIZE,
-                MediaStore.Audio.Media.DATA,
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 projectionColumns.add(MediaStore.Audio.Media.RELATIVE_PATH)
@@ -107,7 +105,6 @@ internal class FolderScanHandler(
                 val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
-                val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
                 val relativeCol = cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
                 val volumeCol = cursor.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
                 while (cursor.moveToNext()) {
