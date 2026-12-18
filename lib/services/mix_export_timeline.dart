@@ -38,7 +38,7 @@ class MixExportTransitionWindow {
   int get outputEndFrame => outputStartFrame + durationFrames;
 }
 
-/// Deterministic, sample-accurate schedule consumed by the future PCM renderer.
+/// Deterministic, sample-accurate schedule consumed by the native PCM renderer.
 class MixExportTimeline {
   const MixExportTimeline({
     required this.sampleRate,

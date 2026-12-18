@@ -11,6 +11,13 @@ class MixExportRenderPlan {
 
   final Map<String, Object?> _value;
 
+  static const Map<String, String> _approvedSfxAssets = {
+    'whoosh': 'assets/sfx/whoosh.wav',
+    'impact': 'assets/sfx/impact.wav',
+    'rewind': 'assets/sfx/rewind.wav',
+    'vinylScratch': 'assets/sfx/vinyl_scratch.wav',
+  };
+
   int get sampleRate => _value['sampleRate']! as int;
   int get totalFrames => _value['totalFrames']! as int;
 
@@ -94,9 +101,11 @@ class MixExportRenderPlan {
               sfxParameters?['snapped'] != true ||
               sfxAssetId is! String ||
               sfxAssetPath is! String ||
+              _approvedSfxAssets[sfxAssetId] != sfxAssetPath ||
               sfxGain is! num || !sfxGain.isFinite ||
               sfxGain <= 0 || sfxGain > 0.12 ||
-              sfxOutputFrame! <= window.outputStartFrame ||
+              sfxOutputFrame == null ||
+              sfxOutputFrame <= window.outputStartFrame ||
               sfxOutputFrame >= window.outputEndFrame)) {
         throw const FormatException('Transition has an invalid SFX instruction.');
       }
