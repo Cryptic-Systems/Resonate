@@ -296,26 +296,18 @@ class DjIdleAnalysisService {
         }
         try {
           final existing = await _analysis.getAnalysis(song.id);
-          final hasUsableTags = existing != null &&
-              (existing.hasUsableBpm || existing.hasUsableKey);
-          final hasSectionProfile = existing?.sectionHint != null &&
-              existing?.sectionHint != 'unknown';
-          final hasWaveformProfile = await _analysis.hasWaveformProfile(song.id);
-          final hasPsychicReport = await _analysis.hasPsychicReport(song.id);
-          final hasUsablePsychicAnalysis =
-              await _analysis.hasPsychicAnalysis(song.id);
+          final readiness = await _analysis.getReadiness(song.id);
+          final hasUsableTags = readiness.hasUsableTags;
+          final hasSectionProfile = readiness.hasSectionProfile;
+          final hasWaveformProfile = readiness.hasWaveformEvidence;
+          final hasPsychicReport = readiness.hasPsychicReport;
+          final hasUsablePsychicAnalysis = readiness.hasUsablePsychicAnalysis;
           final now = DateTime.now();
           final psychicRetryDue = hasPsychicReport &&
               !hasUsablePsychicAnalysis &&
               existing?.analyzedAt != null &&
               now.difference(existing!.analyzedAt!) >= _retryCooldown;
-          if (existing != null &&
-              !existing.isStale &&
-              hasUsableTags &&
-              hasSectionProfile &&
-              hasWaveformProfile &&
-              hasPsychicReport &&
-              !psychicRetryDue) {
+          if (readiness.minimumProfileReady && !psychicRetryDue) {
             await prefs.setString(DjIdleAnalysisCheckpoint.songIdKey, song.id);
             continue;
           }
@@ -353,13 +345,8 @@ class DjIdleAnalysisService {
           _scanned++;
           _onActivityChanged?.call();
           final before = existing;
-          final needsFullProfile = before == null ||
-              before.isStale ||
-              !hasUsableTags ||
-              !hasSectionProfile ||
-              !hasWaveformProfile ||
-              !hasPsychicReport ||
-              psychicRetryDue;
+          final needsFullProfile =
+              before == null || !readiness.minimumProfileReady || psychicRetryDue;
 
           // Do not wrap this in Future.timeout: Dart timeout only stops waiting,
           // not the native decode. Keep the scan serial until the analyzer
