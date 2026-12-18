@@ -209,6 +209,16 @@ class OfflineMixExportJobStoreTest {
     }
 
     @Test
+    fun transientIoFailuresReceiveOnlyBoundedRetries() {
+        assertTrue(OfflineMixExportJobStore.shouldRetryTransientIoFailure(0))
+        assertTrue(OfflineMixExportJobStore.shouldRetryTransientIoFailure(1))
+        assertTrue(OfflineMixExportJobStore.shouldRetryTransientIoFailure(2))
+        assertFalse(OfflineMixExportJobStore.shouldRetryTransientIoFailure(3))
+        assertFalse(OfflineMixExportJobStore.shouldRetryTransientIoFailure(4))
+        assertFalse(OfflineMixExportJobStore.shouldRetryTransientIoFailure(-1))
+    }
+
+    @Test
     fun acceptsCanonicalUuidAndRejectsMalformedIdentifiers() {
         assertTrue(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-446655440000"))
         assertFalse(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-44665544000"))

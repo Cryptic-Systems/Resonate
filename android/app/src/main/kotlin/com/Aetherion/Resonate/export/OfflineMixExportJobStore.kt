@@ -190,6 +190,12 @@ internal object OfflineMixExportJobStore {
         return true
     }
 
+    /** Retry short-lived filesystem/provider I/O failures without discarding prepared PCM. */
+    internal fun shouldRetryTransientIoFailure(runAttemptCount: Int): Boolean =
+        runAttemptCount in 0 until MAX_TRANSIENT_IO_RETRIES
+
+    private const val MAX_TRANSIENT_IO_RETRIES = 3
+
     internal fun isTerminal(state: State?): Boolean =
         state != null && state.status in setOf("completed", "failed", "cancelled")
 

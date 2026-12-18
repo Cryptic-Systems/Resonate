@@ -291,6 +291,40 @@ internal class OfflineMixExportWorker(
                 false,
             )
             throw cancelled
+        } catch (error: java.io.IOException) {
+            if (OfflineMixExportJobStore.isCancelRequested(applicationContext, jobId)) {
+                cancel(jobId)
+            } else if (OfflineMixExportJobStore.shouldRetryTransientIoFailure(runAttemptCount)) {
+                // Provider and filesystem I/O can fail transiently (for example,
+                // removable media becoming temporarily unavailable). Preserve
+                // verified PCM spools and the immutable descriptor for a bounded
+                // WorkManager retry instead of turning the first I/O hiccup into
+                // a permanent failed export.
+                clearStagedArtifacts(jobId)
+                val state = OfflineMixExportJobStore.readState(applicationContext, jobId)
+                if (state?.status != "publishing") {
+                    OfflineMixExportJobStore.updateState(
+                        applicationContext,
+                        jobId,
+                        OfflineMixExportJobStore.State(
+                            "queued",
+                            totalFrames = state?.totalFrames ?: 0L,
+                            detail = "Temporary storage or media I/O failed. Retrying while preserving prepared tracks.",
+                        ),
+                    )
+                }
+                TaskNotificationPublisher.post(
+                    applicationContext,
+                    jobId,
+                    "Mix export paused",
+                    "Temporary storage or media access failed. Resonate will retry automatically.",
+                    "paused",
+                    false,
+                )
+                Result.retry()
+            } else {
+                fail(jobId, error.message ?: "Offline mix export failed after repeated I/O errors.")
+            }
         } catch (error: Exception) {
             fail(jobId, error.message ?: "Offline mix export failed.")
         }
