@@ -6,6 +6,18 @@ package com.Aetherion.Resonate
  * primary and removable storage.
  */
 internal object SelectedFolderPathPolicy {
+    fun volumeNameForDocumentId(
+        documentId: String,
+        availableVolumeNames: Set<String>,
+        primaryVolumeName: String,
+    ): String? {
+        val separator = documentId.indexOf(':')
+        if (separator <= 0) return null
+        val volumeId = documentId.substring(0, separator)
+        return if (volumeId.equals("primary", ignoreCase = true)) primaryVolumeName
+        else availableVolumeNames.firstOrNull { it.equals(volumeId, ignoreCase = true) }
+    }
+
     fun matches(
         relativePath: String?,
         volumeName: String?,

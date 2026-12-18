@@ -1,12 +1,47 @@
 package com.Aetherion.Resonate
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SelectedFolderPathPolicyTest {
     private val primaryMusic = mapOf("external_primary" to setOf("Music/"))
     private val removableMusic = mapOf("ABCD-1234" to setOf("Music/"))
+
+    @Test fun resolvesPrimaryAndRemovableDocumentVolumesWithoutGuessing() {
+        assertEquals(
+            "external_primary",
+            SelectedFolderPathPolicy.volumeNameForDocumentId(
+                "primary:Music",
+                setOf("external_primary", "ABCD-1234"),
+                "external_primary",
+            ),
+        )
+        assertEquals(
+            "ABCD-1234",
+            SelectedFolderPathPolicy.volumeNameForDocumentId(
+                "abcd-1234:Music",
+                setOf("ABCD-1234", "external_primary"),
+                "external_primary",
+            ),
+        )
+        assertNull(
+            SelectedFolderPathPolicy.volumeNameForDocumentId(
+                "UNKNOWN:Music",
+                setOf("external_primary"),
+                "external_primary",
+            ),
+        )
+        assertNull(
+            SelectedFolderPathPolicy.volumeNameForDocumentId(
+                "Music",
+                setOf("external_primary"),
+                "external_primary",
+            ),
+        )
+    }
 
     @Test fun includesSelectedFolderAndDescendantsOnSelectedVolume() {
         assertTrue(SelectedFolderPathPolicy.matches("Music/", "external_primary", primaryMusic))

@@ -28,15 +28,11 @@ internal class FolderScanHandler(
             folders.forEach { value ->
                 try {
                     val documentId = DocumentsContract.getTreeDocumentId(Uri.parse(value))
-                    val separator = documentId.indexOf(':')
-                    if (separator < 0) return@forEach
-                    val volumeId = documentId.substring(0, separator)
-                    val volumeName = if (volumeId.equals("primary", ignoreCase = true)) {
-                        MediaStore.VOLUME_EXTERNAL_PRIMARY
-                    } else {
-                        availableVolumes.firstOrNull { it.equals(volumeId, ignoreCase = true) }
-                            ?: return@forEach
-                    }
+                    val volumeName = SelectedFolderPathPolicy.volumeNameForDocumentId(
+                        documentId,
+                        availableVolumes,
+                        MediaStore.VOLUME_EXTERNAL_PRIMARY,
+                    ) ?: return@forEach
                     val path = documentId.substring(separator + 1).trim('/')
                     val prefix = if (path.isEmpty()) "" else "$path/"
                     result.getOrPut(volumeName) { mutableSetOf() }.add(prefix)
@@ -168,13 +164,18 @@ internal class FolderScanHandler(
     private fun findIndexedAudioUri(documentId: String, displayName: String): Uri? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val relativePath = AudioFormatRecognitionPolicy.relativeParentPath(documentId) ?: return null
+        val volumeName = SelectedFolderPathPolicy.volumeNameForDocumentId(
+            documentId,
+            MediaStore.getExternalVolumeNames(activity),
+            MediaStore.VOLUME_EXTERNAL_PRIMARY,
+        ) ?: return null
         val projection = arrayOf(MediaStore.Audio.Media._ID)
         val selection = "${MediaStore.Audio.Media.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.VOLUME_NAME} = ?"
         return activity.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             projection,
             selection,
-            arrayOf(relativePath, displayName, MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            arrayOf(relativePath, displayName, volumeName),
             null,
         )?.use { cursor ->
             if (!cursor.moveToFirst()) null
