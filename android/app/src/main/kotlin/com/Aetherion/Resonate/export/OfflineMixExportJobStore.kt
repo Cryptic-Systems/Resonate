@@ -24,6 +24,8 @@ internal object OfflineMixExportJobStore {
         val totalFrames: Long = 0L,
         val detail: String? = null,
         val outputUri: String? = null,
+        val displayName: String? = null,
+        val createdAtEpochMs: Long = 0L,
     )
 
     fun newId(): String = UUID.randomUUID().toString()
@@ -90,7 +92,7 @@ internal object OfflineMixExportJobStore {
         val state = stateFile(context, job.id)
         try {
             writeAtomically(descriptor, json.toString())
-            writeState(context, job.id, State("queued"))
+            writeState(context, job.id, State("queued", displayName = job.displayName, createdAtEpochMs = System.currentTimeMillis()))
         } catch (error: Throwable) {
             // A partially created job must never be mistaken for an enqueued
             // export. Remove both records so a later request cannot inherit it.
@@ -136,13 +138,7 @@ internal object OfflineMixExportJobStore {
         }
         val current = readState(context, id)
         if (!shouldApplyStateUpdate(current, state)) return
-        val json = JSONObject()
-            .put("status", state.status)
-            .put("renderedFrames", state.renderedFrames)
-            .put("totalFrames", state.totalFrames)
-            .put("detail", state.detail)
-            .put("outputUri", state.outputUri)
-        writeAtomically(stateFile(context, id), json.toString())
+        writeState(context, id, state)
     }
 
     fun readState(context: Context, id: String): State? {
@@ -156,7 +152,23 @@ internal object OfflineMixExportJobStore {
             totalFrames = json.optLong("totalFrames", 0L),
             detail = json.optString("detail").takeIf { it.isNotBlank() },
             outputUri = json.optString("outputUri").takeIf { it.isNotBlank() },
+            displayName = json.optString("displayName").takeIf { it.isNotBlank() },
+            createdAtEpochMs = json.optLong("createdAtEpochMs", 0L),
         )
+    }
+
+    data class Entry(val id: String, val state: State)
+
+    @Synchronized
+    fun listEntries(context: Context): List<Entry> {
+        val files = jobDirectory(context).listFiles()
+            ?: throw IllegalStateException("Could not inspect export history.")
+        return files.mapNotNull { file ->
+            if (!file.isFile || !file.name.endsWith(".state.json")) return@mapNotNull null
+            val id = file.name.removeSuffix(".state.json")
+            if (!isValidId(id)) return@mapNotNull null
+            runCatching { readState(context, id) }.getOrNull()?.let { Entry(id, it) }
+        }.sortedByDescending { it.state.createdAtEpochMs }
     }
 
     fun deleteDescriptor(context: Context, id: String) {
@@ -249,14 +261,28 @@ internal object OfflineMixExportJobStore {
             require(isDirectory || mkdirs()) { "Could not create export job storage." }
         }
 
-    private fun writeState(context: Context, id: String, state: State) =
+    private fun writeState(context: Context, id: String, state: State) {
+        val previous = runCatching { readState(context, id) }.getOrNull()
+        val descriptorName = runCatching {
+            JSONObject(descriptorFile(context, id).readText(Charsets.UTF_8))
+                .optString("displayName").takeIf { it.isNotBlank() }
+        }.getOrNull()
+        val durable = state.copy(
+            displayName = state.displayName ?: previous?.displayName ?: descriptorName,
+            createdAtEpochMs = state.createdAtEpochMs.takeIf { it > 0L }
+                ?: previous?.createdAtEpochMs?.takeIf { it > 0L }
+                ?: System.currentTimeMillis(),
+        )
         writeAtomically(stateFile(context, id), JSONObject()
-            .put("status", state.status)
-            .put("renderedFrames", state.renderedFrames)
-            .put("totalFrames", state.totalFrames)
-            .put("detail", state.detail)
-            .put("outputUri", state.outputUri)
+            .put("status", durable.status)
+            .put("renderedFrames", durable.renderedFrames)
+            .put("totalFrames", durable.totalFrames)
+            .put("detail", durable.detail)
+            .put("outputUri", durable.outputUri)
+            .put("displayName", durable.displayName)
+            .put("createdAtEpochMs", durable.createdAtEpochMs)
             .toString())
+    }
 
     private fun writeAtomically(destination: File, content: String) {
         val temporary = File.createTempFile(".${destination.nameWithoutExtension}-", ".pending", destination.parentFile)

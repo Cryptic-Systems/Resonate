@@ -398,6 +398,27 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "listOfflineMixExports" -> {
+                    exportPlanExecutor.execute {
+                        try {
+                            val entries = OfflineMixExportJobStore.listEntries(applicationContext).map { entry ->
+                                mapOf(
+                                    "jobId" to entry.id,
+                                    "status" to entry.state.status,
+                                    "renderedFrames" to entry.state.renderedFrames,
+                                    "totalFrames" to entry.state.totalFrames,
+                                    "detail" to entry.state.detail,
+                                    "outputUri" to entry.state.outputUri,
+                                    "displayName" to entry.state.displayName,
+                                    "createdAtEpochMs" to entry.state.createdAtEpochMs,
+                                )
+                            }
+                            runOnUiThread { result.success(entries) }
+                        } catch (error: Throwable) {
+                            runOnUiThread { result.error("OFFLINE_MIX_EXPORT_LIST_FAILED", error.message, null) }
+                        }
+                    }
+                }
                 "getOfflineMixExportStatus" -> {
                     val jobId = call.argument<String>("jobId") ?: ""
                     exportPlanExecutor.execute {
