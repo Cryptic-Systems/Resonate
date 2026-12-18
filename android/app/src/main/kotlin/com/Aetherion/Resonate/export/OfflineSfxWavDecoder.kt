@@ -10,7 +10,6 @@ import kotlin.math.min
  */
 internal object OfflineSfxWavDecoder {
     private const val MAX_ASSET_BYTES = 1_048_576
-    private const val MAX_OUTPUT_FRAMES = 96_000L * 10L
 
     fun decode(bytes: ByteArray, targetSampleRate: Int): ShortArray {
         require(bytes.size in 44..MAX_ASSET_BYTES) { "SFX WAV asset is empty or exceeds the size limit." }
@@ -34,6 +33,7 @@ internal object OfflineSfxWavDecoder {
             }
             when (chunkId) {
                 "fmt " -> {
+                    require(format == null) { "SFX WAV contains multiple format chunks." }
                     require(chunkLength >= 16L) { "SFX WAV format chunk is truncated." }
                     val audioFormat = uint16(bytes, chunkStart)
                     val channels = uint16(bytes, chunkStart + 2)
@@ -64,7 +64,10 @@ internal object OfflineSfxWavDecoder {
             "SFX WAV PCM data is missing or contains a partial frame."
         }
         val sourceFrames = pcmLength / source.blockAlign
-        require(sourceFrames.toLong() <= MAX_OUTPUT_FRAMES) { "SFX WAV duration exceeds the limit." }
+        require(sourceFrames.toLong() <= source.sampleRate.toLong() * 10L) {
+            "SFX WAV duration exceeds the 10-second limit."
+        }
+        require(offset == bytes.size) { "SFX WAV contains an incomplete trailing chunk." }
 
         val normalizer = OfflinePcmNormalizer(source.sampleRate, source.channels, targetSampleRate)
         val output = ByteArrayOutputStream()
