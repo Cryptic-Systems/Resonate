@@ -20,6 +20,10 @@ void main() {
       hasPsychicReport: true, hasUsablePsychicAnalysis: false);
     expect(result.hasWaveformEvidence, isTrue);
     expect(result.waveformSampleCoverage, closeTo(8000 / 120000, 0.0001));
+    expect(
+      result.featureCoverage,
+      closeTo((1 + 8000 / 120000) / 6, 0.0001),
+    );
     expect(result.hasUsablePsychicAnalysis, isFalse);
   });
 

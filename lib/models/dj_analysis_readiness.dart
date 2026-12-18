@@ -34,11 +34,19 @@ class DjAnalysisReadiness {
 
   /// Coverage across six independently reported analysis capabilities.
   double get featureCoverage {
+    // Waveform segments are sparse PCM windows by design. Give them partial
+    // credit proportional to measured track-duration coverage instead of
+    // treating one small sample as a fully covered feature.
     final ready = [
-      hasUsableTags, hasBeatGrid, hasEnergyProfile, hasSectionProfile,
-      hasWaveformEvidence, hasUsablePsychicAnalysis,
+      hasUsableTags,
+      hasBeatGrid,
+      hasEnergyProfile,
+      hasSectionProfile,
+      hasUsablePsychicAnalysis,
     ].where((value) => value).length;
-    return ready / 6.0;
+    final waveformContribution =
+        waveformSampleCoverage.clamp(0.0, 1.0).toDouble();
+    return (ready + waveformContribution) / 6.0;
   }
 
   factory DjAnalysisReadiness.evaluate({
