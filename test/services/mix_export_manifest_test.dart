@@ -94,6 +94,37 @@ void main() {
     });
   });
 
+
+    test('downgrades transitions with unrendered SFX to an explicit safe crossfade', () {
+      final raw = _manifest();
+      final transition = Map<String, Object?>.from(
+        (raw['transitions'] as List).single as Map,
+      )
+        ..['kind'] = 'phraseBlend'
+        ..['fallback'] = false
+        ..['fallbackReason'] = ''
+        ..['steps'] = [
+          {
+            'action': 'trigger_sfx',
+            'atMs': 2000,
+            'parameters': {
+              'kind': 'phraseBlend',
+              'snapped': true,
+              'assetId': 'rewind',
+              'assetPath': 'assets/sfx/rewind.wav',
+              'gain': 0.10,
+            },
+          },
+        ];
+      raw['transitions'] = [transition];
+
+      final manifest = MixExportManifest.fromJson(jsonEncode(raw));
+      final timeline = MixExportTimeline.build(manifest);
+
+      expect(timeline.transitions.single.fallback, isTrue);
+      expect(timeline.transitions.single.kind, 'safeCrossfade');
+    });
+
   group('MixExportTimeline', () {
     test('places adjacent tracks and overlaps on exact sample frames', () {
       final manifest = MixExportManifest.fromJson(jsonEncode(_manifest()));
