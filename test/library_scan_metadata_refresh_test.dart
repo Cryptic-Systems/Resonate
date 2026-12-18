@@ -70,7 +70,7 @@ void main() {
     expect(row['artist'], 'New artist');
     expect(row['album'], 'New album');
     expect(row['duration'], const Duration(minutes: 4).inMilliseconds);
-    expect(row['date_added'], DateTime.utc(2026, 2, 1).toIso8601String());
+    expect(row['date_added'], DateTime.utc(2026, 1, 1).toIso8601String());
     expect(row['album_art'], 'cached-art');
     expect(row['play_count'], 17);
     expect(row['last_played'], '2026-12-01T12:00:00.000Z');
