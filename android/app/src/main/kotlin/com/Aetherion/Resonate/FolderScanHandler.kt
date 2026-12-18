@@ -33,7 +33,7 @@ internal class FolderScanHandler(
                         availableVolumes,
                         MediaStore.VOLUME_EXTERNAL_PRIMARY,
                     ) ?: return@forEach
-                    val path = documentId.substring(separator + 1).trim('/')
+                    val path = documentId.substringAfter(':').trim('/')
                     val prefix = if (path.isEmpty()) "" else "$path/"
                     result.getOrPut(volumeName) { mutableSetOf() }.add(prefix)
                 } catch (_: Exception) {
