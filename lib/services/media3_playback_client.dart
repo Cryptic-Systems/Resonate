@@ -425,12 +425,15 @@ class Media3PlaybackClient {
   Media3PlaybackClient({
     MethodChannel? methodChannel,
     EventChannel? eventChannel,
+    bool recordDiagnostics = true,
   })  : _methodChannel = methodChannel ??
             const MethodChannel('com.aetherion.resonate/media3'),
-        _eventChannel = eventChannel ?? _defaultEventChannel;
+        _eventChannel = eventChannel ?? _defaultEventChannel,
+        _recordDiagnosticsEnabled = recordDiagnostics;
 
   final MethodChannel _methodChannel;
   final EventChannel _eventChannel;
+  final bool _recordDiagnosticsEnabled;
   Media3PlaybackState? _lastObservedState;
 
   Stream<Media3PlaybackState> get states =>
@@ -442,7 +445,7 @@ class Media3PlaybackClient {
         final state = Media3PlaybackState.fromMap(
           Map<Object?, Object?>.from(event as Map),
         );
-        _recordNativeDiagnostics(state);
+        if (_recordDiagnosticsEnabled) _recordNativeDiagnostics(state);
         return state;
       });
 

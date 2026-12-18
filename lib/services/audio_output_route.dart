@@ -161,7 +161,7 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
         psychicEffectiveDeviceKind,
       );
       await _media3RouteSub?.cancel();
-      _media3RouteSub = Media3PlaybackClient().states.listen((state) {
+      _media3RouteSub = Media3PlaybackClient(recordDiagnostics: false).states.listen((state) {
         final route = state.activeOutputRoute;
         final signature = [
           route['deckId'] ?? '',
