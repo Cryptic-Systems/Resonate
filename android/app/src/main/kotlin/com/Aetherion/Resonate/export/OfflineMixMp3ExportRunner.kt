@@ -150,6 +150,7 @@ internal class OfflineMixMp3ExportRunner(
                 Result.Status.COMPLETED,
                 outputFile = published.file,
                 renderedFrames = render.renderedFrames,
+                detail = render.detail,
             )
         } catch (_: OfflineRenderCancelledException) {
             encoder?.abort()

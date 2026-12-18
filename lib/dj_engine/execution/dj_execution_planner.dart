@@ -115,10 +115,9 @@ class DjExecutionPlanner {
       outgoing: outgoing,
       outgoingStartMs: candidate.outgoingStartMs,
     );
-    // Keep SFX selection deterministic and asset-backed. The offline renderer
-    // currently cannot decode/mix Flutter asset one-shots, so export planning
-    // will explicitly downgrade this action to a safe crossfade until that
-    // renderer path is implemented.
+    // Keep SFX selection deterministic and asset-backed. The immutable
+    // offline render plan carries this exact asset identity and cue frame to
+    // Android, where the WAV is validated and mixed into bounded PCM blocks.
     final sfxAsset = switch (candidate.kind) {
       DjTransitionKind.outroIntro || DjTransitionKind.energyBridge => (
           assetId: 'whoosh',

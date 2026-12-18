@@ -247,6 +247,7 @@ internal class OfflineMixExportWorker(
                     renderedFrames = plan.totalFrames,
                     totalFrames = plan.totalFrames,
                     outputUri = publishedUri.toString(),
+                    detail = result.detail,
                 ),
             )
             cleanupCompletedArtifacts(jobId)
