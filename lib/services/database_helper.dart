@@ -412,7 +412,37 @@ class DatabaseHelper {
           columnSongPlayCount: 0,
           columnSongLastPlayed: null,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
-        if (rowId > 0) inserted++;
+        if (rowId > 0) {
+          inserted++;
+        } else {
+          // Refresh only fields owned by the media scan. Replacing the whole
+          // song row would reset play counts and last-played state and could
+          // break favorites, playlists, and listening-history relationships.
+          // A SAF row with unavailable duration must not erase a known value.
+          await txn.rawUpdate(
+            '''
+            UPDATE $tableSongs
+            SET $columnSongTitle = ?,
+                $columnSongArtist = ?,
+                $columnSongAlbum = ?,
+                $columnSongDuration = CASE
+                  WHEN ? > 0 THEN ?
+                  ELSE $columnSongDuration
+                END,
+                $columnSongDateAdded = ?
+            WHERE $columnSongId = ?
+            ''',
+            [
+              song.title,
+              song.artist,
+              song.album,
+              song.duration.inMilliseconds,
+              song.duration.inMilliseconds,
+              song.dateAdded.toIso8601String(),
+              song.id,
+            ],
+          );
+        }
         await txn.insert(_tableLibraryScanSeen, {
           'fingerprint': fingerprint,
           'song_id': song.id,
