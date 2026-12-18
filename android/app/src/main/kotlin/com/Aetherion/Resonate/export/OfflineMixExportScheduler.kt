@@ -71,6 +71,12 @@ internal object OfflineMixExportScheduler {
                 jobId,
                 OfflineMixExportJobStore.State("cancelled"),
             )
+            // A queued job may never get a worker callback to remove its
+            // immutable descriptor. Keep the compact cancelled state for history,
+            // but release the potentially large plan descriptor after WorkManager
+            // has durably accepted cancellation. A running worker already holds
+            // its loaded job in memory and performs its own cache cleanup.
+            runCatching { OfflineMixExportJobStore.deleteDescriptor(appContext, jobId) }
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
             throw interrupted
