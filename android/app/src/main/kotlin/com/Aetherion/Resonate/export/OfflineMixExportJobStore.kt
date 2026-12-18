@@ -261,17 +261,29 @@ internal object OfflineMixExportJobStore {
             require(isDirectory || mkdirs()) { "Could not create export job storage." }
         }
 
+    internal fun withHistoryMetadata(
+        state: State,
+        previous: State?,
+        descriptorName: String?,
+        nowEpochMs: Long,
+    ): State = state.copy(
+        displayName = state.displayName ?: previous?.displayName ?: descriptorName,
+        createdAtEpochMs = state.createdAtEpochMs.takeIf { it > 0L }
+            ?: previous?.createdAtEpochMs?.takeIf { it > 0L }
+            ?: nowEpochMs,
+    )
+
     private fun writeState(context: Context, id: String, state: State) {
         val previous = runCatching { readState(context, id) }.getOrNull()
         val descriptorName = runCatching {
             JSONObject(descriptorFile(context, id).readText(Charsets.UTF_8))
                 .optString("displayName").takeIf { it.isNotBlank() }
         }.getOrNull()
-        val durable = state.copy(
-            displayName = state.displayName ?: previous?.displayName ?: descriptorName,
-            createdAtEpochMs = state.createdAtEpochMs.takeIf { it > 0L }
-                ?: previous?.createdAtEpochMs?.takeIf { it > 0L }
-                ?: System.currentTimeMillis(),
+        val durable = withHistoryMetadata(
+            state = state,
+            previous = previous,
+            descriptorName = descriptorName,
+            nowEpochMs = System.currentTimeMillis(),
         )
         writeAtomically(stateFile(context, id), JSONObject()
             .put("status", durable.status)
