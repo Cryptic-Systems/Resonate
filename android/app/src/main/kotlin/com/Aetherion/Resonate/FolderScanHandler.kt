@@ -38,7 +38,7 @@ internal class FolderScanHandler(
             val normalized = absolute.replace('\\', '/').trim('/') + "/"
             return prefixes.any { p ->
                 val needle = p.trim('/')
-                needle.isNotEmpty() && (normalized.contains("/$needle/") || normalized.endsWith("/$needle") || normalized.contains(needle))
+                needle.isNotEmpty() && normalized.contains("/$needle/")
             }
         }
     
