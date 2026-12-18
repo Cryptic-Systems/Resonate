@@ -28,6 +28,27 @@ internal object OfflineMixExportJobStore {
 
     fun newId(): String = UUID.randomUUID().toString()
 
+    /** Finds a live job targeting the same output name before another is created. */
+    @Synchronized
+    fun findActiveJobForDisplayName(context: Context, displayName: String): String? {
+        if (displayName.isBlank()) return null
+        val files = jobDirectory(context).listFiles()
+            ?: throw IllegalStateException("Could not inspect existing export jobs.")
+        for (file in files) {
+            if (!file.isFile || !file.name.endsWith(".json") || file.name.endsWith(".state.json")) continue
+            val id = file.name.removeSuffix(".json")
+            if (!isValidId(id)) continue
+            val descriptor = runCatching { JSONObject(file.readText(Charsets.UTF_8)) }.getOrNull() ?: continue
+            if (descriptor.optString("displayName") != displayName) continue
+            val state = runCatching { readState(context, id) }.getOrNull()
+            if (isActiveJobState(state?.status)) return id
+        }
+        return null
+    }
+
+    internal fun isActiveJobState(status: String?): Boolean =
+        status in setOf("queued", "running", "paused", "publishing", "cancel_requested")
+
     fun save(context: Context, job: Job) {
         require(isValidId(job.id)) { "Invalid export job ID." }
         OfflineMixRenderPlan.fromJson(job.planJson)

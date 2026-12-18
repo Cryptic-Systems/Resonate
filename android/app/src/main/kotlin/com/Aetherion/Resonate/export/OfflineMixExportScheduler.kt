@@ -18,6 +18,10 @@ internal object OfflineMixExportScheduler {
         displayName: String,
     ): String {
         val appContext = context.applicationContext
+        val existingJobId = OfflineMixExportJobStore.findActiveJobForDisplayName(appContext, displayName)
+        require(existingJobId == null) {
+            "An export named \"$displayName\" is already queued or running (job ${existingJobId?.take(8)})."
+        }
         val id = OfflineMixExportJobStore.newId()
         OfflineMixExportJobStore.save(
             appContext,
