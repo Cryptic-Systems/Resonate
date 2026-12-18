@@ -72,8 +72,8 @@ class OfflineMixRenderPlanTest {
     @Test
     fun parsesAndPreservesValidatedSfxCueMetadata() {
         val raw = validPlan().replace(
-            "\\"incomingSourceStartFrame\\":0}",
-            "\\"incomingSourceStartFrame\\":0,\\"sfxAssetId\\":\\"rewind\\",\\"sfxAssetPath\\":\\"assets/sfx/rewind.wav\\",\\"sfxOutputFrame\\":9,\\"sfxGain\\":0.10}",
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/rewind.wav\",\"sfxOutputFrame\":9,\"sfxGain\":0.10}",
         )
         val transition = OfflineMixRenderPlan.fromJson(raw).transitions.single()
         assertEquals("rewind", transition.sfxAssetId)
@@ -85,20 +85,20 @@ class OfflineMixRenderPlanTest {
     @Test
     fun rejectsUnapprovedOrOutOfWindowSfxCueMetadata() {
         assertInvalid(validPlan().replace(
-            "\\"incomingSourceStartFrame\\":0}",
-            "\\"incomingSourceStartFrame\\":0,\\"sfxAssetId\\":\\"rewind\\",\\"sfxAssetPath\\":\\"assets/sfx/whoosh.wav\\",\\"sfxOutputFrame\\":9,\\"sfxGain\\":0.10}",
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/whoosh.wav\",\"sfxOutputFrame\":9,\"sfxGain\":0.10}",
         ))
         assertInvalid(validPlan().replace(
-            "\\"incomingSourceStartFrame\\":0}",
-            "\\"incomingSourceStartFrame\\":0,\\"sfxAssetId\\":\\"rewind\\",\\"sfxAssetPath\\":\\"assets/sfx/rewind.wav\\",\\"sfxOutputFrame\\":10,\\"sfxGain\\":0.10}",
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/rewind.wav\",\"sfxOutputFrame\":10,\"sfxGain\":0.10}",
         ))
     }
 
     @Test
     fun rejectsFloatingPointSfxCueFrames() {
         assertInvalid(validPlan().replace(
-            "\\"incomingSourceStartFrame\\":0}",
-            "\\"incomingSourceStartFrame\\":0,\\"sfxAssetId\\":\\"rewind\\",\\"sfxAssetPath\\":\\"assets/sfx/rewind.wav\\",\\"sfxOutputFrame\\":9.0,\\"sfxGain\\":0.10}",
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/rewind.wav\",\"sfxOutputFrame\":9.0,\"sfxGain\":0.10}",
         ))
     }
 
