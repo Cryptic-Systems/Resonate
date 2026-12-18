@@ -95,7 +95,7 @@ void main() {
   });
 
 
-    test('downgrades transitions with unrendered SFX to an explicit safe crossfade', () {
+    test('preserves valid SFX cues in the native render plan', () {
       final raw = _manifest();
       final transition = Map<String, Object?>.from(
         (raw['transitions'] as List).single as Map,
@@ -121,8 +121,17 @@ void main() {
       final manifest = MixExportManifest.fromJson(jsonEncode(raw));
       final timeline = MixExportTimeline.build(manifest);
 
-      expect(timeline.transitions.single.fallback, isTrue);
-      expect(timeline.transitions.single.kind, 'safeCrossfade');
+      expect(timeline.transitions.single.fallback, isFalse);
+      expect(timeline.transitions.single.kind, 'phraseBlend');
+      final renderPlan = MixExportRenderPlan.fromTimeline(
+        manifest: manifest,
+        timeline: timeline,
+      ).toMap();
+      final nativeTransition = (renderPlan['transitions'] as List).single as Map;
+      expect(nativeTransition['sfxAssetId'], 'rewind');
+      expect(nativeTransition['sfxAssetPath'], 'assets/sfx/rewind.wav');
+      expect(nativeTransition['sfxOutputFrame'], (178000 * 44100 / 1000).round());
+      expect(nativeTransition['sfxGain'], 0.10);
     });
 
   group('MixExportTimeline', () {

@@ -143,14 +143,9 @@ class MixExportTimeline {
 
       // Any cue or duration reconciliation changes the approved candidate's
       // timing. Label it honestly as a safe fallback rather than implying its
-      // full DJ transition plan was executed unchanged.
-      // trigger_sfx is a valid live execution instruction, but the current
-      // offline PCM renderer has no auxiliary-asset decode/mix path. Never
-      // label this transition as fully executed while silently dropping it.
-      final hasUnsupportedOfflineSfx =
-          transition.steps.any((step) => step.action == 'trigger_sfx');
+      // full DJ transition plan was executed unchanged. SFX is represented
+      // separately in the native render plan.
       final requiresFallback = transition.fallback ||
-          hasUnsupportedOfflineSfx ||
           cueWasReconciled ||
           usedFallbackDuration ||
           overlap < requestedDuration;

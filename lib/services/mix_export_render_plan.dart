@@ -74,6 +74,32 @@ class MixExportRenderPlan {
       if (bassDuckDurationFrames != null && bassDuckDurationFrames > window.durationFrames) {
         throw const FormatException('Incoming bass duck exceeds the rendered transition window.');
       }
+      final sfxSteps = manifestTransition.steps
+          .where((step) => step.action == 'trigger_sfx')
+          .toList(growable: false);
+      if (sfxSteps.length > 1) {
+        throw const FormatException('Transition has multiple SFX instructions.');
+      }
+      final sfxStep = window.fallback || sfxSteps.isEmpty ? null : sfxSteps.single;
+      final sfxParameters = sfxStep?.parameters;
+      final sfxAssetId = sfxParameters?['assetId'];
+      final sfxAssetPath = sfxParameters?['assetPath'];
+      final sfxGain = sfxParameters?['gain'];
+      final sfxOutputFrame = sfxStep == null
+          ? null
+          : window.outputStartFrame + _frames(sfxStep.atMs, manifest.sampleRate);
+      if (sfxStep != null &&
+          (sfxStep.atMs <= 0 ||
+              sfxParameters?['kind'] != manifestTransition.kind ||
+              sfxParameters?['snapped'] != true ||
+              sfxAssetId is! String ||
+              sfxAssetPath is! String ||
+              sfxGain is! num || !sfxGain.isFinite ||
+              sfxGain <= 0 || sfxGain > 0.12 ||
+              sfxOutputFrame! <= window.outputStartFrame ||
+              sfxOutputFrame >= window.outputEndFrame)) {
+        throw const FormatException('Transition has an invalid SFX instruction.');
+      }
       transitions.add({
         'outgoingSongId': window.outgoingSongId,
         'incomingSongId': window.incomingSongId,
@@ -84,6 +110,10 @@ class MixExportRenderPlan {
         'incomingSourceStartFrame': incoming.sourceStartFrame,
         if (bassDuck != null) 'bassDuckAmount': bassDuckAmount,
         if (bassDuckDurationFrames != null) 'bassDuckDurationFrames': bassDuckDurationFrames,
+        if (sfxStep != null) 'sfxAssetId': sfxAssetId,
+        if (sfxStep != null) 'sfxAssetPath': sfxAssetPath,
+        if (sfxStep != null) 'sfxOutputFrame': sfxOutputFrame,
+        if (sfxStep != null) 'sfxGain': sfxGain,
       });
     }
 

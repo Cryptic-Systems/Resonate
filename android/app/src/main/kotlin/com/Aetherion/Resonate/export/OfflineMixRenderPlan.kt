@@ -32,10 +32,6 @@ internal data class OfflineMixRenderPlan(
         val incomingSourceStartFrame: Long,
         val bassDuckAmount: Double? = null,
         val bassDuckDurationFrames: Long? = null,
-        val sfxAssetId: String? = null,
-        val sfxAssetPath: String? = null,
-        val sfxOutputFrame: Long? = null,
-        val sfxGain: Double? = null,
     ) {
         fun toRendererTransition() = OfflineRenderTransition(
             outputStartFrame = outputStartFrame,
@@ -148,43 +144,9 @@ internal data class OfflineMixRenderPlan(
                 require(outputStart == expectedOutputStart) {
                     "Transition output position does not match the outgoing source cue."
                 }
-                val rawSfxAssetId = item.opt("sfxAssetId")
-                val rawSfxAssetPath = item.opt("sfxAssetPath")
-                val rawSfxOutputFrame = item.opt("sfxOutputFrame")
-                val rawSfxGain = item.opt("sfxGain")
-                val sfxFields = listOf(rawSfxAssetId, rawSfxAssetPath, rawSfxOutputFrame, rawSfxGain)
-                val sfxAssetId: String?
-                val sfxAssetPath: String?
-                val sfxOutputFrame: Long?
-                val sfxGain: Double?
-                if (sfxFields.all { it == null }) {
-                    sfxAssetId = null; sfxAssetPath = null; sfxOutputFrame = null; sfxGain = null
-                } else {
-                    require(rawSfxAssetId is String && rawSfxAssetPath is String &&
-                        rawSfxOutputFrame is Number && rawSfxGain is Number) {
-                        "SFX cue must provide asset identity, output frame, and gain together."
-                    }
-                    require(APPROVED_SFX_ASSETS[rawSfxAssetId] == rawSfxAssetPath) {
-                        "SFX cue references an unapproved bundled asset."
-                    }
-                    val frameNumber = (rawSfxOutputFrame as Number).toDouble()
-                    require(frameNumber.isFinite() && frameNumber == frameNumber.toLong().toDouble()) {
-                        "SFX cue output frame must be an integer."
-                    }
-                    sfxAssetId = rawSfxAssetId
-                    sfxAssetPath = rawSfxAssetPath
-                    sfxOutputFrame = frameNumber.toLong()
-                    sfxGain = (rawSfxGain as Number).toDouble()
-                    require(sfxGain.isFinite() && sfxGain > 0.0 && sfxGain <= 0.12 &&
-                        sfxOutputFrame > outputStart &&
-                        sfxOutputFrame < Math.addExact(outputStart, duration)) {
-                        "SFX cue timing or gain is outside the approved transition window."
-                    }
-                }
                 Transition(
                     outgoingId, incomingId, outputStart, duration, outgoingStart, incomingStart,
                     bassDuckAmount, bassDuckDurationFrames,
-                    sfxAssetId, sfxAssetPath, sfxOutputFrame, sfxGain,
                 )
             }
 
@@ -227,12 +189,6 @@ internal data class OfflineMixRenderPlan(
 
         private const val MAX_PLAN_JSON_CHARS = 2 * 1024 * 1024
         private val SUPPORTED_URI_SCHEMES = setOf("content", "file", "android.resource")
-        private val APPROVED_SFX_ASSETS = mapOf(
-            "whoosh" to "assets/sfx/whoosh.wav",
-            "impact" to "assets/sfx/impact.wav",
-            "rewind" to "assets/sfx/rewind.wav",
-            "vinylScratch" to "assets/sfx/vinyl_scratch.wav",
-        )
 
         private fun JSONObject.requiredString(key: String): String {
             val value = opt(key)

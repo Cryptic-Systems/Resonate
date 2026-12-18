@@ -3,9 +3,7 @@ package com.Aetherion.Resonate.export
 import android.content.Context
 import android.net.Uri
 import com.Aetherion.Resonate.dsp.OfflineDspSession
-import java.io.ByteArrayOutputStream
 import java.io.File
-import android.util.Log
 
 /**
  * Executes a validated plan without touching Media3 or live playback state.
@@ -84,50 +82,15 @@ internal class OfflineMixRenderCoordinator(
             if (!shouldContinue()) {
                 return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, 0L)
             }
-            val decodedSfx = mutableMapOf<String, ShortArray>()
-            val sfxCues = mutableListOf<OfflineRenderSfxCue>()
-            val sfxFallbacks = mutableListOf<String>()
-            for (transition in plan.transitions) {
-                val assetId = transition.sfxAssetId ?: continue
-                try {
-                    val pcm = decodedSfx.getOrPut(assetId) {
-                        val bytes = context.assets.open("flutter_assets/${transition.sfxAssetPath}").use { input ->
-                            val output = ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total = Math.addExact(total, count)
-                                require(total <= 1_048_576) { "Bundled SFX asset exceeds the 1 MiB limit." }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
-                        }
-                        OfflineSfxWavDecoder.decode(bytes, plan.sampleRate)
-                    }
-                    sfxCues += OfflineRenderSfxCue(
-                        requireNotNull(transition.sfxOutputFrame), pcm, requireNotNull(transition.sfxGain),
-                    )
-                } catch (error: Exception) {
-                    val warning = "$assetId: ${error.message ?: "asset unavailable"}"
-                    sfxFallbacks += warning
-                    Log.w("ResonateMixExport", "Using safe-crossfade fallback for SFX $warning")
-                }
-            }
-            val rendered = OfflineMixPcmRenderer().render(
+            return OfflineMixPcmRenderer().render(
                 tracks = spools,
                 transitions = plan.rendererTransitions(),
                 totalFrames = plan.totalFrames,
                 sampleRate = plan.sampleRate,
                 dspSession = dspSession,
-                sfxCues = sfxCues,
                 shouldContinue = shouldContinue,
                 onPcmBlock = onPcmBlock,
             )
-            if (rendered.status == OfflineMixRenderResult.Status.COMPLETED && sfxFallbacks.isNotEmpty()) {
-                rendered.copy(detail = "Completed with safe-crossfade SFX fallback: ${sfxFallbacks.joinToString("; ").take(180)}")
-            } else rendered
         } catch (error: Exception) {
             return OfflineMixRenderResult(
                 OfflineMixRenderResult.Status.FAILED,

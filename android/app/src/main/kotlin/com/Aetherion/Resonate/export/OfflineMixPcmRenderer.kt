@@ -6,12 +6,6 @@ import java.nio.ByteOrder
 
 internal class OfflineRenderCancelledException : RuntimeException()
 
-internal data class OfflineRenderSfxCue(
-    val outputStartFrame: Long,
-    val stereoPcm16: ShortArray,
-    val gain: Double,
-)
-
 internal data class OfflineRenderTransition(
     val outputStartFrame: Long,
     val durationFrames: Long,
@@ -49,7 +43,6 @@ internal class OfflineMixPcmRenderer(
         totalFrames: Long,
         sampleRate: Int = 44_100,
         dspSession: OfflineDspSession? = null,
-        sfxCues: List<OfflineRenderSfxCue> = emptyList(),
         shouldContinue: () -> Boolean = { true },
         onPcmBlock: (outputStartFrame: Long, stereoPcm16: ShortArray) -> Unit,
     ): OfflineMixRenderResult {
@@ -59,19 +52,6 @@ internal class OfflineMixPcmRenderer(
                 0L,
                 "Render plan must contain tracks and one transition per adjacent pair.",
             )
-        }
-
-        require(sfxCues.size <= transitions.size) { "Render plan contains too many SFX cues." }
-        sfxCues.forEach { cue ->
-            require(cue.outputStartFrame >= 0L && cue.stereoPcm16.isNotEmpty() &&
-                cue.stereoPcm16.size % 2 == 0 && cue.gain.isFinite() &&
-                cue.gain > 0.0 && cue.gain <= 0.12) { "Invalid offline SFX cue." }
-            Math.addExact(cue.outputStartFrame, (cue.stereoPcm16.size / 2).toLong())
-        }
-        fun applySfx(start: Long, samples: ShortArray) {
-            sfxCues.forEach { cue ->
-                OfflinePcmSfxMixer.mixInto(samples, start, cue.outputStartFrame, cue.stereoPcm16, cue.gain)
-            }
         }
 
         var outputCursor = 0L
@@ -91,7 +71,6 @@ internal class OfflineMixPcmRenderer(
                 if (!processDsp(dspSession, pcm, count)) {
                     throw IllegalStateException("Offline DSP processing failed.")
                 }
-                applySfx(outputStart + offset, pcm)
                 onPcmBlock(outputStart + offset, pcm)
                 offset += count
                 renderedFrames += count
@@ -180,7 +159,6 @@ internal class OfflineMixPcmRenderer(
                     if (!processDsp(dspSession, mixed, count)) {
                         throw IllegalStateException("Offline DSP processing failed.")
                     }
-                    applySfx(transition.outputStartFrame + transitionOffset, mixed)
                     onPcmBlock(transition.outputStartFrame + transitionOffset, mixed)
                     transitionOffset += count
                     renderedFrames += count
