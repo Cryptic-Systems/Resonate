@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio_effects_bridge.dart';
+import 'media3_playback_client.dart';
 import 'resonate_diagnostics.dart';
 
 /// Where audio is actually going — drives EQ / live DSP delivery policy.
@@ -32,7 +34,7 @@ enum AudioOutputRoute {
 /// AudioSession exposes available outputs, which can include connected but
 /// inactive endpoints. The selected AudioTrack route is authoritative; when it
 /// is unresolved, classification stays conservative.
-class AudioOutputRouteService extends ChangeNotifier {
+class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver {
   AudioOutputRouteService._();
   static final AudioOutputRouteService instance = AudioOutputRouteService._();
 
@@ -44,6 +46,8 @@ class AudioOutputRouteService extends ChangeNotifier {
   String _activeDeviceType = 'unknown';
   int? _manualPsychicDeviceKind;
   StreamSubscription<AudioDevicesChangedEvent>? _sub;
+  StreamSubscription<Media3PlaybackState>? _media3RouteSub;
+  String _lastObservedNativeRoute = '';
   bool _started = false;
   Future<void>? _startFuture;
   Timer? _startRetry;
@@ -142,6 +146,7 @@ class AudioOutputRouteService extends ChangeNotifier {
   }
 
   Future<void> _startInternal() async {
+    WidgetsBinding.instance.addObserver(this);
     try {
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -156,6 +161,22 @@ class AudioOutputRouteService extends ChangeNotifier {
         psychicRouteIdentity,
         psychicEffectiveDeviceKind,
       );
+      await _media3RouteSub?.cancel();
+      _media3RouteSub = Media3PlaybackClient(recordDiagnostics: false).states.listen((state) {
+        final route = state.activeOutputRoute;
+        final signature = [
+          route['deckId'] ?? '',
+          route['routeDeviceId'] ?? '',
+          route['deviceType'] ?? 'unknown',
+          route['deviceName'] ?? '',
+        ].join('|');
+        if (signature != _lastObservedNativeRoute) {
+          _lastObservedNativeRoute = signature;
+          unawaited(refreshNow());
+        }
+      }, onError: (Object error) {
+        debugPrint('AudioOutputRouteService Media3 route stream failed: $error');
+      });
       await _sub?.cancel();
       _sub = session.devicesChangedEventStream.listen((_) {
         // Debounce OEM bursts of device add/remove during BT handshakes.
@@ -176,12 +197,15 @@ class AudioOutputRouteService extends ChangeNotifier {
       _started = true;
     } catch (e) {
       _started = false;
+      WidgetsBinding.instance.removeObserver(this);
       _debounce?.cancel();
       _debounce = null;
       _routePoll?.cancel();
       _routePoll = null;
       await _sub?.cancel();
       _sub = null;
+      await _media3RouteSub?.cancel();
+      _media3RouteSub = null;
       debugPrint('AudioOutputRouteService.start failed; retrying shortly: $e');
       _startRetry ??= Timer(const Duration(seconds: 5), () {
         _startRetry = null;
@@ -269,16 +293,36 @@ class AudioOutputRouteService extends ChangeNotifier {
   }
 
   /// Force a refresh (e.g. after play starts or session attaches).
-  Future<void> refreshNow() => refresh();
+  Future<void> refreshNow() {
+    _lastRefreshAt = null;
+    return refresh();
+  }
 
-  static AudioOutputRoute _classifyUnresolvedOutputs(List<AudioDevice> devices) {
-    // With no selected AudioTrack route, only the absence of external outputs
-    // is conclusive. Multiple available endpoints are not evidence of which one
-    // is active, so keep Psychic on its conservative unknown profile.
-    if (devices.isEmpty ||
-        devices.every((device) =>
-            device.type == AudioDeviceType.builtInSpeaker ||
-            device.type == AudioDeviceType.builtInEarpiece)) {
+  @visibleForTesting
+  static bool shouldRefreshOnLifecycleState(AppLifecycleState state) =>
+      state == AppLifecycleState.resumed;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (shouldRefreshOnLifecycleState(state) && _started) {
+      unawaited(refreshNow());
+    }
+  }
+
+  static AudioOutputRoute _classifyUnresolvedOutputs(List<AudioDevice> devices) =>
+      classifyUnresolvedOutputTypesForTesting(
+        devices.map((device) => device.type),
+      );
+
+  @visibleForTesting
+  static AudioOutputRoute classifyUnresolvedOutputTypesForTesting(
+    Iterable<AudioDeviceType> deviceTypes,
+  ) {
+    final types = deviceTypes.toList(growable: false);
+    if (types.isNotEmpty &&
+        types.every((type) =>
+            type == AudioDeviceType.builtInSpeaker ||
+            type == AudioDeviceType.builtInEarpiece)) {
       return AudioOutputRoute.builtInSpeaker;
     }
     return AudioOutputRoute.unknown;
@@ -434,10 +478,13 @@ class AudioOutputRouteService extends ChangeNotifier {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _startRetry?.cancel();
     _debounce?.cancel();
     _routePoll?.cancel();
     unawaited(_sub?.cancel());
+    unawaited(_media3RouteSub?.cancel());
+    _media3RouteSub = null;
     super.dispose();
   }
 }
