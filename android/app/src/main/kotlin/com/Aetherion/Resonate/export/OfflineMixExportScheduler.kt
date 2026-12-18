@@ -18,9 +18,21 @@ internal object OfflineMixExportScheduler {
         displayName: String,
     ): String {
         val appContext = context.applicationContext
+        val workManager = WorkManager.getInstance(appContext)
         val existingJobId = OfflineMixExportJobStore.findActiveJobForDisplayName(appContext, displayName)
-        require(existingJobId == null) {
-            "An export named \"$displayName\" is already queued or running (job ${existingJobId?.take(8)})."
+        if (existingJobId != null) {
+            val existingWork = workManager.getWorkInfosForUniqueWork(workName(existingJobId)).get()
+            if (existingWork.any { !it.state.isFinished }) return existingJobId
+
+            // Recover the narrow crash window where the durable descriptor was
+            // saved but WorkManager had not accepted the request, or where the
+            // worker stopped after a non-terminal state was persisted.
+            workManager.enqueueUniqueWork(
+                workName(existingJobId),
+                ExistingWorkPolicy.KEEP,
+                request(existingJobId),
+            ).result.get()
+            return existingJobId
         }
         val id = OfflineMixExportJobStore.newId()
         OfflineMixExportJobStore.save(
@@ -33,10 +45,7 @@ internal object OfflineMixExportScheduler {
                 displayName = displayName,
             ),
         )
-        val request = OneTimeWorkRequestBuilder<OfflineMixExportWorker>()
-            .setInputData(Data.Builder().putString(OfflineMixExportWorker.KEY_JOB_ID, id).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .build()
+        val request = request(id)
         try {
             // The method-channel caller waits on this scheduler from a dedicated
             // background executor. Await WorkManager's database operation so the
@@ -86,6 +95,11 @@ internal object OfflineMixExportScheduler {
             throw interrupted
         }
     }
+
+    private fun request(jobId: String) = OneTimeWorkRequestBuilder<OfflineMixExportWorker>()
+        .setInputData(Data.Builder().putString(OfflineMixExportWorker.KEY_JOB_ID, jobId).build())
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+        .build()
 
     internal fun workName(jobId: String): String = "resonate_mix_export_$jobId"
 }
