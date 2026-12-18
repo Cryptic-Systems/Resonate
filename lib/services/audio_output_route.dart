@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio_effects_bridge.dart';
 import 'media3_playback_client.dart';
+import 'resonate_diagnostics.dart';
 
 /// Where audio is actually going — drives EQ / live DSP delivery policy.
 enum AudioOutputRoute {
@@ -258,6 +259,8 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
           activeDeviceType != _activeDeviceType ||
           psychic.$1 != _psychicDetectedDeviceKind ||
           psychic.$2 != _psychicDetectionConfidence) {
+        final previousRoute = _route.name;
+        final previousDeviceType = _activeDeviceType;
         _route = next;
         _deviceLabel = label;
         _routeDeviceId = routeDeviceId;
@@ -265,6 +268,19 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
         _psychicDetectedDeviceKind = psychic.$1;
         _psychicDetectionConfidence = psychic.$2;
         debugPrint('AudioOutputRoute → $routeLabel ($label)');
+        unawaited(ResonateDiagnostics.record('audio_output_route_changed', {
+          'previousRoute': previousRoute,
+          'route': next.name,
+          'previousDeviceType': previousDeviceType,
+          'deviceType': activeDeviceType,
+          'routeDeviceId': routeDeviceId,
+          'source': activeRoute == null
+              ? 'available_outputs_unresolved'
+              : 'media3_selected_audio_track',
+          'activeDeckId': activeRoute?['deckId'],
+          'psychicDeviceKind': psychic.$1,
+          'psychicConfidence': psychic.$2,
+        }));
         // Route identity changes invalidate plans and refresh native device context.
         unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
           psychicRouteIdentity,
