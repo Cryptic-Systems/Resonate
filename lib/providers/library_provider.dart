@@ -7,7 +7,6 @@ import '../services/audio_file_service.dart';
 import '../services/library_visibility_store.dart';
 import '../services/backup_change_tracker.dart';
 import '../services/task_notification_service.dart';
-import '../services/library_scan_progress.dart';
 
 class LibraryProvider extends ChangeNotifier {
   final DatabaseHelper _db = DatabaseHelper();
@@ -84,7 +83,7 @@ class LibraryProvider extends ChangeNotifier {
     if (_disposed || _isScanning) return;
     _isScanning = true;
     _scanError = null;
-    final scanProgress = LibraryScanProgressCounter();
+    var indexedCount = 0;
     var completed = false;
     _notifyIfAlive();
     await TaskNotificationService.update(
@@ -113,7 +112,7 @@ class LibraryProvider extends ChangeNotifier {
           pageSize: 200,
         );
         final songs = page['songs'] as List<Song>;
-        scanProgress.addSongs(songs);
+        indexedCount += songs.length;
         final nextAfterId = page['nextAfterId'] as int;
         hasMore = page['hasMore'] as bool;
         // Songs, discovered IDs and the native MediaStore cursor checkpoint are
@@ -128,7 +127,7 @@ class LibraryProvider extends ChangeNotifier {
         await TaskNotificationService.update(
           taskId: 'library_scan',
           title: 'Resonate library scan',
-          detail: 'Found ${scanProgress.uniqueCount} unique tracks so far.',
+          detail: 'Indexed $indexedCount tracks so far.',
           status: 'running',
           ongoing: true,
         );
@@ -155,11 +154,11 @@ class LibraryProvider extends ChangeNotifier {
               lastMediaId: afterId,
               songs: batch,
             );
-            scanProgress.addSongs(batch);
+            indexedCount += batch.length;
             await TaskNotificationService.update(
               taskId: 'library_scan',
               title: 'Resonate library scan',
-              detail: 'Found ${scanProgress.uniqueCount} unique tracks, including selected-folder audio.',
+              detail: 'Indexed $indexedCount tracks, including selected-folder audio.',
               status: 'running',
               ongoing: true,
             );
@@ -189,7 +188,7 @@ class LibraryProvider extends ChangeNotifier {
         detail: _scanError != null
             ? 'Scan failed: ${_scanError!}'
             : completed
-                ? 'Library scan completed. ${scanProgress.uniqueCount} unique tracks found.'
+                ? 'Library scan completed. $indexedCount tracks were indexed.'
                 : 'Library scan stopped before completion. Its checkpoint is saved for the next scan.',
         status: _scanError != null
             ? 'failed'

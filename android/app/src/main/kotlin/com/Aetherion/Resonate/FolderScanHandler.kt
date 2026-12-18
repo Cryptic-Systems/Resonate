@@ -33,7 +33,7 @@ internal class FolderScanHandler(
             if (prefixes.isEmpty()) return false
             if (prefixes.contains("")) return true
             val relative = (relativePath ?: "").trim('/') + "/"
-            if (prefixes.any { relative.startsWith(it) || it.startsWith(relative) }) return true
+            if (prefixes.any { relative.startsWith(it) }) return true
             val absolute = dataPath ?: return false
             val normalized = absolute.replace('\\', '/').trim('/') + "/"
             return prefixes.any { p ->
