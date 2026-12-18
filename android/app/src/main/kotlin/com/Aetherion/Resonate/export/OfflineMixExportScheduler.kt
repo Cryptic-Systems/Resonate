@@ -18,6 +18,22 @@ internal object OfflineMixExportScheduler {
         displayName: String,
     ): String {
         val appContext = context.applicationContext
+        val workManager = WorkManager.getInstance(appContext)
+        val existingJobId = OfflineMixExportJobStore.findActiveJobForDisplayName(appContext, displayName)
+        if (existingJobId != null) {
+            val existingWork = workManager.getWorkInfosForUniqueWork(workName(existingJobId)).get()
+            if (existingWork.any { !it.state.isFinished }) return existingJobId
+
+            // Recover the narrow crash window where the durable descriptor was
+            // saved but WorkManager had not accepted the request, or where the
+            // worker stopped after a non-terminal state was persisted.
+            workManager.enqueueUniqueWork(
+                workName(existingJobId),
+                ExistingWorkPolicy.KEEP,
+                request(existingJobId),
+            ).result.get()
+            return existingJobId
+        }
         val id = OfflineMixExportJobStore.newId()
         OfflineMixExportJobStore.save(
             appContext,
@@ -29,10 +45,7 @@ internal object OfflineMixExportScheduler {
                 displayName = displayName,
             ),
         )
-        val request = OneTimeWorkRequestBuilder<OfflineMixExportWorker>()
-            .setInputData(Data.Builder().putString(OfflineMixExportWorker.KEY_JOB_ID, id).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .build()
+        val request = request(id)
         try {
             // The method-channel caller waits on this scheduler from a dedicated
             // background executor. Await WorkManager's database operation so the
@@ -54,6 +67,29 @@ internal object OfflineMixExportScheduler {
             throw error
         }
         return id
+    }
+
+    /** Re-enqueue durable jobs whose WorkManager request was lost before acceptance. */
+    fun recoverPendingJobs(context: Context) {
+        val appContext = context.applicationContext
+        val workManager = WorkManager.getInstance(appContext)
+        OfflineMixExportJobStore.recoverableJobIds(appContext).forEach { jobId ->
+            runCatching {
+                val existing = workManager.getWorkInfosForUniqueWork(workName(jobId)).get()
+                if (existing.none { !it.state.isFinished }) {
+                    workManager.enqueueUniqueWork(
+                        workName(jobId),
+                        ExistingWorkPolicy.KEEP,
+                        request(jobId),
+                    ).result.get()
+                }
+            }.onFailure { error ->
+                android.util.Log.w(
+                    "ResonateMixExport",
+                    "Could not recover pending export ${jobId.take(8)}: ${error.message}",
+                )
+            }
+        }
     }
 
     fun cancel(context: Context, jobId: String) {
@@ -82,6 +118,11 @@ internal object OfflineMixExportScheduler {
             throw interrupted
         }
     }
+
+    private fun request(jobId: String) = OneTimeWorkRequestBuilder<OfflineMixExportWorker>()
+        .setInputData(Data.Builder().putString(OfflineMixExportWorker.KEY_JOB_ID, jobId).build())
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+        .build()
 
     internal fun workName(jobId: String): String = "resonate_mix_export_$jobId"
 }

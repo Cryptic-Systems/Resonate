@@ -209,6 +209,28 @@ class OfflineMixExportJobStoreTest {
     }
 
     @Test
+    fun activeExportStatesBlockDuplicateOutputSubmissions() {
+        listOf("queued", "running", "paused", "publishing", "cancel_requested").forEach { status ->
+            assertTrue("$status should reserve its output filename",
+                OfflineMixExportJobStore.isActiveJobState(status))
+        }
+        listOf(null, "completed", "failed", "cancelled", "unknown").forEach { status ->
+            assertFalse("$status should not reserve its output filename",
+                OfflineMixExportJobStore.isActiveJobState(status))
+        }
+    }
+
+    @Test
+    fun transientIoFailuresReceiveOnlyBoundedRetries() {
+        assertTrue(OfflineMixExportJobStore.shouldRetryTransientIoFailure(0))
+        assertTrue(OfflineMixExportJobStore.shouldRetryTransientIoFailure(1))
+        assertTrue(OfflineMixExportJobStore.shouldRetryTransientIoFailure(2))
+        assertFalse(OfflineMixExportJobStore.shouldRetryTransientIoFailure(3))
+        assertFalse(OfflineMixExportJobStore.shouldRetryTransientIoFailure(4))
+        assertFalse(OfflineMixExportJobStore.shouldRetryTransientIoFailure(-1))
+    }
+
+    @Test
     fun acceptsCanonicalUuidAndRejectsMalformedIdentifiers() {
         assertTrue(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-446655440000"))
         assertFalse(OfflineMixExportJobStore.isValidId("550e8400-e29b-41d4-a716-44665544000"))

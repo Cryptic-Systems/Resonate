@@ -185,6 +185,12 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Recover the narrow crash window between durable descriptor creation
+        // and WorkManager accepting the corresponding request. Existing active
+        // WorkManager requests are left untouched by the scheduler.
+        exportPlanExecutor.execute {
+            OfflineMixExportScheduler.recoverPendingJobs(applicationContext)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "updateTaskNotification" -> TaskNotificationPublisher.update(

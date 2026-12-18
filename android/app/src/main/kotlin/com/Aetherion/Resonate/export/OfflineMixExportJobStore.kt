@@ -28,6 +28,45 @@ internal object OfflineMixExportJobStore {
 
     fun newId(): String = UUID.randomUUID().toString()
 
+    /** Finds a live job targeting the same output name before another is created. */
+    @Synchronized
+    fun findActiveJobForDisplayName(context: Context, displayName: String): String? {
+        if (displayName.isBlank()) return null
+        val files = jobDirectory(context).listFiles()
+            ?: throw IllegalStateException("Could not inspect existing export jobs.")
+        for (file in files) {
+            if (!file.isFile || !file.name.endsWith(".json") || file.name.endsWith(".state.json")) continue
+            val id = file.name.removeSuffix(".json")
+            if (!isValidId(id)) continue
+            val descriptor = runCatching { JSONObject(file.readText(Charsets.UTF_8)) }.getOrNull() ?: continue
+            if (descriptor.optString("displayName") != displayName) continue
+            val state = runCatching { readState(context, id) }.getOrNull()
+            // A missing/corrupt state record beside a valid descriptor is not
+            // proof that the job is finished; let the scheduler recover it.
+            if (state == null || isActiveJobState(state.status)) return id
+        }
+        return null
+    }
+
+    internal fun isActiveJobState(status: String?): Boolean =
+        status in setOf("queued", "running", "paused", "publishing", "cancel_requested")
+
+    /** Durable descriptors left without live WorkManager work are safe to reschedule. */
+    @Synchronized
+    fun recoverableJobIds(context: Context): List<String> {
+        val files = jobDirectory(context).listFiles()
+            ?: throw IllegalStateException("Could not inspect pending export jobs.")
+        return files.mapNotNull { file ->
+            if (!file.isFile || !file.name.endsWith(".json") || file.name.endsWith(".state.json")) {
+                return@mapNotNull null
+            }
+            val id = file.name.removeSuffix(".json")
+            if (!isValidId(id)) return@mapNotNull null
+            val state = runCatching { readState(context, id) }.getOrNull()
+            if (state == null || isActiveJobState(state.status)) id else null
+        }
+    }
+
     fun save(context: Context, job: Job) {
         require(isValidId(job.id)) { "Invalid export job ID." }
         OfflineMixRenderPlan.fromJson(job.planJson)
@@ -189,6 +228,12 @@ internal object OfflineMixExportJobStore {
         if (isTerminal(current) && current.status != next.status) return false
         return true
     }
+
+    /** Retry short-lived filesystem/provider I/O failures without discarding prepared PCM. */
+    internal fun shouldRetryTransientIoFailure(runAttemptCount: Int): Boolean =
+        runAttemptCount in 0 until MAX_TRANSIENT_IO_RETRIES
+
+    private const val MAX_TRANSIENT_IO_RETRIES = 3
 
     internal fun isTerminal(state: State?): Boolean =
         state != null && state.status in setOf("completed", "failed", "cancelled")
