@@ -15,6 +15,7 @@ import '../services/mix_export_naming.dart';
 import '../services/mix_export_render_plan.dart';
 import '../services/resonate_diagnostics.dart';
 import '../services/mix_export_timeline.dart';
+import 'dj_transition_studio_screen.dart';
 
 /// Review surface for a proposed DJ sequence. Reordering changes only this
 /// proposal; playback is handed off only after the user explicitly approves.
@@ -245,7 +246,7 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
     final fallbackCount = _mix.fallbackTransitionCount;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Suggestion Mix'),
+        title: const Text('Mix Editor'),
         actions: [
           IconButton(
             tooltip: 'Discard suggestion',
@@ -327,6 +328,16 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
                       song: song,
                       transition: transition,
                       isLast: index == _mix.orderedSongs.length - 1,
+                      onRefine: index == _mix.orderedSongs.length - 1
+                          ? null
+                          : () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => DjTransitionStudioScreen(
+                                    initialOutgoing: song,
+                                    initialIncoming: _mix.orderedSongs[index + 1],
+                                  ),
+                                ),
+                              ),
                     );
                   },
                 ),
@@ -352,7 +363,7 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.file_download_outlined),
-                    label: Text(_exporting ? 'Queuing MP3 export…' : 'Export MP3 (experimental)'),
+                    label: Text(_exporting ? 'Queuing MP3 export…' : 'Export mix (experimental)'),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -400,12 +411,14 @@ class _SuggestionTrackTile extends StatelessWidget {
     required this.song,
     required this.transition,
     required this.isLast,
+    this.onRefine,
   });
 
   final int index;
   final Song song;
   final DjSessionTransition? transition;
   final bool isLast;
+  final VoidCallback? onRefine;
 
   @override
   Widget build(BuildContext context) {
@@ -468,6 +481,19 @@ class _SuggestionTrackTile extends StatelessWidget {
                             Text(
                               'Considerations: ${candidate.risks.map((risk) => risk.name).join(', ')}',
                               style: theme.textTheme.bodySmall,
+                            ),
+                          if (onRefine != null)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: onRefine,
+                                icon: const Icon(Icons.tune_rounded, size: 17),
+                                label: const Text('Refine this transition'),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                ),
+                              ),
                             ),
                         ],
                       ),

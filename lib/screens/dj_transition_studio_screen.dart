@@ -15,7 +15,15 @@ import '../ui/resonate_glass.dart';
 /// Pair-based cue editor. Saved markers are consumed by the DJ profiles used
 /// by the live playback transition brain.
 class DjTransitionStudioScreen extends StatefulWidget {
-  const DjTransitionStudioScreen({super.key});
+  const DjTransitionStudioScreen({
+    super.key,
+    this.initialOutgoing,
+    this.initialIncoming,
+  });
+
+  final Song? initialOutgoing;
+  final Song? initialIncoming;
+
   @override
   State<DjTransitionStudioScreen> createState() => _DjTransitionStudioScreenState();
 }
@@ -37,6 +45,18 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   int _previewGeneration = 0;
   MusicProvider? _previewProvider;
   String? _status, _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _outgoing = widget.initialOutgoing;
+    _incoming = widget.initialIncoming;
+    if (_outgoing != null && _incoming != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _analyze();
+      });
+    }
+  }
 
   int _duration(Song? song, DjTrackProfile? profile) {
     final ms = song?.duration.inMilliseconds ?? 0;
