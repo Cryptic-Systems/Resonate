@@ -55,7 +55,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
     // chunk revision. Refresh only when a profile is actually improved, not
     // for every unrelated track scanned in the batch. Keep one cache entry per
     // song so a later scan counter reset cannot resurrect an old Future.
-    final revision = '${dj.analysisUpdated}:${dj.waveformRevision}';
+    final revision = '${dj.analysisActivityRevision}:${dj.waveformRevision}';
     final cached = _analysisFutures[song.id];
     if (cached != null && cached.revision == revision) return cached.future;
     final future = _loadCurrentTrackAnalysis(dj, song);
