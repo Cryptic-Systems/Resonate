@@ -262,9 +262,13 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
   /// Android can suspend Dart timers while the app is backgrounded. Re-read
   /// Media3's selected AudioTrack route immediately on resume rather than
   /// waiting for the next periodic poll or an EQ screen to be opened.
+  @visibleForTesting
+  static bool shouldRefreshOnLifecycleState(AppLifecycleState state) =>
+      state == AppLifecycleState.resumed;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _started) {
+    if (shouldRefreshOnLifecycleState(state) && _started) {
       unawaited(refreshNow());
     }
   }
