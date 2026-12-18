@@ -20,10 +20,10 @@ internal object SelectedFolderPathPolicy {
     }
 
     private fun normalizePrefix(value: String): String {
-        val normalized = value.replace('\\\\', '/').trim('/')
+        val normalized = value.replace('\\', '/').trim('/')
         return if (normalized.isEmpty()) "" else "$normalized/"
     }
 
     private fun normalizeRelativePath(value: String): String =
-        value.replace('\\\\', '/').trim('/') .let { if (it.isEmpty()) "" else "$it/" }
+        value.replace('\\', '/').trim('/') .let { if (it.isEmpty()) "" else "$it/" }
 }
