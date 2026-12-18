@@ -70,6 +70,31 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
+    fun parsesAndPreservesValidatedSfxCueMetadata() {
+        val raw = validPlan().replace(
+            "\\"incomingSourceStartFrame\\":0}",
+            "\\"incomingSourceStartFrame\\":0,\\"sfxAssetId\\":\\"rewind\\",\\"sfxAssetPath\\":\\"assets/sfx/rewind.wav\\",\\"sfxOutputFrame\\":9,\\"sfxGain\\":0.10}",
+        )
+        val transition = OfflineMixRenderPlan.fromJson(raw).transitions.single()
+        assertEquals("rewind", transition.sfxAssetId)
+        assertEquals("assets/sfx/rewind.wav", transition.sfxAssetPath)
+        assertEquals(9L, transition.sfxOutputFrame)
+        assertEquals(0.10, transition.sfxGain!!, 0.0)
+    }
+
+    @Test
+    fun rejectsUnapprovedOrOutOfWindowSfxCueMetadata() {
+        assertInvalid(validPlan().replace(
+            "\\"incomingSourceStartFrame\\":0}",
+            "\\"incomingSourceStartFrame\\":0,\\"sfxAssetId\\":\\"rewind\\",\\"sfxAssetPath\\":\\"assets/sfx/whoosh.wav\\",\\"sfxOutputFrame\\":9,\\"sfxGain\\":0.10}",
+        ))
+        assertInvalid(validPlan().replace(
+            "\\"incomingSourceStartFrame\\":0}",
+            "\\"incomingSourceStartFrame\\":0,\\"sfxAssetId\\":\\"rewind\\",\\"sfxAssetPath\\":\\"assets/sfx/rewind.wav\\",\\"sfxOutputFrame\\":10,\\"sfxGain\\":0.10}",
+        ))
+    }
+
+    @Test
     fun parsesAndPreservesValidatedIncomingBassDuck() {
         val raw = validPlan().replace(
             "\"incomingSourceStartFrame\":0}",

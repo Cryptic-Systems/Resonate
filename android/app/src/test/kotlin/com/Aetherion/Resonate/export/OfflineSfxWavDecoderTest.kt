@@ -16,6 +16,14 @@ class OfflineSfxWavDecoderTest {
     }
 
     @Test
+    fun rejectsTrailingIncompleteChunks() {
+        val valid = wav(sampleRate = 44_100, channels = 1, samples = shortArrayOf(1))
+        assertThrows(IllegalArgumentException::class.java) {
+            OfflineSfxWavDecoder.decode(valid + byteArrayOf(1, 2, 3), 44_100)
+        }
+    }
+
+    @Test
     fun resamplesToRequestedOutputRate() {
         val decoded = OfflineSfxWavDecoder.decode(wav(sampleRate = 22_050, channels = 1, samples = ShortArray(220) { 1000 }), 44_100)
         assertEquals(880, decoded.size)

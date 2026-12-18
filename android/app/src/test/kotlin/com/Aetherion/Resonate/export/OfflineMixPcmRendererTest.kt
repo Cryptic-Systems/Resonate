@@ -107,6 +107,37 @@ class OfflineMixPcmRendererTest {
     }
 
     @Test
+    fun mixesSfxAcrossOutputBlockBoundariesAtItsExactCueFrame() {
+        val file = File.createTempFile("resonate-sfx-overlay-", ".pcm")
+        try {
+            OfflinePcmSpool(file).use { it.appendStereoPcm16(ShortArray(16) { 1000 }) }
+            val spool = openSpool(file)
+            try {
+                val blocks = mutableListOf<Pair<Long, ShortArray>>()
+                val result = OfflineMixPcmRenderer(blockFrames = 2).render(
+                    tracks = listOf(spool),
+                    transitions = emptyList(),
+                    totalFrames = 8,
+                    sfxCues = listOf(OfflineRenderSfxCue(
+                        outputStartFrame = 1,
+                        stereoPcm16 = shortArrayOf(1000, 1000, 2000, 2000, 3000, 3000, 4000, 4000),
+                        gain = 0.1,
+                    )),
+                    onPcmBlock = { start, samples -> blocks += start to samples.copyOf() },
+                )
+                assertEquals(OfflineMixRenderResult.Status.COMPLETED, result.status)
+                assertEquals(1000.toShort(), blocks[0].second[0])
+                assertEquals(1100.toShort(), blocks[0].second[2])
+                assertEquals(1200.toShort(), blocks[1].second[0])
+                assertEquals(1300.toShort(), blocks[1].second[2])
+                assertEquals(1400.toShort(), blocks[2].second[0])
+                assertEquals(1000.toShort(), blocks[2].second[2])
+                assertEquals(1000.toShort(), blocks[3].second[0])
+            } finally { spool.close() }
+        } finally { file.delete() }
+    }
+
+    @Test
     fun appliesIncomingBassDuckOnlyToThePlannedCrossfadeWindow() {
         val files = listOf(
             File.createTempFile("resonate-bass-duck-out-", ".pcm"),
