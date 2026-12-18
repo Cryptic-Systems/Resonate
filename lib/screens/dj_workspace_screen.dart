@@ -12,10 +12,9 @@ import '../providers/dj_mode_provider.dart';
 import '../providers/audio_visualization_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
-import '../services/dj_session_coordinator.dart';
 import '../services/playback_snapshot.dart';
 import '../ui/resonate_glass.dart';
-import 'dj_suggestion_mix_screen.dart';
+import 'dj_create_mix_screen.dart';
 import 'dj_transition_studio_screen.dart';
 
 /// Watch-only control-room view for DJ intelligence and Media3 deck state.
@@ -35,7 +34,6 @@ class DjWorkspaceScreen extends StatefulWidget {
 }
 
 class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
-  bool _buildingMix = false;
   final Map<String, _DjAnalysisFutureCacheEntry> _analysisFutures = {};
 
   Future<(DjAnalysis?, DjAnalysisReadiness)> _loadCurrentTrackAnalysis(
@@ -78,62 +76,10 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
     );
   }
 
-  Future<void> _buildLibraryMix() async {
-    if (_buildingMix || !mounted) return;
-    // Acquire the guard before the first await so rapid taps cannot start
-    // parallel analysis jobs or push competing result routes.
-    setState(() => _buildingMix = true);
-    try {
-      final dj = context.read<DjModeProvider>();
-      await dj.ready;
-      if (!mounted) return;
-      if (!dj.isEnabled) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.playerFacing
-                  ? 'Enable automatic mixing before preparing a DJ set.'
-                  : 'Enable automatic mixing before preparing a DJ set.',
-            ),
-          ),
-        );
-        return;
-      }
-
-      final songs = context.read<LibraryProvider>().allSongs
-          .where((song) => song.filePath.trim().isNotEmpty)
-          .toList(growable: false);
-      if (songs.length < 2) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Add at least two available tracks to prepare a DJ set.')),
-        );
-        return;
-      }
-
-      final coordinator = DjSessionCoordinator(analysis: dj.analysis);
-      final mix = await coordinator.create(
-        songs: songs,
-        scope: DjSessionScope.library,
-        policy: dj.policy,
-      );
-      if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => DjSuggestionMixScreen(
-            initialMix: mix,
-            coordinator: coordinator,
-            scopeLabel: 'Music library',
-          ),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not prepare a DJ set: $error')),
-      );
-    } finally {
-      if (mounted) setState(() => _buildingMix = false);
-    }
+  Future<void> _openCreateMix() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const DjCreateMixScreen()),
+    );
   }
 
   Widget _buildToolsWorkspace(BuildContext context) {
@@ -254,17 +200,9 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton.icon(
-                              onPressed: _buildingMix ? null : _buildLibraryMix,
-                              icon: _buildingMix
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
-                                    )
-                                  : const Icon(Icons.auto_awesome_rounded),
-                              label: Text(
-                                _buildingMix ? 'Preparing your mix…' : 'Create a mix',
-                              ),
+                              onPressed: _openCreateMix,
+                              icon: const Icon(Icons.auto_awesome_rounded),
+                              label: const Text('Create a mix'),
                               style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 15),
                               ),
