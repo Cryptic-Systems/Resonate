@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/song.dart';
+import '../models/dj_analysis.dart';
+import '../models/dj_analysis_readiness.dart';
 import '../navigation/shell_nav.dart';
 
 import '../providers/dj_mode_provider.dart';
@@ -34,6 +36,35 @@ class DjWorkspaceScreen extends StatefulWidget {
 
 class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
   bool _buildingMix = false;
+  final Map<String, _DjAnalysisFutureCacheEntry> _analysisFutures = {};
+
+  Future<(DjAnalysis?, DjAnalysisReadiness)> _loadCurrentTrackAnalysis(
+    DjModeProvider dj,
+    Song song,
+  ) async {
+    final analysis = await dj.analysis.getAnalysis(song.id);
+    final readiness = await dj.analysis.getReadiness(song.id);
+    return (analysis, readiness);
+  }
+
+  Future<(DjAnalysis?, DjAnalysisReadiness)> _analysisFutureFor(
+    DjModeProvider dj,
+    Song song,
+  ) {
+    // Idle analysis can update the DJ profile without changing waveform
+    // chunk revision. Refresh only when a profile is actually improved, not
+    // for every unrelated track scanned in the batch. Keep one cache entry per
+    // song so a later scan counter reset cannot resurrect an old Future.
+    final revision = '${dj.analysisActivityRevision}:${dj.waveformRevision}';
+    final cached = _analysisFutures[song.id];
+    if (cached != null && cached.revision == revision) return cached.future;
+    final future = _loadCurrentTrackAnalysis(dj, song);
+    _analysisFutures[song.id] = _DjAnalysisFutureCacheEntry(revision, future);
+    if (_analysisFutures.length > 12) {
+      _analysisFutures.remove(_analysisFutures.keys.first);
+    }
+    return future;
+  }
   // DJ Workspace is deliberately observational. Transport and manual deck
   // preparation controls belong to the dedicated DJ Console.
   String _clock(Duration value) {
@@ -267,7 +298,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        title: Text(widget.playerFacing ? 'Mix Monitor' : 'DJ Workspace'),
+        title: Text(widget.playerFacing ? 'Mix & Analysis Monitor' : 'DJ Workspace'),
         leading: widget.playerFacing ? null : Builder(
           builder: (context) => IconButton(
             tooltip: 'Switch experience',
@@ -345,6 +376,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
               : null;
           final music = context.read<MusicProvider>();
           final song = music.currentSong;
+          final analysisFuture = song == null ? null : _analysisFutureFor(dj, song);
           final deckState = music.media3ShadowState;
           final djDeckSession = deckState?.djDualDeckMode == true;
           final deckA = deckState?.deckA;
@@ -505,6 +537,19 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                 ),
               ),
 
+              if (widget.playerFacing) ...[
+                const SizedBox(height: 14),
+                _DjAnalysisMonitorCard(
+                  song: song,
+                  analysisFuture: analysisFuture,
+                  isRunning: dj.isLibraryAnalysisRunning,
+                  isPaused: dj.isAnalysisPausedForBackground || dj.isAnalysisPausedForPlayback,
+                  scanned: dj.analysisScanned,
+                  updated: dj.analysisUpdated,
+                  failed: dj.analysisFailed,
+                  libraryTrackCount: context.read<LibraryProvider>().allSongs.length,
+                ),
+              ],
               const SizedBox(height: 14),
               Text(
                 widget.playerFacing ? 'AUTOMATIC MIX' : 'LIVE DECK MONITOR',
@@ -771,6 +816,241 @@ margin: EdgeInsets.zero,
   }
 }
 
+
+
+class _DjAnalysisFutureCacheEntry {
+  const _DjAnalysisFutureCacheEntry(this.revision, this.future);
+
+  final String revision;
+  final Future<(DjAnalysis?, DjAnalysisReadiness)> future;
+}
+
+/// Analysis observability for the existing Mix Monitor. It is deliberately
+/// read-only and reuses the same cached analysis service as DJ playback.
+class _DjAnalysisMonitorCard extends StatelessWidget {
+  const _DjAnalysisMonitorCard({
+    required this.song,
+    required this.analysisFuture,
+    required this.isRunning,
+    required this.isPaused,
+    required this.scanned,
+    required this.updated,
+    required this.failed,
+    required this.libraryTrackCount,
+  });
+
+  final Song? song;
+  final Future<(DjAnalysis?, DjAnalysisReadiness)>? analysisFuture;
+  final bool isRunning;
+  final bool isPaused;
+  final int scanned;
+  final int updated;
+  final int failed;
+  final int libraryTrackCount;
+
+  String _tempo(DjAnalysis? analysis) {
+    if (analysis == null || !analysis.hasUsableBpm) return '—';
+    return '${analysis.bpm!.round()} BPM';
+  }
+
+  String _key(DjAnalysis? analysis) {
+    if (analysis == null || !analysis.hasUsableKey) return '—';
+    const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F',
+      'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+    return '${names[analysis.keyRoot!]} ${analysis.keyMode}';
+  }
+
+  Widget _capability(BuildContext context, String label, bool ready) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            ready ? Icons.check_circle_rounded : Icons.hourglass_empty_rounded,
+            size: 15,
+            color: ready ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 6),
+          Text(label, style: theme.textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ResonateGlassCard(
+      blurEnabled: false,
+      margin: EdgeInsets.zero,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.analytics_outlined, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Text('DJ ANALYSIS', style: theme.textTheme.labelLarge),
+              const Spacer(),
+              _StatusPill(
+                label: isRunning ? 'Analyzing' : isPaused ? 'Paused' : 'Idle',
+                active: isRunning,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isRunning
+                ? 'Background analysis is processing a bounded library batch.'
+                : isPaused
+                    ? 'Analysis is paused until the app or playback state is safe.'
+                    : 'Feature coverage for the current track and library analysis activity.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _AnalysisStat(label: 'Scanned this run', value: '$scanned')),
+              Expanded(child: _AnalysisStat(label: 'Improved', value: '$updated')),
+              Expanded(child: _AnalysisStat(label: 'Issues', value: '$failed')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Library: $libraryTrackCount tracks',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (song == null || analysisFuture == null)
+            Text(
+              'Play a track to inspect its DJ analysis profile.',
+              style: theme.textTheme.bodyMedium,
+            )
+          else
+            FutureBuilder<(DjAnalysis?, DjAnalysisReadiness)>(
+              future: analysisFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const LinearProgressIndicator();
+                }
+                if (snapshot.hasError || !snapshot.hasData) {
+                  return Text(
+                    'Analysis details are temporarily unavailable.',
+                    style: theme.textTheme.bodySmall,
+                  );
+                }
+                final analysis = snapshot.data!.$1;
+                final readiness = snapshot.data!.$2;
+                final coverage = readiness.featureCoverage;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      song!.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${_tempo(analysis)}  ·  ${_key(analysis)}',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Feature readiness',
+                              style: theme.textTheme.labelMedium),
+                        ),
+                        Text(
+                          '${(coverage * 100).round()}%',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: coverage,
+                        minHeight: 7,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: [
+                        _capability(context, 'Analysis current', readiness.analysisCurrent),
+                        _capability(context, 'BPM / key', readiness.hasUsableTags),
+                        _capability(context, 'Beat grid', readiness.hasBeatGrid),
+                        _capability(context, 'Energy', readiness.hasEnergyProfile),
+                        _capability(context, 'Sections', readiness.hasSectionProfile),
+                        _capability(context, 'Waveform evidence', readiness.hasWaveformEvidence),
+                        _capability(context, 'Psychic report', readiness.hasPsychicReport),
+                        _capability(context, 'Psychic quality', readiness.hasUsablePsychicAnalysis),
+                      ],
+                    ),
+                    if (readiness.hasWaveformEvidence) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Measured waveform sample coverage: ${(readiness.waveformSampleCoverage * 100).round()}% of track duration. Unsampled gaps remain unknown.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                    if (!readiness.analysisCurrent) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Cached analysis is stale or missing; this track is not counted as current.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnalysisStat extends StatelessWidget {
+  const _AnalysisStat({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value, style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w800,
+        )),
+        Text(label, style: theme.textTheme.labelSmall),
+      ],
+    );
+  }
+}
 
 /// Dedicated Player-side destination for the two-engine automatic mix monitor.
 /// The DJ Workspace remains a separate tools-only surface.

@@ -1,0 +1,19 @@
+Resonate includes the unmodified LAME 3.100 MP3 encoder library.
+
+License: GNU Library General Public License, version 2 (LGPL-2.0).
+The full license text is in LAME-COPYING.txt.
+
+Corresponding source:
+  https://deb.debian.org/debian/pool/main/l/lame/lame_3.100.orig.tar.gz
+  SHA-256: ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e
+
+Resonate's Android build downloads this exact archive, verifies the SHA-256,
+and compiles libmp3lame as a separate static target linked into the replaceable
+liblame_jni.so JNI adapter. The build configuration and JNI adapter source are
+distributed in the Resonate source repository under:
+  android/app/src/main/cpp/CMakeLists.txt
+  android/app/src/main/cpp/lame_config/config.h
+  android/app/src/main/cpp/lame_jni.cpp
+
+The MPGLIB decoder interface is excluded; only the LAME encoder library is
+compiled. The LAME source archive contains the complete corresponding source.
