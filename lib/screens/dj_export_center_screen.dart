@@ -50,12 +50,13 @@ class _DjExportCenterScreenState extends State<DjExportCenterScreen> {
     'cancelled' => 'Cancelled', 'completed' => 'Completed', 'failed' => 'Failed',
     _ => 'Unknown',
   };
-  bool _active(String status) => const {'queued','running','paused','publishing','cancel_requested'}.contains(status);
+  bool _inProgress(String status) => const {'queued','running','paused','publishing','cancel_requested'}.contains(status);
+  bool _canCancel(String status) => const {'queued','running','paused'}.contains(status);
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final active = _jobs.where((j) => _active(j.status)).toList();
-    final history = _jobs.where((j) => !_active(j.status)).toList();
+    final active = _jobs.where((j) => _inProgress(j.status)).toList();
+    final history = _jobs.where((j) => !_inProgress(j.status)).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Export Center'), actions: [
         IconButton(tooltip: 'Refresh exports', onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
@@ -95,7 +96,7 @@ class _DjExportCenterScreenState extends State<DjExportCenterScreen> {
     child: Padding(padding: const EdgeInsets.all(16), child: Text(message)));
   Widget _card(BuildContext context, MixExportJobStatus job) {
     final theme = Theme.of(context);
-    final isActive = _active(job.status);
+    final isActive = _inProgress(job.status);
     final progress = job.progress;
     final title = job.displayName?.trim().isNotEmpty == true ? job.displayName! : 'DJ mix export';
     final progressText = job.totalFrames > 0
@@ -117,8 +118,8 @@ class _DjExportCenterScreenState extends State<DjExportCenterScreen> {
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
               Text(_label(job.status), style: theme.textTheme.bodySmall),
             ])),
-            if (isActive) TextButton(
-              onPressed: _cancelling.contains(job.jobId) || job.status == 'cancel_requested'
+            if (_canCancel(job.status) || job.status == 'cancel_requested') TextButton(
+              onPressed: !_canCancel(job.status) || _cancelling.contains(job.jobId)
                   ? null : () => _cancel(job),
               child: _cancelling.contains(job.jobId)
                   ? const SizedBox(width: 16,height: 16,child: CircularProgressIndicator(strokeWidth: 2))
