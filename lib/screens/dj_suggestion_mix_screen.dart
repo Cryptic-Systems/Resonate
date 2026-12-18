@@ -73,9 +73,9 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
       'scopeType': widget.scopeLabel.isNotEmpty ? 'named' : 'default',
     }));
     try {
-      // This first device-validation path intentionally renders the approved
-      // timeline as equal-power crossfades. DJ-specific step execution and
-      // offline DSP parity remain separate validation work.
+      // Offline rendering currently applies the approved equal-power timeline,
+      // supported incoming-bass ducking, bundled SFX cues, and the captured DSP
+      // settings. Full live-transition and DSP parity remains under validation.
       // Capture the canonical DSP preference snapshot at enqueue time. The
       // immutable job must not inherit later changes made during queueing.
       final dspSnapshot = await DspSettings.load();
@@ -356,7 +356,7 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Validation build: offline output currently uses equal-power crossfades; DJ-specific transition steps and DSP parity are still being completed.',
+                    'Validation build: offline output includes equal-power crossfades, supported bass ducking and bundled SFX cues. Full live-transition and DSP parity remains under validation.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall,
                   ),
