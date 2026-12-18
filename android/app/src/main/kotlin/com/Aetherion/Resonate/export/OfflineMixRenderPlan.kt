@@ -167,13 +167,13 @@ internal data class OfflineMixRenderPlan(
                     require(APPROVED_SFX_ASSETS[rawSfxAssetId] == rawSfxAssetPath) {
                         "SFX cue references an unapproved bundled asset."
                     }
-                    val frameNumber = (rawSfxOutputFrame as Number).toDouble()
-                    require(frameNumber.isFinite() && frameNumber == frameNumber.toLong().toDouble()) {
-                        "SFX cue output frame must be an integer."
+                    val parsedSfxOutputFrame = when (rawSfxOutputFrame) {
+                        is Byte, is Short, is Int, is Long -> (rawSfxOutputFrame as Number).toLong()
+                        else -> throw IllegalArgumentException("SFX cue output frame must be an integer.")
                     }
                     sfxAssetId = rawSfxAssetId
                     sfxAssetPath = rawSfxAssetPath
-                    sfxOutputFrame = frameNumber.toLong()
+                    sfxOutputFrame = parsedSfxOutputFrame
                     sfxGain = (rawSfxGain as Number).toDouble()
                     require(sfxGain.isFinite() && sfxGain > 0.0 && sfxGain <= 0.12 &&
                         sfxOutputFrame > outputStart &&

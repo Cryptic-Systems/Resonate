@@ -95,6 +95,14 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
+    fun rejectsFloatingPointSfxCueFrames() {
+        assertInvalid(validPlan().replace(
+            "\\"incomingSourceStartFrame\\":0}",
+            "\\"incomingSourceStartFrame\\":0,\\"sfxAssetId\\":\\"rewind\\",\\"sfxAssetPath\\":\\"assets/sfx/rewind.wav\\",\\"sfxOutputFrame\\":9.0,\\"sfxGain\\":0.10}",
+        ))
+    }
+
+    @Test
     fun parsesAndPreservesValidatedIncomingBassDuck() {
         val raw = validPlan().replace(
             "\"incomingSourceStartFrame\":0}",
