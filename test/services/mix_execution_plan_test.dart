@@ -72,7 +72,7 @@ void main() {
     ));
     expect(plan.tracks.map((track) => track.occurrenceId), ['a', 'c']);
     expect(plan.transitions.single.fallback, isTrue);
-    expect(plan.transitions.single.fallbackReason, 'missing_transition_for_included_pair');
+    expect(plan.transitions.single.fallbackReason, 'excluded_track_created_new_adjacency');
     expect(plan.transitions.single.kind, DjTransitionKind.safeCrossfade);
   });
 
