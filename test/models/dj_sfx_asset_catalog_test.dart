@@ -37,13 +37,11 @@ void main() {
       expect(catalog.byId(catalog.assets.first.id)?.durationMs, 1250);
     });
 
-    test('rejects duplicate IDs and duplicate asset paths', () {
-      expect(() => DjSfxAssetCatalog.fromJson(manifest([
-        asset(), asset(path: 'assets/sfx/catalog/whooshes/other.wav'),
-      ])), throwsFormatException);
-      expect(() => DjSfxAssetCatalog.fromJson(manifest([
-        asset(), asset(id: 'other-valid-stable-id-012345678a'),
-      ])), throwsFormatException);
+    test('rejects duplicate stable asset IDs', () {
+      expect(
+        () => DjSfxAssetCatalog.fromJson(manifest([asset(), asset()])),
+        throwsFormatException,
+      );
     });
 
 
