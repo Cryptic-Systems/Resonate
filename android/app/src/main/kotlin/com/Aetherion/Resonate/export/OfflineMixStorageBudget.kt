@@ -2,7 +2,7 @@ package com.Aetherion.Resonate.export
 
 import java.math.BigInteger
 
-/** Conservative disk budget for the bounded PCM cache and temporary MP3 copies. */
+/** Conservative disk budget for the prepared PCM cache and temporary MP3 copies. */
 internal object OfflineMixStorageBudget {
     data class Estimate(
         val pcmBytes: Long,
@@ -16,17 +16,20 @@ internal object OfflineMixStorageBudget {
             require(track.sourceEndFrame > 0L) { "Track source window must be positive." }
             total.add(BigInteger.valueOf(track.sourceEndFrame).multiply(BigInteger.valueOf(BYTES_PER_STEREO_FRAME)))
         }
-        require(pcmBytesBig <= MAX_PCM_CACHE_BYTES_BIG) {
-            "This mix requires more than the 1 GiB temporary PCM safety limit."
-        }
         val mp3Numerator = BigInteger.valueOf(plan.totalFrames)
             .multiply(BigInteger.valueOf(bitrateKbps.toLong() * 1_000L))
         val mp3Denominator = BigInteger.valueOf(plan.sampleRate.toLong() * 8L)
         val mp3BytesBig = mp3Numerator.add(mp3Denominator.subtract(BigInteger.ONE)).divide(mp3Denominator)
         // Reserve for the staged MP3, the pending MediaStore copy, and the
         // previous published export which is retained until replacement commits.
+        // There is deliberately no fixed PCM ceiling: the renderer prepares
+        // and emits bounded blocks, while this budget checks actual free disk
+        // space before work starts. BigInteger keeps hostile/oversized plans
+        // from overflowing before the Long storage contract is validated.
         val requiredBig = pcmBytesBig.add(mp3BytesBig.multiply(THREE)).add(RESERVE_BYTES_BIG)
-        require(requiredBig <= LONG_MAX) { "Estimated export storage requirement is too large." }
+        require(pcmBytesBig <= LONG_MAX && requiredBig <= LONG_MAX) {
+            "Estimated export storage requirement is too large."
+        }
         return Estimate(
             pcmBytes = pcmBytesBig.toLong(),
             mp3Bytes = mp3BytesBig.toLong(),
@@ -55,12 +58,10 @@ internal object OfflineMixStorageBudget {
         return estimate
     }
 
-    private val MAX_PCM_CACHE_BYTES_BIG = BigInteger.valueOf(MAX_PCM_CACHE_BYTES)
     private val LONG_MAX = BigInteger.valueOf(Long.MAX_VALUE)
     private val RESERVE_BYTES_BIG = BigInteger.valueOf(RESERVE_BYTES)
     private val THREE = BigInteger.valueOf(3L)
     private const val BYTES_PER_STEREO_FRAME = 4L
-    private const val MAX_PCM_CACHE_BYTES = 1_073_741_824L
     private const val RESERVE_BYTES = 64L * 1024L * 1024L
     private const val MEBIBYTE = 1024L * 1024L
 }

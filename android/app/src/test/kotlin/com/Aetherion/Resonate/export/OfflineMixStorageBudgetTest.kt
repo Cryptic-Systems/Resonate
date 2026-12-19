@@ -18,7 +18,7 @@ class OfflineMixStorageBudgetTest {
         )
 
     @Test
-    fun estimateIncludesBoundedPcmTwoMp3CopiesAndReserve() {
+    fun estimateIncludesPreparedPcmThreeMp3CopiesAndReserve() {
         val estimate = OfflineMixStorageBudget.estimate(plan(), 192)
         assertEquals(80_000L, estimate.pcmBytes)
         assertTrue(estimate.mp3Bytes > 0L)
@@ -49,10 +49,23 @@ class OfflineMixStorageBudgetTest {
     }
 
     @Test
-    fun rejectsPlansWhosePcmCacheWouldExceedOneGibibyte() {
-        val tooLarge = plan(sourceFrames = (1_073_741_824L / 4L) + 1L)
+    fun acceptsPcmCacheLargerThanOneGibibyteWhenDiskBudgetAllowsIt() {
+        val large = plan(sourceFrames = (1_073_741_824L / 4L) + 1L)
+        val estimate = OfflineMixStorageBudget.estimate(large, 320)
+
+        assertTrue(estimate.pcmBytes > 1_073_741_824L)
+        OfflineMixStorageBudget.requireAvailable(
+            large,
+            320,
+            availableBytes = estimate.requiredFreeBytes,
+        )
+    }
+
+    @Test
+    fun rejectsOverflowingStorageEstimates() {
+        val enormous = plan(sourceFrames = Long.MAX_VALUE / 4L)
         assertThrows(IllegalArgumentException::class.java) {
-            OfflineMixStorageBudget.estimate(tooLarge, 320)
+            OfflineMixStorageBudget.estimate(enormous, 320)
         }
     }
 }
