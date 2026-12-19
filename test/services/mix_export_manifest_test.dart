@@ -95,7 +95,7 @@ void main() {
   });
 
 
-    test('preserves valid SFX cues in the native render plan', () {
+    test('preserves multiple catalogue-backed SFX cues in the native render plan', () {
       final raw = _manifest();
       final transition = Map<String, Object?>.from(
         (raw['transitions'] as List).single as Map,
@@ -111,8 +111,19 @@ void main() {
               'kind': 'phraseBlend',
               'snapped': true,
               'assetId': 'rewind',
-              'assetPath': 'assets/sfx/rewind.wav',
+              'assetPath': 'assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav',
               'gain': 0.10,
+            },
+          },
+          {
+            'action': 'trigger_sfx',
+            'atMs': 3000,
+            'parameters': {
+              'kind': 'phraseBlend',
+              'snapped': true,
+              'assetId': 'whooshes-whoosh-medium-medium-f044a68bb4',
+              'assetPath': 'assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav',
+              'gain': 0.08,
             },
           },
         ];
@@ -128,10 +139,15 @@ void main() {
         timeline: timeline,
       ).toMap();
       final nativeTransition = (renderPlan['transitions'] as List).single as Map;
-      expect(nativeTransition['sfxAssetId'], 'rewind');
-      expect(nativeTransition['sfxAssetPath'], 'assets/sfx/rewind.wav');
-      expect(nativeTransition['sfxOutputFrame'], (178000 * 44100 / 1000).round());
-      expect(nativeTransition['sfxGain'], 0.10);
+      final cues = nativeTransition['sfxCues'] as List;
+      expect(cues, hasLength(2));
+      expect((cues[0] as Map)['assetId'], 'rewind');
+      expect((cues[0] as Map)['assetPath'],
+          'assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav');
+      expect((cues[0] as Map)['outputFrame'], (178000 * 44100 / 1000).round());
+      expect((cues[0] as Map)['gain'], 0.10);
+      expect((cues[1] as Map)['assetId'], 'whooshes-whoosh-medium-medium-f044a68bb4');
+      expect((cues[1] as Map)['outputFrame'], (179000 * 44100 / 1000).round());
     });
 
   group('MixExportTimeline', () {
