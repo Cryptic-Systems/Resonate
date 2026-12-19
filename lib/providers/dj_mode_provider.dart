@@ -8,6 +8,7 @@ import '../services/dj_idle_analysis_service.dart';
 import '../services/dj_mode_settings_store.dart';
 import '../dj_engine/core/dj_policy.dart';
 import '../services/resonate_diagnostics.dart';
+import '../services/task_notification_service.dart';
 import 'music_provider.dart';
 
 /// Optional DJ Mode layer — same obedience model as Intelligence.
@@ -53,6 +54,9 @@ class DjModeProvider extends ChangeNotifier {
   bool _lastObservedTransition = false;
   bool _appForeground = false;
   bool _analysisPausedForBackground = false;
+  bool _analysisPausedForPlayback = false;
+  int _lastAnalysisNotificationScanned = -1;
+  bool _analysisNotificationActive = false;
   bool _disposed = false;
   int _waveformRevision = 0;
   Timer? _eventScanDebounce;
@@ -79,6 +83,7 @@ class DjModeProvider extends ChangeNotifier {
   bool get analyzeIdleActive => _analyzeIdle;
   bool get isLibraryAnalysisRunning => _idle.isAnalysisRunning;
   bool get isAnalysisPausedForBackground => _analysisPausedForBackground;
+  bool get isAnalysisPausedForPlayback => _analysisPausedForPlayback;
   int get analysisScanned => _idle.scanned;
   int get analysisUpdated => _idle.updated;
   int get analysisFailed => _idle.failed;
@@ -227,7 +232,57 @@ class DjModeProvider extends ChangeNotifier {
   }
 
   void _onAnalysisActivityChanged() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    if (_idle.isAnalysisRunning) {
+      final scanned = _idle.scanned;
+      if (_lastAnalysisNotificationScanned < 0 ||
+          scanned - _lastAnalysisNotificationScanned >= 5) {
+        _lastAnalysisNotificationScanned = scanned;
+        _analysisNotificationActive = true;
+        unawaited(TaskNotificationService.update(
+          taskId: 'dj_analysis',
+          title: 'Resonate DJ analysis',
+          detail: scanned == 0
+              ? 'Preparing the next bounded analysis batch.'
+              : '${scanned} tracks checked · ${_idle.updated} improved · ${_idle.failed} failed.',
+          status: 'running',
+          ongoing: true,
+        ));
+      }
+    } else if ((_analysisPausedForBackground || _analysisPausedForPlayback) &&
+        _analysisNotificationActive) {
+      _lastAnalysisNotificationScanned = -1;
+      unawaited(TaskNotificationService.update(
+        taskId: 'dj_analysis',
+        title: 'Resonate DJ analysis',
+        detail: _analysisPausedForBackground
+            ? 'Paused while Resonate is in the background. Saved results are safe; analysis resumes when you return.'
+            : 'Paused while music is playing. Analysis resumes during the next idle window.',
+        status: 'paused',
+        ongoing: false,
+      ));
+    } else if (_idle.stopRequested && _analysisNotificationActive) {
+      _analysisNotificationActive = false;
+      unawaited(TaskNotificationService.update(
+        taskId: 'dj_analysis',
+        title: 'Resonate DJ analysis',
+        detail: 'Analysis batch stopped. Completed track results remain saved.',
+        status: 'cancelled',
+        ongoing: false,
+      ));
+      _lastAnalysisNotificationScanned = -1;
+    } else if (_analysisNotificationActive) {
+      _analysisNotificationActive = false;
+      unawaited(TaskNotificationService.update(
+        taskId: 'dj_analysis',
+        title: 'Resonate DJ analysis',
+        detail: 'Batch complete: ${_idle.scanned} tracks checked · ${_idle.updated} improved · ${_idle.failed} failed.',
+        status: 'completed',
+        ongoing: false,
+      ));
+      _lastAnalysisNotificationScanned = -1;
+    }
+    notifyListeners();
   }
 
   void _onWaveformUpdated() {
@@ -292,15 +347,19 @@ class DjModeProvider extends ChangeNotifier {
     _appForeground = foreground;
     if (!foreground) {
       if (_idle.isAnalysisRunning) _analysisPausedForBackground = true;
+      _analysisPausedForPlayback = false;
       _eventScanDebounce?.cancel();
       _eventScanDebounce = null;
       // Pause optional CPU-intensive analysis as soon as the app backgrounds.
       _idle.stop();
     } else {
+      final wasPausedInBackground = _analysisPausedForBackground;
       _analysisPausedForBackground = false;
+      _analysisPausedForPlayback = wasPausedInBackground && music.isPlaying;
       _maybeStartIdleScan();
     }
     _resumePriorityAnalysis();
+    _onAnalysisActivityChanged();
   }
 
   /// Called by app lifecycle and audio-route events. Work is intentionally
@@ -344,9 +403,11 @@ class DjModeProvider extends ChangeNotifier {
     _lastObservedTransition = transitioning;
     if (playbackChanged) {
       if (playing) {
+        if (_idle.isAnalysisRunning) _analysisPausedForPlayback = true;
         _eventScanDebounce?.cancel();
         _idle.stop();
       } else {
+        _analysisPausedForPlayback = false;
         _maybeStartIdleScan();
       }
     }

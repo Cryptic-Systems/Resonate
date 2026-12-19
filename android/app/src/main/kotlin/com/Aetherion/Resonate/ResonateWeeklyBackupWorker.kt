@@ -574,5 +574,15 @@ class ResonateWeeklyBackupWorker(
             .put("at", System.currentTimeMillis())
             .put("detail", detail)
         prefs.edit().putString(STATUS_KEY, value.toString()).commit()
+        runCatching {
+            TaskNotificationPublisher.post(
+                applicationContext,
+                taskId = "weekly_backup",
+                title = "Resonate automatic backup",
+                detail = detail.take(240),
+                status = BackupWorkerExecutionPolicy.notificationStatus(status),
+                ongoing = status == "running",
+            )
+        }
     }
 }

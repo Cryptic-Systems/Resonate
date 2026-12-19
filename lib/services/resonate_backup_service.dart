@@ -16,6 +16,7 @@ import 'resonate_backup_crypto.dart';
 import 'backup_change_tracker.dart';
 import 'intelligence_mix_settings_store.dart';
 import 'intelligence_settings_store.dart';
+import 'task_notification_service.dart';
 
 /// Performs JSON encoding and the expensive PBKDF2/AES-GCM operation away
 /// from Flutter's UI isolate so backup work cannot stall playback controls.
@@ -553,12 +554,44 @@ class ResonateBackupService {
     _changeDebounce?.cancel();
     _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
       _restoreInProgress = true;
+      await TaskNotificationService.update(
+        taskId: 'backup_restore',
+        title: 'Resonate restore',
+        detail: 'Preparing to restore the selected recovery snapshot.',
+        status: 'running',
+        ongoing: true,
+      );
       try {
         await _restoreSnapshotInternal(
           snapshotName,
           includeProgress: includeProgress,
-          onProgress: onProgress,
+          onProgress: (stage) {
+            onProgress?.call(stage);
+            unawaited(TaskNotificationService.update(
+              taskId: 'backup_restore',
+              title: 'Resonate restore',
+              detail: stage,
+              status: 'running',
+              ongoing: true,
+            ));
+          },
         );
+        await TaskNotificationService.update(
+          taskId: 'backup_restore',
+          title: 'Resonate restore',
+          detail: 'Recovery snapshot restored successfully.',
+          status: 'completed',
+          ongoing: false,
+        );
+      } catch (_) {
+        await TaskNotificationService.update(
+          taskId: 'backup_restore',
+          title: 'Resonate restore',
+          detail: 'Restore failed or was rolled back. Your previous library remains protected.',
+          status: 'failed',
+          ongoing: false,
+        );
+        rethrow;
       } finally {
         _restoreInProgress = false;
       }
@@ -1116,6 +1149,13 @@ class ResonateBackupService {
       'restoreNote': 'Music files are not included. Track analysis reconnects when the original files are available again.',
     };
 
+    await TaskNotificationService.update(
+      taskId: 'backup_creation',
+      title: 'Resonate backup',
+      detail: 'Preparing an encrypted recovery snapshot.',
+      status: 'running',
+      ongoing: true,
+    );
     // Write payloads first and manifest last. A manifest therefore means the
     // snapshot completed; an interrupted write cannot look like a good backup.
     var published = false;
@@ -1163,6 +1203,13 @@ class ResonateBackupService {
     });
     published = true;
     await prefs.setString(lastBackupKey, now.toIso8601String());
+    await TaskNotificationService.update(
+      taskId: 'backup_creation',
+      title: 'Resonate backup',
+      detail: 'Encrypted recovery snapshot saved and verified.',
+      status: 'completed',
+      ongoing: false,
+    );
     try {
       await _channel.invokeMethod<int>('pruneBackupSnapshots', {
         'treeUri': treeUri,
@@ -1173,6 +1220,13 @@ class ResonateBackupService {
     }
     } finally {
       if (!published) {
+        await TaskNotificationService.update(
+          taskId: 'backup_creation',
+          title: 'Resonate backup',
+          detail: 'Backup did not complete. The incomplete snapshot was not published.',
+          status: 'failed',
+          ongoing: false,
+        );
         try {
           await _channel.invokeMethod<bool>('discardBackupSnapshot', {
             'treeUri': treeUri,
