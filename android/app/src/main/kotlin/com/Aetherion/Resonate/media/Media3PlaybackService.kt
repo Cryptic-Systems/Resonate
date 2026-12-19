@@ -1663,11 +1663,9 @@ class Media3PlaybackService : MediaSessionService() {
             previewStartRequested = false
 
             fun maybeBeginRamp() {
-                val requiredDecksPlaying = when (mode) {
-                    "outgoing" -> outgoing.isPlaying
-                    "incoming" -> incoming.isPlaying
-                    else -> outgoing.isPlaying && incoming.isPlaying
-                }
+                val requiredDecksPlaying = Media3TransitionPreviewEnvelope.requiredDecksReady(
+                    mode, outgoing.isPlaying, incoming.isPlaying,
+                )
                 if (generation != previewGeneration || !previewStartRequested ||
                     !requiredDecksPlaying || previewRampRunnable != null
                 ) return
@@ -1690,12 +1688,11 @@ class Media3PlaybackService : MediaSessionService() {
                 mainHandler.post(ramp)
             }
             fun maybeStart() {
-                val requiredDecksReady = when (mode) {
-                    "outgoing" -> outgoing.playbackState == Player.STATE_READY
-                    "incoming" -> incoming.playbackState == Player.STATE_READY
-                    else -> outgoing.playbackState == Player.STATE_READY &&
-                        incoming.playbackState == Player.STATE_READY
-                }
+                val requiredDecksReady = Media3TransitionPreviewEnvelope.requiredDecksReady(
+                    mode,
+                    outgoing.playbackState == Player.STATE_READY,
+                    incoming.playbackState == Player.STATE_READY,
+                )
                 if (generation != previewGeneration || !requiredDecksReady ||
                     previewStartRequested
                 ) return
