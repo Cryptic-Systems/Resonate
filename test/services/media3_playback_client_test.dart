@@ -1196,6 +1196,7 @@ void main() {
         outgoingUri: uri, incomingUri: uri,
         outgoingStart: const Duration(milliseconds: -1), incomingStart: Duration.zero,
         duration: const Duration(seconds: 5),
+        strategy: 'safeCrossfade',
       ), throwsArgumentError);
       await expectLater(client.previewTransition(
         outgoingUri: uri, incomingUri: uri,
