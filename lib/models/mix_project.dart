@@ -23,6 +23,7 @@ class MixProjectTrack {
     required this.album,
     required this.durationMs,
     this.sourceFingerprint,
+    this.timelineStartMs,
     this.cueInMs = 0,
     this.cueOutMs,
     this.gainDb = 0,
@@ -40,6 +41,9 @@ class MixProjectTrack {
 
   /// Optional identity evidence, never a substitute for [songId].
   final String? sourceFingerprint;
+
+  /// Explicit mix-timeline placement; null means the planner may derive it.
+  final int? timelineStartMs;
   final int cueInMs;
   final int? cueOutMs;
   final double gainDb;
@@ -57,6 +61,7 @@ class MixProjectTrack {
     'album': album,
     'durationMs': durationMs,
     'sourceFingerprint': sourceFingerprint,
+    'timelineStartMs': timelineStartMs,
     'cueInMs': cueInMs,
     'cueOutMs': cueOutMs,
     'gainDb': gainDb,
@@ -74,7 +79,10 @@ class MixProjectTrack {
       artist: _string(map['artist'], 'track.artist', allowEmpty: true),
       album: _string(map['album'], 'track.album', allowEmpty: true),
       durationMs: _integer(map['durationMs'], 'track.durationMs'),
-      sourceFingerprint: map['sourceFingerprint'] as String?,
+      sourceFingerprint: _nullableString(map['sourceFingerprint'], 'track.sourceFingerprint'),
+      timelineStartMs: map['timelineStartMs'] == null
+          ? null
+          : _integer(map['timelineStartMs'], 'track.timelineStartMs'),
       cueInMs: _integer(map['cueInMs'] ?? 0, 'track.cueInMs'),
       cueOutMs: map['cueOutMs'] == null
           ? null
@@ -413,7 +421,7 @@ class MixProject {
         map['analysisSnapshotVersion'] ?? 1, 'analysisSnapshotVersion'),
       rendererVersion: _string(map['rendererVersion'] ?? 'unassigned', 'rendererVersion'),
       exportIds: List.unmodifiable(rawExports.map((value) => _string(value, 'exportId'))),
-      sourcePlaylistId: map['sourcePlaylistId'] as String?,
+      sourcePlaylistId: _nullableString(map['sourcePlaylistId'], 'sourcePlaylistId'),
       schemaVersion: schema,
     );
     project.validate();
@@ -464,7 +472,8 @@ class MixProject {
       if (trackById.containsKey(track.id)) {
         throw FormatException('Duplicate track occurrence ID: ${track.id}.');
       }
-      if (track.cueInMs < 0 || track.cueInMs >= track.durationMs ||
+      if ((track.timelineStartMs != null && track.timelineStartMs! < 0) ||
+          track.cueInMs < 0 || track.cueInMs >= track.durationMs ||
           track.effectiveCueOutMs <= track.cueInMs ||
           track.effectiveCueOutMs > track.durationMs) {
         throw FormatException('Track ${track.id} has invalid source cue positions.');
@@ -529,6 +538,12 @@ class MixProject {
 Map<String, Object?> _objectMap(Object? raw, String field) {
   if (raw is! Map) throw FormatException('Invalid $field object.');
   return Map<String, Object?>.from(raw);
+}
+
+String? _nullableString(Object? value, String field) {
+  if (value == null) return null;
+  if (value is! String) throw FormatException('Invalid string field: $field.');
+  return value;
 }
 
 String _string(Object? value, String field, {bool allowEmpty = false}) {
