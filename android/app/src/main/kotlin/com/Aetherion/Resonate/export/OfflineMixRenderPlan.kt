@@ -23,6 +23,13 @@ internal data class OfflineMixRenderPlan(
         val sourceEndFrame: Long,
     )
 
+    data class SfxCue(
+        val assetId: String,
+        val assetPath: String,
+        val outputFrame: Long,
+        val gain: Double,
+    )
+
     data class Transition(
         val outgoingSongId: String,
         val incomingSongId: String,
@@ -32,10 +39,7 @@ internal data class OfflineMixRenderPlan(
         val incomingSourceStartFrame: Long,
         val bassDuckAmount: Double? = null,
         val bassDuckDurationFrames: Long? = null,
-        val sfxAssetId: String? = null,
-        val sfxAssetPath: String? = null,
-        val sfxOutputFrame: Long? = null,
-        val sfxGain: Double? = null,
+        val sfxCues: List<SfxCue> = emptyList(),
     ) {
         fun toRendererTransition() = OfflineRenderTransition(
             outputStartFrame = outputStartFrame,
@@ -148,43 +152,46 @@ internal data class OfflineMixRenderPlan(
                 require(outputStart == expectedOutputStart) {
                     "Transition output position does not match the outgoing source cue."
                 }
-                val rawSfxAssetId = item.opt("sfxAssetId")
-                val rawSfxAssetPath = item.opt("sfxAssetPath")
-                val rawSfxOutputFrame = item.opt("sfxOutputFrame")
-                val rawSfxGain = item.opt("sfxGain")
-                val sfxFields = listOf(rawSfxAssetId, rawSfxAssetPath, rawSfxOutputFrame, rawSfxGain)
-                val sfxAssetId: String?
-                val sfxAssetPath: String?
-                val sfxOutputFrame: Long?
-                val sfxGain: Double?
-                if (sfxFields.all { it == null }) {
-                    sfxAssetId = null; sfxAssetPath = null; sfxOutputFrame = null; sfxGain = null
+                val rawSfxCues = item.opt("sfxCues")
+                val sfxCues = mutableListOf<SfxCue>()
+                if (rawSfxCues != null) {
+                    require(rawSfxCues is org.json.JSONArray) {
+                        "SFX cues must be an array."
+                    }
+                    require(rawSfxCues.length() in 1..MAX_SFX_CUES_PER_TRANSITION) {
+                        "Transition exceeds the four-cue SFX limit."
+                    }
+                    for (cueIndex in 0 until rawSfxCues.length()) {
+                        val cue = rawSfxCues.getJSONObject(cueIndex)
+                        sfxCues += parseSfxCue(cue, outputStart, duration)
+                    }
                 } else {
-                    require(rawSfxAssetId is String && rawSfxAssetPath is String &&
-                        rawSfxOutputFrame is Number && rawSfxGain is Number) {
-                        "SFX cue must provide asset identity, output frame, and gain together."
-                    }
-                    require(APPROVED_SFX_ASSETS[rawSfxAssetId] == rawSfxAssetPath) {
-                        "SFX cue references an unapproved bundled asset."
-                    }
-                    val parsedSfxOutputFrame = when (rawSfxOutputFrame) {
-                        is Byte, is Short, is Int, is Long -> (rawSfxOutputFrame as Number).toLong()
-                        else -> throw IllegalArgumentException("SFX cue output frame must be an integer.")
-                    }
-                    sfxAssetId = rawSfxAssetId
-                    sfxAssetPath = rawSfxAssetPath
-                    sfxOutputFrame = parsedSfxOutputFrame
-                    sfxGain = (rawSfxGain as Number).toDouble()
-                    require(sfxGain.isFinite() && sfxGain > 0.0 && sfxGain <= 0.12 &&
-                        sfxOutputFrame > outputStart &&
-                        sfxOutputFrame < Math.addExact(outputStart, duration)) {
-                        "SFX cue timing or gain is outside the approved transition window."
+                    // Read the original single-cue contract so already queued jobs
+                    // remain renderable after the catalogue and cue schema upgrade.
+                    val rawSfxAssetId = item.opt("sfxAssetId")
+                    val rawSfxAssetPath = item.opt("sfxAssetPath")
+                    val rawSfxOutputFrame = item.opt("sfxOutputFrame")
+                    val rawSfxGain = item.opt("sfxGain")
+                    val sfxFields = listOf(rawSfxAssetId, rawSfxAssetPath, rawSfxOutputFrame, rawSfxGain)
+                    if (sfxFields.any { it != null }) {
+                        require(rawSfxAssetId is String && rawSfxAssetPath is String &&
+                            rawSfxOutputFrame is Number && rawSfxGain is Number) {
+                            "Legacy SFX cue must provide identity, output frame, and gain together."
+                        }
+                        val legacyFrame = when (rawSfxOutputFrame) {
+                            is Byte, is Short, is Int, is Long -> (rawSfxOutputFrame as Number).toLong()
+                            else -> throw IllegalArgumentException("SFX cue output frame must be an integer.")
+                        }
+                        sfxCues += validateSfxCue(
+                            rawSfxAssetId, rawSfxAssetPath, legacyFrame,
+                            (rawSfxGain as Number).toDouble(), outputStart, duration,
+                        )
                     }
                 }
                 Transition(
                     outgoingId, incomingId, outputStart, duration, outgoingStart, incomingStart,
                     bassDuckAmount, bassDuckDurationFrames,
-                    sfxAssetId, sfxAssetPath, sfxOutputFrame, sfxGain,
+                    sfxCues.toList(),
                 )
             }
 
@@ -222,17 +229,56 @@ internal data class OfflineMixRenderPlan(
                 "Final track window exceeds output duration."
             }
 
+            require(transitions.sumOf { it.sfxCues.size } <= MAX_SFX_CUES_PER_PLAN) {
+                "Render plan exceeds the total SFX cue limit."
+            }
             return OfflineMixRenderPlan(rate, totalFrames, tracks, transitions, dspSettings.toString())
         }
 
         private const val MAX_PLAN_JSON_CHARS = 2 * 1024 * 1024
+        private const val MAX_SFX_CUES_PER_TRANSITION = 4
+        private const val MAX_SFX_CUES_PER_PLAN = 32
         private val SUPPORTED_URI_SCHEMES = setOf("content", "file", "android.resource")
-        private val APPROVED_SFX_ASSETS = mapOf(
-            "whoosh" to "assets/sfx/whoosh.wav",
-            "impact" to "assets/sfx/impact.wav",
-            "rewind" to "assets/sfx/rewind.wav",
-            "vinylScratch" to "assets/sfx/vinyl_scratch.wav",
-        )
+        private val APPROVED_SFX_ASSETS = OfflineMixSfxCatalog.APPROVED_ASSETS
+
+
+        private fun parseSfxCue(
+            cue: JSONObject,
+            outputStart: Long,
+            duration: Long,
+        ): SfxCue {
+            val assetId = cue.requiredString("assetId")
+            val assetPath = cue.requiredString("assetPath")
+            val rawFrame = cue.opt("outputFrame")
+            val outputFrame = when (rawFrame) {
+                is Byte, is Short, is Int, is Long -> (rawFrame as Number).toLong()
+                else -> throw IllegalArgumentException("SFX cue output frame must be an integer.")
+            }
+            val rawGain = cue.opt("gain")
+            require(rawGain is Number) { "SFX cue gain must be numeric." }
+            return validateSfxCue(
+                assetId, assetPath, outputFrame, rawGain.toDouble(), outputStart, duration,
+            )
+        }
+
+        private fun validateSfxCue(
+            assetId: String,
+            assetPath: String,
+            outputFrame: Long,
+            gain: Double,
+            outputStart: Long,
+            duration: Long,
+        ): SfxCue {
+            require(APPROVED_SFX_ASSETS[assetId] == assetPath) {
+                "SFX cue references an unapproved bundled asset."
+            }
+            require(gain.isFinite() && gain > 0.0 && gain <= 0.12 &&
+                outputFrame > outputStart &&
+                outputFrame < Math.addExact(outputStart, duration)) {
+                "SFX cue timing or gain is outside the approved transition window."
+            }
+            return SfxCue(assetId, assetPath, outputFrame, gain)
+        }
 
         private fun JSONObject.requiredString(key: String): String {
             val value = opt(key)
