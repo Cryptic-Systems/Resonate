@@ -135,64 +135,63 @@ def main() -> int:
 
     records: list[dict] = []
     errors: list[str] = []
-    total_uncompressed = 0
-    with tempfile.TemporaryDirectory(prefix="resonate-sfx-import-") as temp:
-        temp_root = Path(temp)
-        for archive in archives:
-            run(["7z", "t", "-y", str(archive)])
-            entries = parse_listing(run(["7z", "l", "-slt", str(archive)]))
-            archive_bad = False
-            for entry in entries:
-                raw = entry.get("Path", "")
-                if raw == str(archive):
-                    continue
-                try:
-                    safe_member_path(raw)
-                    if "L" in entry.get("Attributes", ""):
-                        raise ValueError(f"Symbolic link is not accepted: {raw}")
-                    size = int(entry.get("Size", "0"))
-                    if size < 0 or size > MAX_MEMBER_BYTES:
-                        raise ValueError(f"Archive member exceeds 100 MiB: {raw}")
-                    total_uncompressed += size
-                    if total_uncompressed > MAX_TOTAL_BYTES:
-                        raise ValueError("Archive expansion exceeds 2 GiB")
-                except (ValueError, TypeError) as error:
-                    errors.append(f"{archive.name}: {error}")
-                    archive_bad = True
-            if archive_bad:
+total_uncompressed = 0
+temp_root = Path(tempfile.mkdtemp(prefix="resonate-sfx-import-"))
+for archive in archives:
+        run(["7z", "t", "-y", str(archive)])
+        entries = parse_listing(run(["7z", "l", "-slt", str(archive)]))
+        archive_bad = False
+        for entry in entries:
+            raw = entry.get("Path", "")
+            if raw == str(archive):
                 continue
+            try:
+                safe_member_path(raw)
+                if "L" in entry.get("Attributes", ""):
+                    raise ValueError(f"Symbolic link is not accepted: {raw}")
+                size = int(entry.get("Size", "0"))
+                if size < 0 or size > MAX_MEMBER_BYTES:
+                    raise ValueError(f"Archive member exceeds 100 MiB: {raw}")
+                total_uncompressed += size
+                if total_uncompressed > MAX_TOTAL_BYTES:
+                    raise ValueError("Archive expansion exceeds 2 GiB")
+            except (ValueError, TypeError) as error:
+                errors.append(f"{archive.name}: {error}")
+                archive_bad = True
+        if archive_bad:
+            continue
 
-            destination = temp_root / archive.stem
-            destination.mkdir()
-            subprocess.run(
-                ["7z", "x", "-y", f"-o{destination}", str(archive)],
-                check=True,
-            )
-            for file in sorted(
-                item for item in destination.rglob("*")
-                if item.is_file() and item.suffix.lower() in AUDIO_EXTENSIONS
-            ):
-                relative = file.relative_to(destination).as_posix()
-                digest = hashlib.sha256(file.read_bytes()).hexdigest()
-                try:
-                    metadata = probe(file)
-                    category = slug(file.parent.name)
-                    stem = slug(file.stem)
-                    asset_id = f"{category}-{stem}-{digest[:10]}"
-                    records.append({
-                        "id": asset_id,
-                        "name": file.stem.replace("-", " ").replace("_", " ").title(),
-                        "category": category,
-                        "usage": classify_usage(category),
-                        "path": "",
-                        "sha256": digest,
-                        "sizeBytes": file.stat().st_size,
-                        "sourceArchive": archive.name,
-                        "sourcePath": relative,
-                        **metadata,
-                    })
-                except (subprocess.CalledProcessError, ValueError, KeyError, json.JSONDecodeError) as error:
-                    errors.append(f"{archive.name}:{relative}: {error}")
+        destination = temp_root / archive.stem
+        destination.mkdir()
+        subprocess.run(
+            ["7z", "x", "-y", f"-o{destination}", str(archive)],
+            check=True,
+        )
+        for file in sorted(
+            item for item in destination.rglob("*")
+            if item.is_file() and item.suffix.lower() in AUDIO_EXTENSIONS
+        ):
+            relative = file.relative_to(destination).as_posix()
+            digest = hashlib.sha256(file.read_bytes()).hexdigest()
+            try:
+                metadata = probe(file)
+                category = slug(file.parent.name)
+                stem = slug(file.stem)
+                asset_id = f"{category}-{stem}-{digest[:10]}"
+                records.append({
+                    "id": asset_id,
+                    "name": file.stem.replace("-", " ").replace("_", " ").title(),
+                    "category": category,
+                    "usage": classify_usage(category),
+                    "path": "",
+                    "sha256": digest,
+                    "sizeBytes": file.stat().st_size,
+                    "sourceArchive": archive.name,
+                    "sourcePath": relative,
+                    **metadata,
+                })
+            except (subprocess.CalledProcessError, ValueError, KeyError, json.JSONDecodeError) as error:
+                errors.append(f"{archive.name}:{relative}: {error}")
 
     if errors:
         for error in errors:
@@ -217,24 +216,16 @@ def main() -> int:
     if CATALOG_ROOT.exists():
         shutil.rmtree(CATALOG_ROOT)
     CATALOG_ROOT.mkdir(parents=True)
-    archive_by_name = {archive.name: archive for archive in archives}
     for record in unique:
-        archive = archive_by_name[record["sourceArchive"]]
-        with tempfile.TemporaryDirectory(prefix="resonate-sfx-copy-") as temp:
-            destination = Path(temp)
-            subprocess.run(
-                ["7z", "x", "-y", f"-o{destination}", str(archive),
-                 record["sourcePath"]],
-                check=True,
-            )
-            extracted = destination / record["sourcePath"]
-            category_dir = CATALOG_ROOT / record["category"]
-            category_dir.mkdir(parents=True, exist_ok=True)
-            target = category_dir / f"{record['id']}.wav"
-            shutil.copyfile(extracted, target)
-            if hashlib.sha256(target.read_bytes()).hexdigest() != record["sha256"]:
-                raise SystemExit(f"Copied SFX hash mismatch: {record['id']}")
-            record["path"] = target.relative_to(ROOT).as_posix()
+        extracted = temp_root / Path(record["sourceArchive"]).stem / record["sourcePath"]
+        category_dir = CATALOG_ROOT / record["category"]
+        category_dir.mkdir(parents=True, exist_ok=True)
+        target = category_dir / f"{record['id']}.wav"
+        shutil.copyfile(extracted, target)
+        if hashlib.sha256(target.read_bytes()).hexdigest() != record["sha256"]:
+            raise SystemExit(f"Copied SFX hash mismatch: {record['id']}")
+        record["path"] = target.relative_to(ROOT).as_posix()
+    shutil.rmtree(temp_root, ignore_errors=True)
 
     manifest = {
         "schemaVersion": 1,
