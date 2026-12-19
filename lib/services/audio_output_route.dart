@@ -54,6 +54,8 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
   Timer? _debounce;
   Timer? _routePoll;
   DateTime? _lastRefreshAt;
+  Future<void>? _refreshInFlight;
+  bool _refreshPending = false;
 
   AudioOutputRoute get route => _route;
   String get deviceLabel => _deviceLabel;
@@ -214,7 +216,31 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
     }
   }
 
-  Future<void> refresh([AudioSession? session]) async {
+  Future<void> refresh([AudioSession? session]) {
+    final inFlight = _refreshInFlight;
+    if (inFlight != null) {
+      // Native route reads can overlap (polling, Media3 state and device
+      // callbacks). Coalesce them so a slower stale null result cannot overwrite
+      // a newer confirmed Bluetooth route.
+      _refreshPending = true;
+      return inFlight;
+    }
+
+    final operation = _refreshInternal(session);
+    late final Future<void> tracked;
+    tracked = operation.whenComplete(() {
+      if (identical(_refreshInFlight, tracked)) _refreshInFlight = null;
+      if (_refreshPending) {
+        _refreshPending = false;
+        _lastRefreshAt = null;
+        unawaited(refresh(session));
+      }
+    });
+    _refreshInFlight = tracked;
+    return tracked;
+  }
+
+  Future<void> _refreshInternal([AudioSession? session]) async {
     final now = DateTime.now();
     if (_lastRefreshAt != null &&
         now.difference(_lastRefreshAt!) < const Duration(milliseconds: 120)) {
@@ -232,31 +258,46 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
           ? (await session.getDevices(includeInputs: false, includeOutputs: true))
               .toList()
           : const <AudioDevice>[];
+      final retainLastKnownRoute = activeRoute == null &&
+          shouldRetainLastKnownRouteForTesting(
+            devices.map((device) => device.type),
+            _route,
+          );
       final next = activeRoute == null
-          ? _classifyUnresolvedOutputs(devices)
+          ? (retainLastKnownRoute ? _route : _classifyUnresolvedOutputs(devices))
           : _classifyActiveOutputRoute(
               activeRoute['deviceType'] as String? ?? 'unknown',
               activeRoute['deviceName'] as String? ?? '',
             ).$1;
-      final routeDeviceId = activeRoute?['routeDeviceId'] as int?;
-      final activeDeviceType = activeRoute?['deviceType'] as String? ?? 'unknown';
-      final label = activeRoute == null
-          ? (next == AudioOutputRoute.builtInSpeaker ? 'Built-in' : 'Route unresolved')
-          : ((activeRoute['deviceName'] as String?)?.trim().isNotEmpty == true
-              ? (activeRoute['deviceName'] as String).trim()
-              : next.name);
-      final psychic = activeRoute == null
-          ? (next == AudioOutputRoute.builtInSpeaker ? (1, 0.78) : (0, 0.0))
-          : _classifyActiveOutputRoute(
-              activeRoute['deviceType'] as String? ?? 'unknown',
-              activeRoute['deviceName'] as String? ?? '',
-            ).$2;
-      final classificationEvidence = activeRoute == null
-          ? 'available_outputs_fallback'
-          : _classificationEvidence(
-              activeDeviceType,
-              activeRoute['deviceName'] as String? ?? '',
-            );
+      final routeDeviceId = retainLastKnownRoute
+          ? _routeDeviceId
+          : activeRoute?['routeDeviceId'] as int?;
+      final activeDeviceType = retainLastKnownRoute
+          ? _activeDeviceType
+          : activeRoute?['deviceType'] as String? ?? 'unknown';
+      final label = retainLastKnownRoute
+          ? _deviceLabel
+          : activeRoute == null
+              ? (next == AudioOutputRoute.builtInSpeaker ? 'Built-in' : 'Route unresolved')
+              : ((activeRoute['deviceName'] as String?)?.trim().isNotEmpty == true
+                  ? (activeRoute['deviceName'] as String).trim()
+                  : next.name);
+      final psychic = retainLastKnownRoute
+          ? (_psychicDetectedDeviceKind, _psychicDetectionConfidence)
+          : activeRoute == null
+              ? (next == AudioOutputRoute.builtInSpeaker ? (1, 0.78) : (0, 0.0))
+              : _classifyActiveOutputRoute(
+                  activeRoute['deviceType'] as String? ?? 'unknown',
+                  activeRoute['deviceName'] as String? ?? '',
+                ).$2;
+      final classificationEvidence = retainLastKnownRoute
+          ? 'last_confirmed_route_retained_while_selected_route_unresolved'
+          : activeRoute == null
+              ? 'available_outputs_fallback'
+              : _classificationEvidence(
+                  activeDeviceType,
+                  activeRoute['deviceName'] as String? ?? '',
+                );
       if (next != _route || label != _deviceLabel ||
           routeDeviceId != _routeDeviceId ||
           activeDeviceType != _activeDeviceType ||
@@ -313,6 +354,22 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
       classifyUnresolvedOutputTypesForTesting(
         devices.map((device) => device.type),
       );
+
+  @visibleForTesting
+  static bool shouldRetainLastKnownRouteForTesting(
+    Iterable<AudioDeviceType> availableTypes,
+    AudioOutputRoute lastKnownRoute,
+  ) {
+    if (lastKnownRoute == AudioOutputRoute.unknown) return false;
+    final types = availableTypes.toList(growable: false);
+    final onlyBuiltInOutputs = types.isNotEmpty &&
+        types.every((type) =>
+            type == AudioDeviceType.builtInSpeaker ||
+            type == AudioDeviceType.builtInEarpiece);
+    // A built-in-only list is useful disconnect evidence. Any external endpoint
+    // (or an empty transient OEM list) is insufficient to erase a confirmed route.
+    return !onlyBuiltInOutputs;
+  }
 
   @visibleForTesting
   static AudioOutputRoute classifyUnresolvedOutputTypesForTesting(
