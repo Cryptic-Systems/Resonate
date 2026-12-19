@@ -4,19 +4,17 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.min
 
 /**
- * Strict decoder for the small, bundled PCM16 WAV one-shots used by offline
- * exports. It intentionally rejects compressed WAV variants and oversized
- * payloads rather than passing ambiguous audio to the renderer.
+ * Strict decoder for bundled uncompressed PCM16/PCM24 WAV one-shots used by
+ * offline exports. Source samples are normalized to stereo PCM16 for the
+ * shared renderer; compressed WAV variants remain deliberately unsupported.
  */
 internal object OfflineSfxWavDecoder {
-    private const val MAX_ASSET_BYTES = 1_048_576
+    internal const val MAX_ASSET_BYTES = 8 * 1024 * 1024
 
     fun decode(bytes: ByteArray, targetSampleRate: Int): ShortArray {
         require(bytes.size in 44..MAX_ASSET_BYTES) { "SFX WAV asset is empty or exceeds the size limit." }
         require(targetSampleRate in 32_000..48_000) { "Unsupported SFX target sample rate." }
-        require(ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WAVE")) {
-            "SFX asset is not a RIFF/WAVE file."
-        }
+        require(ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WAVE")) { "SFX asset is not a RIFF/WAVE file." }
         val riffEnd = uint32(bytes, 4) + 8L
         require(riffEnd == bytes.size.toLong()) { "SFX WAV RIFF length does not match its payload." }
 
@@ -28,9 +26,7 @@ internal object OfflineSfxWavDecoder {
             val chunkId = asciiString(bytes, offset, 4)
             val chunkLength = uint32(bytes, offset + 4)
             val chunkStart = offset + 8
-            require(chunkLength <= (bytes.size - chunkStart).toLong()) {
-                "SFX WAV chunk exceeds the asset boundary."
-            }
+            require(chunkLength <= (bytes.size - chunkStart).toLong()) { "SFX WAV chunk exceeds the asset boundary." }
             when (chunkId) {
                 "fmt " -> {
                     require(format == null) { "SFX WAV contains multiple format chunks." }
@@ -41,12 +37,13 @@ internal object OfflineSfxWavDecoder {
                     val byteRate = uint32(bytes, chunkStart + 8)
                     val blockAlign = uint16(bytes, chunkStart + 12)
                     val bitsPerSample = uint16(bytes, chunkStart + 14)
+                    val bytesPerSample = bitsPerSample / 8
                     require(audioFormat == 1 && channels in 1..2 && sampleRate in 8_000L..192_000L &&
-                        bitsPerSample == 16 && blockAlign == channels * 2 &&
+                        bitsPerSample in setOf(16, 24) && blockAlign == channels * bytesPerSample &&
                         byteRate == sampleRate * blockAlign) {
-                        "SFX WAV must contain PCM16 mono or stereo audio."
+                        "SFX WAV must contain PCM16 or PCM24 mono or stereo audio."
                     }
-                    format = Format(sampleRate.toInt(), channels, blockAlign)
+                    format = Format(sampleRate.toInt(), channels, blockAlign, bitsPerSample)
                 }
                 "data" -> {
                     require(pcmOffset < 0) { "SFX WAV contains multiple data chunks." }
@@ -64,31 +61,32 @@ internal object OfflineSfxWavDecoder {
             "SFX WAV PCM data is missing or contains a partial frame."
         }
         val sourceFrames = pcmLength / source.blockAlign
-        require(sourceFrames.toLong() <= source.sampleRate.toLong() * 10L) {
-            "SFX WAV duration exceeds the 10-second limit."
-        }
+        require(sourceFrames.toLong() <= source.sampleRate.toLong() * 10L) { "SFX WAV duration exceeds the 10-second limit." }
         require(offset == bytes.size) { "SFX WAV contains an incomplete trailing chunk." }
 
         val normalizer = OfflinePcmNormalizer(source.sampleRate, source.channels, targetSampleRate)
         val output = ByteArrayOutputStream()
         val samplesPerChunk = 4_096
+        val bytesPerSample = source.bitsPerSample / 8
         var frameOffset = 0
         while (frameOffset < sourceFrames) {
             val frames = min(samplesPerChunk, sourceFrames - frameOffset)
             val chunk = ShortArray(frames * source.channels)
             var sourceOffset = pcmOffset + frameOffset * source.blockAlign
             for (index in chunk.indices) {
-                chunk[index] = uint16(bytes, sourceOffset).toShort()
-                sourceOffset += 2
+                chunk[index] = when (source.bitsPerSample) {
+                    16 -> uint16(bytes, sourceOffset).toShort()
+                    24 -> pcm24ToPcm16(bytes, sourceOffset)
+                    else -> throw IllegalStateException("Unsupported PCM bit depth.")
+                }
+                sourceOffset += bytesPerSample
             }
             append(output, normalizer.process(chunk))
             frameOffset += frames
         }
         append(output, normalizer.finish())
         val pcmBytes = output.toByteArray()
-        require(pcmBytes.isNotEmpty() && pcmBytes.size % 4 == 0) {
-            "SFX WAV normalization produced invalid stereo PCM."
-        }
+        require(pcmBytes.isNotEmpty() && pcmBytes.size % 4 == 0) { "SFX WAV normalization produced invalid stereo PCM." }
         val result = ShortArray(pcmBytes.size / 2)
         for (index in result.indices) {
             val low = pcmBytes[index * 2].toInt() and 0xff
@@ -98,6 +96,15 @@ internal object OfflineSfxWavDecoder {
         return result
     }
 
+    /** Takes the most significant 16 bits of a signed little-endian PCM24 sample. */
+    private fun pcm24ToPcm16(bytes: ByteArray, offset: Int): Short {
+        val raw = (bytes[offset].toInt() and 0xff) or
+            ((bytes[offset + 1].toInt() and 0xff) shl 8) or
+            ((bytes[offset + 2].toInt() and 0xff) shl 16)
+        val signed = if ((raw and 0x800000) != 0) raw or -0x1000000 else raw
+        return (signed shr 8).toShort()
+    }
+
     private fun append(output: ByteArrayOutputStream, samples: ShortArray) {
         for (sample in samples) {
             output.write(sample.toInt() and 0xff)
@@ -105,7 +112,7 @@ internal object OfflineSfxWavDecoder {
         }
     }
 
-    private data class Format(val sampleRate: Int, val channels: Int, val blockAlign: Int)
+    private data class Format(val sampleRate: Int, val channels: Int, val blockAlign: Int, val bitsPerSample: Int)
 
     private fun ascii(bytes: ByteArray, offset: Int, value: String): Boolean =
         offset >= 0 && offset + value.length <= bytes.size &&
