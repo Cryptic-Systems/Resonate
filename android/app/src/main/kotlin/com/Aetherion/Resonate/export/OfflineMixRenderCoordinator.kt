@@ -99,7 +99,7 @@ internal class OfflineMixRenderCoordinator(
                                 val count = input.read(buffer)
                                 if (count < 0) break
                                 total = Math.addExact(total, count)
-                                require(total <= 1_048_576) { "Bundled SFX asset exceeds the 1 MiB limit." }
+                                require(total <= OfflineSfxWavDecoder.MAX_ASSET_BYTES) { "Bundled SFX asset exceeds the 8 MiB limit." }
                                 output.write(buffer, 0, count)
                             }
                             output.toByteArray()
