@@ -150,6 +150,69 @@ void main() {
       expect((cues[1] as Map)['outputFrame'], (179000 * 44100 / 1000).round());
     });
 
+    test('preserves valid SFX when transition technique falls back', () {
+      final raw = _manifest();
+      final transition = Map<String, Object?>.from(
+        (raw['transitions'] as List).single as Map,
+      )..['steps'] = [
+          {
+            'action': 'trigger_sfx',
+            'atMs': 0,
+            'parameters': {
+              'kind': 'safeCrossfade',
+              'snapped': true,
+              'assetId': 'rewind',
+              'assetPath': 'assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav',
+              'gain': 0.10,
+            },
+          },
+        ];
+      raw['transitions'] = [transition];
+
+      final manifest = MixExportManifest.fromJson(jsonEncode(raw));
+      final timeline = MixExportTimeline.build(manifest);
+      expect(timeline.transitions.single.fallback, isTrue);
+
+      final renderPlan = MixExportRenderPlan.fromTimeline(
+        manifest: manifest,
+        timeline: timeline,
+      ).toMap();
+      final nativeTransition = (renderPlan['transitions'] as List).single as Map;
+      final cues = nativeTransition['sfxCues'] as List;
+      expect(cues, hasLength(1));
+      expect((cues.single as Map)['outputFrame'],
+          timeline.transitions.single.outputStartFrame);
+    });
+
+    test('allows a cue exactly at the transition start', () {
+      final raw = _manifest();
+      final transition = Map<String, Object?>.from(
+        (raw['transitions'] as List).single as Map,
+      )..['steps'] = [
+          {
+            'action': 'trigger_sfx',
+            'atMs': 0,
+            'parameters': {
+              'kind': 'safeCrossfade',
+              'snapped': true,
+              'assetId': 'rewind',
+              'assetPath': 'assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav',
+              'gain': 0.10,
+            },
+          },
+        ];
+      raw['transitions'] = [transition];
+
+      final manifest = MixExportManifest.fromJson(jsonEncode(raw));
+      final timeline = MixExportTimeline.build(manifest);
+      final renderPlan = MixExportRenderPlan.fromTimeline(
+        manifest: manifest,
+        timeline: timeline,
+      ).toMap();
+      final cue = (((renderPlan['transitions'] as List).single as Map)['sfxCues'] as List).single as Map;
+      expect(cue['outputFrame'], timeline.transitions.single.outputStartFrame);
+    });
+
   group('MixExportTimeline', () {
     test('places adjacent tracks and overlaps on exact sample frames', () {
       final manifest = MixExportManifest.fromJson(jsonEncode(_manifest()));
