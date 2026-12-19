@@ -190,6 +190,11 @@ class MixExportRenderPlan {
           'Track "${track.title}" uses playback-rate adjustment, which the offline project renderer does not support yet.',
         );
       }
+      if (track.sourceFingerprint != null) {
+        throw FormatException(
+          'Track "${track.title}" has a stored source fingerprint that cannot be verified against the current library record yet.',
+        );
+      }
       final sourceUri = sourceUrisBySongId[track.songId]?.trim();
       if (sourceUri == null || sourceUri.isEmpty) {
         throw FormatException(
