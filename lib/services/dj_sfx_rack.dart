@@ -71,12 +71,13 @@ class DjSfxRack {
 
   /// Asset paths for sample-based presets.
   static const sampleAssets = <DjSfxPreset, String>{
-    DjSfxPreset.airHorn: 'assets/sfx/airhorn.wav',
-    DjSfxPreset.gunshot: 'assets/sfx/gunshot.wav',
-    DjSfxPreset.vinylScratch: 'assets/sfx/vinyl_scratch.wav',
-    DjSfxPreset.rewind: 'assets/sfx/rewind.wav',
-    DjSfxPreset.whoosh: 'assets/sfx/whoosh.wav',
-    DjSfxPreset.impact: 'assets/sfx/impact.wav',
+    // Legacy preset IDs remain compatible but now resolve to canonical pack assets.
+    DjSfxPreset.airHorn: 'assets/sfx/catalog/celebration/celebration-celebration-fireworks-c1b40f6c1c.wav',
+    DjSfxPreset.gunshot: 'assets/sfx/catalog/cinematic-hits/cinematic-hits-cinematic-drum-big-1f6f457da2.wav',
+    DjSfxPreset.vinylScratch: 'assets/sfx/catalog/digital/digital-digital-glitch-clear-0160031c5d.wav',
+    DjSfxPreset.rewind: 'assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav',
+    DjSfxPreset.whoosh: 'assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav',
+    DjSfxPreset.impact: 'assets/sfx/catalog/impacts/impacts-impact-heavy-firm-c819342771.wav',
   };
 
   bool _isSample(DjSfxPreset p) => sampleAssets.containsKey(p);
@@ -102,6 +103,8 @@ class DjSfxRack {
   ];
 
   static const _musicalPresets = <DjSfxPreset>[
+    DjSfxPreset.airHorn,
+    DjSfxPreset.gunshot,
     DjSfxPreset.tightGlue,
     DjSfxPreset.echo,
     DjSfxPreset.flanger,
@@ -116,8 +119,6 @@ class DjSfxRack {
     DjSfxPreset.brake,
     // Repeat SFX seeks the outgoing player during a live fade; keep it out
     // of the automatic candidate pool until that interaction is redesigned.
-    DjSfxPreset.airHorn,
-    DjSfxPreset.gunshot,
     DjSfxPreset.beatRepeat,
   ];
 

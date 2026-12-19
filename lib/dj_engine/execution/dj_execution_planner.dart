@@ -115,6 +115,32 @@ class DjExecutionPlanner {
       outgoing: outgoing,
       outgoingStartMs: candidate.outgoingStartMs,
     );
+    // Keep SFX selection deterministic and asset-backed. The immutable
+    // offline render plan carries this exact asset identity and cue frame to
+    // Android, where the WAV is validated and mixed into bounded PCM blocks.
+    final sfxAsset = switch (candidate.kind) {
+      DjTransitionKind.outroIntro || DjTransitionKind.energyBridge => (
+          assetId: 'whoosh',
+          assetPath: 'assets/sfx/whoosh.wav',
+        ),
+      DjTransitionKind.breakdownDrop => (
+          assetId: 'impact',
+          assetPath: 'assets/sfx/impact.wav',
+        ),
+      DjTransitionKind.phraseBlend => (
+          assetId: 'rewind',
+          assetPath: 'assets/sfx/rewind.wav',
+        ),
+      DjTransitionKind.beatBlend => (
+          assetId: 'vinylScratch',
+          assetPath: 'assets/sfx/vinyl_scratch.wav',
+        ),
+      DjTransitionKind.safeCrossfade => (
+          assetId: 'whoosh',
+          assetPath: 'assets/sfx/whoosh.wav',
+        ),
+    };
+    const sfxGain = 0.10;
     final steps = <DjExecutionStep>[
       DjExecutionStep(action: 'prepare_incoming', atMs: 0, parameters: {
         'seekMs': candidate.incomingStartMs,
@@ -135,6 +161,9 @@ class DjExecutionPlanner {
       DjExecutionStep(action: 'trigger_sfx', atMs: sfxTriggerMs, parameters: {
         'kind': candidate.kind.name,
         'snapped': true,
+        'assetId': sfxAsset.assetId,
+        'assetPath': sfxAsset.assetPath,
+        'gain': sfxGain,
       }),
       DjExecutionStep(action: 'complete_transition', atMs: effectiveDurationMs),
     ];
@@ -230,11 +259,28 @@ class DjExecutionPlanner {
           }
           break;
         case 'trigger_sfx':
-          if (!hasExactKeys(parameters, {'kind', 'snapped'})) return false;
+          if (!hasExactKeys(parameters, {
+            'kind', 'snapped', 'assetId', 'assetPath', 'gain',
+          })) return false;
+          final assetId = parameters['assetId'];
+          final assetPath = parameters['assetPath'];
+          final gain = parameters['gain'];
+          const bundledAssets = {
+            'whoosh': 'assets/sfx/whoosh.wav',
+            'impact': 'assets/sfx/impact.wav',
+            'rewind': 'assets/sfx/rewind.wav',
+            'vinylScratch': 'assets/sfx/vinyl_scratch.wav',
+          };
           if (step.atMs <= 0 ||
               step.atMs >= durationMs ||
               parameters['kind'] != candidate.kind.name ||
-              parameters['snapped'] != true) {
+              parameters['snapped'] != true ||
+              assetId is! String ||
+              bundledAssets[assetId] != assetPath ||
+              gain is! num ||
+              !gain.isFinite ||
+              gain <= 0 ||
+              gain > 0.12) {
             return false;
           }
           break;

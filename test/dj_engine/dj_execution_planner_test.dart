@@ -242,6 +242,8 @@ void main() {
     final sfx = plan.steps.singleWhere((step) => step.action == 'trigger_sfx');
     expect(sfx.atMs, greaterThanOrEqualTo(150));
     expect(sfx.atMs, lessThan(24000));
+    expect(sfx.parameters['assetPath'], startsWith('assets/sfx/'));
+    expect(sfx.parameters['gain'], inInclusiveRange(0.01, 0.12));
     expect(
       plan.steps.map((step) => step.atMs).toList(),
       orderedEquals(plan.steps.map((step) => step.atMs).toList()..sort()),
@@ -438,6 +440,9 @@ void main() {
     expect(sfx.atMs, lessThan(plan.steps.last.atMs));
     expect(sfx.parameters['kind'], 'phraseBlend');
     expect(sfx.parameters['snapped'], isTrue);
+    expect(sfx.parameters['assetId'], 'rewind');
+    expect(sfx.parameters['assetPath'], 'assets/sfx/rewind.wav');
+    expect(sfx.parameters['gain'], 0.10);
     expect(plan.steps.last.atMs, lessThanOrEqualTo(15000));
   });
 

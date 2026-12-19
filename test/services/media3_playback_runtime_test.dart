@@ -155,8 +155,10 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     required Duration outgoingStart,
     required Duration incomingStart,
     required Duration duration,
+    required String strategy,
+    required String mode,
   }) async {
-    previewCalls.add('start');
+    previewCalls.add('start:$strategy:$mode');
     await previewGate?.future;
     previewCalls.add('started');
   }
@@ -413,15 +415,27 @@ void main() {
         outgoingStart: const Duration(seconds: 30),
         incomingStart: const Duration(seconds: 12),
         duration: const Duration(seconds: 6),
+        strategy: 'breakdownDrop',
+        mode: 'transition',
       );
       final stop = runtime.stopTransitionPreview();
       await Future<void>.delayed(Duration.zero);
 
-      expect(backend.previewCalls, ['start']);
+      expect(backend.previewCalls, ['start:breakdownDrop:transition']);
       backend.previewGate!.complete();
       await Future.wait<void>([start, stop]);
 
-      expect(backend.previewCalls, ['start', 'started', 'stop']);
+      expect(backend.previewCalls, ['start:breakdownDrop:transition', 'started', 'stop']);
+    });
+
+    test('rejects unsupported transition preview mode before reaching backend', () async {
+      final uri = Uri.parse('content://media/track');
+      await expectLater(runtime.playTransitionPreview(
+        outgoingUri: uri, incomingUri: uri,
+        outgoingStart: Duration.zero, incomingStart: Duration.zero,
+        duration: const Duration(seconds: 6), strategy: 'safeCrossfade', mode: 'both',
+      ), throwsArgumentError);
+      expect(backend.previewCalls, isEmpty);
     });
 
     test('rejects invalid transition preview cues before reaching backend', () async {
@@ -433,6 +447,8 @@ void main() {
           outgoingStart: const Duration(milliseconds: -1),
           incomingStart: Duration.zero,
           duration: const Duration(seconds: 6),
+          strategy: 'safeCrossfade',
+          mode: 'transition',
         ),
         throwsArgumentError,
       );
@@ -443,6 +459,8 @@ void main() {
           outgoingStart: Duration.zero,
           incomingStart: Duration.zero,
           duration: const Duration(milliseconds: 1999),
+          strategy: 'safeCrossfade',
+          mode: 'transition',
         ),
         throwsArgumentError,
       );
