@@ -193,6 +193,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         bitrateKbps: execution.bitrateKbps,
         displayName: '$displayName.mp3',
       );
+      var historyLinkFailed = false;
       try {
         final linkedProject = MixProject(
           id: project.id,
@@ -215,19 +216,17 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
           expectedRevision: project.revision,
         );
         if (mounted) setState(() => _savedProject = linked);
-      } catch (linkError) {
+      } catch (_) {
         // The native job already owns an immutable snapshot. A concurrent
         // project edit must not roll it back merely to attach export history.
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Export queued, but its project history link could not be saved: $linkError')),
-          );
-        }
+        historyLinkFailed = true;
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('“${project.name}” MP3 export queued. Job: ${jobId.substring(0, jobId.length < 8 ? jobId.length : 8)}'),
+          content: Text(historyLinkFailed
+              ? '“${project.name}” MP3 export queued, but its project history link could not be saved.'
+              : '“${project.name}” MP3 export queued. Job: ${jobId.substring(0, jobId.length < 8 ? jobId.length : 8)}'),
           duration: const Duration(seconds: 6),
         ),
       );
