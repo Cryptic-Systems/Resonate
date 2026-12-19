@@ -100,4 +100,37 @@ void main() {
     expect(draft.transitions, isEmpty);
     expect(draft.creationMode, MixCreationMode.manual);
   });
+
+  test('rejects a transition ID generator that returns duplicates', () {
+    expect(
+      () => builder.build(
+        id: 'manual-duplicate-transition',
+        name: 'Invalid generated IDs',
+        createdAt: createdAt,
+        modifiedAt: createdAt,
+        tracks: [
+          track('occ-1', 'song-a'),
+          track('occ-2', 'song-b'),
+          track('occ-3', 'song-c'),
+        ],
+        newTransitionId: () => 'same-transition',
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('rejects blank generated transition IDs', () {
+    expect(
+      () => builder.build(
+        id: 'manual-blank-transition',
+        name: 'Invalid generated ID',
+        createdAt: createdAt,
+        modifiedAt: createdAt,
+        tracks: [track('occ-1', 'song-a'), track('occ-2', 'song-b')],
+        newTransitionId: () => '  ',
+      ),
+      throwsStateError,
+    );
+  });
+
 }
