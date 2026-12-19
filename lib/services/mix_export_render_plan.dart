@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../data/dj_sfx_asset_paths.g.dart';
 import 'mix_export_manifest.dart';
+import 'mix_execution_plan.dart';
 import 'mix_export_timeline.dart';
 
 /// Serializable, frame-accurate contract sent to Android's offline renderer.
@@ -135,6 +136,164 @@ class MixExportRenderPlan {
       'tracks': List.unmodifiable(tracks.map((item) => Map<String, Object?>.unmodifiable(item))),
       'transitions': List.unmodifiable(
         transitions.map((item) => Map<String, Object?>.unmodifiable(item)),
+      ),
+    }));
+  }
+
+  /// Compiles a saved-project execution snapshot directly into the native
+  /// renderer contract. Occurrence IDs are used as native track identities so
+  /// the same library song may appear more than once in one mix.
+  factory MixExportRenderPlan.fromExecutionPlan({
+    required MixExecutionPlan executionPlan,
+    required Map<String, String> sourceUrisBySongId,
+    required Map<String, Object?> dspSettings,
+  }) {
+    if (!executionPlan.canRender || executionPlan.tracks.length < 2 ||
+        executionPlan.tracks.length > 500 ||
+        executionPlan.transitions.length != executionPlan.tracks.length - 1) {
+      throw const FormatException('The saved mix execution plan is not renderable.');
+    }
+    if (!const {32000, 44100, 48000}.contains(executionPlan.sampleRate) ||
+        executionPlan.channels != 2 ||
+        !const {128, 192, 256, 320}.contains(executionPlan.bitrateKbps)) {
+      throw const FormatException('The saved mix has an unsupported export configuration.');
+    }
+    jsonEncode(dspSettings);
+
+    final tracksByOccurrence = <String, MixExecutionTrack>{};
+    final nativeTracks = <Map<String, Object?>>[];
+    for (var index = 0; index < executionPlan.tracks.length; index++) {
+      final track = executionPlan.tracks[index];
+      if (!track.playbackRate.isFinite || (track.playbackRate - 1).abs() > 0.000001) {
+        throw FormatException(
+          'Track "${track.title}" uses playback-rate adjustment, which the offline project renderer does not support yet.',
+        );
+      }
+      final sourceUri = sourceUrisBySongId[track.songId]?.trim();
+      if (sourceUri == null || sourceUri.isEmpty) {
+        throw FormatException(
+          'The library source for "${track.title}" is missing. Locate or replace the track before exporting.',
+        );
+      }
+      final parsedUri = Uri.tryParse(sourceUri);
+      final normalizedUri = parsedUri?.hasScheme == true
+          ? sourceUri
+          : sourceUri.startsWith('/')
+              ? Uri.file(sourceUri).toString()
+              : '';
+      final scheme = Uri.tryParse(normalizedUri)?.scheme.toLowerCase();
+      if (!const {'content', 'file', 'android.resource'}.contains(scheme)) {
+        throw FormatException(
+          'The source for "${track.title}" does not have a supported local audio URI.',
+        );
+      }
+      final sourceStartFrame = _frames(track.sourceStartMs, executionPlan.sampleRate);
+      final sourceEndFrame = _frames(track.sourceEndMs, executionPlan.sampleRate);
+      final outputStartFrame = _frames(track.outputStartMs, executionPlan.sampleRate);
+      if (track.sourceStartMs < 0 ||
+          track.sourceEndMs <= track.sourceStartMs ||
+          track.outputStartMs < 0 ||
+          (index == 0 && sourceStartFrame != 0)) {
+        throw FormatException('Track "${track.title}" has an unsupported source window.');
+      }
+      tracksByOccurrence[track.occurrenceId] = track;
+      nativeTracks.add({
+        'songId': track.occurrenceId,
+        'sourceUri': normalizedUri,
+        'durationFrames': sourceEndFrame,
+        'outputStartFrame': outputStartFrame,
+        'sourceStartFrame': sourceStartFrame,
+        'sourceEndFrame': sourceEndFrame,
+      });
+    }
+
+    final nativeTransitions = <Map<String, Object?>>[];
+    var totalSfxCueCount = 0;
+    for (var index = 0; index < executionPlan.transitions.length; index++) {
+      final transition = executionPlan.transitions[index];
+      final outgoing = tracksByOccurrence[transition.outgoingOccurrenceId];
+      final incoming = tracksByOccurrence[transition.incomingOccurrenceId];
+      if (outgoing == null || incoming == null ||
+          transition.durationMs <= 0 ||
+          transition.startMs < outgoing.outputStartMs ||
+          incoming.outputStartMs != transition.startMs) {
+        throw FormatException('Transition "${transition.id}" does not align with its track placements.');
+      }
+      final outputStartFrame = _frames(transition.startMs, executionPlan.sampleRate);
+      final outgoingSourceStartMs = outgoing.sourceStartMs +
+          (transition.startMs - outgoing.outputStartMs);
+      final outgoingSourceStartFrame = _frames(
+        outgoingSourceStartMs,
+        executionPlan.sampleRate,
+      );
+      final incomingSourceStartFrame = _frames(
+        incoming.sourceStartMs,
+        executionPlan.sampleRate,
+      );
+      final durationFrames = _frames(transition.durationMs, executionPlan.sampleRate);
+      final outgoingSourceEndFrame = _frames(outgoing.sourceEndMs, executionPlan.sampleRate);
+      final incomingSourceEndFrame = _frames(incoming.sourceEndMs, executionPlan.sampleRate);
+      if (outgoingSourceStartFrame < _frames(outgoing.sourceStartMs, executionPlan.sampleRate) ||
+          outgoingSourceStartFrame > outgoingSourceEndFrame ||
+          durationFrames > outgoingSourceEndFrame - outgoingSourceStartFrame ||
+          durationFrames > incomingSourceEndFrame - incomingSourceStartFrame) {
+        throw FormatException('Transition "${transition.id}" exceeds its prepared source windows.');
+      }
+
+      final sfxCues = <Map<String, Object?>>[];
+      for (final cue in transition.sfxCues.where((cue) => cue.enabled)) {
+        final assetPath = djSfxAssetPaths[cue.assetId];
+        final cueOutputFrame = outputStartFrame + _frames(cue.offsetMs, executionPlan.sampleRate);
+        if (assetPath == null ||
+            cue.offsetMs < 0 ||
+            cue.offsetMs >= transition.durationMs ||
+            !cue.gain.isFinite ||
+            cue.gain <= 0 ||
+            cue.gain > 0.12 ||
+            cueOutputFrame < outputStartFrame ||
+            cueOutputFrame >= outputStartFrame + durationFrames) {
+          throw FormatException('Transition "${transition.id}" contains an invalid SFX cue.');
+        }
+        sfxCues.add({
+          'assetId': cue.assetId,
+          'assetPath': assetPath,
+          'outputFrame': cueOutputFrame,
+          'gain': cue.gain,
+        });
+      }
+      if (transition.sfxCues.length > 4) {
+        throw FormatException('Transition "${transition.id}" exceeds the four-cue limit.');
+      }
+      totalSfxCueCount += sfxCues.length;
+      if (totalSfxCueCount > 32) {
+        throw const FormatException('Mix exceeds the 32-cue SFX limit.');
+      }
+
+      nativeTransitions.add({
+        'outgoingSongId': transition.outgoingOccurrenceId,
+        'incomingSongId': transition.incomingOccurrenceId,
+        'outputStartFrame': outputStartFrame,
+        'durationFrames': durationFrames,
+        'outgoingSourceStartFrame': outgoingSourceStartFrame,
+        'incomingSourceStartFrame': incomingSourceStartFrame,
+        if (sfxCues.isNotEmpty) 'sfxCues': List.unmodifiable(sfxCues),
+      });
+    }
+
+    final last = executionPlan.tracks.last;
+    final totalFrames = _frames(last.outputEndMs, executionPlan.sampleRate);
+    if (totalFrames <= 0) {
+      throw const FormatException('The saved mix has no renderable output duration.');
+    }
+    return MixExportRenderPlan._(Map.unmodifiable({
+      'sampleRate': executionPlan.sampleRate,
+      'totalFrames': totalFrames,
+      'dspSettings': Map<String, Object?>.unmodifiable(dspSettings),
+      'tracks': List.unmodifiable(
+        nativeTracks.map((item) => Map<String, Object?>.unmodifiable(item)),
+      ),
+      'transitions': List.unmodifiable(
+        nativeTransitions.map((item) => Map<String, Object?>.unmodifiable(item)),
       ),
     }));
   }
