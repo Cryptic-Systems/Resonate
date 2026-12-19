@@ -320,11 +320,14 @@ class Media3PlaybackService : MediaSessionService() {
         )
     }
 
-    /** Actual selected output route of the canonical Media3 AudioTrack. */
+    /** Actual selected output route, resilient to the brief A/B promotion gap. */
     internal fun activeOutputRouteSnapshot(): Map<String, Any?>? = runOnMainBlocking {
-        val deckId = activeDeckId
-        val route = timestampedSinksByDeck[deckId]?.actualSelectedOutputRoute()
-            ?: return@runOnMainBlocking null
+        val selected = DjScratchAudioTrackRoute.selectCanonicalRoute(
+            activeDeckId = activeDeckId,
+            routeA = timestampedSinksByDeck["A"]?.actualSelectedOutputRoute(),
+            routeB = timestampedSinksByDeck["B"]?.actualSelectedOutputRoute(),
+        ) ?: return@runOnMainBlocking null
+        val (deckId, route) = selected
         mapOf(
             "deckId" to deckId,
             "routeDeviceId" to route.routeDeviceId,
