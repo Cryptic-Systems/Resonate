@@ -8,6 +8,7 @@ import '../providers/dj_mode_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
 import '../services/dj_transition_preset_store.dart';
+import '../services/dj_transition_preview_contract.dart';
 import '../services/dj_cue_snapper.dart';
 import '../services/media3_playback_client.dart';
 import '../ui/resonate_glass.dart';
@@ -268,7 +269,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         return;
       }
       setState(() => _status =
-        'Audible preview started. It stops automatically when the blend finishes.');
+        DjTransitionPreviewContract.startedStatusFor(candidate.kind));
     } catch (e) {
       if (generation == _previewGeneration) {
         _audioPreviewActive = false;
@@ -319,6 +320,13 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_kind(candidate.kind), style: Theme.of(dialogContext).textTheme.titleMedium),
               const SizedBox(height: 6),
+              Text(DjTransitionPreviewContract.modeLabel,
+                style: Theme.of(dialogContext).textTheme.labelLarge),
+              const SizedBox(height: 6),
+              Text(DjTransitionPreviewContract.disclosureFor(candidate.kind),
+                style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(dialogContext).colorScheme.error)),
+              const SizedBox(height: 10),
               Text(outgoing.title + ' → ' + incoming.title,
                 maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: Theme.of(dialogContext).textTheme.bodySmall),
@@ -357,7 +365,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
           ),
         ),
         actions: [
-          TextButton.icon(onPressed: _playAudioPreview, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play audio')),
+          TextButton.icon(onPressed: _playAudioPreview, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play reference audio')),
           TextButton.icon(onPressed: _stopAudioPreview, icon: const Icon(Icons.stop_rounded), label: const Text('Stop')),
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
         ],
