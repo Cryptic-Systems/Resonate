@@ -138,6 +138,22 @@ void main() {
     expect(await repository.load('mix-1'), isNotNull);
   });
 
+  test('duplicate refuses to overwrite an existing project ID', () async {
+    await repository.save(draft(id: 'source', name: 'Source'));
+    await repository.save(draft(id: 'reserved', name: 'Keep this project'));
+
+    await expectLater(
+      repository.duplicate(
+        'source',
+        newId: 'reserved',
+        newName: 'Accidental overwrite',
+      ),
+      throwsA(isA<DatabaseException>()),
+    );
+
+    expect((await repository.load('reserved'))!.name, 'Keep this project');
+  });
+
   test('delete supports revision checks and leaves library tables untouched',
       () async {
     await repository.save(draft());
