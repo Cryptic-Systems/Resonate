@@ -135,9 +135,9 @@ def main() -> int:
 
     records: list[dict] = []
     errors: list[str] = []
-total_uncompressed = 0
-temp_root = Path(tempfile.mkdtemp(prefix="resonate-sfx-import-"))
-for archive in archives:
+    total_uncompressed = 0
+    temp_root = Path(tempfile.mkdtemp(prefix="resonate-sfx-import-"))
+    for archive in archives:
         run(["7z", "t", "-y", str(archive)])
         entries = parse_listing(run(["7z", "l", "-slt", str(archive)]))
         archive_bad = False
