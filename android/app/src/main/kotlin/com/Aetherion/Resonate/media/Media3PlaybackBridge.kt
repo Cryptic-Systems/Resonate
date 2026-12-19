@@ -662,8 +662,9 @@ class Media3PlaybackBridge(
                     val inMs = call.argument<Number>("incomingStartMs")?.toLong()
                     val durationMs = call.argument<Number>("durationMs")?.toLong()
                     val strategy = call.argument<String>("strategy")
+                    val mode = call.argument<String>("mode")
                     if (outUri == null || inUri == null || outMs == null || inMs == null ||
-                        durationMs == null || strategy == null ||
+                        durationMs == null || strategy == null || mode !in setOf("transition", "outgoing", "incoming") ||
                         strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
                         outMs < 0L || inMs < 0L || durationMs !in 2000L..15000L
                     ) {
@@ -671,7 +672,7 @@ class Media3PlaybackBridge(
                         return
                     }
                     val accepted = Media3PlaybackService.instance?.playTransitionPreview(
-                        outUri, inUri, outMs, inMs, durationMs, strategy,
+                        outUri, inUri, outMs, inMs, durationMs, strategy, mode!!,
                     ) == true
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_PREVIEW_UNAVAILABLE", "The isolated DSP preview could not start.", null)
