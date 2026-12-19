@@ -220,12 +220,10 @@ class MixExportRenderPlan {
         throw FormatException('Transition "${transition.id}" does not align with its track placements.');
       }
       final outputStartFrame = _frames(transition.startMs, executionPlan.sampleRate);
-      final outgoingSourceStartMs = outgoing.sourceStartMs +
-          (transition.startMs - outgoing.outputStartMs);
-      final outgoingSourceStartFrame = _frames(
-        outgoingSourceStartMs,
-        executionPlan.sampleRate,
-      );
+      final outgoingSourceStartFrame =
+          _frames(outgoing.sourceStartMs, executionPlan.sampleRate) +
+          outputStartFrame -
+          _frames(outgoing.outputStartMs, executionPlan.sampleRate);
       final incomingSourceStartFrame = _frames(
         incoming.sourceStartMs,
         executionPlan.sampleRate,
@@ -281,7 +279,10 @@ class MixExportRenderPlan {
     }
 
     final last = executionPlan.tracks.last;
-    final totalFrames = _frames(last.outputEndMs, executionPlan.sampleRate);
+    final totalFrames =
+        _frames(last.outputStartMs, executionPlan.sampleRate) +
+        _frames(last.sourceEndMs, executionPlan.sampleRate) -
+        _frames(last.sourceStartMs, executionPlan.sampleRate);
     if (totalFrames <= 0) {
       throw const FormatException('The saved mix has no renderable output duration.');
     }
