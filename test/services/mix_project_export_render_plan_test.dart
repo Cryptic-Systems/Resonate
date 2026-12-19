@@ -71,6 +71,9 @@ void main() {
       dspSettings: dspSettings,
     );
     final json = renderPlan.toMap();
+    expect(json['projectId'], 'project-export');
+    expect(json['projectRevision'], execution.projectRevision);
+    expect(json['rendererVersion'], 'renderer-test');
     final tracks = json['tracks'] as List;
     final transitions = json['transitions'] as List;
     expect((tracks[0] as Map)['songId'], 'occurrence-a');
