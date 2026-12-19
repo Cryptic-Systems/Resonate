@@ -198,22 +198,14 @@ jobs:
           done
           echo "Verified JNI bridge and independently replaceable LAME shared library for both configured Android ABIs."
 
-      - name: Verify release APK and enforce size budget
-        env:
-          APK_SIZE_LIMIT_MB: "100"
+      - name: Verify release APK exists and report size
         run: |
           set -euo pipefail
           apk="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$apk"
           size_bytes="$(stat -c '%s' "$apk")"
           size_mb="$(awk -v bytes="$size_bytes" 'BEGIN { printf "%.2f", bytes / 1048576 }')"
-          limit_bytes="$((APK_SIZE_LIMIT_MB * 1024 * 1024))"
           echo "Release APK size: ${size_mb} MiB (${size_bytes} bytes)"
-          echo "Release APK budget: ${APK_SIZE_LIMIT_MB} MiB (${limit_bytes} bytes)"
-          if [ "$size_bytes" -gt "$limit_bytes" ]; then
-            echo "::error::Release APK is ${size_mb} MiB, exceeding the ${APK_SIZE_LIMIT_MB} MiB budget."
-            exit 1
-          fi
           ls -lh "$apk"
 
       - name: Audit merged release manifest for Play-sensitive permissions

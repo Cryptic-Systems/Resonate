@@ -88,31 +88,38 @@ internal class OfflineMixRenderCoordinator(
             val sfxCues = mutableListOf<OfflineRenderSfxCue>()
             val sfxFallbacks = mutableListOf<String>()
             for (transition in plan.transitions) {
-                val assetId = transition.sfxAssetId ?: continue
-                try {
-                    val pcm = decodedSfx.getOrPut(assetId) {
-                        val bytes = context.assets.open("flutter_assets/${transition.sfxAssetPath}").use { input ->
-                            val output = ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total = Math.addExact(total, count)
-                                require(total <= 1_048_576) { "Bundled SFX asset exceeds the 1 MiB limit." }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
-                        }
-                        OfflineSfxWavDecoder.decode(bytes, plan.sampleRate)
+                for (cue in transition.sfxCues) {
+                    if (!shouldContinue()) {
+                        return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, 0L)
                     }
-                    sfxCues += OfflineRenderSfxCue(
-                        requireNotNull(transition.sfxOutputFrame), pcm, requireNotNull(transition.sfxGain),
-                    )
-                } catch (error: Exception) {
-                    val warning = "$assetId: ${error.message ?: "asset unavailable"}"
-                    sfxFallbacks += warning
-                    Log.w("ResonateMixExport", "Using safe-crossfade fallback for SFX $warning")
+                    try {
+                        val pcm = decodedSfx.getOrPut(cue.assetId) {
+                            val bytes = context.assets.open("flutter_assets/" + cue.assetPath).use { input ->
+                                val output = ByteArrayOutputStream()
+                                val buffer = ByteArray(8192)
+                                var total = 0
+                                while (true) {
+                                    if (!shouldContinue()) {
+                                        return OfflineMixRenderResult(OfflineMixRenderResult.Status.CANCELLED, 0L)
+                                    }
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total = Math.addExact(total, count)
+                                    require(total <= OfflineSfxWavDecoder.MAX_ASSET_BYTES) {
+                                        "Bundled SFX asset exceeds the 8 MiB limit."
+                                    }
+                                    output.write(buffer, 0, count)
+                                }
+                                output.toByteArray()
+                            }
+                            OfflineSfxWavDecoder.decode(bytes, plan.sampleRate)
+                        }
+                        sfxCues += OfflineRenderSfxCue(cue.outputFrame, pcm, cue.gain)
+                    } catch (error: Exception) {
+                        val warning = cue.assetId + ": " + (error.message ?: "asset unavailable")
+                        sfxFallbacks += warning
+                        Log.w("ResonateMixExport", "Using safe-crossfade fallback for SFX " + warning)
+                    }
                 }
             }
             val rendered = OfflineMixPcmRenderer().render(

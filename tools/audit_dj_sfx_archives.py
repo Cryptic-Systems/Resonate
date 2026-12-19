@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE_DIR = ROOT / "assets" / "sfx"
+SOURCE_ARCHIVE_DIR = ROOT / "tools" / "source_archives" / "dj_sfx"
 OUTPUT = Path(os.environ.get("SFX_AUDIT_OUTPUT", "build/sfx-audit"))
 MAX_MEMBER_BYTES = 100 * 1024 * 1024
 MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
@@ -52,7 +53,8 @@ def probe(path):
 
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    archives = sorted(ARCHIVE_DIR.glob("*.7z"))
+    retained_archives = sorted(SOURCE_ARCHIVE_DIR.glob("*.7z"))
+    archives = retained_archives or sorted(ARCHIVE_DIR.glob("*.7z"))
     if len(archives) != 3:
         raise SystemExit(f"Expected three uploaded 7z archives; found {len(archives)}")
     records, errors, hashes = [], [], defaultdict(list)
