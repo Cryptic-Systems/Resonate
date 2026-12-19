@@ -414,11 +414,12 @@ void main() {
         outgoingStart: const Duration(seconds: 30),
         incomingStart: const Duration(seconds: 12),
         duration: const Duration(seconds: 6),
+        strategy: 'breakdownDrop',
       );
       final stop = runtime.stopTransitionPreview();
       await Future<void>.delayed(Duration.zero);
 
-      expect(backend.previewCalls, ['start']);
+      expect(backend.previewCalls, ['start:breakdownDrop']);
       backend.previewGate!.complete();
       await Future.wait<void>([start, stop]);
 
@@ -434,6 +435,7 @@ void main() {
           outgoingStart: const Duration(milliseconds: -1),
           incomingStart: Duration.zero,
           duration: const Duration(seconds: 6),
+          strategy: 'safeCrossfade',
         ),
         throwsArgumentError,
       );
@@ -444,6 +446,7 @@ void main() {
           outgoingStart: Duration.zero,
           incomingStart: Duration.zero,
           duration: const Duration(milliseconds: 1999),
+          strategy: 'safeCrossfade',
         ),
         throwsArgumentError,
       );
