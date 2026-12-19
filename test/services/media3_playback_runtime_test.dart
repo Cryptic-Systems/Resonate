@@ -425,7 +425,7 @@ void main() {
       backend.previewGate!.complete();
       await Future.wait<void>([start, stop]);
 
-      expect(backend.previewCalls, ['start:breakdownDrop', 'started', 'stop']);
+      expect(backend.previewCalls, ['start:breakdownDrop:transition', 'started', 'stop']);
     });
 
     test('rejects unsupported transition preview mode before reaching backend', () async {
