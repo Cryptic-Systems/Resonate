@@ -471,6 +471,8 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
       'pixel buds',
       'freebuds',
       'earbuds',
+      'necklace',
+      'neckband',
       'iem',
     ];
     return keys.any(n.contains);
