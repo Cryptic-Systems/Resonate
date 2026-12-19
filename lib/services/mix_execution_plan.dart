@@ -115,7 +115,7 @@ class MixExecutionPlanCompiler {
           incomingOccurrenceId: track.id,
           kind: missingPair ? DjTransitionKind.safeCrossfade : authored!.kind,
           startMs: outputStart,
-          durationMs: requestedDuration.clamp(0, outputDuration),
+          durationMs: requestedDuration.clamp(0, outputDuration).toInt(),
           fallback: missingPair,
           fallbackReason: fallbackReason,
           locked: authored?.locked ?? false,
