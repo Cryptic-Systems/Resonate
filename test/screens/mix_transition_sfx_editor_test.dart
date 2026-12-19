@@ -33,17 +33,17 @@ final _assets = <DjSfxAsset>[
   ),
 ];
 
-Future<List<MixProjectSfxCue>?> _openEditor(
+Future<void> _openEditor(
   WidgetTester tester, {
   List<MixProjectSfxCue> initialCues = const [],
+  required ValueChanged<List<MixProjectSfxCue>?> onSaved,
 }) async {
-  List<MixProjectSfxCue>? result;
   await tester.pumpWidget(MaterialApp(
     home: Builder(
       builder: (context) => Scaffold(
         body: TextButton(
           onPressed: () async {
-            result = await showDialog<List<MixProjectSfxCue>>(
+            final result = await showDialog<List<MixProjectSfxCue>>(
               context: context,
               builder: (_) => MixTransitionSfxEditor(
                 assets: _assets,
@@ -51,6 +51,7 @@ Future<List<MixProjectSfxCue>?> _openEditor(
                 initialCues: initialCues,
               ),
             );
+            onSaved(result);
           },
           child: const Text('Open editor'),
         ),
@@ -59,12 +60,12 @@ Future<List<MixProjectSfxCue>?> _openEditor(
   ));
   await tester.tap(find.text('Open editor'));
   await tester.pumpAndSettle();
-  return result;
 }
 
 void main() {
   testWidgets('adds cues up to the four-cue transition limit', (tester) async {
-    final resultFuture = _openEditor(tester);
+    List<MixProjectSfxCue>? result;
+    await _openEditor(tester, onSaved: (value) => result = value);
     await tester.tap(find.text('Add sound'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add sound'));
@@ -80,12 +81,14 @@ void main() {
     expect(addButton.onPressed, isNull);
     await tester.tap(find.text('Save cues'));
     await tester.pumpAndSettle();
-    await resultFuture;
+    expect(result, hasLength(4));
   });
 
   testWidgets('persists selected catalogue asset and enabled state', (tester) async {
-    final resultFuture = _openEditor(
+    List<MixProjectSfxCue>? result;
+    await _openEditor(
       tester,
+      onSaved: (value) => result = value,
       initialCues: const [
         MixProjectSfxCue(
           assetId: 'whooshes-whoosh-fast-hard-0123456789',
@@ -103,7 +106,6 @@ void main() {
     await tester.tap(find.text('Save cues'));
     await tester.pumpAndSettle();
 
-    final result = await resultFuture;
     expect(result, hasLength(1));
     expect(result!.single.assetId, _assets.last.id);
     expect(result!.single.offsetMs, 250);
