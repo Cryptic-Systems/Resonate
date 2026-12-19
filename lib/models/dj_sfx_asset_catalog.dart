@@ -21,6 +21,7 @@ class DjSfxAsset {
   final String id;
   final String name;
   final String category;
+
   /// dj, ui, or branding. UI/branding sounds are not offered as mix cues.
   final String usage;
   final String path;
@@ -43,11 +44,13 @@ class DjSfxAsset {
       }
       return value;
     }
+
     int integer(String key) {
       final value = map[key];
       if (value is! int) throw FormatException('SFX asset $key must be an integer.');
       return value;
     }
+
     final asset = DjSfxAsset(
       id: string('id'),
       name: string('name'),
@@ -71,86 +74,7 @@ class DjSfxAsset {
     if (!RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(id)) {
       throw const FormatException('SFX asset ID is not a stable lowercase slug.');
     }
-    if (!RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*      throw const FormatException('SFX asset usage must be dj, ui, or branding.');
-    }
-    if (!path.startsWith('assets/sfx/catalog/') ||
-        path.contains('..') ||
-        !path.endsWith('/$id.wav')) {
-      throw const FormatException('SFX asset path is outside the catalogue.');
-    }
-    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(sha256)) {
-      throw const FormatException('SFX asset SHA-256 is invalid.');
-    }
-    if (sizeBytes < 44 || sizeBytes > 8 * 1024 * 1024 ||
-        durationMs <= 0 || durationMs > 10000 ||
-        sampleRate != 48000 || !const {1, 2}.contains(channels) ||
-        bitsPerSample != 24) {
-      throw const FormatException('SFX asset audio metadata is outside supported bounds.');
-    }
-  }
-
-  Map<String, Object?> toJson() => {
-    'id': id, 'name': name, 'category': category, 'usage': usage,
-    'path': path, 'sha256': sha256, 'sizeBytes': sizeBytes,
-    'durationMs': durationMs, 'sampleRate': sampleRate,
-    'channels': channels, 'bitsPerSample': bitsPerSample,
-  };
-}
-
-/// Versioned manifest shared by the DJ workspace and native offline renderer.
-class DjSfxAssetCatalog {
-  DjSfxAssetCatalog._(this.assets, this.schemaVersion);
-
-  static const manifestAssetPath = 'assets/sfx/catalog.json';
-  static const currentSchemaVersion = 1;
-
-  final List<DjSfxAsset> assets;
-  final int schemaVersion;
-
-  List<DjSfxAsset> get mixEffects =>
-      List.unmodifiable(assets.where((asset) => asset.isMixEffect));
-  List<DjSfxAsset> get interfaceSounds =>
-      List.unmodifiable(assets.where((asset) => asset.usage == 'ui'));
-  List<DjSfxAsset> get brandingSounds =>
-      List.unmodifiable(assets.where((asset) => asset.usage == 'branding'));
-
-  DjSfxAsset? byId(String id) {
-    for (final asset in assets) {
-      if (asset.id == id) return asset;
-    }
-    return null;
-  }
-
-  factory DjSfxAssetCatalog.fromJson(String source) {
-    final decoded = jsonDecode(source);
-    if (decoded is! Map) throw const FormatException('SFX catalogue root must be an object.');
-    final root = Map<String, Object?>.from(decoded);
-    final schema = root['schemaVersion'];
-    final count = root['assetCount'];
-    final rawAssets = root['assets'];
-    if (schema != currentSchemaVersion) {
-      throw FormatException('Unsupported SFX catalogue schema: $schema.');
-    }
-    if (count is! int || rawAssets is! List || rawAssets.length != count) {
-      throw const FormatException('SFX catalogue asset count does not match its entries.');
-    }
-    final assets = rawAssets.map(DjSfxAsset.fromJson).toList(growable: false);
-    final ids = assets.map((asset) => asset.id).toSet();
-    final paths = assets.map((asset) => asset.path).toSet();
-    final hashes = assets.map((asset) => asset.sha256).toSet();
-    if (ids.length != assets.length || paths.length != assets.length ||
-        hashes.length != assets.length) {
-      throw const FormatException('SFX catalogue contains duplicate IDs, paths, or content hashes.');
-    }
-    return DjSfxAssetCatalog._(List.unmodifiable(assets), schema as int);
-  }
-
-  static Future<DjSfxAssetCatalog> load({AssetBundle? bundle}) async {
-    final source = await (bundle ?? rootBundle).loadString(manifestAssetPath);
-    return DjSfxAssetCatalog.fromJson(source);
-  }
-}
-).hasMatch(category)) {
+    if (!RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(category)) {
       throw const FormatException('SFX category is not a stable lowercase slug.');
     }
     if (!const {'dj', 'ui', 'branding'}.contains(usage)) {
@@ -158,25 +82,35 @@ class DjSfxAssetCatalog {
     }
     if (!path.startsWith('assets/sfx/catalog/') ||
         path.contains('..') ||
-        !path.endsWith('.wav')) {
-      throw const FormatException('SFX asset path is outside the catalogue.');
+        !path.endsWith('/$id.wav')) {
+      throw const FormatException('SFX asset path is outside the catalogue or mismatches its ID.');
     }
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(sha256)) {
       throw const FormatException('SFX asset SHA-256 is invalid.');
     }
-    if (sizeBytes < 44 || sizeBytes > 8 * 1024 * 1024 ||
-        durationMs <= 0 || durationMs > 10000 ||
-        sampleRate != 48000 || !const {1, 2}.contains(channels) ||
+    if (sizeBytes < 44 ||
+        sizeBytes > 8 * 1024 * 1024 ||
+        durationMs <= 0 ||
+        durationMs > 10000 ||
+        sampleRate != 48000 ||
+        !const {1, 2}.contains(channels) ||
         bitsPerSample != 24) {
       throw const FormatException('SFX asset audio metadata is outside supported bounds.');
     }
   }
 
   Map<String, Object?> toJson() => {
-    'id': id, 'name': name, 'category': category, 'usage': usage,
-    'path': path, 'sha256': sha256, 'sizeBytes': sizeBytes,
-    'durationMs': durationMs, 'sampleRate': sampleRate,
-    'channels': channels, 'bitsPerSample': bitsPerSample,
+    'id': id,
+    'name': name,
+    'category': category,
+    'usage': usage,
+    'path': path,
+    'sha256': sha256,
+    'sizeBytes': sizeBytes,
+    'durationMs': durationMs,
+    'sampleRate': sampleRate,
+    'channels': channels,
+    'bitsPerSample': bitsPerSample,
   };
 }
 
@@ -192,8 +126,10 @@ class DjSfxAssetCatalog {
 
   List<DjSfxAsset> get mixEffects =>
       List.unmodifiable(assets.where((asset) => asset.isMixEffect));
+
   List<DjSfxAsset> get interfaceSounds =>
       List.unmodifiable(assets.where((asset) => asset.usage == 'ui'));
+
   List<DjSfxAsset> get brandingSounds =>
       List.unmodifiable(assets.where((asset) => asset.usage == 'branding'));
 
@@ -206,7 +142,9 @@ class DjSfxAssetCatalog {
 
   factory DjSfxAssetCatalog.fromJson(String source) {
     final decoded = jsonDecode(source);
-    if (decoded is! Map) throw const FormatException('SFX catalogue root must be an object.');
+    if (decoded is! Map) {
+      throw const FormatException('SFX catalogue root must be an object.');
+    }
     final root = Map<String, Object?>.from(decoded);
     final schema = root['schemaVersion'];
     final count = root['assetCount'];
@@ -217,11 +155,15 @@ class DjSfxAssetCatalog {
     if (count is! int || rawAssets is! List || rawAssets.length != count) {
       throw const FormatException('SFX catalogue asset count does not match its entries.');
     }
+
     final assets = rawAssets.map(DjSfxAsset.fromJson).toList(growable: false);
     final ids = assets.map((asset) => asset.id).toSet();
     final paths = assets.map((asset) => asset.path).toSet();
-    if (ids.length != assets.length || paths.length != assets.length) {
-      throw const FormatException('SFX catalogue contains duplicate IDs or paths.');
+    final hashes = assets.map((asset) => asset.sha256).toSet();
+    if (ids.length != assets.length ||
+        paths.length != assets.length ||
+        hashes.length != assets.length) {
+      throw const FormatException('SFX catalogue contains duplicate IDs, paths, or content hashes.');
     }
     return DjSfxAssetCatalog._(List.unmodifiable(assets), schema as int);
   }
