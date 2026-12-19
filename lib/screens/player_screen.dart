@@ -12,6 +12,7 @@ import '../models/intelligence_recommendation.dart';
 import '../models/song.dart';
 import '../providers/equalizer_provider.dart';
 import '../providers/intelligence_provider.dart';
+import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
 import '../providers/playback_features_provider.dart';
 import '../services/audio_file_service.dart';
@@ -495,6 +496,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
+                          if (hasSong)
+                            Consumer<LibraryProvider>(
+                              builder: (_, library, __) {
+                                final liked = library.isFavoriteSync(song.id);
+                                return IconButton(
+                                  tooltip: liked ? 'Unlike' : 'Like',
+                                  icon: Icon(
+                                    liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                    color: liked ? Theme.of(context).colorScheme.primary : null,
+                                  ),
+                                  onPressed: () => library.toggleFavorite(song),
+                                );
+                              },
+                            ),
                           IconButton(
                             tooltip: 'Volume',
                             icon: Icon(_volumeIcon(music.volume)),
