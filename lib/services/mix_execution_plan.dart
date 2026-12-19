@@ -39,7 +39,7 @@ class MixExecutionTransition {
 }
 
 class MixExecutionPlan {
-  MixExecutionPlan({required this.projectId, required this.projectRevision, required this.rendererVersion, required this.sampleRate, required this.channels, required this.bitrateKbps, required this.tracks, required this.transitions, required this.automation, required this.issues, required this.totalDurationMs, required this.targetDurationMs});
+  MixExecutionPlan({required this.projectId, required this.projectRevision, required this.rendererVersion, required this.sampleRate, required this.channels, required this.bitrateKbps, required this.tracks, required this.transitions, required this.automation, required this.issues, required this.settings, required this.totalDurationMs, required this.targetDurationMs});
   final String projectId, rendererVersion;
   final int projectRevision, sampleRate, channels, bitrateKbps, totalDurationMs;
   final int? targetDurationMs;
@@ -47,9 +47,10 @@ class MixExecutionPlan {
   final List<MixExecutionTransition> transitions;
   final List<MixAutomationLane> automation;
   final List<MixPlanIssue> issues;
+  final Map<String, Object?> settings;
   bool get isValid => issues.every((issue) => issue.severity != MixPlanIssueSeverity.error);
   bool get canRender => isValid && tracks.isNotEmpty;
-  Map<String, Object?> toJson() => {'schemaVersion': 1, 'projectId': projectId, 'projectRevision': projectRevision, 'rendererVersion': rendererVersion, 'sampleRate': sampleRate, 'channels': channels, 'bitrateKbps': bitrateKbps, 'totalDurationMs': totalDurationMs, 'targetDurationMs': targetDurationMs, 'tracks': tracks.map((v) => v.toJson()).toList(), 'transitions': transitions.map((v) => v.toJson()).toList(), 'automation': automation.map((v) => v.toJson()).toList(), 'issues': issues.map((v) => v.toJson()).toList()};
+  Map<String, Object?> toJson() => {'schemaVersion': 1, 'projectId': projectId, 'projectRevision': projectRevision, 'rendererVersion': rendererVersion, 'sampleRate': sampleRate, 'channels': channels, 'bitrateKbps': bitrateKbps, 'totalDurationMs': totalDurationMs, 'targetDurationMs': targetDurationMs, 'tracks': tracks.map((v) => v.toJson()).toList(), 'transitions': transitions.map((v) => v.toJson()).toList(), 'automation': automation.map((v) => v.toJson()).toList(), 'settings': settings, 'issues': issues.map((v) => v.toJson()).toList()};
   String toJsonString() => jsonEncode(toJson());
 }
 
@@ -94,7 +95,7 @@ class MixExecutionPlanCompiler {
         final originalOutgoingIndex = project.tracks.indexWhere((v) => v.id == outgoing.id);
         final originalIncomingIndex = project.tracks.indexWhere((v) => v.id == track.id);
         final missingPair = authored == null || originalIncomingIndex != originalOutgoingIndex + 1;
-        final fallbackReason = authored == null ? 'missing_transition_for_included_pair' : (missingPair ? 'excluded_track_created_new_adjacency' : '');
+        final fallbackReason = missingPair\n            ? (authored == null && originalIncomingIndex != originalOutgoingIndex + 1\n                ? 'excluded_track_created_new_adjacency'\n                : 'missing_transition_for_included_pair')\n            : '';
         if (outputStart < 0 || outputStart < previous.outputStartMs) {
           issues.add(MixPlanIssue(code: 'invalid_track_placement', message: 'Incoming track starts before the outgoing track timeline.', severity: MixPlanIssueSeverity.error, trackId: track.id, transitionId: authored?.id));
           outputStart = previous.outputEndMs;
@@ -108,6 +109,16 @@ class MixExecutionPlanCompiler {
         }
         if (outputStart > previous.outputEndMs) {
           issues.add(MixPlanIssue(code: 'timeline_gap', message: 'A gap exists between adjacent tracks; silence handling is not yet part of this plan.', severity: MixPlanIssueSeverity.warning, trackId: track.id, transitionId: authored?.id));
+        }
+        if (plannedTransitions.isNotEmpty &&
+            outputStart < plannedTransitions.last.endMs) {
+          issues.add(MixPlanIssue(
+            code: 'transition_windows_overlap',
+            message: 'Adjacent transition windows overlap; triple-track rendering is not supported by this execution plan.',
+            severity: MixPlanIssueSeverity.error,
+            trackId: track.id,
+            transitionId: authored?.id,
+          ));
         }
         plannedTransitions.add(MixExecutionTransition(
           id: authored?.id ?? 'generated:' + outgoing.id + '->' + track.id,
