@@ -1131,7 +1131,11 @@ class Media3PlaybackRuntime {
     required Duration outgoingStart, required Duration incomingStart,
     required Duration duration,
     required String strategy,
+    required String mode,
   }) => _run(() async {
+    if (!const {'transition', 'outgoing', 'incoming'}.contains(mode)) {
+      throw ArgumentError.value(mode, 'mode', 'Unsupported transition preview mode.');
+    }
     if (outgoingStart.isNegative || incomingStart.isNegative ||
         duration < const Duration(seconds: 2) || duration > const Duration(seconds: 15)) {
       throw ArgumentError('Invalid transition preview cue or duration.');
@@ -1143,7 +1147,7 @@ class Media3PlaybackRuntime {
     await (backend as PlaybackTransitionPreviewBackend).playTransitionPreview(
       outgoingUri: outgoingUri, incomingUri: incomingUri,
       outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
-      strategy: strategy,
+      strategy: strategy, mode: mode,
     );
   });
 
