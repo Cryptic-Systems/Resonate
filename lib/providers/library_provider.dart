@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import '../models/song.dart';
 import '../services/database_helper.dart';
 import '../services/audio_file_service.dart';
@@ -84,17 +85,49 @@ class LibraryProvider extends ChangeNotifier {
     _notifyIfAlive();
     try {
       final folders = await AudioFileService.getSelectedFolders();
-      final restricted = folders.isNotEmpty;
-      final songs = await AudioFileService.scanAudioFiles(folderUris: restricted ? folders.map((folder) => folder['uri']!).toList() : const <String>[], minimumDurationMs: _minimumScanDurationMs);
-      _restrictedSongIds = restricted ? songs.map((song) => song.id).toSet() : null;
-      await _visibility.setRestrictedSongIds(_restrictedSongIds);
-      if (songs.isNotEmpty || restricted) {
-        if (songs.isNotEmpty) await _db.insertSongs(songs);
-        await loadAllSongs(); await loadFavoriteSongs(); await loadStatistics();
+      final folderUris = folders.map((folder) => folder['uri']!).toList();
+      final restricted = folderUris.isNotEmpty;
+      final fingerprint = jsonEncode({
+        'folders': folderUris,
+        'minimumDurationMs': _minimumScanDurationMs,
+        'includeNonMusic': false,
+      });
+      var afterId = await _db.prepareLibraryScan(fingerprint);
+      var hasMore = true;
+      while (hasMore && !_disposed) {
+        final page = await AudioFileService.scanAudioPage(
+          folderUris: folderUris,
+          minimumDurationMs: _minimumScanDurationMs,
+          afterId: afterId,
+          pageSize: 200,
+        );
+        final songs = page['songs'] as List<Song>;
+        final nextAfterId = page['nextAfterId'] as int;
+        hasMore = page['hasMore'] as bool;
+        // Songs, discovered IDs and the native MediaStore cursor checkpoint are
+        // committed atomically. If the process dies before this transaction,
+        // the same page is fetched again; duplicate song IDs are ignored.
+        await _db.commitLibraryScanBatch(
+          fingerprint: fingerprint,
+          lastMediaId: nextAfterId,
+          songs: songs,
+        );
+        afterId = nextAfterId;
+        if (!hasMore) break;
       }
+      if (_disposed) return;
+      final discoveredIds = await _db.getLibraryScanDiscoveredSongIds(fingerprint);
+      await _visibility.setRestrictedSongIds(
+        restricted ? discoveredIds : null,
+      );
+      await _db.clearLibraryScanCheckpoint(fingerprint);
+      _restrictedSongIds = restricted ? discoveredIds : null;
+      await loadAllSongs();
+      await loadFavoriteSongs();
+      await loadStatistics();
     } catch (e) {
-      // A failed scan is not an empty library. Keep the last known folder
-      // visibility and database contents until a scan has completed cleanly.
+      // Keep the durable checkpoint and old visibility filter. The next scan
+      // resumes after the last fully committed page instead of starting over.
       _scanError = e.toString();
       debugPrint('LibraryProvider device scan failed: $e');
     } finally {
@@ -102,6 +135,7 @@ class LibraryProvider extends ChangeNotifier {
       _notifyIfAlive();
     }
   }
+
   /// Rebuilds all database-backed library projections after a recovery restore.
   /// This deliberately does not rescan media or request permissions: the restore
   /// replaces the library database, and the existing folder grants remain local.

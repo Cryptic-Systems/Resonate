@@ -41,7 +41,7 @@ internal class FolderScanHandler(
             }
         }
     
-        private fun querySelectedAudio(folders: List<String>, minimumDurationMs: Int = 0, includeSize: Boolean = false, includeNonMusic: Boolean = false): Any {
+        private fun querySelectedAudio(folders: List<String>, minimumDurationMs: Int = 0, includeSize: Boolean = false, includeNonMusic: Boolean = false, afterId: Long = 0L, pageSize: Int = 0): Any {
             if (!hasAudioPermission()) throw SecurityException("Audio library permission is required to scan MediaStore.")
             val prefixes = selectedPrefixes(folders)
             if (prefixes.isEmpty() && folders.isNotEmpty()) throw IllegalArgumentException("A selected library folder URI could not be read. Re-select the folder and try again.")
@@ -66,16 +66,25 @@ internal class FolderScanHandler(
             // includeNonMusic is a classification override, not a folder-only option.
             // Apply it consistently to whole-library and selected-folder scans.
             val selection = StringBuilder(if (includeNonMusic) "1=1" else "${MediaStore.Audio.Media.IS_MUSIC} != 0")
-            if (minimumDurationMs > 0) selection.append(" AND ${MediaStore.Audio.Media.DURATION} >= ?")
-            val selectionArgs = if (minimumDurationMs > 0) arrayOf(minimumDurationMs.toString()) else null
+            val selectionArgs = mutableListOf<String>()
+            if (minimumDurationMs > 0) {
+                selection.append(" AND ${MediaStore.Audio.Media.DURATION} >= ?")
+                selectionArgs.add(minimumDurationMs.toString())
+            }
+            if (pageSize > 0) {
+                selection.append(" AND ${MediaStore.Audio.Media._ID} > ?")
+                selectionArgs.add(afterId.toString())
+            }
             val songs = mutableListOf<Map<String, Any?>>()
             var totalSize = 0L
+            var nextAfterId = afterId
+            var hasMore = false
             val cursor = activity.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
                 selection.toString(),
-                selectionArgs,
-                "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
+                if (selectionArgs.isEmpty()) null else selectionArgs.toTypedArray(),
+                if (pageSize > 0) "${MediaStore.Audio.Media._ID} ASC" else "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
             ) ?: throw IllegalStateException("MediaStore returned no cursor. The library scan did not complete.")
             cursor.use {
                 val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
@@ -91,12 +100,18 @@ internal class FolderScanHandler(
                     val relativePath = if (relativeCol >= 0) cursor.getString(relativeCol) else null
                     val dataPath = if (dataCol >= 0) cursor.getString(dataCol) else null
                     if (folders.isNotEmpty() && !isInSelectedFolder(relativePath, dataPath, prefixes)) continue
+                    if (pageSize > 0 && songs.size >= pageSize) {
+                        hasMore = true
+                        break
+                    }
                     val size = cursor.getLong(sizeCol)
                     if (includeSize) { totalSize += size; continue }
                     val id = cursor.getLong(idCol)
+                    nextAfterId = id
                     val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString()
                     songs.add(
                         mapOf(
+                            "mediaStoreId" to id,
                             "filePath" to contentUri,
                             "title" to (cursor.getString(titleCol) ?: "Unknown Title"),
                             "artist" to (cursor.getString(artistCol) ?: "Unknown Artist"),
@@ -108,7 +123,11 @@ internal class FolderScanHandler(
                     )
                 }
             }
-            return if (includeSize) totalSize else songs
+            return when {
+                includeSize -> totalSize
+                pageSize > 0 -> mapOf("songs" to songs, "nextAfterId" to nextAfterId, "hasMore" to hasMore)
+                else -> songs
+            }
         }
     
         /**
@@ -220,6 +239,36 @@ internal class FolderScanHandler(
             return results
         }
     
+
+    fun scanAudioPageAsync(
+        folders: List<String>,
+        minimumDurationMs: Int,
+        afterId: Long,
+        pageSize: Int,
+        includeNonMusic: Boolean,
+        result: MethodChannel.Result,
+    ) {
+        folderScanExecutor.execute {
+            try {
+                @Suppress("UNCHECKED_CAST")
+                val page = querySelectedAudio(
+                    folders,
+                    minimumDurationMs,
+                    includeSize = false,
+                    includeNonMusic = includeNonMusic,
+                    afterId = afterId,
+                    pageSize = pageSize.coerceIn(1, 500),
+                ) as Map<String, Any?>
+                activity.runOnUiThread { result.success(page) }
+            } catch (error: Throwable) {
+                android.util.Log.w("ResonateLibrary", "Paged MediaStore scan failed", error)
+                activity.runOnUiThread {
+                    result.error("MEDIA_STORE_SCAN_FAILED", error.message ?: "Unable to scan audio library", null)
+                }
+            }
+        }
+    }
+
         fun scanAudio(folders: List<String>, minimumDurationMs: Int, includeNonMusic: Boolean = false): List<Map<String, Any?>> =
             @Suppress("UNCHECKED_CAST")
             (querySelectedAudio(folders, minimumDurationMs, includeSize = false, includeNonMusic = includeNonMusic) as List<Map<String, Any?>>)
