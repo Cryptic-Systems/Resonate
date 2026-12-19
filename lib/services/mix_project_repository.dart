@@ -66,6 +66,24 @@ class MixProjectRepository {
     );
   }
 
+  /// Creates a new project without ever replacing an existing project ID.
+  Future<MixProject> create(MixProject project) async {
+    project.validate();
+    final now = DateTime.now().toUtc();
+    final createdAt = project.createdAt;
+    final created = _copyProject(
+      project,
+      revision: 1,
+      modifiedAt: now.isBefore(createdAt) ? createdAt : now,
+    );
+    await (await _databaseHelper.database).insert(
+      tableName,
+      _rowFor(created),
+    );
+    BackupChangeTracker.changed(progress: true);
+    return created;
+  }
+
   /// Inserts a new project at revision 1 or updates an existing project.
   ///
   /// For updates, [expectedRevision] defaults to [project.revision]. The
@@ -169,13 +187,15 @@ class MixProjectRepository {
     if (source == null) {
       throw StateError('Mix project $projectId no longer exists.');
     }
-    return save(_copyProject(
+    final now = DateTime.now().toUtc();
+    return create(_copyProject(
       source,
       id: newId,
       name: newName,
       revision: 1,
-      createdAt: DateTime.now().toUtc(),
-      modifiedAt: DateTime.now().toUtc(),
+      createdAt: now,
+      modifiedAt: now,
+      exportIds: const [],
     ));
   }
 
@@ -235,6 +255,7 @@ class MixProjectRepository {
     DateTime? createdAt,
     DateTime? modifiedAt,
     int? revision,
+    List<String>? exportIds,
   }) =>
       MixProject(
         id: id ?? source.id,
@@ -249,7 +270,7 @@ class MixProjectRepository {
         automation: source.automation,
         analysisSnapshotVersion: source.analysisSnapshotVersion,
         rendererVersion: source.rendererVersion,
-        exportIds: source.exportIds,
+        exportIds: exportIds ?? source.exportIds,
         sourcePlaylistId: source.sourcePlaylistId,
       );
 }
