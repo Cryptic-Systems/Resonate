@@ -38,7 +38,7 @@ void main() {
         id: 'transition-ab',
         outgoingTrackId: 'occurrence-a',
         incomingTrackId: 'occurrence-b',
-        kind: DjTransitionKind.phraseBlend,
+        kind: DjTransitionKind.safeCrossfade,
         durationMs: 6000,
         sfxCues: const [
           MixProjectSfxCue(
@@ -135,6 +135,66 @@ void main() {
       () => MixExportRenderPlan.fromExecutionPlan(
         executionPlan: execution,
         sourceUrisBySongId: const {'song-a': 'content://media/song-a'},
+        dspSettings: dspSettings,
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects transition strategies not implemented by the offline renderer', () {
+    final execution = compiler.compile(project(
+      transitions: [
+        MixProjectTransition(
+          id: 'transition-ab',
+          outgoingTrackId: 'occurrence-a',
+          incomingTrackId: 'occurrence-b',
+          kind: DjTransitionKind.phraseBlend,
+          durationMs: 6000,
+        ),
+      ],
+    ));
+    expect(
+      () => MixExportRenderPlan.fromExecutionPlan(
+        executionPlan: execution,
+        sourceUrisBySongId: const {
+          'song-a': 'content://media/song-a',
+          'song-b': 'content://media/song-b',
+        },
+        dspSettings: dspSettings,
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects per-track gain edits not implemented by the offline renderer', () {
+    final execution = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(
+          id: 'occurrence-a',
+          songId: 'song-a',
+          title: 'A',
+          artist: 'Artist A',
+          album: 'Album',
+          durationMs: 120000,
+          gainDb: -3,
+        ),
+        MixProjectTrack(
+          id: 'occurrence-b',
+          songId: 'song-b',
+          title: 'B',
+          artist: 'Artist B',
+          album: 'Album',
+          durationMs: 100000,
+        ),
+      ],
+    ));
+    expect(
+      () => MixExportRenderPlan.fromExecutionPlan(
+        executionPlan: execution,
+        sourceUrisBySongId: const {
+          'song-a': 'content://media/song-a',
+          'song-b': 'content://media/song-b',
+        },
         dspSettings: dspSettings,
       ),
       throwsFormatException,
