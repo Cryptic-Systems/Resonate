@@ -181,6 +181,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                     TextField(
                       controller: _nameController,
                       maxLength: 160,
+                      onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
                         labelText: 'Mix name',
                         prefixIcon: Icon(Icons.edit_rounded),
