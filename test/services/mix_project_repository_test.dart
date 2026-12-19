@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/models/mix_project.dart';
 import 'package:resonate/services/database_helper.dart';
 import 'package:resonate/services/mix_project_repository.dart';
