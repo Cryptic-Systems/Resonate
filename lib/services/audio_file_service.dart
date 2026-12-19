@@ -128,8 +128,20 @@ class AudioFileService {
         'scanModeFolder',
         <String, Object?>{'folderUri': folderUri},
       );
+      return parseModeFolderResults(result ?? const <dynamic>[]);
+    } catch (e) {
+      // Let ModeProvider surface SAF/provider errors to the user. Returning an
+      // empty list here made revoked grants and provider failures look like a
+      // successfully scanned folder with no audio files.
+      print('Mode folder scan failed: $e');
+      rethrow;
+    }
+  }
+
+  /// Parses native SAF scan rows independently of platform I/O for unit tests.
+  static List<Song> parseModeFolderResults(List<dynamic> result) {
       final songs = <Song>[];
-      for (final raw in result ?? const <dynamic>[]) {
+      for (final raw in result) {
         if (raw is! Map) continue;
         final map = Map<String, dynamic>.from(raw);
         final uri = (map['filePath'] ?? map['uri'] ?? '').toString().trim();
@@ -150,13 +162,6 @@ class AudioFileService {
         ));
       }
       return songs;
-    } catch (e) {
-      // Let ModeProvider surface SAF/provider errors to the user. Returning an
-      // empty list here made revoked grants and provider failures look like a
-      // successfully scanned folder with no audio files.
-      print('Mode folder scan failed: $e');
-      rethrow;
-    }
   }
 
   /// Reads a same-directory LRC/TXT sidecar for a MediaStore-backed audio URI.
