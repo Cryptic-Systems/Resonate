@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:sqflite/sqflite.dart';
 
 import '../models/mix_project.dart';
@@ -33,7 +31,7 @@ class MixProjectRepository {
   MixProjectRepository({DatabaseHelper? databaseHelper})
       : _databaseHelper = databaseHelper ?? DatabaseHelper();
 
-  static const String tableName = 'dj_mix_projects';
+  static const String tableName = DatabaseHelper.tableDjMixProjects;
 
   final DatabaseHelper _databaseHelper;
 
