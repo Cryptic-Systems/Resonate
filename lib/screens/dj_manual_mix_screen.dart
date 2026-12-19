@@ -3,9 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../models/mix_project.dart';
 import '../models/song.dart';
+import '../models/dsp_settings.dart';
 import '../providers/library_provider.dart';
 import '../services/mix_project_repository.dart';
 import '../services/manual_mix_project_builder.dart';
+import '../services/mix_execution_plan.dart';
+import '../services/mix_export_render_plan.dart';
+import '../services/mix_export_naming.dart';
 import 'mix_transition_sfx_editor.dart';
 
 /// Manual mix builder. It is deliberately independent of DJ auto-mix settings
@@ -27,6 +31,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   late List<MixProjectTrack> _tracks;
   MixProject? _savedProject;
   bool _saving = false;
+  bool _exporting = false;
   int _idSequence = 0;
 
   @override
@@ -96,26 +101,113 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     newTransitionId: () => _newId('transition'),
   );
 
-  Future<void> _saveDraft() async {
-    if (_saving) return;
+  Future<MixProject?> _persistDraft({bool showMessage = true}) async {
+    if (_saving) return null;
     setState(() => _saving = true);
     try {
       final project = _buildProject();
       final saved = _savedProject == null
           ? await _repository.create(project)
           : await _repository.save(project, expectedRevision: _savedProject!.revision);
-      if (!mounted) return;
+      if (!mounted) return null;
       setState(() => _savedProject = saved);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved “${saved.name}” • ${saved.tracks.length} track(s) • revision ${saved.revision}')),
-      );
+      if (showMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Saved “${saved.name}” • ${saved.tracks.length} track(s) • revision ${saved.revision}')),
+        );
+      }
+      return saved;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not save this mix: $error')),
       );
+      return null;
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _saveDraft() async {
+    await _persistDraft();
+  }
+
+  Future<void> _exportMixProject() async {
+    if (_saving || _exporting || _tracks.length < 2) return;
+    setState(() => _exporting = true);
+    try {
+      final project = await _persistDraft(showMessage: false);
+      if (!mounted || project == null) return;
+
+      final execution = const MixExecutionPlanCompiler().compile(project);
+      if (!execution.canRender) {
+        final errors = execution.issues
+            .where((issue) => issue.severity == MixPlanIssueSeverity.error)
+            .map((issue) => issue.message)
+            .take(3)
+            .join(' ');
+        throw FormatException(errors.isEmpty
+            ? 'This project is not ready to render.'
+            : errors);
+      }
+
+      final songsById = <String, Song>{
+        for (final song in context.read<LibraryProvider>().allSongs)
+          song.id: song,
+      };
+      final sourceUris = <String, String>{};
+      for (final track in execution.tracks) {
+        final song = songsById[track.songId];
+        if (song == null || song.filePath.trim().isEmpty) {
+          throw FormatException(
+            '“${track.title}” is no longer available in the library. Locate or replace it before exporting.',
+          );
+        }
+        sourceUris[track.songId] = song.filePath;
+      }
+
+      final dspSnapshot = await DspSettings.load();
+      final renderPlan = MixExportRenderPlan.fromExecutionPlan(
+        executionPlan: execution,
+        sourceUrisBySongId: sourceUris,
+        dspSettings: dspSnapshot.toJson(),
+      );
+      final artists = execution.tracks
+          .map((track) => track.artist.trim())
+          .where((artist) => artist.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      final displayName = mixExportNameForScope(project.name);
+      final metadata = MixExportMetadata(
+        title: project.name,
+        artists: artists.isEmpty ? const ['Various Artists'] : artists,
+        album: 'Resonate DJ Mixes',
+        trackListing: [
+          for (var index = 0; index < execution.tracks.length; index++)
+            '${index + 1}. ${execution.tracks[index].title} — ${execution.tracks[index].artist}',
+        ],
+      );
+      final jobId = await MixExportRenderPlanBridge.enqueue(
+        plan: renderPlan,
+        metadata: metadata,
+        bitrateKbps: execution.bitrateKbps,
+        displayName: '$displayName.mp3',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('“${project.name}” MP3 export queued. Job: ${jobId.substring(0, jobId.length < 8 ? jobId.length : 8)}'),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not export this mix: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
@@ -219,8 +311,21 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         title: Text(_savedProject == null ? 'Manual Mix' : 'Edit Manual Mix'),
         actions: [
           IconButton(
+            tooltip: 'Export mix to MP3',
+            onPressed: _saving || _exporting || _tracks.length < 2
+                ? null
+                : _exportMixProject,
+            icon: _exporting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.file_upload_outlined),
+          ),
+          IconButton(
             tooltip: 'Save draft',
-            onPressed: _saving ? null : _saveDraft,
+            onPressed: _saving || _exporting ? null : _saveDraft,
             icon: const Icon(Icons.save_rounded),
           ),
         ],
