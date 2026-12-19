@@ -26,13 +26,17 @@ class ManualMixProjectBuilder {
     // IDs for new adjacencies. This prevents an early generated ID from
     // colliding with a preserved transition encountered later in the list.
     final preservedByCurrentPair = <String, MixProjectTransition>{};
-    final reservedTransitionIds = <String>{};
+    final reservedTransitionIds = <String>{
+      ...tracks.map((track) => track.id),
+      for (final transition
+          in existing?.transitions ?? const <MixProjectTransition>[])
+        transition.id,
+    };
     for (var index = 0; index + 1 < tracks.length; index++) {
       final pair = _pairKey(tracks[index].id, tracks[index + 1].id);
       final preserved = previousByPair[pair];
       if (preserved != null) {
         preservedByCurrentPair[pair] = preserved;
-        reservedTransitionIds.add(preserved.id);
       }
     }
 
