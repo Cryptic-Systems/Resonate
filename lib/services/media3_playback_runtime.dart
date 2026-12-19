@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../models/song.dart';
+import 'dj_transition_preview_contract.dart';
 import 'media3_music_provider_adapter.dart';
 import 'playback_backend.dart';
 import 'playback_snapshot.dart';
@@ -1132,6 +1133,9 @@ class Media3PlaybackRuntime {
     required Duration duration,
     required String strategy,
   }) => _run(() async {
+    if (!DjTransitionPreviewContract.supportsStrategyName(strategy)) {
+      throw ArgumentError.value(strategy, 'strategy', 'Unsupported transition preview strategy.');
+    }
     if (outgoingStart.isNegative || incomingStart.isNegative ||
         duration < const Duration(seconds: 2) || duration > const Duration(seconds: 15)) {
       throw ArgumentError('Invalid transition preview cue or duration.');
