@@ -428,6 +428,16 @@ void main() {
       expect(backend.previewCalls, ['start:breakdownDrop', 'started', 'stop']);
     });
 
+    test('rejects unsupported transition preview mode before reaching backend', () async {
+      final uri = Uri.parse('content://media/track');
+      await expectLater(runtime.playTransitionPreview(
+        outgoingUri: uri, incomingUri: uri,
+        outgoingStart: Duration.zero, incomingStart: Duration.zero,
+        duration: const Duration(seconds: 6), strategy: 'safeCrossfade', mode: 'both',
+      ), throwsArgumentError);
+      expect(backend.previewCalls, isEmpty);
+    });
+
     test('rejects invalid transition preview cues before reaching backend', () async {
       final uri = Uri.parse('content://media/track');
       await expectLater(
@@ -450,6 +460,7 @@ void main() {
           incomingStart: Duration.zero,
           duration: const Duration(milliseconds: 1999),
           strategy: 'safeCrossfade',
+          mode: 'transition',
         ),
         throwsArgumentError,
       );
