@@ -70,6 +70,17 @@ bool? _safeBool(SharedPreferences prefs, String key) {
   return value is bool ? value : null;
 }
 
+/// Indicates that the new database/settings are committed but a post-commit
+/// finalization step needs the startup recovery journal to finish its work.
+class RestoreCommittedException implements Exception {
+  const RestoreCommittedException(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'Restore data is committed; finalization needs recovery: $cause';
+}
+
 class ResonateBackupService {
   ResonateBackupService._();
 
@@ -583,12 +594,15 @@ class ResonateBackupService {
           status: 'completed',
           ongoing: false,
         );
-      } catch (_) {
+      } catch (error) {
+        final committed = error is RestoreCommittedException;
         await TaskNotificationService.update(
           taskId: 'backup_restore',
           title: 'Resonate restore',
-          detail: 'Restore failed or was rolled back. Your previous library remains protected.',
-          status: 'failed',
+          detail: committed
+              ? 'Restored data is committed. Final cleanup will resume when Resonate next starts.'
+              : 'Restore failed or was rolled back. Your previous library remains protected.',
+          status: committed ? 'paused' : 'failed',
           ongoing: false,
         );
         rethrow;
@@ -713,7 +727,7 @@ class ResonateBackupService {
       if (value != null) previousPreferences[key] = value;
     }
     var databaseRestoreAttempted = false;
-    var databaseFinalized = false;
+    var restoreCommitted = false;
     var databaseGateHeld = false;
     Object? databaseGateFailure;
     // Persist the pre-restore settings before touching either the database or
@@ -741,7 +755,7 @@ class ResonateBackupService {
         }
       }
 
-    onProgress?.call('Applying playback, appearance, EQ and Intelligence settings…');
+    onProgress?.call('Applying playback and appearance settings…');
     for (final entry in rawSettings.entries) {
       final key = entry.key.toString();
       if (!_isPortablePreference(key)) continue;
@@ -759,6 +773,7 @@ class ResonateBackupService {
       }
     }
 
+    onProgress?.call('Applying EQ and DSP settings…');
     await DspSettings.save(validatedDsp);
     await prefs.setString(
       'equalizer_custom_presets_v1',
@@ -768,6 +783,7 @@ class ResonateBackupService {
       'resonate_custom_sound_profiles_v1',
       jsonEncode(equalizer['customSoundProfiles'] is List ? equalizer['customSoundProfiles'] : const []),
     );
+    onProgress?.call('Applying Intelligence settings…');
     await IntelligenceSettingsStore.importSettings(intelligence);
     final intelligenceValues = intelligence['settings'];
     if (intelligenceValues is Map) {
@@ -802,6 +818,7 @@ class ResonateBackupService {
     }
 
     if (includeProgress) {
+      onProgress?.call('Restoring listening and analysis preferences…');
       final memoryValues = (memoryDocument!['memory'] as Map);
       for (final key in _progressPreferenceKeys) {
         // Older schema-1 backups stored some learned preferences in the
@@ -820,30 +837,43 @@ class ResonateBackupService {
       // Once settings and the optional DB are fully applied, mark the restore
       // committed before deleting the rollback DB. Startup then finishes cleanup
       // rather than reverting a restore that had already completed logically.
-      await prefs.setString(_restoreJournalKey, jsonEncode({
-        'phase': 'committed',
-        'includeProgress': includeProgress,
-        'preferences': previousPreferences,
-      }));
+      onProgress?.call('Committing restored data…');
+      final committedJournalSaved = await prefs.setString(
+        _restoreJournalKey,
+        jsonEncode({
+          'phase': 'committed',
+          'includeProgress': includeProgress,
+          'preferences': previousPreferences,
+        }),
+      );
+      if (!committedJournalSaved) {
+        throw StateError('Could not durably record the committed restore journal.');
+      }
+      // From this durable journal write onward, startup recovery must finish
+      // the committed restore. Never roll back merely because a later native
+      // finalization reply was lost or a post-commit cleanup step failed.
+      restoreCommitted = true;
       if (includeProgress) {
+        onProgress?.call('Finalizing restored library database…');
         final finalized = await _channel.invokeMethod<bool>('finalizeBackupDatabaseRestore');
         if (finalized != true) {
           throw StateError('Android did not confirm finalization of the restored library database.');
         }
-        databaseFinalized = true;
         // The restored database's scan cursor may not describe the current
         // MediaStore contents or this device's SAF permissions. Start fresh.
+        onProgress?.call('Refreshing restored library scan state…');
         await DatabaseHelper().resetLibraryScanCheckpoints();
       }
       onProgress?.call('Finalizing restored settings…');
       await prefs.remove(_restoreJournalKey);
       BackupChangeTracker.changed();
     } catch (error, stackTrace) {
-      // Once native finalization succeeds, the new database is committed and
-      // its rollback copy may no longer exist. Keep the committed journal so
-      // startup can safely retry journal cleanup instead of attempting rollback.
-      if (databaseFinalized) {
-        Error.throwWithStackTrace(error, stackTrace);
+      // The committed journal is the point of no return. A failed or lost
+      // finalization response is ambiguous; leave the journal intact so
+      // startup can retry native finalization and cleanup instead of rolling
+      // back settings or a database that may already be committed.
+      if (restoreCommitted) {
+        Error.throwWithStackTrace(RestoreCommittedException(error), stackTrace);
       }
       // Before finalization, retain the applying journal until both database
       // and preferences have been restored to their pre-restore state.
