@@ -91,6 +91,7 @@ abstract interface class PlaybackTransitionPreviewBackend {
     required Duration outgoingStart, required Duration incomingStart,
     required Duration duration,
     required String strategy,
+    required String mode,
   });
   Future<void> stopTransitionPreview();
 }
