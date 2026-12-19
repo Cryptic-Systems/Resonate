@@ -114,6 +114,22 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
+                "updateTaskNotification" -> TaskNotificationPublisher.update(
+                    applicationContext,
+                    call.argument<String>("taskId") ?: "",
+                    call.argument<String>("title") ?: "",
+                    call.argument<String>("detail") ?: "",
+                    call.argument<String>("status") ?: "running",
+                    call.argument<Boolean>("ongoing") ?: false,
+                    call.argument<Number>("progress")?.toInt(),
+                    call.argument<Number>("progressMax")?.toInt(),
+                    result,
+                )
+                "cancelTaskNotification" -> TaskNotificationPublisher.cancel(
+                    applicationContext,
+                    call.argument<String>("taskId") ?: "",
+                    result,
+                )
                 "getAppVersion" -> result.success("${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}")
                 "getPermissionStatus" -> result.success(permissionHelper.permissionStatus())
                 "requestAudioPermission" -> permissionHelper.requestAudioPermission(result)

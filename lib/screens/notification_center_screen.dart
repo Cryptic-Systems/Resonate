@@ -54,12 +54,16 @@ class NotificationCenterScreen extends StatelessWidget {
                 ? 'DJ analysis is running'
                 : dj.isAnalysisPausedForBackground
                     ? 'DJ analysis paused in background'
-                    : 'DJ analysis waiting for an idle window';
+                    : dj.isAnalysisPausedForPlayback
+                        ? 'DJ analysis paused during playback'
+                        : 'DJ analysis waiting for an idle window';
             final analysisDetail = dj.isLibraryAnalysisRunning
                 ? '${dj.analysisScanned} tracks checked · ${dj.analysisUpdated} improved · ${dj.analysisFailed} failed'
                 : dj.isAnalysisPausedForBackground
                     ? 'Completed track results are saved. Analysis resumes in bounded batches when Resonate returns and playback is idle.'
-                    : 'Library analysis runs in small batches while Resonate is open and playback is idle.';
+                    : dj.isAnalysisPausedForPlayback
+                        ? 'Completed track results are saved. Analysis resumes during the next idle playback window.'
+                        : 'Library analysis runs in small batches while Resonate is open and playback is idle.';
             final libraryTitle = library.isScanning
                 ? 'Library scan is active'
                 : library.scanError != null
@@ -111,7 +115,7 @@ class NotificationCenterScreen extends StatelessWidget {
                     leading: Icon(
                       dj.isLibraryAnalysisRunning
                           ? Icons.analytics_rounded
-                          : dj.isAnalysisPausedForBackground
+                          : (dj.isAnalysisPausedForBackground || dj.isAnalysisPausedForPlayback)
                               ? Icons.pause_circle_outline_rounded
                               : Icons.auto_awesome_outlined,
                       color: theme.colorScheme.primary,
