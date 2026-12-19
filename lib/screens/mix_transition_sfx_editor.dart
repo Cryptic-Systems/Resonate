@@ -133,7 +133,7 @@ class _MixTransitionSfxDialogState extends State<_MixTransitionSfxDialog> {
                           ),
                           Slider(
                             min: 0,
-                            max: maxOffset.toDouble().clamp(1, 120000),
+                            max: maxOffset.toDouble().clamp(1, 120000).toDouble(),
                             value: cue.offsetMs.clamp(0, maxOffset).toDouble(),
                             onChanged: (value) => setState(() {
                               _cues[index] = MixProjectSfxCue(
@@ -151,7 +151,7 @@ class _MixTransitionSfxDialogState extends State<_MixTransitionSfxDialog> {
                                 child: Slider(
                                   min: 0.001,
                                   max: 0.12,
-                                  value: cue.gain.clamp(0.001, 0.12),
+                                  value: cue.gain.clamp(0.001, 0.12).toDouble(),
                                   onChanged: (value) => setState(() {
                                     _cues[index] = MixProjectSfxCue(
                                       assetId: cue.assetId,
