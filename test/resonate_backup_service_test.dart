@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:resonate/services/resonate_backup_crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:resonate/services/resonate_backup_service.dart';
 import 'package:resonate/models/dsp_settings.dart';
@@ -14,6 +15,8 @@ import 'package:resonate/services/backup_change_tracker.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
 
   const channel = MethodChannel('com.aetherion.resonate/media_store');
   final writtenFiles = <String, Uint8List>{};

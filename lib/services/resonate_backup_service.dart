@@ -261,6 +261,13 @@ class ResonateBackupService {
       if (finalized != true) {
         throw StateError('Android could not finalize the committed database restore.');
       }
+      // Only progress restores replace the library database. A settings-only
+      // restore must not open or mutate the library database during recovery.
+      // Older journals without this marker are treated conservatively: they
+      // cannot prove that a database replacement occurred.
+      if (decoded['includeProgress'] == true) {
+        await DatabaseHelper().resetLibraryScanCheckpoints();
+      }
       await prefs.remove(_restoreJournalKey);
       DatabaseHelper.clearRestoreFailure();
       return;
@@ -782,6 +789,7 @@ class ResonateBackupService {
       // rather than reverting a restore that had already completed logically.
       await prefs.setString(_restoreJournalKey, jsonEncode({
         'phase': 'committed',
+        'includeProgress': includeProgress,
         'preferences': previousPreferences,
       }));
       if (includeProgress) {
@@ -790,6 +798,9 @@ class ResonateBackupService {
           throw StateError('Android did not confirm finalization of the restored library database.');
         }
         databaseFinalized = true;
+        // The restored database's scan cursor may not describe the current
+        // MediaStore contents or this device's SAF permissions. Start fresh.
+        await DatabaseHelper().resetLibraryScanCheckpoints();
       }
       onProgress?.call('Finalizing restored settings…');
       await prefs.remove(_restoreJournalKey);
