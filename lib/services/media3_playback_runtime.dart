@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../models/song.dart';
+import 'dj_transition_preview_contract.dart';
 import 'media3_music_provider_adapter.dart';
 import 'playback_backend.dart';
 import 'playback_snapshot.dart';
@@ -1133,6 +1134,9 @@ class Media3PlaybackRuntime {
     required String strategy,
     required String mode,
   }) => _run(() async {
+    if (!DjTransitionPreviewContract.supportsStrategyName(strategy)) {
+      throw ArgumentError.value(strategy, 'strategy', 'Unsupported transition preview strategy.');
+    }
     if (!const {'transition', 'outgoing', 'incoming'}.contains(mode)) {
       throw ArgumentError.value(mode, 'mode', 'Unsupported transition preview mode.');
     }
