@@ -1,6 +1,8 @@
 package com.Aetherion.Resonate.media
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Media3TransitionPreviewEnvelopeTest {
@@ -39,6 +41,15 @@ class Media3TransitionPreviewEnvelopeTest {
             Media3TransitionPreviewEnvelope.gains("breakdownDrop", 2.0),
         )
     }
+    @Test
+    fun singleTrackModesDoNotWaitForTheUnselectedDeck() {
+        assertTrue(Media3TransitionPreviewEnvelope.requiredDecksReady("outgoing", true, false))
+        assertTrue(Media3TransitionPreviewEnvelope.requiredDecksReady("incoming", false, true))
+        assertFalse(Media3TransitionPreviewEnvelope.requiredDecksReady("transition", true, false))
+        assertTrue(Media3TransitionPreviewEnvelope.requiredDecksReady("transition", true, true))
+        assertFalse(Media3TransitionPreviewEnvelope.requiredDecksReady("invalid", true, true))
+    }
+
     @Test
     fun singleTrackModesKeepOnlyTheSelectedDeckAudible() {
         val outgoing = Media3TransitionPreviewEnvelope.gains("breakdownDrop", 0.4, "outgoing")
