@@ -129,6 +129,74 @@ void main() {
         ['first-use', 'second-use']);
   });
 
+  test('compiles middle-track source windows and both adjacent transitions', () {
+    final execution = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(
+          id: 'a',
+          songId: 'song-a',
+          title: 'A',
+          artist: 'Artist A',
+          album: 'Album',
+          durationMs: 120000,
+        ),
+        MixProjectTrack(
+          id: 'b',
+          songId: 'song-b',
+          title: 'B',
+          artist: 'Artist B',
+          album: 'Album',
+          durationMs: 120000,
+          cueInMs: 2000,
+        ),
+        MixProjectTrack(
+          id: 'c',
+          songId: 'song-c',
+          title: 'C',
+          artist: 'Artist C',
+          album: 'Album',
+          durationMs: 120000,
+          cueInMs: 3000,
+        ),
+      ],
+      transitions: [
+        MixProjectTransition(
+          id: 'ab',
+          outgoingTrackId: 'a',
+          incomingTrackId: 'b',
+          durationMs: 6000,
+        ),
+        MixProjectTransition(
+          id: 'bc',
+          outgoingTrackId: 'b',
+          incomingTrackId: 'c',
+          durationMs: 6000,
+        ),
+      ],
+    ));
+    final renderPlan = MixExportRenderPlan.fromExecutionPlan(
+      executionPlan: execution,
+      sourceUrisBySongId: const {
+        'song-a': 'content://media/song-a',
+        'song-b': 'content://media/song-b',
+        'song-c': 'content://media/song-c',
+      },
+      dspSettings: dspSettings,
+    );
+    final json = renderPlan.toMap();
+    final tracks = json['tracks'] as List;
+    final transitions = json['transitions'] as List;
+    final middleTrack = tracks[1] as Map;
+    final secondTransition = transitions[1] as Map;
+
+    expect(middleTrack['sourceStartFrame'], (2000 * 44100 / 1000).round());
+    expect(secondTransition['outgoingSourceStartFrame'],
+        (114000 * 44100 / 1000).round());
+    expect(secondTransition['outputStartFrame'],
+        (226000 * 44100 / 1000).round());
+    expect(json['totalFrames'], ((226000 + 120000 - 3000) * 44100 / 1000).round());
+  });
+
   test('rejects an unverified saved source fingerprint', () {
     final execution = compiler.compile(project(
       tracks: [
