@@ -321,7 +321,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_kind(candidate.kind), style: Theme.of(dialogContext).textTheme.titleMedium),
               const SizedBox(height: 6),
-              Text(DjTransitionPreviewContract.modeLabel,
+              Text(DjTransitionPreviewContract.modeLabelFor(candidate.kind),
                 style: Theme.of(dialogContext).textTheme.labelLarge),
               const SizedBox(height: 6),
               Text(DjTransitionPreviewContract.disclosureFor(candidate.kind),
