@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/dsp_settings.dart';
 import '../models/mix_project.dart';
 import '../models/song.dart';
 import '../providers/library_provider.dart';
-import '../services/mix_project_repository.dart';
 import '../services/manual_mix_project_builder.dart';
+import '../services/mix_execution_plan.dart';
+import '../services/mix_export_naming.dart';
+import '../services/mix_export_render_plan.dart';
+import '../services/mix_project_repository.dart';
 import 'mix_transition_sfx_editor.dart';
 
 /// Manual mix builder. It is deliberately independent of DJ auto-mix settings
@@ -27,6 +31,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   late List<MixProjectTrack> _tracks;
   MixProject? _savedProject;
   bool _saving = false;
+  bool _exporting = false;
   int _idSequence = 0;
 
   @override
@@ -50,6 +55,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       '$prefix-${DateTime.now().microsecondsSinceEpoch}-${_idSequence++}';
 
   void _addSong(Song song) {
+    if (_exporting) return;
     if (_tracks.length >= MixProject.maxTracks) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('A mix can contain at most 500 track occurrences.')),
@@ -75,10 +81,12 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   }
 
   void _removeTrack(String occurrenceId) {
+    if (_exporting) return;
     setState(() => _tracks.removeWhere((track) => track.id == occurrenceId));
   }
 
   void _reorder(int oldIndex, int newIndex) {
+    if (_exporting) return;
     if (newIndex > oldIndex) newIndex--;
     setState(() {
       final track = _tracks.removeAt(oldIndex);
@@ -96,31 +104,148 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     newTransitionId: () => _newId('transition'),
   );
 
-  Future<void> _saveDraft() async {
-    if (_saving) return;
+  Future<MixProject?> _persistDraft({bool showMessage = true}) async {
+    if (_saving) return null;
     setState(() => _saving = true);
     try {
       final project = _buildProject();
       final saved = _savedProject == null
           ? await _repository.create(project)
           : await _repository.save(project, expectedRevision: _savedProject!.revision);
-      if (!mounted) return;
+      if (!mounted) return null;
       setState(() => _savedProject = saved);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved “${saved.name}” • ${saved.tracks.length} track(s) • revision ${saved.revision}')),
-      );
+      if (showMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Saved “${saved.name}” • ${saved.tracks.length} track(s) • revision ${saved.revision}')),
+        );
+      }
+      return saved;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not save this mix: $error')),
       );
+      return null;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
+  Future<void> _saveDraft() async {
+    await _persistDraft();
+  }
+
+  Future<void> _exportMixProject() async {
+    if (_saving || _exporting || _tracks.length < 2) return;
+    setState(() => _exporting = true);
+    try {
+      final project = await _persistDraft(showMessage: false);
+      if (!mounted || project == null) return;
+
+      final execution = const MixExecutionPlanCompiler().compile(project);
+      if (!execution.canRender) {
+        final errors = execution.issues
+            .where((issue) => issue.severity == MixPlanIssueSeverity.error)
+            .map((issue) => issue.message)
+            .take(3)
+            .join(' ');
+        throw FormatException(errors.isEmpty
+            ? 'This project is not ready to render.'
+            : errors);
+      }
+
+      final songsById = <String, Song>{
+        for (final song in context.read<LibraryProvider>().allSongs)
+          song.id: song,
+      };
+      final sourceUris = <String, String>{};
+      for (final track in execution.tracks) {
+        final song = songsById[track.songId];
+        if (song == null || song.filePath.trim().isEmpty) {
+          throw FormatException(
+            '“${track.title}” is no longer available in the library. Locate or replace it before exporting.',
+          );
+        }
+        sourceUris[track.songId] = song.filePath;
+      }
+
+      final dspSnapshot = await DspSettings.load();
+      final renderPlan = MixExportRenderPlan.fromExecutionPlan(
+        executionPlan: execution,
+        sourceUrisBySongId: sourceUris,
+        dspSettings: dspSnapshot.toJson(),
+      );
+      final artists = execution.tracks
+          .map((track) => track.artist.trim())
+          .where((artist) => artist.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      final displayName = mixExportNameForScope(project.name);
+      final metadata = MixExportMetadata(
+        title: project.name,
+        artists: artists.isEmpty ? const ['Various Artists'] : artists,
+        album: 'Resonate DJ Mixes',
+        trackListing: [
+          for (var index = 0; index < execution.tracks.length; index++)
+            '${index + 1}. ${execution.tracks[index].title} — ${execution.tracks[index].artist}',
+        ],
+      );
+      final jobId = await MixExportRenderPlanBridge.enqueue(
+        plan: renderPlan,
+        metadata: metadata,
+        bitrateKbps: execution.bitrateKbps,
+        displayName: '$displayName.mp3',
+      );
+      var historyLinkFailed = false;
+      try {
+        final linkedProject = MixProject(
+          id: project.id,
+          name: project.name,
+          createdAt: project.createdAt,
+          modifiedAt: DateTime.now().toUtc(),
+          creationMode: project.creationMode,
+          revision: project.revision,
+          tracks: project.tracks,
+          transitions: project.transitions,
+          settings: project.settings,
+          automation: project.automation,
+          analysisSnapshotVersion: project.analysisSnapshotVersion,
+          rendererVersion: project.rendererVersion,
+          exportIds: [...project.exportIds, jobId],
+          sourcePlaylistId: project.sourcePlaylistId,
+        );
+        final linked = await _repository.save(
+          linkedProject,
+          expectedRevision: project.revision,
+        );
+        if (mounted) setState(() => _savedProject = linked);
+      } catch (_) {
+        // The native job already owns an immutable snapshot. A concurrent
+        // project edit must not roll it back merely to attach export history.
+        historyLinkFailed = true;
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(historyLinkFailed
+              ? '“${project.name}” MP3 export queued, but its project history link could not be saved.'
+              : '“${project.name}” MP3 export queued. Job: ${jobId.substring(0, jobId.length < 8 ? jobId.length : 8)}'),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not export this mix: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   Future<void> _editTransitionSfx(int index) async {
-    if (_saving || index < 0 || index + 1 >= _tracks.length) return;
+    if (_saving || _exporting || index < 0 || index + 1 >= _tracks.length) return;
     // Persist the current arrangement first so cue edits always attach to a
     // stable, repository-owned transition occurrence pair.
     if (_savedProject == null ||
@@ -219,8 +344,21 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         title: Text(_savedProject == null ? 'Manual Mix' : 'Edit Manual Mix'),
         actions: [
           IconButton(
+            tooltip: 'Export mix to MP3',
+            onPressed: _saving || _exporting || _tracks.length < 2
+                ? null
+                : _exportMixProject,
+            icon: _exporting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.file_upload_outlined),
+          ),
+          IconButton(
             tooltip: 'Save draft',
-            onPressed: _saving ? null : _saveDraft,
+            onPressed: _saving || _exporting ? null : _saveDraft,
             icon: const Icon(Icons.save_rounded),
           ),
         ],
@@ -246,6 +384,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                     TextField(
                       controller: _nameController,
                       maxLength: 160,
+                      enabled: !_exporting,
                       onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
                         labelText: 'Mix name',
@@ -304,12 +443,12 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                                 if (index + 1 < _tracks.length)
                                   IconButton(
                                     tooltip: 'Edit transition sound effects',
-                                    onPressed: _saving ? null : () => _editTransitionSfx(index),
+                                    onPressed: _saving || _exporting ? null : () => _editTransitionSfx(index),
                                     icon: const Icon(Icons.graphic_eq_rounded),
                                   ),
                                 IconButton(
                                   tooltip: 'Remove occurrence',
-                                  onPressed: () => _removeTrack(track.id),
+                                  onPressed: _exporting ? null : () => _removeTrack(track.id),
                                   icon: const Icon(Icons.remove_circle_outline_rounded),
                                 ),
                               ],
@@ -367,7 +506,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                               subtitle: Text('${song.artist} • ${_duration(song.duration.inMilliseconds)}', maxLines: 1, overflow: TextOverflow.ellipsis),
                               trailing: IconButton(
                                 tooltip: 'Add track occurrence',
-                                onPressed: _tracks.length >= MixProject.maxTracks ? null : () => _addSong(song),
+                                onPressed: _exporting || _tracks.length >= MixProject.maxTracks ? null : () => _addSong(song),
                                 icon: const Icon(Icons.add_circle_outline_rounded),
                               ),
                             );
@@ -386,7 +525,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                   child: SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: _saving || _nameController.text.trim().isEmpty ? null : _saveDraft,
+                      onPressed: _saving || _exporting || _nameController.text.trim().isEmpty ? null : _saveDraft,
                       icon: _saving
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.save_rounded),
