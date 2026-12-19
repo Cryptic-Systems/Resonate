@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,7 +8,14 @@ import '../providers/dj_mode_provider.dart';
 import '../navigation/shell_nav.dart';
 import '../providers/music_provider.dart';
 import '../models/song.dart';
+import '../models/dsp_settings.dart';
 import '../services/dj_session_coordinator.dart';
+import '../services/mix_export_manifest.dart';
+import '../services/mix_export_naming.dart';
+import '../services/mix_export_render_plan.dart';
+import '../services/resonate_diagnostics.dart';
+import '../services/mix_export_timeline.dart';
+import 'dj_transition_studio_screen.dart';
 
 /// Review surface for a proposed DJ sequence. Reordering changes only this
 /// proposal; playback is handed off only after the user explicitly approves.
@@ -29,6 +38,7 @@ class DjSuggestionMixScreen extends StatefulWidget {
 class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
   late DjSuggestionMix _mix;
   bool _approving = false;
+  bool _exporting = false;
 
   @override
   void initState() {
@@ -52,6 +62,104 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not reorder this mix: $error')),
       );
+    }
+  }
+
+  Future<void> _exportMix() async {
+    if (_exporting || _mix.orderedSongs.length < 2) return;
+    setState(() => _exporting = true);
+    var exportStage = 'manifest';
+    unawaited(ResonateDiagnostics.record('mix_export_started', {
+      'trackCount': _mix.orderedSongs.length,
+      'scopeType': widget.scopeLabel.isNotEmpty ? 'named' : 'default',
+    }));
+    try {
+      // Offline rendering currently applies the approved equal-power timeline,
+      // supported incoming-bass ducking, bundled SFX cues, and the captured DSP
+      // settings. Full live-transition and DSP parity remains under validation.
+      // Capture the canonical DSP preference snapshot at enqueue time. The
+      // immutable job must not inherit later changes made during queueing.
+      final dspSnapshot = await DspSettings.load();
+      final manifest = MixExportManifest.fromSuggestion(
+        mix: _mix,
+        dspSettings: dspSnapshot.toJson(),
+      );
+      exportStage = 'timeline';
+      final timeline = MixExportTimeline.build(manifest);
+      exportStage = 'render_plan';
+      final renderPlan = MixExportRenderPlan.fromTimeline(
+        manifest: manifest,
+        timeline: timeline,
+      );
+      final artists = _mix.orderedSongs
+          .map((song) => song.artist.trim())
+          .where((artist) => artist.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      final mixName = mixExportNameForScope(widget.scopeLabel);
+      final metadata = MixExportMetadata(
+        title: mixName,
+        artists: artists.isEmpty ? const ['Various Artists'] : artists,
+        album: 'Resonate DJ Mixes',
+        trackListing: [
+          for (var index = 0; index < _mix.orderedSongs.length; index++)
+            '${index + 1}. ${_mix.orderedSongs[index].title} — ${_mix.orderedSongs[index].artist}',
+        ],
+      );
+      exportStage = 'native_validation_and_enqueue';
+      final jobId = await MixExportRenderPlanBridge.enqueue(
+        plan: renderPlan,
+        metadata: metadata,
+        bitrateKbps: MixExportManifest.defaultBitrateKbps,
+        displayName: '$mixName.mp3',
+      );
+      unawaited(ResonateDiagnostics.record('mix_export_queued', {
+        'trackCount': _mix.orderedSongs.length,
+        'sampleRate': renderPlan.sampleRate,
+        'totalFrames': renderPlan.totalFrames,
+        'jobIdPrefix': jobId.substring(0, jobId.length < 8 ? jobId.length : 8),
+      }));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('MP3 export queued. Follow progress in Android notifications. Job: ${jobId.substring(0, 8)}'),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } catch (error) {
+      final errorText = error.toString();
+      unawaited(ResonateDiagnostics.record('mix_export_start_failed', {
+        'stage': exportStage,
+        'errorType': error.runtimeType.toString(),
+        'error': errorText.substring(0, errorText.length > 240 ? 240 : errorText.length),
+        'trackCount': _mix.orderedSongs.length,
+        // Preserve the exact candidate cue inputs so a device-side rejection
+        // can be traced to a specific adjacent pair and source duration.
+        'transitions': _mix.transitions.asMap().entries.map((entry) {
+          final index = entry.key;
+          final transition = entry.value;
+          final candidate = transition.plan.candidate;
+          final outgoing = _mix.orderedSongs[index];
+          final incoming = _mix.orderedSongs[index + 1];
+          return <String, Object?>{
+            'index': index,
+            'outgoingSongId': transition.outgoingSongId,
+            'incomingSongId': transition.incomingSongId,
+            'outgoingDurationMs': outgoing.duration.inMilliseconds,
+            'incomingDurationMs': incoming.duration.inMilliseconds,
+            'outgoingStartMs': candidate.outgoingStartMs,
+            'incomingStartMs': candidate.incomingStartMs,
+            'blendDurationMs': candidate.durationMs,
+            'fallback': transition.plan.fallback,
+          };
+        }).toList(growable: false),
+      }));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not start MP3 export ($exportStage): $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
@@ -138,7 +246,7 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
     final fallbackCount = _mix.fallbackTransitionCount;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Suggestion Mix'),
+        title: const Text('Mix Editor'),
         actions: [
           IconButton(
             tooltip: 'Discard suggestion',
@@ -220,6 +328,16 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
                       song: song,
                       transition: transition,
                       isLast: index == _mix.orderedSongs.length - 1,
+                      onRefine: index == _mix.orderedSongs.length - 1
+                          ? null
+                          : () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => DjTransitionStudioScreen(
+                                    initialOutgoing: song,
+                                    initialIncoming: _mix.orderedSongs[index + 1],
+                                  ),
+                                ),
+                              ),
                     );
                   },
                 ),
@@ -231,27 +349,52 @@ class _DjSuggestionMixScreenState extends State<DjSuggestionMixScreen> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _approving || _mix.orderedSongs.isEmpty
-                      ? null
-                      : _approveAndPlay,
-                  icon: _approving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check_circle_outline_rounded),
-                  label: Text(
-                    _approving
-                        ? (isDjSession ? 'Staging decks…' : 'Starting mix…')
-                        : (isDjSession
-                            ? 'Approve & stage first two decks'
-                            : 'Approve & play mix'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _approving || _exporting || _mix.orderedSongs.length < 2
+                        ? null
+                        : _exportMix,
+                    icon: _exporting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.file_download_outlined),
+                    label: Text(_exporting ? 'Queuing MP3 export…' : 'Export mix (experimental)'),
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Validation build: offline output includes equal-power crossfades, supported bass ducking and bundled SFX cues. Full live-transition and DSP parity remains under validation.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _approving || _exporting || _mix.orderedSongs.isEmpty
+                          ? null
+                          : _approveAndPlay,
+                      icon: _approving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.check_circle_outline_rounded),
+                      label: Text(
+                        _approving
+                            ? (isDjSession ? 'Staging decks…' : 'Starting mix…')
+                            : (isDjSession
+                                ? 'Approve & stage first two decks'
+                                : 'Approve & play mix'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -268,12 +411,14 @@ class _SuggestionTrackTile extends StatelessWidget {
     required this.song,
     required this.transition,
     required this.isLast,
+    this.onRefine,
   });
 
   final int index;
   final Song song;
   final DjSessionTransition? transition;
   final bool isLast;
+  final VoidCallback? onRefine;
 
   @override
   Widget build(BuildContext context) {
@@ -336,6 +481,19 @@ class _SuggestionTrackTile extends StatelessWidget {
                             Text(
                               'Considerations: ${candidate.risks.map((risk) => risk.name).join(', ')}',
                               style: theme.textTheme.bodySmall,
+                            ),
+                          if (onRefine != null)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: onRefine,
+                                icon: const Icon(Icons.tune_rounded, size: 17),
+                                label: const Text('Refine this transition'),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                ),
+                              ),
                             ),
                         ],
                       ),

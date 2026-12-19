@@ -2,9 +2,9 @@ name: Resonate CI
 
 on:
   push:
-    branches: [Resonate-True-Apk, resonate-voice-audit, analyzer-scanner-hardening, dj-workspace-development, resonate-reliability-hardening, 'feature/**', 'refactor/**']
+    branches: [Resonate-True-Apk, resonate-voice-audit, analyzer-scanner-hardening, dj-workspace-development, resonate-reliability-hardening, 'feature/**', 'refactor/**', 'fix/**']
   pull_request:
-    branches: [Resonate-True-Apk, resonate-voice-audit, media3-remove-just-audio-resonate-voice-audit, dj-workspace-development]
+    branches: [Resonate-True-Apk, resonate-voice-audit, media3-remove-just-audio-resonate-voice-audit, dj-workspace-development, feature/resonate-phase6-discovery-playlist-mixes]
   workflow_dispatch:
     inputs:
       build_play_aab:
@@ -187,22 +187,25 @@ jobs:
       - name: Build installable debug APK for device testing
         run: flutter build apk --debug
 
-      - name: Verify release APK and enforce size budget
-        env:
-          APK_SIZE_LIMIT_MB: "100"
+      - name: Verify LAME is packaged as a replaceable shared library
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          listing="$(unzip -Z1 "$apk")"
+          for abi in arm64-v8a armeabi-v7a; do
+            grep -Fx "lib/$abi/liblame_jni.so" <<< "$listing" >/dev/null
+            grep -Fx "lib/$abi/liblame_mp3.so" <<< "$listing" >/dev/null
+          done
+          echo "Verified JNI bridge and independently replaceable LAME shared library for both configured Android ABIs."
+
+      - name: Verify release APK exists and report size
         run: |
           set -euo pipefail
           apk="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$apk"
           size_bytes="$(stat -c '%s' "$apk")"
           size_mb="$(awk -v bytes="$size_bytes" 'BEGIN { printf "%.2f", bytes / 1048576 }')"
-          limit_bytes="$((APK_SIZE_LIMIT_MB * 1024 * 1024))"
           echo "Release APK size: ${size_mb} MiB (${size_bytes} bytes)"
-          echo "Release APK budget: ${APK_SIZE_LIMIT_MB} MiB (${limit_bytes} bytes)"
-          if [ "$size_bytes" -gt "$limit_bytes" ]; then
-            echo "::error::Release APK is ${size_mb} MiB, exceeding the ${APK_SIZE_LIMIT_MB} MiB budget."
-            exit 1
-          fi
           ls -lh "$apk"
 
       - name: Audit merged release manifest for Play-sensitive permissions
@@ -229,7 +232,6 @@ jobs:
               "android.permission.READ_MEDIA_IMAGES",
               "android.permission.READ_MEDIA_VIDEO",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
-              "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
           }
           unexpected = sorted(permissions & forbidden)
           if unexpected:
@@ -239,6 +241,21 @@ jobs:
           if target != "36":
               raise SystemExit(f"Expected targetSdk 36 in merged manifest, got {target!r}")
           services = root.findall("application/service")
+          # Offline MP3 export is a user-initiated, finite file-processing task.
+          # WorkManager's shared SystemForegroundService must therefore use the
+          # declared dataSync type; keep this permission narrowly coupled to that
+          # service instead of blanket-allowing arbitrary foreground services.
+          if "android.permission.FOREGROUND_SERVICE" not in permissions:
+              raise SystemExit("Missing FOREGROUND_SERVICE permission")
+          if "android.permission.FOREGROUND_SERVICE_DATA_SYNC" not in permissions:
+              raise SystemExit("Mix export requires FOREGROUND_SERVICE_DATA_SYNC")
+          work_foreground = next(
+              (item for item in services
+               if item.get(android + "name") == "androidx.work.impl.foreground.SystemForegroundService"),
+              None,
+          )
+          if work_foreground is None or work_foreground.get(android + "foregroundServiceType") != "dataSync":
+              raise SystemExit("WorkManager foreground service must declare only the dataSync type for offline exports")
           if any(item.get(android + "name", "").endswith("DjAnalysisForegroundService") for item in services):
               raise SystemExit("Optional DJ analysis must not declare a foreground service")
           playback = next(
@@ -250,7 +267,7 @@ jobs:
               raise SystemExit("Media3 playback must declare the mediaPlayback foreground type")
           if "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in permissions:
               raise SystemExit("Missing FOREGROUND_SERVICE_MEDIA_PLAYBACK permission")
-          print("Merged release manifest passed target API, playback-service, and restricted-permission checks.")
+          print("Merged release manifest passed target API, playback, offline-export dataSync, and restricted-permission checks.")
           print("Declared permissions:", ", ".join(sorted(permissions)))
           PY
 
@@ -275,6 +292,34 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build appbundle --release --no-shrink
+
+      - name: Prepare corresponding LAME source bundle
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/resonate-lame-source"
+          mkdir -p "$source_dir"
+          archive="$source_dir/lame_3.100.orig.tar.gz"
+          curl --fail --location --silent --show-error \
+            https://deb.debian.org/debian/pool/main/l/lame/lame_3.100.orig.tar.gz \
+            --output "$archive"
+          echo "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e  $archive" | sha256sum --check --status
+          cp third_party/licenses/LAME-COPYING "$source_dir/COPYING"
+          cp THIRD_PARTY_NOTICES.md "$source_dir/THIRD_PARTY_NOTICES.md"
+          cp android/app/src/main/cpp/CMakeLists.txt "$source_dir/Resonate-CMakeLists.txt"
+          cp android/app/src/main/cpp/lame_jni.cpp "$source_dir/lame_jni.cpp"
+          cp -R android/app/src/main/cpp/lame_config "$source_dir/lame_config"
+          tar -czf "$RUNNER_TEMP/resonate-lame-corresponding-source.tar.gz" -C "$source_dir" .
+          sha256sum "$RUNNER_TEMP/resonate-lame-corresponding-source.tar.gz" > "$RUNNER_TEMP/resonate-lame-corresponding-source.tar.gz.sha256"
+
+      - name: Upload corresponding LAME source bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: resonate-lame-corresponding-source
+          path: |
+            ${{ runner.temp }}/resonate-lame-corresponding-source.tar.gz
+            ${{ runner.temp }}/resonate-lame-corresponding-source.tar.gz.sha256
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4

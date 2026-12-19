@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../models/dj_analysis.dart';
+import '../models/dj_analysis_readiness.dart';
 import '../models/song.dart';
 import 'database_helper.dart';
 import 'psychic_track_analysis_bridge.dart';
@@ -89,12 +90,27 @@ class DjAnalysisService {
     return report == null ? null : Map<String, dynamic>.from(report);
   }
 
-  /// Whether the persisted profile contains measured waveform coverage.
-  /// Missing segments are a cache capability gap, not evidence of silence.
-  Future<bool> hasWaveformProfile(String songId) async {
+  /// Feature-by-feature assessment; sampled PCM windows are not full-track coverage.
+  Future<DjAnalysisReadiness> getReadiness(String songId) async {
+    final analysis = await getAnalysis(songId);
     final profile = await getProfile(songId);
-    return profile != null && profile.waveformSegments.isNotEmpty;
+    final report = profile?.psychicAnalysis;
+    final hasReport = !Platform.isAndroid || report != null;
+    final sampled = report?['sampledDurationSeconds'];
+    final psychicUsable = !Platform.isAndroid ||
+        (report?['sufficientData'] == true && sampled is num &&
+            sampled.isFinite && sampled >= 8.0);
+    return DjAnalysisReadiness.evaluate(
+      analysis: analysis,
+      profile: profile,
+      hasPsychicReport: hasReport,
+      hasUsablePsychicAnalysis: psychicUsable,
+    );
   }
+
+  /// Valid measured waveform samples; this is not full-track completion.
+  Future<bool> hasWaveformProfile(String songId) async =>
+      (await getReadiness(songId)).hasWaveformEvidence;
 
   /// True when this profile has a persisted Psychic attempt, including a
   /// report that explicitly records insufficient sampled coverage.

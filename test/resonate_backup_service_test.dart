@@ -480,6 +480,55 @@ void main() {
     expect(prefs.getString('resonate_restore_journal_v1'), journal);
   });
 
+  test('post-commit restore failure preserves the committed journal for startup recovery', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('dj_mode_enabled', true);
+    backupDocuments.addAll({
+      'manifest.json': {
+        'format': 'resonate_recovery_backup',
+        'schemaVersion': 1,
+        'includesProgress': false,
+      },
+      'Settings/general_settings.json': {
+        'format': 'resonate_general_settings',
+        'version': 1,
+        'settings': {'dj_mode_enabled': false},
+      },
+      'Equalizer/equalizer.json': {
+        'format': 'resonate_equalizer_backup',
+        'version': 1,
+        'dsp': <String, dynamic>{'version': 7},
+        'customPresets': <dynamic>[],
+        'customSoundProfiles': <dynamic>[],
+      },
+      'Intelligence/intelligence_settings.json': {
+        'format': 'resonate_intelligence_settings',
+        'version': 1,
+        'settings': <String, dynamic>{},
+      },
+    });
+
+    await expectLater(
+      ResonateBackupService.restoreSnapshot(
+        'snapshot',
+        includeProgress: false,
+        onProgress: (stage) {
+          if (stage == 'Finalizing restored settings…') {
+            throw StateError('simulated post-commit cleanup failure');
+          }
+        },
+      ),
+      throwsA(isA<RestoreCommittedException>()),
+    );
+
+    final journal = jsonDecode(
+      prefs.getString('resonate_restore_journal_v1')!,
+    ) as Map<String, dynamic>;
+    expect(journal['phase'], 'committed');
+    expect(prefs.getBool('dj_mode_enabled'), isFalse,
+        reason: 'A committed restore must not revert to pre-restore preferences.');
+  });
+
   test('settings-only restore preserves installation-specific preferences', () async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('media_library_folder_uri', 'content://this-device/music');

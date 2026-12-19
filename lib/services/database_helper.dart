@@ -15,7 +15,7 @@ import 'backup_change_tracker.dart';
 
 class DatabaseHelper {
   static const _databaseName = 'resonate.db';
-  static const _databaseVersion = 10;
+  static const _databaseVersion = 11;
   static const String tableSongs = 'songs';
   static const String tablePlaylists = 'playlists';
   static const String tablePlaylistSongs = 'playlist_songs';
@@ -25,6 +25,7 @@ class DatabaseHelper {
   static const String tableSongDjProfiles = 'song_dj_profiles';
   static const String tableDjWaveformChunks = 'dj_waveform_chunks';
   static const String tableDjWaveformManifests = 'dj_waveform_manifests';
+  static const String tableDjMixProjects = 'dj_mix_projects';
   static const String columnDjSongId = 'song_id';
   static const String columnDjBpm = 'bpm';
   static const String columnDjBpmConfidence = 'bpm_confidence';
@@ -206,6 +207,7 @@ class DatabaseHelper {
     await db.execute('CREATE TABLE $tableSongDjAnalysis ($columnDjSongId TEXT PRIMARY KEY, $columnDjBpm REAL, $columnDjBpmConfidence REAL NOT NULL DEFAULT 0, $columnDjBeatOffsetMs INTEGER, $columnDjKeyRoot INTEGER, $columnDjKeyMode TEXT, $columnDjKeyConfidence REAL NOT NULL DEFAULT 0, $columnDjAnalyzedAt TEXT, $columnDjAnalysisVersion INTEGER NOT NULL DEFAULT 0, $columnDjBpmSource TEXT, $columnDjFileSizeBytes INTEGER, $columnDjDurationMs INTEGER, $columnDjEnergy REAL, $columnDjLoudness REAL, $columnDjIntroHintMs INTEGER, $columnDjOutroHintMs INTEGER, $columnDjSectionHint TEXT, FOREIGN KEY ($columnDjSongId) REFERENCES $tableSongs($columnSongId))');
     await db.execute('CREATE TABLE $tableSongDjProfiles ($columnDjProfileSongId TEXT PRIMARY KEY, $columnDjProfileFingerprint TEXT, $columnDjProfileDurationMs INTEGER, $columnDjProfileAnalyzedAt TEXT, $columnDjProfileAnalysisVersion INTEGER NOT NULL DEFAULT 0, $columnDjProfileJson TEXT NOT NULL, FOREIGN KEY ($columnDjProfileSongId) REFERENCES $tableSongs($columnSongId))');
     await _createDjWaveformTables(db);
+    await _createDjMixProjectTable(db);
     for (final sql in ['CREATE INDEX idx_songs_title ON $tableSongs($columnSongTitle)', 'CREATE INDEX idx_songs_artist ON $tableSongs($columnSongArtist)', 'CREATE INDEX idx_playlists_name ON $tablePlaylists($columnPlaylistName)', 'CREATE INDEX idx_favorites_date_added ON $tableFavorites($columnFavoriteDateAdded)', 'CREATE INDEX idx_events_song ON $tableListeningEvents($columnEventSongId)', 'CREATE INDEX idx_events_previous_song ON $tableListeningEvents($columnEventPreviousSongId)', 'CREATE INDEX idx_events_started_at ON $tableListeningEvents($columnEventStartedAt)']) { await db.execute(sql); }
   }
   @visibleForTesting
@@ -281,6 +283,26 @@ class DatabaseHelper {
         }
       }
     }
+    if (oldVersion < 11) {
+      await _createDjMixProjectTable(db);
+    }
+  }
+
+  Future<void> _createDjMixProjectTable(Database db) async {
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS $tableDjMixProjects ('
+      'id TEXT PRIMARY KEY, '
+      'name TEXT NOT NULL, '
+      'created_at TEXT NOT NULL, '
+      'modified_at TEXT NOT NULL, '
+      'revision INTEGER NOT NULL CHECK(revision >= 1), '
+      'schema_version INTEGER NOT NULL CHECK(schema_version >= 1), '
+      'document_json TEXT NOT NULL)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_dj_mix_projects_modified '
+      'ON $tableDjMixProjects(modified_at DESC)',
+    );
   }
 
   Future<void> _createDjWaveformTables(Database db) async {
@@ -397,6 +419,7 @@ class DatabaseHelper {
   }) async {
     final db = await database;
     await _ensureLibraryScanTables(db);
+    var changed = false;
     final inserted = await db.transaction((txn) async {
       var inserted = 0;
       for (final song in songs) {
@@ -412,7 +435,60 @@ class DatabaseHelper {
           columnSongPlayCount: 0,
           columnSongLastPlayed: null,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
-        if (rowId > 0) inserted++;
+        if (rowId > 0) {
+          inserted++;
+          changed = true;
+        } else {
+          // Refresh only fields owned by the media scan. Replacing the whole
+          // song row would reset play counts and last-played state and could
+          // break favorites, playlists, and listening-history relationships.
+          // Unknown SAF metadata and zero-duration placeholders must not erase
+          // better values already obtained from MediaStore or an earlier scan.
+          final existingRows = await txn.query(
+            tableSongs,
+            columns: [
+              columnSongTitle,
+              columnSongArtist,
+              columnSongAlbum,
+              columnSongDuration,
+            ],
+            where: '$columnSongId = ?',
+            whereArgs: [song.id],
+            limit: 1,
+          );
+          if (existingRows.isNotEmpty) {
+            final existing = existingRows.single;
+            final metadata = <String, Object?>{};
+            if (song.title.isNotEmpty &&
+                song.title != 'Unknown Title' &&
+                existing[columnSongTitle] != song.title) {
+              metadata[columnSongTitle] = song.title;
+            }
+            if (song.artist.isNotEmpty &&
+                song.artist != 'Unknown Artist' &&
+                existing[columnSongArtist] != song.artist) {
+              metadata[columnSongArtist] = song.artist;
+            }
+            if (song.album.isNotEmpty &&
+                song.album != 'Unknown Album' &&
+                existing[columnSongAlbum] != song.album) {
+              metadata[columnSongAlbum] = song.album;
+            }
+            if (song.duration.inMilliseconds > 0 &&
+                existing[columnSongDuration] != song.duration.inMilliseconds) {
+              metadata[columnSongDuration] = song.duration.inMilliseconds;
+            }
+            if (metadata.isNotEmpty) {
+              await txn.update(
+                tableSongs,
+                metadata,
+                where: '$columnSongId = ?',
+                whereArgs: [song.id],
+              );
+              changed = true;
+            }
+          }
+        }
         await txn.insert(_tableLibraryScanSeen, {
           'fingerprint': fingerprint,
           'song_id': song.id,
@@ -426,7 +502,7 @@ class DatabaseHelper {
       );
       return inserted;
     });
-    if (inserted > 0) BackupChangeTracker.changed(progress: true);
+    if (changed) BackupChangeTracker.changed(progress: true);
     return inserted;
   }
 

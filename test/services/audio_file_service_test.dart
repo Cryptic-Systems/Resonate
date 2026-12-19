@@ -85,6 +85,23 @@ void main() {
     expect(page['hasMore'], isTrue);
   });
 
+
+  test('selected SAF folder results parse unusual-format tracks', () {
+    final songs = AudioFileService.parseModeFolderResults([
+        {
+          'filePath': 'content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2Ftrack.dsf',
+          'title': 'DSD Track',
+          'artist': 'Artist',
+          'album': 'Album',
+          'duration': 240000,
+          'dateAdded': 0,
+        },
+    ]);
+    expect(songs, hasLength(1));
+    expect(songs.single.title, 'DSD Track');
+    expect(songs.single.filePath, contains('track.dsf'));
+  });
+
   test('paged scan rejects a non-advancing cursor', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async => {

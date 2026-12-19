@@ -170,7 +170,7 @@ void main() {
       );
       expect(
         session.auxiliaryCalls.single,
-        startsWith('play:asset:///flutter_assets/assets/sfx/whoosh.wav:'),
+        startsWith('play:asset:///flutter_assets/assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav:'),
       );
 
       await rack.restore();
