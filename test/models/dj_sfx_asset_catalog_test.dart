@@ -46,6 +46,19 @@ void main() {
       ])), throwsFormatException);
     });
 
+
+    test('rejects duplicate content hashes even when IDs and paths differ', () {
+      final first = asset();
+      final second = asset(
+        id: 'another-valid-sfx-id-0123456789',
+        path: 'assets/sfx/catalog/whooshes/another-valid-sfx-id-0123456789.wav',
+      );
+      expect(
+        () => DjSfxAssetCatalog.fromJson(manifest([first, second])),
+        throwsFormatException,
+      );
+    });
+
     test('rejects paths outside the catalogue and traversal paths', () {
       for (final path in [
         'assets/sfx/whoosh.wav',
