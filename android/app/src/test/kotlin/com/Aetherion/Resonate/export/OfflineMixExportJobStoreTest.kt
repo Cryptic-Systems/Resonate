@@ -238,4 +238,38 @@ class OfflineMixExportJobStoreTest {
         assertFalse(OfflineMixExportJobStore.isValidId("550e8400e29b41d4a716446655440000"))
         assertFalse(OfflineMixExportJobStore.isValidId("../550e8400-e29b-41d4-a716-446655440000"))
     }
+    @Test
+    fun historyMetadataSurvivesTerminalStateAndDescriptorRemoval() {
+        val queued = OfflineMixExportJobStore.State(
+            status = "queued",
+            displayName = "Resonate Mix.mp3",
+            createdAtEpochMs = 1234L,
+        )
+        val completed = OfflineMixExportJobStore.withHistoryMetadata(
+            state = OfflineMixExportJobStore.State(
+                status = "completed",
+                outputUri = "content://media/external/audio/media/42",
+            ),
+            previous = queued,
+            descriptorName = null,
+            nowEpochMs = 9999L,
+        )
+        assertTrue(completed.displayName == "Resonate Mix.mp3")
+        assertTrue(completed.createdAtEpochMs == 1234L)
+        assertTrue(completed.status == "completed")
+        assertTrue(completed.outputUri == "content://media/external/audio/media/42")
+    }
+
+    @Test
+    fun initialHistoryMetadataIsCapturedFromDescriptor() {
+        val queued = OfflineMixExportJobStore.withHistoryMetadata(
+            state = OfflineMixExportJobStore.State("queued"),
+            previous = null,
+            descriptorName = "Night Drive.mp3",
+            nowEpochMs = 5678L,
+        )
+        assertTrue(queued.displayName == "Night Drive.mp3")
+        assertTrue(queued.createdAtEpochMs == 5678L)
+    }
+
 }

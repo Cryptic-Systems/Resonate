@@ -15,6 +15,7 @@ import '../providers/music_provider.dart';
 import '../services/playback_snapshot.dart';
 import '../ui/resonate_glass.dart';
 import 'dj_create_mix_screen.dart';
+import 'dj_export_center_screen.dart';
 import 'dj_transition_studio_screen.dart';
 
 /// Watch-only control-room view for DJ intelligence and Media3 deck state.
@@ -287,6 +288,15 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                       title: 'Transition Studio',
                       subtitle: 'Analyze a track pair, preview the blend and refine Mix-In / Mix-Out cues.',
                       onTap: _openTransitionStudio,
+                    ),
+                    const SizedBox(height: 10),
+                    _WorkspaceAction(
+                      icon: Icons.file_download_outlined,
+                      title: 'Export Center',
+                      subtitle: 'Track rendering, review completed mixes and inspect failed jobs.',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const DjExportCenterScreen()),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     _WorkspaceAction(

@@ -175,6 +175,9 @@ class MixExportMetadata {
 /// Durable native WorkManager job state.
 class MixExportJobStatus {
   const MixExportJobStatus({
+    this.jobId = '',
+    this.displayName,
+    this.createdAtEpochMs = 0,
     required this.status,
     required this.renderedFrames,
     required this.totalFrames,
@@ -182,6 +185,9 @@ class MixExportJobStatus {
     this.outputUri,
   });
 
+  final String jobId;
+  final String? displayName;
+  final int createdAtEpochMs;
   final String status;
   final int renderedFrames;
   final int totalFrames;
@@ -249,6 +255,23 @@ class MixExportRenderPlanBridge {
       'cancelOfflineMixExport',
       {'jobId': jobId},
     );
+  }
+
+  static Future<List<MixExportJobStatus>> listStatuses() async {
+    final rows = await _channel.invokeListMethod<Object?>('listOfflineMixExports');
+    return (rows ?? const <Object?>[]).whereType<Map>().map((row) {
+      final value = row.map((key, item) => MapEntry(key.toString(), item));
+      return MixExportJobStatus(
+        jobId: value['jobId'] as String? ?? '',
+        displayName: value['displayName'] as String?,
+        createdAtEpochMs: (value['createdAtEpochMs'] as num?)?.toInt() ?? 0,
+        status: value['status'] as String? ?? 'unknown',
+        renderedFrames: (value['renderedFrames'] as num?)?.toInt() ?? 0,
+        totalFrames: (value['totalFrames'] as num?)?.toInt() ?? 0,
+        detail: value['detail'] as String?,
+        outputUri: value['outputUri'] as String?,
+      );
+    }).toList(growable: false);
   }
 
   static Future<MixExportJobStatus?> status(String jobId) async {
