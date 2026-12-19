@@ -226,7 +226,7 @@ class MixExportRenderPlan {
       if (track.sourceStartMs < 0 ||
           track.sourceEndMs <= track.sourceStartMs ||
           track.outputStartMs < 0 ||
-          (index == 0 && sourceStartFrame != 0)) {
+          (index == 0 && (sourceStartFrame != 0 || outputStartFrame != 0))) {
         throw FormatException('Track "${track.title}" has an unsupported source window.');
       }
       tracksByOccurrence[track.occurrenceId] = track;
