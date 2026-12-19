@@ -1663,8 +1663,11 @@ class Media3PlaybackService : MediaSessionService() {
             previewStartRequested = false
 
             fun maybeBeginRamp() {
+                val requiredDecksPlaying = Media3TransitionPreviewEnvelope.requiredDecksReady(
+                    mode, outgoing.isPlaying, incoming.isPlaying,
+                )
                 if (generation != previewGeneration || !previewStartRequested ||
-                    !outgoing.isPlaying || !incoming.isPlaying || previewRampRunnable != null
+                    !requiredDecksPlaying || previewRampRunnable != null
                 ) return
                 previewPrepareTimeout?.let(mainHandler::removeCallbacks)
                 previewPrepareTimeout = null
@@ -1685,15 +1688,19 @@ class Media3PlaybackService : MediaSessionService() {
                 mainHandler.post(ramp)
             }
             fun maybeStart() {
-                if (generation != previewGeneration ||
-                    outgoing.playbackState != Player.STATE_READY ||
-                    incoming.playbackState != Player.STATE_READY || previewStartRequested
+                val requiredDecksReady = Media3TransitionPreviewEnvelope.requiredDecksReady(
+                    mode,
+                    outgoing.playbackState == Player.STATE_READY,
+                    incoming.playbackState == Player.STATE_READY,
+                )
+                if (generation != previewGeneration || !requiredDecksReady ||
+                    previewStartRequested
                 ) return
                 previewStartRequested = true
                 gainPolicy.setPreviewDuckGain(0.22f)
                 applyDeckVolumes()
-                outgoing.playWhenReady = true
-                incoming.playWhenReady = true
+                outgoing.playWhenReady = mode != "incoming"
+                incoming.playWhenReady = mode != "outgoing"
                 maybeBeginRamp()
             }
             val outListener = object : Player.Listener {
@@ -1714,16 +1721,20 @@ class Media3PlaybackService : MediaSessionService() {
             previewIncomingListener = inListener
             outgoing.addListener(outListener)
             incoming.addListener(inListener)
-            outgoing.setMediaItem(MediaItem.Builder().setUri(outgoingUri).setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(outgoingStartMs)
-                    .setEndPositionMs(outgoingStartMs + durationMs).build(),
-            ).build())
-            incoming.setMediaItem(MediaItem.Builder().setUri(incomingUri).setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(incomingStartMs)
-                    .setEndPositionMs(incomingStartMs + durationMs).build(),
-            ).build())
-            outgoing.prepare()
-            incoming.prepare()
+            if (mode != "incoming") {
+                outgoing.setMediaItem(MediaItem.Builder().setUri(outgoingUri).setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(outgoingStartMs)
+                        .setEndPositionMs(outgoingStartMs + durationMs).build(),
+                ).build())
+                outgoing.prepare()
+            }
+            if (mode != "outgoing") {
+                incoming.setMediaItem(MediaItem.Builder().setUri(incomingUri).setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(incomingStartMs)
+                        .setEndPositionMs(incomingStartMs + durationMs).build(),
+                ).build())
+                incoming.prepare()
+            }
             val timeout = Runnable {
                 if (generation == previewGeneration && previewRampRunnable == null) {
                     stopTransitionPreview()

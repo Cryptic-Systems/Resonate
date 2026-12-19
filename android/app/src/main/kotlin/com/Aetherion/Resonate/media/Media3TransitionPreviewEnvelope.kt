@@ -4,6 +4,15 @@ package com.Aetherion.Resonate.media
 internal object Media3TransitionPreviewEnvelope {
     data class Gains(val outgoing: Double, val incoming: Double)
 
+    fun requiredDecksReady(mode: String, outgoingReady: Boolean, incomingReady: Boolean): Boolean =
+        when (mode) {
+            "outgoing" -> outgoingReady
+            "incoming" -> incomingReady
+            "transition" -> outgoingReady && incomingReady
+            else -> false
+        }
+
+
     /** Only breakdownDrop has a dedicated execution today; all others fall back safely. */
     fun gains(strategy: String, progress: Double, mode: String = "transition"): Gains {
         require(mode in setOf("transition", "outgoing", "incoming"))
