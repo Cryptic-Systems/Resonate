@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/backup_change_tracker.dart';
+
 double _clampParametric(double value, double min, double max) =>
     value.isFinite ? value.clamp(min, max).toDouble() : 0.0.clamp(min, max).toDouble();
 
@@ -45,10 +47,16 @@ class ParametricEqBand {
     }
     double number(String key, double fallback, double min, double max) {
       final raw = value[key];
-      if (raw is! num || !raw.toDouble().isFinite) return fallback;
+      if (raw == null) return fallback;
+      if (raw is! num || !raw.toDouble().isFinite) {
+        throw FormatException('Invalid parametric EQ band field: $key.');
+      }
       return raw.toDouble().clamp(min, max).toDouble();
     }
     final rawType = value['type'];
+    if (rawType != null && (rawType is! num || !rawType.toDouble().isFinite)) {
+      throw const FormatException('Invalid parametric EQ band type.');
+    }
     final type = rawType is num ? rawType.toInt().clamp(0, 4).toInt() : 0;
     return ParametricEqBand(
       frequencyHz: number('frequencyHz', 1000, 20, 20000),
@@ -353,10 +361,26 @@ class DspSettings {
     }
 
     final rawBands = json['eqBandGainsDb'];
+    if (rawBands != null && rawBands is! List) {
+      throw const FormatException('Invalid graphic EQ band list.');
+    }
+    if (rawBands is List && rawBands.length > 31) {
+      throw const FormatException('Graphic EQ cannot contain more than 31 bands.');
+    }
+    if (rawBands is List &&
+        rawBands.any((value) => value is! num || !value.toDouble().isFinite)) {
+      throw const FormatException('Graphic EQ contains an invalid band value.');
+    }
     final bands = rawBands is List
-        ? rawBands.whereType<num>().map((v) => _clamp(v.toDouble(), -12, 12)).toList()
+        ? rawBands.map((v) => _clamp((v as num).toDouble(), -12, 12)).toList()
         : <double>[];
     final rawParametric = json['parametricEqBands'];
+    if (rawParametric != null && rawParametric is! List) {
+      throw const FormatException('Invalid parametric EQ band list.');
+    }
+    if (rawParametric is List && rawParametric.length > 31) {
+      throw const FormatException('Parametric EQ cannot contain more than 31 bands.');
+    }
     final parametricBands = rawParametric is List
         ? rawParametric.map(ParametricEqBand.fromJson).toList()
         : <ParametricEqBand>[];
@@ -366,20 +390,50 @@ class DspSettings {
       200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
       2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
     ];
-    // Schema v4 and earlier stored the 31 one-third-octave studio
-    // controls with Q=1.0. That is too broad for this spacing and causes
-    // adjacent bands to overlap excessively. Migrate only the recognizable
-    // untouched studio bank; preserve intentionally tuned parametric Q values.
-    final isLegacyBroadStudioBank = version < schemaVersion &&
-        rawParametric is List &&
+    // Older studio banks and the original built-in advanced profiles used
+    // Q=1.0 on every one-third-octave peak section. That is too broad for this
+    // spacing and causes adjacent bands to overlap excessively. Migrate only
+    // the recognizable untouched bank; preserve individually tuned Q values.
+    // The preset-name exception also repairs already-saved v7 copies of those
+    // original built-ins without rewriting unrelated custom parametric EQs.
+    const legacyBroadAdvancedPresets = {
+      'Resonate Subforge',
+      'Resonate Midrange Atlas',
+      'Resonate Titan Pulse',
+      'Resonate Velvet Drive',
+    };
+    final isStudioFrequencyGrid = rawParametric is List &&
         parametricBands.length == frequencies.length &&
         parametricBands.asMap().entries.every((entry) =>
-            (entry.value.frequencyHz - frequencies[entry.key]).abs() < 0.1 &&
-            (entry.value.q - 1.0).abs() < 0.05 &&
-            entry.value.type == 0);
+            (entry.value.frequencyHz - frequencies[entry.key]).abs() < 0.1);
+    final isLegacyBroadStudioBank = version < schemaVersion &&
+        isStudioFrequencyGrid &&
+        parametricBands.every((band) =>
+            (band.q - 1.0).abs() < 0.05 && band.type == 0);
+    // The original advanced profiles mixed intentional shelf/narrow-Q sections
+    // with the overly broad Q=1.0 default on the remaining peak filters. Repair
+    // only those defaulted peak sections; retain the explicit shelf/Q choices.
+    final hasOriginalAdvancedQSignature = isStudioFrequencyGrid &&
+        parametricBands.any((band) => (band.q - 1.0).abs() < 0.05) &&
+        parametricBands.any((band) => (band.q - 1.0).abs() >= 0.05) &&
+        parametricBands.every((band) =>
+            (band.q - 1.0).abs() < 0.05 ||
+            band.q <= 0.8 ||
+            band.q >= 3.0) &&
+        parametricBands.any((band) => band.gainDb.abs() > 0.01);
+    final isOriginalAdvancedProfile =
+        isStudioFrequencyGrid &&
+        (legacyBroadAdvancedPresets.contains(json['preset']) ||
+            hasOriginalAdvancedQSignature);
+    final shouldMigrateBroadQ =
+        isLegacyBroadStudioBank || isOriginalAdvancedProfile;
     final migratedParametric = rawParametric is List
-        ? (isLegacyBroadStudioBank
-            ? parametricBands.map((band) => band.copyWith(q: 4.3)).toList()
+        ? (shouldMigrateBroadQ
+            ? parametricBands
+                .map((band) => band.type == 0 && (band.q - 1.0).abs() < 0.05
+                    ? band.copyWith(q: 4.3)
+                    : band)
+                .toList()
             : parametricBands)
         : [
             for (var i = 0; i < bands.length && i < frequencies.length; i++)
@@ -510,6 +564,7 @@ class DspSettings {
       final current = _readFromPreferences(prefs);
       final next = transform(current);
       await prefs.setString(preferenceKey, jsonEncode(next.toJson()));
+      BackupChangeTracker.changed();
     });
     return _writeQueue;
   }
@@ -520,6 +575,7 @@ class DspSettings {
     _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(preferenceKey, snapshot);
+      BackupChangeTracker.changed();
     });
     return _writeQueue;
   }

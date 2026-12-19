@@ -78,6 +78,7 @@ class DjRiskEngine {
         DjRiskType.tempoInstability => 0.60,
         DjRiskType.lowConfidence => 0.25,
         DjRiskType.silenceEvidenceMismatch => 0.35,
+        DjRiskType.riskyEntry => 0.35,
       };
     }
     return value.clamp(0.0, 1.0).toDouble();

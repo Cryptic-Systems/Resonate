@@ -28,3 +28,7 @@ Resonate is a local-first Android music player built with Flutter. It plays comp
 ## License
 
 Original Resonate application code, documentation, branding, and bundled assets are covered by the **Resonate Restricted Use License** in [LICENSE](LICENSE). Third-party dependencies and assets remain under their own licenses. Do not assume that the license for Resonate overrides a dependency's license.
+
+## Android release
+
+See [the Google Play release checklist](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md) for target API, permissions, foreground-service declarations, signing, and pre-submission checks.

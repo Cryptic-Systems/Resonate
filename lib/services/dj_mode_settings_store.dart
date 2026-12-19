@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../dj_engine/core/dj_policy.dart';
+import 'backup_change_tracker.dart';
 
 /// Persistence for optional DJ Mode preferences (defaults keep normal player).
 class DjModeSettingsStore {
@@ -12,6 +13,8 @@ class DjModeSettingsStore {
   static const _analyzeIdleKey = 'dj_mode_analyze_idle';
   static const _transitionSfxKey = 'dj_mode_transition_sfx';
   static const _aggressivenessKey = 'dj_mode_aggressiveness';
+  static const _mixingAggressivenessKey = 'dj_mode_mixing_aggressiveness';
+  static const _effectsAggressivenessKey = 'dj_mode_effects_aggressiveness';
   static const _minConfidenceKey = 'dj_mode_min_confidence';
 
   static Future<bool> enabled() async {
@@ -22,6 +25,7 @@ class DjModeSettingsStore {
   static Future<void> setEnabled(bool value) async {
     final p = await SharedPreferences.getInstance();
     await p.setBool(_enabledKey, value);
+    BackupChangeTracker.changed();
   }
 
   static Future<bool> beatAlign() async {
@@ -32,6 +36,7 @@ class DjModeSettingsStore {
   static Future<void> setBeatAlign(bool value) async {
     final p = await SharedPreferences.getInstance();
     await p.setBool(_beatAlignKey, value);
+    BackupChangeTracker.changed();
   }
 
   static Future<bool> tempoMatch() async {
@@ -42,6 +47,7 @@ class DjModeSettingsStore {
   static Future<void> setTempoMatch(bool value) async {
     final p = await SharedPreferences.getInstance();
     await p.setBool(_tempoMatchKey, value);
+    BackupChangeTracker.changed();
   }
 
   static Future<bool> harmonicMix() async {
@@ -52,6 +58,7 @@ class DjModeSettingsStore {
   static Future<void> setHarmonicMix(bool value) async {
     final p = await SharedPreferences.getInstance();
     await p.setBool(_harmonicMixKey, value);
+    BackupChangeTracker.changed();
   }
 
   static Future<int> maxStretchPercent() async {
@@ -62,6 +69,7 @@ class DjModeSettingsStore {
   static Future<void> setMaxStretchPercent(int value) async {
     final p = await SharedPreferences.getInstance();
     await p.setInt(_maxStretchKey, value.clamp(3, 6));
+    BackupChangeTracker.changed();
   }
 
   static Future<bool> analyzeIdle() async {
@@ -72,6 +80,7 @@ class DjModeSettingsStore {
   static Future<void> setAnalyzeIdle(bool value) async {
     final p = await SharedPreferences.getInstance();
     await p.setBool(_analyzeIdleKey, value);
+    BackupChangeTracker.changed();
   }
 
   static Future<bool> transitionSfx() async {
@@ -82,6 +91,7 @@ class DjModeSettingsStore {
   static Future<void> setTransitionSfx(bool value) async {
     final p = await SharedPreferences.getInstance();
     await p.setBool(_transitionSfxKey, value);
+    BackupChangeTracker.changed();
   }
 
   static Future<DjAggressiveness> aggressiveness() async {
@@ -92,6 +102,44 @@ class DjModeSettingsStore {
   static Future<void> setAggressiveness(DjAggressiveness value) async {
     final p = await SharedPreferences.getInstance();
     await p.setString(_aggressivenessKey, value.id);
+    BackupChangeTracker.changed();
+  }
+
+
+  /// One-time compatibility migration: seed each independent control from the
+  /// legacy value only when that control has never been saved. After this,
+  /// the two preferences evolve independently.
+  static Future<void> migrateAggressivenessPreferences() async {
+    final p = await SharedPreferences.getInstance();
+    final legacy = p.getString(_aggressivenessKey);
+    if (!p.containsKey(_mixingAggressivenessKey)) {
+      await p.setString(_mixingAggressivenessKey, DjAggressivenessX.fromId(legacy).id);
+    }
+    if (!p.containsKey(_effectsAggressivenessKey)) {
+      await p.setString(_effectsAggressivenessKey, DjAggressivenessX.fromId(legacy).id);
+    }
+  }
+
+  static Future<DjAggressiveness> mixingAggressiveness() async {
+    final p = await SharedPreferences.getInstance();
+    return DjAggressivenessX.fromId(p.getString(_mixingAggressivenessKey));
+  }
+
+  static Future<void> setMixingAggressiveness(DjAggressiveness value) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_mixingAggressivenessKey, value.id);
+    BackupChangeTracker.changed();
+  }
+
+  static Future<DjAggressiveness> effectsAggressiveness() async {
+    final p = await SharedPreferences.getInstance();
+    return DjAggressivenessX.fromId(p.getString(_effectsAggressivenessKey));
+  }
+
+  static Future<void> setEffectsAggressiveness(DjAggressiveness value) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_effectsAggressivenessKey, value.id);
+    BackupChangeTracker.changed();
   }
 
   /// Stored as 0–100 (percent). Default 40.
@@ -105,5 +153,6 @@ class DjModeSettingsStore {
     final p = await SharedPreferences.getInstance();
     final pct = (value.clamp(0.20, 0.80) * 100).round();
     await p.setInt(_minConfidenceKey, pct);
+    BackupChangeTracker.changed();
   }
 }

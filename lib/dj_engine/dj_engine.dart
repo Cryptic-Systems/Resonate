@@ -2,6 +2,9 @@ export 'core/dj_types.dart';
 export 'intelligence/dj_transition_brain.dart';
 export 'intelligence/dj_autopilot_planner.dart';
 export 'intelligence/dj_beat_drift_corrector.dart';
+export 'intelligence/dj_automatic_eq_blend.dart';
+export 'intelligence/dj_automatic_gain_match.dart';
+export 'intelligence/dj_automatic_loop_planner.dart';
 export 'intelligence/dj_risk_engine.dart';
 export 'execution/dj_execution_planner.dart';
 export 'adapters/dj_analysis_bridge.dart';
@@ -29,7 +32,7 @@ class DjEngine {
     required DjTrackProfile incoming,
     required int outgoingPositionMs,
     int preferredDurationMs = 8000,
-    int maxDurationMs = 16000,
+    int maxDurationMs = 1 << 30,
     DjPolicy policy = DjPolicy.balanced,
   }) {
     final candidate = brain.choose(

@@ -10,6 +10,12 @@ import io.flutter.plugin.common.MethodChannel
  * the registry-backed processing engine can be reviewed independently.
  */
 internal class AudioEffectsChannelHandler {
+    companion object {
+        // The retained FlutterEngine can outlive a configuration Activity. Keep
+        // session-bound Android effects with that engine rather than the Activity.
+        val shared = AudioEffectsChannelHandler()
+    }
+
     private val channelName = "com.aetherion.resonate/audio_effects"
     private val effectsBridge = AndroidEffectsBridge()
     private val liveDspChannelHandler = LiveDspChannelHandler()
@@ -54,6 +60,10 @@ internal class AudioEffectsChannelHandler {
                     "setLiveDspIntelligenceConfig",
                     "setLiveDspAutoDynamicsConfig",
                     "setLiveDspDeckAnalysisHint",
+                    "setLiveDspDeckAdaptiveEqPlan",
+                    "getActiveAudioOutputRoute",
+                    "setLiveDspOutputDeviceContext",
+                    "clearLiveDspAdaptiveEqPlans",
                     "getLiveDspStatus" -> liveDspChannelHandler.handle(call, result)
                     "refreshVisualizers" -> {
                         effectsBridge.refreshVisualizers()

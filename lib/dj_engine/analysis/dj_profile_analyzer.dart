@@ -20,7 +20,7 @@ class DjProfileAnalyzer {
       ),
       keyRoot: analysis.hasUsableKey ? analysis.keyRoot : null,
       keyMode: analysis.hasUsableKey ? analysis.keyMode : null,
-      keyConfidence: analysis.hasUsableKey ? 0.70 : 0,
+      keyConfidence: analysis.hasUsableKey ? analysis.keyConfidence : 0,
       energyCurve: [
         DjEnergyPoint(timeMs: 0, value: energy * 0.8, loudness: loudness),
         DjEnergyPoint(timeMs: analysis.durationMs ?? 0, value: energy * 0.75, loudness: loudness),

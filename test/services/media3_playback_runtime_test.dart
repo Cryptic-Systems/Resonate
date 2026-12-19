@@ -40,7 +40,7 @@ PlaybackSnapshot snapshot({
       error: null,
     );
 
-class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckEqOverlayBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackTransitionPreviewBackend {
+class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackStandbyCueBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckEqOverlayBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackTransitionPreviewBackend, PlaybackDjScratchReleaseBackend, PlaybackDjScratchReadinessBackend {
   final StreamController<PlaybackSnapshot> controller =
       StreamController<PlaybackSnapshot>.broadcast();
   PlaybackSnapshot value = snapshot();
@@ -59,6 +59,9 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
   int? preloadedQueueIndex;
   Duration? preloadedStartPosition;
   Duration? crossfadeDuration;
+  Duration? standbyCuePosition;
+  String? standbyCueMediaId;
+  int? standbyCueQueueIndex;
   int cancelCrossfadeCalls = 0;
   final List<String> deckEqCalls = <String>[];
   final List<String> auxiliaryCalls = <String>[];
@@ -74,6 +77,9 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
   Completer<void>? pauseGate;
   final List<String> commandOrder = <String>[];
   bool recordLoadCommands = false;
+  final List<String> scratchReleaseCalls = <String>[];
+  bool scratchReady = false;
+  final List<String> scratchReadinessCalls = <String>[];
 
   @override
   Stream<PlaybackSnapshot> get states => controller.stream;
@@ -186,7 +192,49 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     preloadedStartPosition = startPosition;
   }
   @override
+  Future<void> seekStandby({required Duration position, required String expectedMediaId, required int expectedQueueIndex}) async {
+    standbyCuePosition = position;
+    standbyCueMediaId = expectedMediaId;
+    standbyCueQueueIndex = expectedQueueIndex;
+  }
+  @override
   Future<void> crossfade({required Duration duration}) async { crossfadeDuration = duration; }
+  @override
+  Future<bool> isDjScratchControlReady({
+    required String deckId,
+    required String expectedMediaId,
+  }) async {
+    scratchReadinessCalls.add('$deckId:$expectedMediaId');
+    return scratchReady;
+  }
+  @override
+  Future<bool> isDjScratchReleaseInFlight({
+    required String deckId,
+    required String expectedMediaId,
+  }) async => false;
+
+  @override
+  Future<Duration?> getDjScratchCursor({
+    required String deckId,
+    required String expectedMediaId,
+  }) async => null;
+
+  @override
+  Future<void> beginDjScratchReleaseCapture({required String deckId, required String expectedMediaId}) async {
+    scratchReleaseCalls.add('begin:$deckId:$expectedMediaId');
+  }
+  @override
+  Future<void> transferDjScratchReleaseTail({required String deckId, required String expectedMediaId}) async {
+    scratchReleaseCalls.add('transfer:$deckId:$expectedMediaId');
+  }
+  @override
+  Future<void> requestDjScratchRelease({required String deckId, required String expectedMediaId, required Duration cursor}) async {
+    scratchReleaseCalls.add('release:$deckId:$expectedMediaId:' + cursor.inMicroseconds.toString());
+  }
+  @override
+  Future<void> abortDjScratchReleaseCapture() async {
+    scratchReleaseCalls.add('abort');
+  }
   @override
   Future<void> cancelCrossfade() async {
     cancelCrossfadeCalls++;
@@ -210,6 +258,133 @@ void main() {
     tearDown(() async {
       await runtime.dispose();
       await backend.controller.close();
+    });
+
+    test('forwards scratch readiness and fails closed when capability is absent', () async {
+      backend.scratchReady = true;
+      expect(
+        await runtime.isDjScratchControlReady(deckId: 'A', expectedMediaId: 'track-a'),
+        isTrue,
+      );
+      backend.scratchReady = false;
+      expect(
+        await runtime.isDjScratchControlReady(deckId: 'B', expectedMediaId: 'track-b'),
+        isFalse,
+      );
+      expect(backend.scratchReadinessCalls, ['A:track-a', 'B:track-b']);
+    });
+
+    test('rejects invalid scratch readiness identity before backend calls', () async {
+      await expectLater(
+        runtime.isDjScratchControlReady(deckId: 'C', expectedMediaId: 'track'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        runtime.isDjScratchControlReady(deckId: 'A', expectedMediaId: ' '),
+        throwsArgumentError,
+      );
+      expect(backend.scratchReadinessCalls, isEmpty);
+    });
+
+    test('forwards explicit scratch release cancellation', () async {
+      await runtime.abortDjScratchReleaseCapture();
+      expect(backend.scratchReleaseCalls, ['abort']);
+    });
+
+    test('forwards validated scratch release lifecycle commands in order', () async {
+      await runtime.beginDjScratchReleaseCapture(
+        deckId: 'B', expectedMediaId: 'track-b',
+      );
+      await runtime.transferDjScratchReleaseTail(
+        deckId: 'B', expectedMediaId: 'track-b',
+      );
+      await runtime.requestDjScratchRelease(
+        deckId: 'B',
+        expectedMediaId: 'track-b',
+        cursor: const Duration(milliseconds: 1234),
+      );
+
+      expect(backend.scratchReleaseCalls, [
+        'begin:B:track-b',
+        'transfer:B:track-b',
+        'release:B:track-b:1234000',
+      ]);
+    });
+
+    test('rejects invalid scratch release identity and cursor before backend calls', () async {
+      await expectLater(
+        runtime.beginDjScratchReleaseCapture(deckId: 'C', expectedMediaId: 'track'),
+        throwsArgumentError,
+      );
+      await expectLater(
+        runtime.transferDjScratchReleaseTail(deckId: 'A', expectedMediaId: ' '),
+        throwsArgumentError,
+      );
+      await expectLater(
+        runtime.requestDjScratchRelease(
+          deckId: 'A', expectedMediaId: 'track', cursor: const Duration(milliseconds: -1),
+        ),
+        throwsArgumentError,
+      );
+      expect(backend.scratchReleaseCalls, isEmpty);
+    });
+
+    test('maps standby cue to the exact playable duplicate occurrence', () async {
+      final songs = <Song>[
+        makeSong('missing', path: ''),
+        makeSong('duplicate', path: '/music/first-copy.mp3'),
+        makeSong('middle'),
+        makeSong('duplicate', path: '/music/second-copy.mp3'),
+      ];
+      await runtime.loadQueue(songs, startIndex: 1);
+
+      await runtime.seekStandby(
+        position: const Duration(seconds: 47),
+        expectedMediaId: 'duplicate',
+        expectedQueueIndex: 2,
+      );
+
+      expect(runtime.queue.map((song) => song.filePath), [
+        '/music/first-copy.mp3',
+        '/music/middle.mp3',
+        '/music/second-copy.mp3',
+      ]);
+      expect(backend.standbyCuePosition, const Duration(seconds: 47));
+      expect(backend.standbyCueMediaId, 'duplicate');
+      expect(backend.standbyCueQueueIndex, 2);
+    });
+
+    test('rejects standby cues for stale or unplayable queue occurrences', () async {
+      await runtime.loadQueue([
+        makeSong('first'),
+        makeSong('second'),
+      ]);
+
+      await expectLater(
+        runtime.seekStandby(
+          position: Duration.zero,
+          expectedMediaId: 'wrong-id',
+          expectedQueueIndex: 1,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        runtime.seekStandby(
+          position: Duration.zero,
+          expectedMediaId: 'second',
+          expectedQueueIndex: 2,
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        runtime.seekStandby(
+          position: const Duration(milliseconds: -1),
+          expectedMediaId: 'second',
+          expectedQueueIndex: 1,
+        ),
+        throwsArgumentError,
+      );
+      expect(backend.standbyCueQueueIndex, isNull);
     });
 
     test('serializes auxiliary sample lifecycle on the backend command lane', () async {

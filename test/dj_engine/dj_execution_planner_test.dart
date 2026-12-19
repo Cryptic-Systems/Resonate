@@ -21,6 +21,35 @@ void main() {
     analysisConfidence: 0.92,
   );
 
+  test('rejects structurally incomplete key data at execution boundary', () {
+    const malformed = DjTrackProfile(
+      songId: 'partial-key',
+      durationMs: 240000,
+      beatGrid: DjBeatGrid(bpm: 128, confidence: 0.92),
+      keyMode: 'minor',
+      keyConfidence: 0.8,
+      spectrum: DjSpectralProfile(bassDensity: 0.5),
+      analysisConfidence: 0.92,
+    );
+    const candidate = DjTransitionCandidate(
+      kind: DjTransitionKind.safeCrossfade,
+      outgoingStartMs: 220000,
+      incomingStartMs: 0,
+      durationMs: 8000,
+      score: 0.8,
+      confidence: 0.9,
+    );
+
+    final plan = planner.plan(
+      outgoing: malformed,
+      incoming: incoming,
+      candidate: candidate,
+    );
+
+    expect(plan.fallback, isTrue);
+    expect(plan.reason, 'invalid_track_profile');
+  });
+
   test('falls back when multiple severe risks conflict with a high score', () {
     const candidate = DjTransitionCandidate(
       kind: DjTransitionKind.phraseBlend,
@@ -190,7 +219,7 @@ void main() {
     expect(plan.steps.last.atMs, 2000);
   });
 
-  test('caps an overlong phrase blend to the native Media3 execution ceiling', () {
+  test('preserves a long musical blend beyond the former fifteen-second ceiling', () {
     const candidate = DjTransitionCandidate(
       kind: DjTransitionKind.safeCrossfade,
       outgoingStartMs: 200000,
@@ -209,10 +238,10 @@ void main() {
     expect(plan.fallback, isFalse);
     expect(plan.reason, 'planned');
     expect(plan.steps.last.action, 'complete_transition');
-    expect(plan.steps.last.atMs, 15000);
+    expect(plan.steps.last.atMs, 24000);
     final sfx = plan.steps.singleWhere((step) => step.action == 'trigger_sfx');
     expect(sfx.atMs, greaterThanOrEqualTo(150));
-    expect(sfx.atMs, lessThan(15000));
+    expect(sfx.atMs, lessThan(24000));
     expect(
       plan.steps.map((step) => step.atMs).toList(),
       orderedEquals(plan.steps.map((step) => step.atMs).toList()..sort()),

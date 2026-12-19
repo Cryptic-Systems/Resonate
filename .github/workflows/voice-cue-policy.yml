@@ -1,0 +1,166 @@
+name: Voice Cue Policy CI
+
+on:
+  push:
+    branches: [resonate-voice-audit, voice-feedback-event-routing]
+    paths:
+      - "lib/services/voice_cue_router.dart"
+      - "lib/services/voice_cue_event_matcher.dart"
+      - "test/services/voice_cue_event_matcher_test.dart"
+      - "test/services/voice_cue_router_test.dart"
+      - "test/services/voice_cue_manifest_test.dart"
+      - "test/services/voice_cue_integration_compile_test.dart"
+      - ".github/workflows/voice-cue-policy.yml"
+      - ".github/workflows/voice-cue-extract-assets.yml"
+      - "tool/extract_resonate_voice_assets.py"
+      - "pubspec.yaml"
+      - "assets/audio/resonate_voice/voice_manifest.json"
+      - "lib/screens/dj_console_screen.dart"
+      - "lib/providers/music_provider_crossfade.dart"
+      - "lib/providers/music_provider_media3.dart"
+      - "lib/services/companion_command_executor.dart"
+      - "lib/services/voice_cue_service.dart"
+      - "lib/screens/voice_feedback_settings_screen.dart"
+      - "lib/screens/settings_screen.dart"
+      - "lib/providers/music_provider_dj_handoff.dart"
+      - "lib/modes/providers/mode_provider.dart"
+      - "lib/services/workspace_lifecycle_coordinator.dart"
+      - "lib/providers/audio_visualization_provider.dart"
+      - "lib/providers/playback_features_provider.dart"
+      - "lib/main.dart"
+      - "lib/screens/home_screen.dart"
+      - "lib/screens/dj_experience_shell.dart"
+      - "test/services/workspace_lifecycle_coordinator_test.dart"
+      - "lib/services/playback_backend.dart"
+      - "lib/services/media3_playback_client.dart"
+      - "lib/services/media3_music_provider_adapter.dart"
+      - "test/services/media3_playback_client_test.dart"
+      - "test/services/media3_music_provider_adapter_test.dart"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseLifecycle.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseTransferCoordinator.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchPcmReleaseRenderer.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchTimestampProcessor.kt"
+      - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseLifecycleTest.kt"
+      - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseTransferCoordinatorTest.kt"
+      - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchTimestampProcessorTest.kt"
+  pull_request:
+    branches: [dj-workspace-development, resonate-voice-audit]
+    paths:
+      - "lib/services/voice_cue_router.dart"
+      - "lib/services/voice_cue_event_matcher.dart"
+      - "test/services/voice_cue_event_matcher_test.dart"
+      - "test/services/voice_cue_router_test.dart"
+      - "test/services/voice_cue_manifest_test.dart"
+      - "test/services/voice_cue_integration_compile_test.dart"
+      - ".github/workflows/voice-cue-policy.yml"
+      - ".github/workflows/voice-cue-extract-assets.yml"
+      - "tool/extract_resonate_voice_assets.py"
+      - "pubspec.yaml"
+      - "assets/audio/resonate_voice/voice_manifest.json"
+      - "lib/screens/dj_console_screen.dart"
+      - "lib/providers/music_provider_crossfade.dart"
+      - "lib/providers/music_provider_media3.dart"
+      - "lib/services/companion_command_executor.dart"
+      - "lib/services/voice_cue_service.dart"
+      - "lib/screens/voice_feedback_settings_screen.dart"
+      - "lib/screens/settings_screen.dart"
+      - "lib/providers/music_provider_dj_handoff.dart"
+      - "lib/modes/providers/mode_provider.dart"
+      - "lib/services/workspace_lifecycle_coordinator.dart"
+      - "lib/providers/audio_visualization_provider.dart"
+      - "lib/providers/playback_features_provider.dart"
+      - "lib/main.dart"
+      - "lib/screens/home_screen.dart"
+      - "lib/screens/dj_experience_shell.dart"
+      - "test/services/workspace_lifecycle_coordinator_test.dart"
+      - "lib/services/playback_backend.dart"
+      - "lib/services/media3_playback_client.dart"
+      - "lib/services/media3_music_provider_adapter.dart"
+      - "test/services/media3_playback_client_test.dart"
+      - "test/services/media3_music_provider_adapter_test.dart"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseLifecycle.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseTransferCoordinator.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchPcmReleaseRenderer.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DjScratchTimestampProcessor.kt"
+      - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseLifecycleTest.kt"
+      - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchReleaseTransferCoordinatorTest.kt"
+      - "android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DjScratchTimestampProcessorTest.kt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-cue-policy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  voice-cue-policy:
+    name: Analyze and test voice cue and workspace lifecycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.2"
+          channel: stable
+          cache: true
+
+      - name: Setup Java for Android Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze voice and workspace lifecycle integration
+        run: >-
+          flutter analyze
+          lib/services/voice_cue_router.dart
+          lib/services/voice_cue_event_matcher.dart
+          lib/services/voice_cue_service.dart
+          lib/services/workspace_lifecycle_coordinator.dart
+          lib/providers/audio_visualization_provider.dart
+          lib/providers/playback_features_provider.dart
+          lib/main.dart
+          lib/screens/home_screen.dart
+          lib/screens/dj_experience_shell.dart
+          lib/screens/settings_screen.dart
+          lib/screens/voice_feedback_settings_screen.dart
+          lib/services/companion_command_executor.dart
+          test/services/voice_cue_router_test.dart
+          test/services/voice_cue_event_matcher_test.dart
+          test/services/voice_cue_manifest_test.dart
+          test/services/voice_cue_integration_compile_test.dart
+          test/services/workspace_lifecycle_coordinator_test.dart
+          lib/services/playback_backend.dart
+          lib/services/media3_playback_client.dart
+          lib/services/media3_music_provider_adapter.dart
+          test/services/media3_playback_client_test.dart
+          test/services/media3_music_provider_adapter_test.dart
+
+      - name: Run voice and workspace lifecycle tests
+        run: >-
+          flutter test
+          test/services/voice_cue_router_test.dart
+          test/services/voice_cue_event_matcher_test.dart
+          test/services/voice_cue_manifest_test.dart
+          test/services/voice_cue_integration_compile_test.dart
+          test/services/workspace_lifecycle_coordinator_test.dart
+          test/services/media3_playback_client_test.dart
+          test/services/media3_music_provider_adapter_test.dart
+          --reporter expanded
+
+      - name: Run Android Kotlin and DSP unit tests
+        run: cd android && bash ./gradlew :app:testDebugUnitTest

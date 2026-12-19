@@ -34,6 +34,19 @@ class PlaybackCoordinator {
     return next;
   }
 
+  // Native seek writes are single-flight. A caller checks its intent token
+  // inside the queued operation, so stale pending seeks retire without touching
+  // the player while the newest requested target runs after the active seek.
+  Future<void> _seekTail = Future<void>.value();
+
+  Future<T> runSeek<T>(Future<T> Function() operation) {
+    final next = _seekTail.then((_) => operation());
+    _seekTail = next.then<void>((_) {}, onError: (_, __) {});
+    return next;
+  }
+
+  Future<void> drainSeeks() => _seekTail;
+
   Future<T> runTransport<T>(Future<T> Function() operation) => operation();
 
   Future<void> drain() => _sourceTail;

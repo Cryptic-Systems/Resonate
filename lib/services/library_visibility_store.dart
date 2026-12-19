@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup_change_tracker.dart';
+
 /// Single visibility authority shared by Library, Intelligence and playback.
 /// The database intentionally retains songs outside the selected folders so
 /// listening history and learned evidence are not destroyed.
@@ -35,6 +37,7 @@ class LibraryVisibilityStore extends ChangeNotifier {
     } else {
       await prefs.setStringList(restrictedSongIdsKey, _restrictedSongIds!.toList());
     }
+    BackupChangeTracker.changed();
     notifyListeners();
   }
 

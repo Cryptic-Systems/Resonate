@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/song.dart';
+import 'backup_change_tracker.dart';
 
 /// Persists the last non-empty queue so the user can restore it later.
 class QueueSnapshotStore {
@@ -18,6 +19,7 @@ class QueueSnapshotStore {
       );
       await prefs.setInt(_indexKey, index.clamp(0, queue.length - 1).toInt());
       await prefs.setString(_savedAtKey, DateTime.now().toIso8601String());
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 

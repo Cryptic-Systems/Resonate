@@ -12,9 +12,11 @@ android {
     defaultConfig {
         applicationId = "com.Aetherion.Resonate"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+            // Explicit Google Play target API.
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "false"
 
         externalNativeBuild {
             cmake {
@@ -25,6 +27,22 @@ android {
 
         ndk {
             abiFilters "arm64-v8a", "armeabi-v7a"
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Enable real PCM platter rendering in both debug and release candidate APKs.
+    // This branch is for normal-APK physical validation; do not merge/promote
+    // the feature to production until the device validation checklist passes.
+    buildTypes {
+        debug {
+            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
+        }
+        release {
+            buildConfigField "boolean", "ENABLE_DJ_SCRATCH_TESTING", "true"
         }
     }
 
@@ -49,11 +67,38 @@ android {
         unitTests.returnDefaultValues = true
     }
 
+    // Prefer the persistent upload key for distributable/Play builds. CI may
+    // explicitly opt into a temporary debug-key signature for install testing;
+    // that artifact is NOT suitable for Play or upgrades signed by another key.
+    def releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
+    def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    def releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    def releaseSigningConfigured = releaseStoreFile && releaseStorePassword &&
+        releaseKeyAlias && releaseKeyPassword && file(releaseStoreFile).isFile()
+
+    def ciDebugSigning = System.getenv("RESONATE_CI_DEBUG_SIGNING") == "true"
+
+    if (releaseSigningConfigured) {
+        signingConfigs {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
             shrinkResources false
-            signingConfig = signingConfigs.debug
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.release
+            } else if (ciDebugSigning) {
+                signingConfig = signingConfigs.debug
+            }
         }
     }
 }
@@ -66,6 +111,8 @@ dependencies {
     implementation "androidx.media3:media3-common:1.5.1"
     implementation "androidx.media3:media3-exoplayer:1.5.1"
     implementation "androidx.media3:media3-session:1.5.1"
+    implementation "androidx.work:work-runtime-ktx:2.10.1"
+    implementation "androidx.documentfile:documentfile:1.0.1"
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.jetbrains.kotlin:kotlin-test:2.2.20"
 }

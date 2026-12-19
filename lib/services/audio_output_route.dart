@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'audio_effects_bridge.dart';
 
 /// Where audio is actually going — drives EQ / live DSP delivery policy.
 enum AudioOutputRoute {
@@ -23,23 +26,82 @@ enum AudioOutputRoute {
   unknown,
 }
 
-/// Watches [AudioSession] devices and classifies the active output route.
+/// Tracks the selected Media3 AudioTrack output route.
 ///
-/// Classification is conservative for speaker protection and uses device-name
-/// heuristics so car kits that report as generic A2DP still map to [car].
+/// AudioSession exposes available outputs, which can include connected but
+/// inactive endpoints. The selected AudioTrack route is authoritative; when it
+/// is unresolved, classification stays conservative.
 class AudioOutputRouteService extends ChangeNotifier {
   AudioOutputRouteService._();
   static final AudioOutputRouteService instance = AudioOutputRouteService._();
 
   AudioOutputRoute _route = AudioOutputRoute.unknown;
   String _deviceLabel = '';
+  int _psychicDetectedDeviceKind = 0;
+  double _psychicDetectionConfidence = 0;
+  int? _routeDeviceId;
+  String _activeDeviceType = 'unknown';
+  int? _manualPsychicDeviceKind;
   StreamSubscription<AudioDevicesChangedEvent>? _sub;
   bool _started = false;
+  Future<void>? _startFuture;
+  Timer? _startRetry;
   Timer? _debounce;
+  Timer? _routePoll;
   DateTime? _lastRefreshAt;
 
   AudioOutputRoute get route => _route;
   String get deviceLabel => _deviceLabel;
+  String get activeDeviceType => _activeDeviceType;
+  bool get isBluetoothTransport => _activeDeviceType.startsWith('bluetooth_');
+
+  /// Psychic's conservative route classification; values match its C ABI.
+  int get psychicDetectedDeviceKind => _psychicDetectedDeviceKind;
+  double get psychicDetectionConfidence => _psychicDetectionConfidence;
+  int? get manualPsychicDeviceKind => _manualPsychicDeviceKind;
+  int get psychicEffectiveDeviceKind =>
+      _manualPsychicDeviceKind ?? _psychicDetectedDeviceKind;
+
+  /// Stable opaque identity for this physical output route, not a hardware ID.
+  int get psychicRouteIdentity {
+    final source =
+        '${_route.name}|${_routeDeviceId ?? 0}|${_deviceLabel.trim().toLowerCase()}';
+    // 31-bit FNV-1a keeps the identity stable and MethodChannel-safe.
+    var hash = 2166136261;
+    for (final unit in source.codeUnits) {
+      hash = ((hash ^ unit) * 16777619) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
+
+  /// Set an explicit device category when automatic route detection is uncertain.
+  /// 1..10 map to Psychic's documented output-device categories; null restores
+  /// automatic detection. The host clears any plan built under the old profile.
+  Future<void> setManualPsychicDeviceKind(int? kind) async {
+    if (kind != null && (kind < 1 || kind > 10)) {
+      throw ArgumentError.value(kind, 'kind', 'Expected a Psychic device kind from 1 to 10.');
+    }
+    if (_manualPsychicDeviceKind == kind) return;
+    _manualPsychicDeviceKind = kind;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (kind == null) {
+        await prefs.remove('psychic_manual_output_device_kind');
+      } else {
+        await prefs.setInt('psychic_manual_output_device_kind', kind);
+      }
+    } catch (error) {
+      debugPrint('Could not persist Psychic output-device override: $error');
+    }
+    notifyListeners();
+    if (_started) {
+      // Device-profile changes invalidate any plan built for the previous kind.
+      unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
+        psychicRouteIdentity,
+        psychicEffectiveDeviceKind,
+      ));
+    }
+  }
 
   /// True when aggressive EQ / boost should be tempered (phone speaker).
   bool get needsSpeakerProtection =>
@@ -68,12 +130,31 @@ class AudioOutputRouteService extends ChangeNotifier {
         AudioOutputRoute.unknown => 'Unknown',
       };
 
-  Future<void> start() async {
-    if (_started) return;
-    _started = true;
+  Future<void> start() {
+    if (_started) return Future<void>.value();
+    // Coalesce concurrent startup requests and allow retry after a failed
+    // initialization. The started flag is committed only after listeners and
+    // polling have been installed successfully.
+    return _startFuture ??= _startInternal().whenComplete(() {
+      _startFuture = null;
+    });
+  }
+
+  Future<void> _startInternal() async {
     try {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final savedKind = prefs.getInt('psychic_manual_output_device_kind');
+        if (savedKind != null && savedKind >= 1 && savedKind <= 10) {
+          _manualPsychicDeviceKind = savedKind;
+        }
+      } catch (_) {}
       final session = await AudioSession.instance;
       await refresh(session);
+      await AudioEffectsBridge.setLiveDspOutputDeviceContext(
+        psychicRouteIdentity,
+        psychicEffectiveDeviceKind,
+      );
       await _sub?.cancel();
       _sub = session.devicesChangedEventStream.listen((_) {
         // Debounce OEM bursts of device add/remove during BT handshakes.
@@ -82,8 +163,29 @@ class AudioOutputRouteService extends ChangeNotifier {
           unawaited(refresh(session));
         });
       });
+      // Device-availability callbacks do not cover every route-selection
+      // change between already-connected endpoints. Poll the actual Media3
+      // AudioTrack route so switching between two paired outputs is observed.
+      _routePoll?.cancel();
+      _routePoll = Timer.periodic(const Duration(seconds: 2), (_) {
+        unawaited(refresh(session));
+      });
+      _startRetry?.cancel();
+      _startRetry = null;
+      _started = true;
     } catch (e) {
-      debugPrint('AudioOutputRouteService.start failed: $e');
+      _started = false;
+      _debounce?.cancel();
+      _debounce = null;
+      _routePoll?.cancel();
+      _routePoll = null;
+      await _sub?.cancel();
+      _sub = null;
+      debugPrint('AudioOutputRouteService.start failed; retrying shortly: $e');
+      _startRetry ??= Timer(const Duration(seconds: 5), () {
+        _startRetry = null;
+        unawaited(start());
+      });
     }
   }
 
@@ -96,15 +198,51 @@ class AudioOutputRouteService extends ChangeNotifier {
     _lastRefreshAt = now;
     try {
       session ??= await AudioSession.instance;
-      final devices =
-          (await session.getDevices(includeInputs: false, includeOutputs: true))
-              .toList();
-      final next = _classify(devices);
-      final label = _labelFor(devices, next);
-      if (next != _route || label != _deviceLabel) {
+      // AudioSession.getDevices() reports available outputs, not necessarily
+      // the endpoint currently rendering this Media3 stream. Query Media3's
+      // selected AudioTrack route first; inspect available outputs only when
+      // Android has not resolved an active track route yet.
+      final activeRoute = await AudioEffectsBridge.getActiveAudioOutputRoute();
+      final devices = activeRoute == null
+          ? (await session.getDevices(includeInputs: false, includeOutputs: true))
+              .toList()
+          : const <AudioDevice>[];
+      final next = activeRoute == null
+          ? _classifyUnresolvedOutputs(devices)
+          : _classifyActiveOutputRoute(
+              activeRoute['deviceType'] as String? ?? 'unknown',
+              activeRoute['deviceName'] as String? ?? '',
+            ).$1;
+      final routeDeviceId = activeRoute?['routeDeviceId'] as int?;
+      final activeDeviceType = activeRoute?['deviceType'] as String? ?? 'unknown';
+      final label = activeRoute == null
+          ? (next == AudioOutputRoute.builtInSpeaker ? 'Built-in' : 'Route unresolved')
+          : ((activeRoute['deviceName'] as String?)?.trim().isNotEmpty == true
+              ? (activeRoute['deviceName'] as String).trim()
+              : next.name);
+      final psychic = activeRoute == null
+          ? (next == AudioOutputRoute.builtInSpeaker ? (1, 0.78) : (0, 0.0))
+          : _classifyActiveOutputRoute(
+              activeRoute['deviceType'] as String? ?? 'unknown',
+              activeRoute['deviceName'] as String? ?? '',
+            ).$2;
+      if (next != _route || label != _deviceLabel ||
+          routeDeviceId != _routeDeviceId ||
+          activeDeviceType != _activeDeviceType ||
+          psychic.$1 != _psychicDetectedDeviceKind ||
+          psychic.$2 != _psychicDetectionConfidence) {
         _route = next;
         _deviceLabel = label;
+        _routeDeviceId = routeDeviceId;
+        _activeDeviceType = activeDeviceType;
+        _psychicDetectedDeviceKind = psychic.$1;
+        _psychicDetectionConfidence = psychic.$2;
         debugPrint('AudioOutputRoute → $routeLabel ($label)');
+        // Route identity changes invalidate plans and refresh native device context.
+        unawaited(AudioEffectsBridge.setLiveDspOutputDeviceContext(
+          psychicRouteIdentity,
+          psychicEffectiveDeviceKind,
+        ));
         notifyListeners();
       }
     } catch (e) {
@@ -115,88 +253,116 @@ class AudioOutputRouteService extends ChangeNotifier {
   /// Force a refresh (e.g. after play starts or session attaches).
   Future<void> refreshNow() => refresh();
 
-  static AudioOutputRoute _classify(List<AudioDevice> devices) {
-    if (devices.isEmpty) return AudioOutputRoute.builtInSpeaker;
-
-    // Prefer explicit types first, then name heuristics on remaining devices.
-    bool hasType(bool Function(AudioDeviceType t) pred) =>
-        devices.any((d) => pred(d.type));
-
-    if (hasType((t) => t == AudioDeviceType.carAudio)) {
-      return AudioOutputRoute.car;
-    }
-
-    // Name-based car detection (many head units expose only A2DP).
-    for (final d in devices) {
-      if (_looksLikeCar(d.name)) return AudioOutputRoute.car;
-    }
-
-    if (hasType((t) =>
-        t == AudioDeviceType.wiredHeadset ||
-        t == AudioDeviceType.wiredHeadphones ||
-        t == AudioDeviceType.hearingAid)) {
-      return AudioOutputRoute.headphones;
-    }
-
-    if (hasType((t) =>
-        t == AudioDeviceType.bluetoothA2dp ||
-        t == AudioDeviceType.bluetoothSco ||
-        t == AudioDeviceType.bluetoothLe)) {
-      // BT already checked for car names above.
-      for (final d in devices) {
-        if (_looksLikeHeadphones(d.name)) return AudioOutputRoute.headphones;
-      }
-      return AudioOutputRoute.bluetooth;
-    }
-
-    if (hasType((t) =>
-        t == AudioDeviceType.usbAudio ||
-        t == AudioDeviceType.hdmi ||
-        t == AudioDeviceType.lineAnalog)) {
-      return AudioOutputRoute.externalSpeaker;
-    }
-
-    // Only built-in listed.
-    if (devices.every((d) =>
-        d.type == AudioDeviceType.builtInSpeaker ||
-        d.type == AudioDeviceType.builtInEarpiece)) {
+  static AudioOutputRoute _classifyUnresolvedOutputs(List<AudioDevice> devices) {
+    // With no selected AudioTrack route, only the absence of external outputs
+    // is conclusive. Multiple available endpoints are not evidence of which one
+    // is active, so keep Psychic on its conservative unknown profile.
+    if (devices.isEmpty ||
+        devices.every((device) =>
+            device.type == AudioDeviceType.builtInSpeaker ||
+            device.type == AudioDeviceType.builtInEarpiece)) {
       return AudioOutputRoute.builtInSpeaker;
     }
-
-    return AudioOutputRoute.builtInSpeaker;
+    return AudioOutputRoute.unknown;
   }
 
-  static bool _looksLikeCar(String raw) {
-    final n = raw.toLowerCase();
-    if (n.isEmpty) return false;
-    const keys = [
-      'car',
-      'auto',
-      'vehicle',
+  @visibleForTesting
+  static (AudioOutputRoute, (int, double)) classifyActiveOutputRouteForTesting(
+    String deviceType,
+    String deviceName,
+  ) => _classifyActiveOutputRoute(deviceType, deviceName);
+
+  static (AudioOutputRoute, (int, double)) _classifyActiveOutputRoute(
+    String deviceType,
+    String deviceName,
+  ) {
+    switch (deviceType) {
+      case 'car_audio':
+        return (AudioOutputRoute.car, (8, 0.98));
+      case 'built_in_speaker':
+      case 'built_in_earpiece':
+        return (AudioOutputRoute.builtInSpeaker, (1, 0.95));
+      case 'wired_headset':
+      case 'wired_headphones':
+      case 'hearing_aid':
+      case 'usb_headset':
+        return (AudioOutputRoute.headphones, (5, 0.98));
+      case 'bluetooth_a2dp':
+      case 'bluetooth_sco':
+      case 'bluetooth_le':
+        if (_looksLikeCarBluetoothEndpoint(deviceName)) {
+          return (AudioOutputRoute.car, (8, 0.78));
+        }
+        if (_looksLikeHeadphones(deviceName)) {
+          return (AudioOutputRoute.headphones, (6, 0.95));
+        }
+        return (AudioOutputRoute.bluetooth, (0, 0.0));
+      case 'usb_audio':
+        return (AudioOutputRoute.externalSpeaker, (7, 0.95));
+      case 'hdmi':
+      case 'line_analog':
+      case 'external_speaker':
+        return (AudioOutputRoute.externalSpeaker, (0, 0.0));
+      default:
+        return (AudioOutputRoute.unknown, (0, 0.0));
+    }
+  }
+
+  /// Conservative fallback for head units that expose only a generic
+  /// Bluetooth transport. A brand name or a generic word such as "auto",
+  /// "sync", or "car" inside an arbitrary product name is not sufficient.
+  @visibleForTesting
+  static bool looksLikeCarBluetoothEndpoint(
+    String raw,
+    AudioDeviceType type,
+  ) =>
+      (type == AudioDeviceType.bluetoothA2dp ||
+          type == AudioDeviceType.bluetoothSco ||
+          type == AudioDeviceType.bluetoothLe) &&
+      _looksLikeCarBluetoothEndpoint(raw);
+
+  static bool _looksLikeCarBluetoothEndpoint(String raw) {
+    final normalized = raw
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    if (normalized.isEmpty) return false;
+
+    const explicitMarkers = [
       'android auto',
+      'androidauto',
       'carplay',
-      'toyota',
-      'honda',
-      'ford',
-      'bmw',
-      'mercedes',
-      'hyundai',
-      'kia',
-      'subaru',
-      'nissan',
-      'mazda',
-      'vw',
-      'volkswagen',
-      'audi',
-      'gm',
-      'chevrolet',
-      'uconnect',
-      'sync',
-      'entune',
-      'mymitra',
       'car audio',
+      'car stereo',
+      'car kit',
+      'car multimedia',
+      'vehicle audio',
+      'vehicle stereo',
+      'uconnect',
+      'entune',
+      'ford sync',
+      'my link',
+      'mylink',
+      'idrive',
     ];
-    return keys.any(n.contains);
+    if (explicitMarkers.any(normalized.contains)) return true;
+
+    // OEM names are useful only when paired with an audio/vehicle descriptor;
+    // "Ford", "Kia", etc. alone can be ordinary Bluetooth device labels.
+    const manufacturers = [
+      'toyota', 'honda', 'ford', 'bmw', 'mercedes', 'hyundai', 'kia',
+      'subaru', 'nissan', 'mazda', 'volkswagen', 'audi', 'chevrolet',
+    ];
+    const vehicleDescriptors = [
+      'audio', 'stereo', 'multimedia', 'handsfree', 'hands free',
+      'bluetooth', 'head unit',
+    ];
+    final nameTokens = normalized.split(' ').toSet();
+    final hasManufacturer = manufacturers.any(nameTokens.contains);
+    final hasVehicleDescriptor =
+        vehicleDescriptors.any(normalized.contains);
+    return hasManufacturer && hasVehicleDescriptor;
   }
 
   static bool _looksLikeHeadphones(String raw) {
@@ -210,7 +376,13 @@ class AudioOutputRouteService extends ChangeNotifier {
       'earphone',
       'wh-',
       'sony wh',
-      'bose',
+      'quietcomfort',
+      'qc35',
+      'qc45',
+      'qc ultra',
+      'jabra elite',
+      'beats studio',
+      'beats solo',
       'galaxy buds',
       'pixel buds',
       'freebuds',
@@ -220,32 +392,11 @@ class AudioOutputRouteService extends ChangeNotifier {
     return keys.any(n.contains);
   }
 
-  static String _labelFor(List<AudioDevice> devices, AudioOutputRoute route) {
-    if (devices.isEmpty) return 'Built-in';
-    for (final d in devices) {
-      final n = d.name.trim();
-      if (n.isEmpty) continue;
-      final t = d.type;
-      if (t == AudioDeviceType.bluetoothA2dp ||
-          t == AudioDeviceType.bluetoothSco ||
-          t == AudioDeviceType.bluetoothLe ||
-          t == AudioDeviceType.wiredHeadset ||
-          t == AudioDeviceType.wiredHeadphones ||
-          t == AudioDeviceType.hearingAid ||
-          t == AudioDeviceType.usbAudio ||
-          t == AudioDeviceType.hdmi ||
-          t == AudioDeviceType.lineAnalog ||
-          t == AudioDeviceType.carAudio) {
-        return n;
-      }
-    }
-    final fallback = devices.first.name.trim();
-    return fallback.isNotEmpty ? fallback : route.name;
-  }
-
   @override
   void dispose() {
+    _startRetry?.cancel();
     _debounce?.cancel();
+    _routePoll?.cancel();
     unawaited(_sub?.cancel());
     super.dispose();
   }

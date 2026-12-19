@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/music_provider.dart';
 import '../ui/resonate_glass.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/resonate_diagnostics.dart';
@@ -17,6 +19,46 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   void initState() {
     super.initState();
     _refresh();
+  }
+
+  String _scratchDeckSummary(Map<String, Object?>? diagnostics) {
+    if (diagnostics == null || diagnostics['processorPresent'] != true) {
+      return 'processor not attached';
+    }
+    int count(String key) => (diagnostics[key] as num?)?.toInt() ?? 0;
+    final active = diagnostics['lastControlActive'] == true;
+    final faulted = diagnostics['scratchRenderFaulted'] == true;
+    return '${active ? 'control active' : 'control idle'} · '
+        'rendered ${count('renderedBlocks')} · '
+        'fallbacks ${count('activeRenderFallbacks')}'
+        '${faulted ? ' · renderer faulted' : ''}';
+  }
+
+  String _scratchDeckDetails(Map<String, Object?>? diagnostics) {
+    if (diagnostics == null || diagnostics['processorPresent'] != true) {
+      return 'Native scratch processor is not attached to this deck.';
+    }
+    int count(String key) => (diagnostics[key] as num?)?.toInt() ?? 0;
+    String yesNo(String key) => diagnostics[key] == true ? 'yes' : 'no';
+    String millis(String key) {
+      final value = diagnostics[key] as num?;
+      return value == null ? 'unavailable' : '${(value / 1000).toStringAsFixed(1)} ms';
+    }
+    final velocity = diagnostics['lastControlVelocity'];
+    final velocityText = velocity is num ? velocity.toStringAsFixed(2) : 'n/a';
+    return [
+      'Enabled: ${yesNo('scratchRenderingEnabled')} · configured: ${yesNo('configured')}',
+      'Control: ${yesNo('lastControlActive')} · velocity: $velocityText',
+      'PCM rendered: ${count('renderedBlocks')} total '
+          '(track window ${count('windowRenderedBlocks')}, rolling ring ${count('ringRenderedBlocks')})',
+      'Active blocks: ${count('activeControlBlocks')} · PCM blocks: ${count('pcmBlocks')}',
+      'Timestamps: ${count('timestampMatches')} matched · ${count('timestampMisses')} missed',
+      'Window misses: ${count('windowCacheMisses')} · render fallbacks: ${count('activeRenderFallbacks')}',
+      'History: warm ${yesNo('historyWarm')} · monotonic ${yesNo('historyMonotonic')} · ring frames ${count('ringAvailableFrames')}/${count('ringCapacityFrames')}',
+      'Cursor: ${millis('cursorMediaTimeUs')} · control anchor: ${millis('lastControlAnchorMediaTimeUs')}',
+      'Renderer fault: ${yesNo('scratchRenderFaulted')} · mode: ${diagnostics['scratchRecoveryMode'] ?? 'unknown'}',
+      'Protected PCM append rejections: ${count('protectedAppendRejections')}',
+    ].join('\\n');
   }
 
   Future<void> _refresh() async {
@@ -122,6 +164,9 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     final dspHintSkippedEvents =
         eventTypes['media3_dsp_analysis_hint_skipped'] ?? 0;
     final droppedEvents = (_report['droppedEventCount'] as num?)?.toInt() ?? 0;
+    final media3State = context.watch<MusicProvider>().media3ShadowState;
+    final scratchSummary = 'A: ${_scratchDeckSummary(media3State?.scratchDiagnosticsA)}\n'
+        'B: ${_scratchDeckSummary(media3State?.scratchDiagnosticsB)}';
 
     return ResonateGlassScaffold(
       title: const Text('Privacy & Diagnostics'),
@@ -169,6 +214,22 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                   leading: const Icon(Icons.graphic_eq_rounded),
                   title: const Text('Native audio underruns'),
                   subtitle: Text('$audioUnderruns underrun event batches captured from Media3'),
+                ),
+                ExpansionTile(
+                  leading: const Icon(Icons.album_outlined),
+                  title: const Text('DJ scratch pipeline'),
+                  subtitle: Text(scratchSummary),
+                  children: [
+                    for (final entry in <(String, Map<String, Object?>)>[
+                      ('Deck A', media3State?.scratchDiagnosticsA ?? const <String, Object?>{}),
+                      ('Deck B', media3State?.scratchDiagnosticsB ?? const <String, Object?>{}),
+                    ])
+                      ListTile(
+                        title: Text(entry.$1),
+                        subtitle: SelectableText(_scratchDeckDetails(entry.$2)),
+                        dense: true,
+                      ),
+                  ],
                 ),
                 ListTile(
                   leading: const Icon(Icons.multiline_chart_rounded),

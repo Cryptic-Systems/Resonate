@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backup_change_tracker.dart';
+
 /// Aggregated local seek/replay signal for ranking (no audio content).
 class SeekEvidence {
   final int seekCount;
@@ -35,6 +37,7 @@ class IntelligenceSeekMemory {
       raw.add('$songId|$fromMs|$toMs');
       final start = raw.length > _maxEntries ? raw.length - _maxEntries : 0;
       await prefs.setStringList(_key, raw.sublist(start));
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 
@@ -90,6 +93,7 @@ class IntelligenceSeekMemory {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_key);
+      BackupChangeTracker.changed(progress: true);
     } catch (_) {}
   }
 }

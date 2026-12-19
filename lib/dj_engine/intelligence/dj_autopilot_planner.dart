@@ -18,9 +18,10 @@ class DjAutopilotPlanner {
     required DjTrackProfile incoming,
     required int outgoingPositionMs,
     int preferredDurationMs = 8000,
-    int maxDurationMs = 16000,
+    int maxDurationMs = 1 << 30,
     DjPolicy policy = DjPolicy.balanced,
     DjTransitionKind? preferredKind,
+    bool allowReviewedLateCue = false,
   }) async {
     final candidates = brain.generate(
       outgoing: outgoing,
@@ -29,6 +30,7 @@ class DjAutopilotPlanner {
       preferredDurationMs: preferredDurationMs,
       maxDurationMs: maxDurationMs,
       policy: policy,
+      allowReviewedLateCue: allowReviewedLateCue,
     );
     if (preferredKind != null) {
       final preferred = candidates.where((candidate) =>
@@ -45,6 +47,7 @@ class DjAutopilotPlanner {
         preferredDurationMs: preferredDurationMs,
         maxDurationMs: maxDurationMs,
         policy: policy,
+        allowReviewedLateCue: allowReviewedLateCue,
       );
     }
 
@@ -67,8 +70,10 @@ class DjAutopilotPlanner {
       final learning = pairSignal * (0.24 * pairEvidence.clamp(0.0, 1.0)) +
           globalSignal * (0.08 * globalEvidence.clamp(0.0, 1.0));
       // Never let learning overpower the musical/risk score.
+      // DjTransitionBrain has already applied the policy's kind bias to
+      // candidate.score. Apply only learned outcome evidence here; adding the
+      // bias again would systematically double-weight transition kinds.
       final adjusted = candidate.score +
-          policy.kindBias(candidate.kind) +
           learning.clamp(-policy.learningClamp, policy.learningClamp);
       if (adjusted > bestScore) {
         bestScore = adjusted;
@@ -83,6 +88,7 @@ class DjAutopilotPlanner {
         preferredDurationMs: preferredDurationMs,
         maxDurationMs: maxDurationMs,
         policy: policy,
+        allowReviewedLateCue: allowReviewedLateCue,
       );
     }
     return best;

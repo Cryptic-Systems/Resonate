@@ -1,6 +1,7 @@
 package com.Aetherion.Resonate
 
 import com.aetherion.resonate.dsp.DspEngineRegistry
+import com.Aetherion.Resonate.media.Media3PlaybackService
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -13,6 +14,9 @@ import io.flutter.plugin.common.MethodChannel
 internal class LiveDspChannelHandler {
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "getActiveAudioOutputRoute" -> {
+                result.success(Media3PlaybackService.instance?.activeOutputRouteSnapshot())
+            }
             "setLiveDspEnabled" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: true
                 DspEngineRegistry.applyEnabledAll(enabled)
@@ -171,6 +175,30 @@ internal class LiveDspChannelHandler {
                     "deckId" to deckId,
                     "songId" to songId,
                 ))
+            }
+            "setLiveDspDeckAdaptiveEqPlan" -> {
+                val deckId = call.argument<String>("deckId") ?: ""
+                val songId = call.argument<String>("songId") ?: ""
+                val gains = call.argument<List<Number>>("gainsDb")?.map { it.toFloat() }?.toFloatArray() ?: FloatArray(0)
+                val confidence = (call.argument<Number>("confidence") ?: Double.NaN).toFloat()
+                val status = call.argument<Number>("status")?.toInt() ?: -1
+                val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                val deviceKind = call.argument<Number>("deviceKind")?.toInt() ?: 0
+                val transitionMs = (call.argument<Number>("transitionMs") ?: 25.0).toFloat()
+                val (ok, reason) = DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
+                    deckId, songId, gains, confidence, status, routeIdentity, deviceKind, transitionMs,
+                )
+                result.success(mapOf("ok" to ok, "reason" to reason, "deckId" to deckId, "songId" to songId))
+            }
+            "setLiveDspOutputDeviceContext" -> {
+                val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
+                val deviceKind = call.argument<Number>("deviceKind")?.toInt() ?: 0
+                val ok = DspEngineRegistry.setOutputDeviceContext(routeIdentity, deviceKind)
+                result.success(mapOf("ok" to ok, "routeIdentity" to routeIdentity, "deviceKind" to deviceKind))
+            }
+            "clearLiveDspAdaptiveEqPlans" -> {
+                DspEngineRegistry.clearAdaptiveEqPlansAll()
+                result.success(mapOf("ok" to true))
             }
             "getLiveDspStatus" -> result.success(DspEngineRegistry.statusMap())
             else -> result.notImplemented()

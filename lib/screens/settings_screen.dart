@@ -1,185 +1,142 @@
-import '../modes/screens/modes_screen.dart';
-import '../modes/providers/mode_provider.dart';
-import '../modes/integration/resonate_mode_ports.dart';
 import 'package:flutter/material.dart';
-import '../ui/resonate_glass.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/bluetooth_provider.dart';
 import '../providers/intelligence_provider.dart';
-import '../providers/theme_provider.dart';
-import 'about_screen.dart';
-import 'audio_visualization_settings_screen.dart';
-import 'crossfade_screen.dart';
-import 'dj_mode_settings_screen.dart';
+import '../ui/resonate_glass.dart';
+import '../modes/providers/mode_provider.dart';
 import 'diagnostics_screen.dart';
-import 'audio_automation_settings_screen.dart';
-import 'audio_leveling_settings_screen.dart';
-import 'equalizer_screen.dart';
 import 'intelligence_settings_screen.dart';
-import 'library_management_screen.dart';
-import 'liked_songs_screen.dart';
-import 'listening_history_screen.dart';
-import 'playlists_screen.dart';
-import 'queue_screen.dart';
 
+/// Advanced configuration only. Everyday destinations live in the main drawer.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) => ResonateGlassScaffold(
-        title: const Text('Settings'),
+        title: const Text('Advanced settings'),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
           children: [
-            const SizedBox(height: 10),
-            _section(context, 'Playback', Icons.play_circle_outline, [
-              _item(context, 'Queue', 'View and manage upcoming songs', Icons.queue_music_rounded, const QueueScreen()),
-              _item(context, 'Crossfade', 'Transitions + seamless Repeat one loop', Icons.compare_arrows_rounded, const CrossfadeScreen()),
-              _item(context, 'Audio automation', 'Audio focus, interruption response and EQ headroom', Icons.settings_suggest_rounded, const AudioAutomationSettingsScreen()),
-              _item(context, 'Audio leveling', 'Analyze track loudness and review a conservative gain recommendation', Icons.graphic_eq_rounded, const AudioLevelingSettingsScreen()),
-              _item(context, 'Modes', 'Listening context — Driving, Podcast, Running, Work', Icons.tune_rounded, ModesScreen(folderPicker: const ResonateModeFolderPickerPort())),
-              _item(context, 'DJ Mode', 'Optional beat, tempo and harmonic blending', Icons.headphones_rounded, const DjModeSettingsScreen()),
-              // Effects remain grouped under Equalizer; track analysis has its own entry above.
-            ], initiallyExpanded: true),
-            _section(context, 'Audio', Icons.equalizer_rounded, [
-              _item(context, 'Equalizer', 'Tone, preamp, bass, width & reverb', Icons.equalizer_rounded, const EqualizerScreen()),
-              _item(context, 'Per-song EQ', 'Individual song profiles', Icons.music_note_rounded, const EqualizerScreen()),
-            ]),
+            const SizedBox(height: 8),
             Consumer<ModeProvider>(
               builder: (context, modes, _) => _section(
                 context,
                 'Intelligence',
-                Icons.auto_awesome,
+                Icons.auto_awesome_rounded,
                 [
                   if (!modes.policy.hideAdvancedSettingsEntry)
-                    _item(context, 'Advanced Intelligence', 'Modes, consent, companion decision log, learning', Icons.auto_awesome, const IntelligenceSettingsScreen()),
+                    _item(context, 'Advanced Intelligence',
+                        'Modes, consent, decision log and learning',
+                        Icons.auto_awesome_rounded,
+                        const IntelligenceSettingsScreen()),
                   ListTile(
                     leading: const Icon(Icons.restart_alt_rounded),
                     title: const Text('Reset learned feedback'),
-                    subtitle: const Text('Clear recommendation feedback, not listening history'),
-                    onTap: () => _confirm(context, 'Reset Intelligence', 'Clear learned recommendation feedback?', () => context.read<IntelligenceProvider>().clearRecommendationFeedback()),
+                    subtitle: const Text(
+                        'Clear recommendation feedback, not listening history'),
+                    onTap: () => _confirm(
+                      context,
+                      'Reset Intelligence',
+                      'Clear learned recommendation feedback?',
+                      () => context
+                          .read<IntelligenceProvider>()
+                          .clearRecommendationFeedback(),
+                    ),
                   ),
                 ],
               ),
             ),
-            _section(context, 'Bluetooth & Devices', Icons.bluetooth_audio_rounded, [
-              _item(context, 'Device controls', 'Media buttons, notification and connection behavior', Icons.settings_input_component_rounded, const BluetoothSettingsScreen()),
-            ]),
-            _section(context, 'Library', Icons.library_music_rounded, [
-              _item(context, 'Liked Songs', 'Your personal collection of favorites', Icons.favorite_rounded, const LikedSongsScreen()),
-              _item(context, 'Playlists', 'Create and manage personal and smart playlists', Icons.queue_music_rounded, const PlaylistsScreen()),
-              _item(context, 'Scan & folders', 'Scan now or choose folders', Icons.folder_open_rounded, const LibraryManagementScreen()),
-            ]),
-            _section(context, 'Appearance', Icons.palette_outlined, [
-              ListTile(
-                leading: const Icon(Icons.brightness_6_outlined),
-                title: const Text('Theme'),
-                subtitle: const Text('Light, dark or system'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showTheme(context),
-              ),
-              Consumer<ThemeProvider>(
-                builder: (_, theme, __) => SwitchListTile(
-                  secondary: const Icon(Icons.contrast_rounded),
-                  title: const Text('Pure black (OLED)'),
-                  subtitle: const Text('True black backgrounds in dark mode'),
-                  value: theme.pureBlack,
-                  onChanged: (theme.isDarkMode || theme.useSystemTheme)
-                      ? (v) => theme.setPureBlack(v)
-                      : null,
+            _section(
+              context,
+              'Bluetooth & devices',
+              Icons.bluetooth_audio_rounded,
+              [
+                _item(
+                  context,
+                  'Device controls',
+                  'Media buttons, notification and connection behaviour',
+                  Icons.settings_input_component_rounded,
+                  const BluetoothSettingsScreen(),
                 ),
-              ),
-              _item(context, 'Visualization & Orb', 'Shared live spectrum, audio response and motion controls', Icons.graphic_eq_rounded, const AudioVisualizationSettingsScreen()),
-            ]),
-            _section(context, 'Privacy', Icons.lock_outline_rounded, [
-              const ListTile(leading: Icon(Icons.phone_android_rounded), title: Text('Local-only learning'), subtitle: Text('Intelligence uses on-device listening data.')),
-              _item(context, 'Privacy & Diagnostics', 'Crash capture, technical events, feedback and report export', Icons.health_and_safety_rounded, const DiagnosticsScreen()),
-              _item(context, 'Listening history', 'Browse, understand or clear playback events', Icons.history_rounded, const ListeningHistoryScreen()),
-              _confirmItem(context, 'Delete Intelligence history', 'Erase recommendation feedback', Icons.delete_outline_rounded, 'Clear recommendation feedback now?', Icons.delete_outline_rounded, () => context.read<IntelligenceProvider>().clearRecommendationFeedback()),
-            ]),
-            _section(context, 'About', Icons.info_outline_rounded, [
-              _item(context, 'About & How to use', 'Guide, privacy notes and copyright', Icons.menu_book_outlined, const AboutScreen()),
-            ]),
+              ],
+            ),
+            _section(
+              context,
+              'Privacy & diagnostics',
+              Icons.lock_outline_rounded,
+              [
+                const ListTile(
+                  leading: Icon(Icons.phone_android_rounded),
+                  title: Text('Local-only learning'),
+                  subtitle: Text(
+                      'Intelligence uses on-device listening data.'),
+                ),
+                _item(
+                  context,
+                  'Privacy & diagnostics',
+                  'Technical events, crash records, feedback and report export',
+                  Icons.health_and_safety_rounded,
+                  const DiagnosticsScreen(),
+                ),
+              ],
+            ),
           ],
         ),
       );
 
-  Widget _section(BuildContext context, String title, IconData icon, List<Widget> children, {bool initiallyExpanded = false}) =>
+  Widget _section(
+    BuildContext context,
+    String title,
+    IconData icon,
+    List<Widget> children,
+  ) =>
       ResonateGlassSection(
         title: title,
         icon: icon,
-        initiallyExpanded: initiallyExpanded,
+        initiallyExpanded: true,
         lightweight: true,
         children: children,
       );
 
-  Widget _item(BuildContext context, String title, String subtitle, IconData icon, Widget screen) =>
+  Widget _item(
+    BuildContext context,
+    String title,
+    String subtitle,
+    IconData icon,
+    Widget screen,
+  ) =>
       ResonateGlassTile(
         title: title,
         subtitle: subtitle,
         icon: icon,
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => screen)),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => screen),
+        ),
       );
 
-  Widget _confirmItem(BuildContext context, String title, String subtitle, IconData icon, String text, IconData trailingIcon, Future<void> Function() action) =>
-      ResonateGlassTile(
-        title: title,
-        subtitle: subtitle,
-        icon: icon,
-        trailing: Icon(trailingIcon),
-        onTap: () => _confirm(context, title, text, action),
-      );
-
-  Future<void> _showTheme(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => Consumer<ThemeProvider>(
-        builder: (_, theme, __) {
-          final selected = theme.useSystemTheme ? 'system' : (theme.isDarkMode ? 'dark' : 'light');
-          return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const ListTile(title: Text('Theme'), subtitle: Text('Choose how Resonate looks.')),
-                RadioGroup<String>(
-                  groupValue: selected,
-                  onChanged: (value) async {
-                    if (value == null) return;
-                    if (value == 'system') {
-                      await theme.toggleSystemTheme(true);
-                    } else {
-                      if (theme.useSystemTheme) await theme.toggleSystemTheme(false);
-                      final wantsDark = value == 'dark';
-                      if (theme.isDarkMode != wantsDark) await theme.toggleTheme();
-                    }
-                    if (sheetContext.mounted) Navigator.pop(sheetContext);
-                  },
-                  child: const Column(
-                    children: [
-                      RadioListTile<String>(value: 'system', title: Text('System')),
-                      RadioListTile<String>(value: 'light', title: Text('Light')),
-                      RadioListTile<String>(value: 'dark', title: Text('Dark')),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _confirm(BuildContext context, String title, String text, Future<void> Function() action) async {
+  Future<void> _confirm(
+    BuildContext context,
+    String title,
+    String text,
+    Future<void> Function() action,
+  ) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: Text(title),
         content: Text(text),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continue')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Continue'),
+          ),
         ],
       ),
     );
@@ -203,6 +160,18 @@ class _BluetoothSettingsScreenState extends State<BluetoothSettingsScreen> {
     });
   }
 
+  Future<void> _openAndroidNotificationSettings() async {
+    try {
+      await const MethodChannel('com.aetherion.resonate/media_store')
+          .invokeMethod<bool>('openAppNotificationSettings');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open Android notification settings: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ResonateGlassScaffold(
         title: const Text('Bluetooth & media controls'),
@@ -220,7 +189,13 @@ class _BluetoothSettingsScreenState extends State<BluetoothSettingsScreen> {
                 ),
               ),
               SwitchListTile.adaptive(title: const Text('Bluetooth controls'), subtitle: const Text('Accept play, pause, next and previous commands from connected devices.'), value: bt.isEnabled, onChanged: bt.toggleBluetooth),
-              SwitchListTile.adaptive(title: const Text('Playback notification'), subtitle: const Text('Show Resonate playback controls in the Android notification shade.'), value: bt.showNotification, onChanged: bt.toggleNotification),
+              ListTile(
+                leading: const Icon(Icons.notifications_active_outlined),
+                title: const Text('Android notification settings'),
+                subtitle: const Text('Media3 owns the required playback notification. Manage its visibility and alerts in Android settings.'),
+                trailing: const Icon(Icons.open_in_new_rounded),
+                onTap: _openAndroidNotificationSettings,
+              ),
               SwitchListTile.adaptive(title: const Text('Resume when device connects'), subtitle: const Text('Resume the previous session when a Bluetooth device connects.'), value: bt.resumeOnConnect, onChanged: bt.toggleResumeOnConnect),
               SwitchListTile.adaptive(title: const Text('Pause when device disconnects'), subtitle: const Text('Pause playback when the active Bluetooth device disconnects.'), value: bt.pauseOnDisconnect, onChanged: bt.togglePauseOnDisconnect),
               const Divider(),

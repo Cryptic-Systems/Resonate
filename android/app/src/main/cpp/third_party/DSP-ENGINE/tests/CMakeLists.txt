@@ -9,7 +9,7 @@ target_include_directories(unit_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_link_libraries(unit_tests PRIVATE dsp_engine)
-# Tests use C++ exceptions for assertions; engine is built with -fno-exceptions.
+# Tests use C++ exceptions for assertions; retain the legacy suite's engine build flags.
 if(NOT MSVC)
     target_compile_options(unit_tests PRIVATE -fexceptions -frtti)
 endif()
@@ -25,6 +25,23 @@ if(WIN32 AND TARGET dsp_engine)
 endif()
 
 add_test(NAME unit_tests COMMAND unit_tests)
+
+# Compile the calibration validator in strict floating-point mode independently:
+# the DSP engine and legacy suite intentionally use fast-math optimizations.
+add_executable(acoustic_calibration_tests
+    acoustic_calibration_tests.cpp
+)
+target_include_directories(acoustic_calibration_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(acoustic_calibration_tests PRIVATE dsp_engine)
+if(NOT MSVC)
+    target_compile_options(acoustic_calibration_tests PRIVATE -fno-fast-math)
+endif()
+add_test(NAME acoustic_calibration_tests COMMAND acoustic_calibration_tests)
+
 set_tests_properties(unit_tests PROPERTIES TIMEOUT 30)
 
 add_executable(benchmarks

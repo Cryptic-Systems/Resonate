@@ -11,11 +11,14 @@ class RepeatModeTransitionPolicy {
     required bool media3SessionActive,
     required String? crossfadeStatus,
     required String? preloadedSongId,
+    required String? outgoingSongId,
     required String? media3CurrentSongId,
   }) {
     if (!media3SessionActive) return false;
     return crossfadeStatus == 'completed' ||
-        (preloadedSongId != null && media3CurrentSongId == preloadedSongId);
+        (preloadedSongId != null &&
+            preloadedSongId != outgoingSongId &&
+            media3CurrentSongId == preloadedSongId);
   }
 
   static bool shouldCancelAutomaticWork({
@@ -24,4 +27,10 @@ class RepeatModeTransitionPolicy {
     required bool media3HandoffPromoted,
   }) =>
       transitionActive && !repeatSelfFadeInProgress && !media3HandoffPromoted;
+
+  /// Repeat One uses the standby deck only when crossfade is enabled. With
+  /// crossfade disabled, the active deck's native loop mode remains in charge.
+  static bool shouldScheduleAutomaticSelfCrossfade({
+    required bool repeatOne,
+  }) => repeatOne;
 }

@@ -25,6 +25,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(mediaChannel, (call) async {
+      if (call.method == 'getPermissionStatus') return <String, dynamic>{'sdkInt': 35, 'audioLibrary': true, 'microphone': true, 'notifications': true, 'coreMediaAvailable': true};
       if (call.method == 'requestVisualizationPermission') return true;
       return null;
     });
@@ -42,6 +43,25 @@ void main() {
         .setMockMethodCallHandler(channel, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(mediaChannel, null);
+  });
+
+  test('does not request microphone permission automatically on playback', () async {
+    var permissionRequestCount = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(mediaChannel, (call) async {
+      if (call.method == 'getPermissionStatus') return <String, dynamic>{'sdkInt': 35, 'audioLibrary': true, 'microphone': false, 'notifications': false, 'coreMediaAvailable': true};
+      if (call.method == 'requestVisualizationPermission') { permissionRequestCount++; return true; }
+      return null;
+    });
+    final playback = _FakePlayback();
+    final visualization = AudioVisualizationProvider()
+      ..bindPlayback(listenable: playback, isPlaying: () => playback.isPlaying);
+    playback.setPlaying(true);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(permissionRequestCount, 0);
+    await visualization.requestVisualizationAccess();
+    expect(permissionRequestCount, 1);
+    visualization.dispose();
   });
 
   test('forwards mocked native-channel spectrum while playing and clears on pause', () async {

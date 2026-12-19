@@ -47,8 +47,14 @@ void main() {
     final music = MusicProvider();
 
     await music.setCrossfadeEnabled(true);
+    await Future<void>.delayed(Duration.zero);
     expect(music.crossfadeEnabled, isTrue);
     expect(music.effectiveCrossfadeEnabled, isTrue);
+    expect(
+      music.debugLegacyEngineConstructed,
+      isFalse,
+      reason: 'Changing playback policy while idle must not allocate legacy decks.',
+    );
 
     music.applyModePlaybackPolicy(
       crossfadeAllowed: false,

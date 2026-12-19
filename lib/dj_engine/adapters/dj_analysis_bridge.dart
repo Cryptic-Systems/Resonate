@@ -18,7 +18,7 @@ class DjAnalysisBridge {
       beatGrid: beatGrid,
       keyRoot: a.hasUsableKey ? a.keyRoot : null,
       keyMode: a.hasUsableKey ? a.keyMode : null,
-      keyConfidence: a.hasUsableKey ? 0.7 : 0,
+      keyConfidence: a.hasUsableKey ? a.keyConfidence : 0,
       energyCurve: [
         if (a.introHintMs != null) DjEnergyPoint(timeMs: a.introHintMs!, value: energy),
         if (a.durationMs != null) DjEnergyPoint(timeMs: (a.durationMs! * 0.5).round(), value: energy),

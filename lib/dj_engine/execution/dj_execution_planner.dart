@@ -95,19 +95,18 @@ class DjExecutionPlanner {
 
     final bassDuck = risks.contains(DjRiskType.bassCollision);
     final longerFade = risks.contains(DjRiskType.energyShock);
-    var durationLimit = 15000;
-    if (outgoingAvailable != null && outgoingAvailable < durationLimit) {
-      durationLimit = outgoingAvailable;
-    }
-    if (incomingAvailable != null && incomingAvailable < durationLimit) {
-      durationLimit = incomingAvailable;
-    }
     final requestedDuration = longerFade
         ? (candidate.durationMs * 1.25).round()
         : candidate.durationMs;
-    // Media3 accepts crossfades up to 15 seconds. Keep the planner's execution
-    // timeline inside that native command contract even when a phrase blend
-    // or energy extension requests a longer duration.
+    final availableDurations = [
+      outgoingAvailable,
+      incomingAvailable,
+    ].whereType<int>().toList(growable: false);
+    // A known deck duration is the real ceiling. If duration metadata is
+    // unavailable, preserve the musical plan instead of imposing a timer cap.
+    final durationLimit = availableDurations.isEmpty
+        ? requestedDuration
+        : availableDurations.reduce((a, b) => a < b ? a : b);
     final effectiveDurationMs =
         requestedDuration.clamp(2000, durationLimit).toInt();
     final sfxTriggerMs = _phraseSnappedSfxMs(
@@ -283,7 +282,11 @@ class DjExecutionPlanner {
         beat.beatsPerPhrase < 1 ||
         beat.beatsPerPhrase > 64 ||
         (profile.keyRoot != null &&
-            (profile.keyRoot! < 0 || profile.keyRoot! > 11)) ||
+            (profile.keyRoot! < 0 ||
+                profile.keyRoot! > 11 ||
+                (profile.keyMode != 'major' && profile.keyMode != 'minor'))) ||
+        (profile.keyRoot == null &&
+            (profile.keyMode != null || profile.keyConfidence != 0)) ||
         !unit(profile.keyConfidence) ||
         !unit(spectrum.bass) ||
         !unit(spectrum.mids) ||
@@ -338,7 +341,7 @@ class DjExecutionPlanner {
     required DjTrackProfile outgoing,
     required int outgoingStartMs,
   }) {
-    final dur = durationMs.clamp(500, 15000);
+    final dur = durationMs < 500 ? 500 : durationMs;
     final fraction = switch (kind) {
       DjTransitionKind.safeCrossfade => 0.22,
       DjTransitionKind.energyBridge => 0.28,

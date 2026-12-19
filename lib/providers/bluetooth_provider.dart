@@ -1,19 +1,20 @@
 import 'dart:async';
-import 'package:audio_session/audio_session.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/audio_output_route.dart';
+import '../services/backup_change_tracker.dart';
+
 class BluetoothSettings {
   bool enabled;
-  bool showNotification;
   bool resumeOnConnect;
   bool pauseOnDisconnect;
   int mediaButtonBehavior;
 
   BluetoothSettings({
     this.enabled = true,
-    this.showNotification = true,
     this.resumeOnConnect = false,
     this.pauseOnDisconnect = false,
     this.mediaButtonBehavior = 0,
@@ -22,7 +23,6 @@ class BluetoothSettings {
   Map<String, dynamic> toMap() {
     return {
       'enabled': enabled,
-      'showNotification': showNotification,
       'resumeOnConnect': resumeOnConnect,
       'pauseOnDisconnect': pauseOnDisconnect,
       'mediaButtonBehavior': mediaButtonBehavior,
@@ -34,7 +34,6 @@ class BluetoothSettings {
   ) {
     return BluetoothSettings(
       enabled: map['enabled'] ?? true,
-      showNotification: map['showNotification'] ?? true,
       resumeOnConnect: map['resumeOnConnect'] ?? false,
       pauseOnDisconnect: map['pauseOnDisconnect'] ?? false,
       mediaButtonBehavior: map['mediaButtonBehavior'] ?? 0,
@@ -51,7 +50,7 @@ class BluetoothProvider extends ChangeNotifier {
   String _connectedDeviceName = '';
   BluetoothAudioContext _audioContext = BluetoothAudioContext.unknown;
   bool _contextExplorationAdjust = true;
-  StreamSubscription<AudioDevicesChangedEvent>? _devicesSub;
+  final AudioOutputRouteService _outputRoute = AudioOutputRouteService.instance;
 
   int _buttonPressCount = 0;
   DateTime _lastButtonPress = DateTime.now();
@@ -97,8 +96,6 @@ class BluetoothProvider extends ChangeNotifier {
 
   bool get isEnabled => _settings.enabled;
 
-  bool get showNotification => _settings.showNotification;
-
   bool get resumeOnConnect => _settings.resumeOnConnect;
 
   bool get pauseOnDisconnect => _settings.pauseOnDisconnect;
@@ -114,9 +111,6 @@ class BluetoothProvider extends ChangeNotifier {
       final enabled =
           prefs.getBool('bt_enabled') ?? true;
 
-      final showNotification =
-          prefs.getBool('bt_show_notification') ?? true;
-
       final resumeOnConnect =
           prefs.getBool('bt_resume_on_connect') ?? false;
 
@@ -128,7 +122,6 @@ class BluetoothProvider extends ChangeNotifier {
 
       _settings = BluetoothSettings(
         enabled: enabled,
-        showNotification: showNotification,
         resumeOnConnect: resumeOnConnect,
         pauseOnDisconnect: pauseOnDisconnect,
         mediaButtonBehavior: mediaButtonBehavior,
@@ -156,11 +149,6 @@ class BluetoothProvider extends ChangeNotifier {
       );
 
       await prefs.setBool(
-        'bt_show_notification',
-        _settings.showNotification,
-      );
-
-      await prefs.setBool(
         'bt_resume_on_connect',
         _settings.resumeOnConnect,
       );
@@ -174,6 +162,7 @@ class BluetoothProvider extends ChangeNotifier {
         'bt_button_behavior',
         _settings.mediaButtonBehavior,
       );
+      BackupChangeTracker.changed();
     } catch (e) {
       debugPrint(
         'Error saving Bluetooth settings: $e',
@@ -186,96 +175,42 @@ class BluetoothProvider extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   void _initializeBluetoothListeners() {
-    unawaited(_startDeviceMonitoring());
+    // Route intelligence must describe the endpoint actually rendering audio,
+    // not whichever connected output AudioSession happens to return first.
+    _outputRoute.addListener(_syncFromActiveOutputRoute);
+    _syncFromActiveOutputRoute();
+    unawaited(_outputRoute.start());
   }
 
-  Future<void> _startDeviceMonitoring() async {
-    try {
-      final session = await AudioSession.instance;
-      await _refreshDevices(session);
-      await _devicesSub?.cancel();
-      _devicesSub = session.devicesChangedEventStream.listen((_) {
-        unawaited(_refreshDevices(session));
-      });
-    } catch (e) {
-      debugPrint('Bluetooth device monitoring failed: $e');
-    }
-  }
-
-  /// Re-scan output devices (headphones, A2DP, etc.) via audio_session.
+  /// Refresh the authoritative Media3 route rather than scanning the set of
+  /// available endpoints, which may include connected but inactive devices.
   Future<void> refreshConnectedDevices() async {
-    try {
-      final session = await AudioSession.instance;
-      await _refreshDevices(session);
-    } catch (e) {
-      debugPrint('Bluetooth refresh failed: $e');
-    }
+    await _outputRoute.refreshNow();
+    _syncFromActiveOutputRoute();
   }
 
-  Future<void> _refreshDevices(AudioSession session) async {
-    try {
-      final devices = await session.getDevices(includeInputs: false, includeOutputs: true);
-      // Prefer wireless / headset style outputs for "connected" context.
-      final preferred = devices.where((d) {
-        final t = d.type;
-        return t == AudioDeviceType.bluetoothA2dp ||
-            t == AudioDeviceType.bluetoothSco ||
-            t == AudioDeviceType.bluetoothLe ||
-            t == AudioDeviceType.wiredHeadset ||
-            t == AudioDeviceType.wiredHeadphones ||
-            t == AudioDeviceType.usbAudio ||
-            t == AudioDeviceType.carAudio ||
-            t == AudioDeviceType.hearingAid;
-      }).toList();
-
-      final pick = preferred.isNotEmpty
-          ? preferred.first
-          : (devices.isNotEmpty ? devices.first : null);
-
-      if (pick == null) {
-        if (_bluetoothConnected || _connectedDeviceName.isNotEmpty) {
-          _bluetoothConnected = false;
-          _connectedDeviceName = '';
-          _audioContext = BluetoothAudioContext.unknown;
-          notifyListeners();
-        }
-        return;
-      }
-
-      final name = pick.name.trim().isNotEmpty
-          ? pick.name.trim()
-          : pick.type.name;
-      final ctx = classifyDeviceName(name);
-      final changed = !_bluetoothConnected ||
-          _connectedDeviceName != name ||
-          _audioContext != ctx;
-      _bluetoothConnected = true;
-      _connectedDeviceName = name;
-      _audioContext = ctx == BluetoothAudioContext.unknown
-          ? _contextFromType(pick.type)
-          : ctx;
-      if (changed) notifyListeners();
-    } catch (e) {
-      debugPrint('Bluetooth _refreshDevices failed: $e');
-    }
-  }
-
-  BluetoothAudioContext _contextFromType(AudioDeviceType type) {
-    return switch (type) {
-      AudioDeviceType.carAudio => BluetoothAudioContext.car,
-      AudioDeviceType.bluetoothA2dp ||
-      AudioDeviceType.bluetoothSco ||
-      AudioDeviceType.bluetoothLe ||
-      AudioDeviceType.wiredHeadset ||
-      AudioDeviceType.wiredHeadphones ||
-      AudioDeviceType.hearingAid =>
-        BluetoothAudioContext.headphones,
-      AudioDeviceType.usbAudio ||
-      AudioDeviceType.hdmi ||
-      AudioDeviceType.lineAnalog =>
-        BluetoothAudioContext.speaker,
-      _ => BluetoothAudioContext.other,
+  void _syncFromActiveOutputRoute() {
+    final route = _outputRoute.route;
+    final isBluetooth = _outputRoute.isBluetoothTransport;
+    final name = isBluetooth ? _outputRoute.deviceLabel.trim() : '';
+    final context = switch (route) {
+      AudioOutputRoute.car => BluetoothAudioContext.car,
+      AudioOutputRoute.headphones => BluetoothAudioContext.headphones,
+      AudioOutputRoute.bluetooth =>
+        classifyDeviceName(name) == BluetoothAudioContext.unknown
+            ? BluetoothAudioContext.other
+            : classifyDeviceName(name),
+      AudioOutputRoute.externalSpeaker ||
+      AudioOutputRoute.builtInSpeaker => BluetoothAudioContext.speaker,
+      AudioOutputRoute.unknown => BluetoothAudioContext.unknown,
     };
+    final changed = _bluetoothConnected != isBluetooth ||
+        _connectedDeviceName != name ||
+        _audioContext != context;
+    _bluetoothConnected = isBluetooth;
+    _connectedDeviceName = name;
+    _audioContext = context;
+    if (changed) notifyListeners();
   }
 
   // ---------------------------------------------------------------------------
@@ -286,16 +221,6 @@ class BluetoothProvider extends ChangeNotifier {
     bool enabled,
   ) async {
     _settings.enabled = enabled;
-
-    await _saveBluetoothSettings();
-
-    notifyListeners();
-  }
-
-  Future<void> toggleNotification(
-    bool show,
-  ) async {
-    _settings.showNotification = show;
 
     await _saveBluetoothSettings();
 
@@ -336,16 +261,61 @@ class BluetoothProvider extends ChangeNotifier {
   // BLUETOOTH CONNECTION STATE
   // ---------------------------------------------------------------------------
 
+  /// Name-only classification is deliberately conservative and is used
+  /// only after the native route has already established Bluetooth transport.
   static BluetoothAudioContext classifyDeviceName(String name) {
-    final n = name.toLowerCase();
-    if (n.isEmpty) return BluetoothAudioContext.unknown;
-    if (any(n, const ['car', 'auto', 'vehicle', 'android auto', 'carplay', 'toyota', 'honda', 'ford', 'bmw', 'mercedes', 'hyundai', 'kia', 'subaru'])) {
+    final normalized = name
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    if (normalized.isEmpty) return BluetoothAudioContext.unknown;
+
+    const explicitCarMarkers = [
+      'android auto',
+      'carplay',
+      'car audio',
+      'car stereo',
+      'car kit',
+      'car multimedia',
+      'vehicle audio',
+      'vehicle stereo',
+      'uconnect',
+      'entune',
+      'ford sync',
+      'my link',
+      'mylink',
+      'idrive',
+    ];
+    if (explicitCarMarkers.any(normalized.contains)) {
       return BluetoothAudioContext.car;
     }
-    if (any(n, const ['headphone', 'headset', 'buds', 'airpods', 'earphone', 'wh-', 'sony wh', 'bose qc', 'galaxy buds', 'pixel buds', 'freebuds'])) {
+
+    const manufacturers = [
+      'toyota', 'honda', 'ford', 'bmw', 'mercedes', 'hyundai', 'kia',
+      'subaru', 'nissan', 'mazda', 'volkswagen', 'audi', 'chevrolet',
+    ];
+    const vehicleDescriptors = [
+      'audio', 'stereo', 'multimedia', 'handsfree', 'hands free',
+      'bluetooth', 'head unit',
+    ];
+    final tokens = normalized.split(' ').toSet();
+    if (manufacturers.any(tokens.contains) &&
+        vehicleDescriptors.any(normalized.contains)) {
+      return BluetoothAudioContext.car;
+    }
+
+    if (any(normalized, const [
+      'headphone', 'headset', 'buds', 'airpods', 'earphone', 'wh ',
+      'sony wh', 'bose qc', 'quietcomfort', 'galaxy buds', 'pixel buds',
+      'freebuds', 'earbuds', 'jabra elite', 'beats studio',
+    ])) {
       return BluetoothAudioContext.headphones;
     }
-    if (any(n, const ['speaker', 'soundbar', 'homepod', 'echo', 'nest audio', 'jbl charge', 'ue boom', 'marshall'])) {
+    if (any(normalized, const [
+      'speaker', 'soundbar', 'homepod', 'echo', 'nest audio', 'jbl charge',
+      'ue boom', 'marshall',
+    ])) {
       return BluetoothAudioContext.speaker;
     }
     return BluetoothAudioContext.other;
@@ -389,13 +359,17 @@ class BluetoothProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('bt_context_exploration', enabled);
+      BackupChangeTracker.changed();
     } catch (_) {}
     notifyListeners();
   }
 
   /// Suggested exploration offset for Intelligence (-15..+10).
   int get explorationBias {
-    if (!_contextExplorationAdjust || !_bluetoothConnected) return 0;
+    // Context comes from the selected output route. Wired and built-in
+    // speakers are valid listening contexts even though they are not Bluetooth.
+    if (!_contextExplorationAdjust ||
+        _audioContext == BluetoothAudioContext.unknown) return 0;
     return switch (_audioContext) {
       BluetoothAudioContext.car => -12,
       BluetoothAudioContext.speaker => -8,
@@ -496,7 +470,7 @@ class BluetoothProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    unawaited(_devicesSub?.cancel());
+    _outputRoute.removeListener(_syncFromActiveOutputRoute);
     super.dispose();
   }
 }

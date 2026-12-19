@@ -10,7 +10,7 @@ class DjAnalysis {
   /// Bump when the analyzer pipeline changes in a meaningful way.
   /// v8 adds measured PCM level metrics; v9 adds DSP-ENGINE's measured
   /// per-track maximum-safe-bass probe to the persisted DSP profile.
-  static const int currentVersion = 9;
+  static const int currentVersion = 11;
 
   final String songId;
   final double? bpm;
@@ -20,6 +20,8 @@ class DjAnalysis {
   final int? keyRoot;
   /// `major`, `minor`, or null.
   final String? keyMode;
+  /// Confidence of the detected musical key, 0–1. Zero/unknown for old rows.
+  final double keyConfidence;
   final DateTime? analyzedAt;
   /// Schema / pipeline version that produced this row.
   final int analysisVersion;
@@ -45,6 +47,7 @@ class DjAnalysis {
     this.beatOffsetMs,
     this.keyRoot,
     this.keyMode,
+    this.keyConfidence = 0.0,
     this.analyzedAt,
     this.analysisVersion = currentVersion,
     this.bpmSource,
@@ -61,7 +64,11 @@ class DjAnalysis {
       bpm != null && bpm! > 40 && bpm! < 240 && bpmConfidence >= 0.35;
 
   bool get hasUsableKey =>
-      keyRoot != null && keyRoot! >= 0 && keyRoot! <= 11 && keyMode != null;
+      keyRoot != null && keyRoot! >= 0 && keyRoot! <= 11 &&
+      (keyMode == 'major' || keyMode == 'minor') &&
+      keyConfidence.isFinite &&
+      keyConfidence >= 0.35 &&
+      keyConfidence <= 1.0;
 
   bool get hasUsableEnergy => energy != null && energy! >= 0 && energy! <= 1;
 
@@ -76,6 +83,7 @@ class DjAnalysis {
       beatOffsetMs: (map['beat_offset_ms'] as num?)?.toInt(),
       keyRoot: (map['key_root'] as num?)?.toInt(),
       keyMode: map['key_mode'] as String?,
+      keyConfidence: (map['key_confidence'] as num?)?.toDouble() ?? 0.0,
       analyzedAt: map['analyzed_at'] != null
           ? DateTime.tryParse(map['analyzed_at'].toString())
           : null,
@@ -99,6 +107,7 @@ class DjAnalysis {
       'beat_offset_ms': beatOffsetMs,
       'key_root': keyRoot,
       'key_mode': keyMode,
+      'key_confidence': keyConfidence,
       'analyzed_at': analyzedAt?.toIso8601String(),
       'analysis_version': analysisVersion,
       'bpm_source': bpmSource,
@@ -118,6 +127,7 @@ class DjAnalysis {
     int? beatOffsetMs,
     int? keyRoot,
     String? keyMode,
+    double? keyConfidence,
     DateTime? analyzedAt,
     int? analysisVersion,
     String? bpmSource,
@@ -136,6 +146,7 @@ class DjAnalysis {
       beatOffsetMs: beatOffsetMs ?? this.beatOffsetMs,
       keyRoot: keyRoot ?? this.keyRoot,
       keyMode: keyMode ?? this.keyMode,
+      keyConfidence: keyConfidence ?? this.keyConfidence,
       analyzedAt: analyzedAt ?? this.analyzedAt,
       analysisVersion: analysisVersion ?? this.analysisVersion,
       bpmSource: bpmSource ?? this.bpmSource,

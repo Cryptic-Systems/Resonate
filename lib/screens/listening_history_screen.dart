@@ -8,8 +8,36 @@ import '../ui/resonate_glass.dart';
 import 'player_screen.dart';
 import '../navigation/shell_nav.dart';
 
-class ListeningHistoryScreen extends StatelessWidget {
+class ListeningHistoryScreen extends StatefulWidget {
   const ListeningHistoryScreen({super.key});
+
+  @override
+  State<ListeningHistoryScreen> createState() => _ListeningHistoryScreenState();
+}
+
+class _ListeningHistoryScreenState extends State<ListeningHistoryScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<ListeningHistoryProvider>().load();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      context.read<ListeningHistoryProvider>().load();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   String _formatDuration(int ms) {
     final minutes = Duration(milliseconds: ms).inMinutes;
