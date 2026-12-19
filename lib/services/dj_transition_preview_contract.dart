@@ -3,6 +3,14 @@ import '../dj_engine/core/dj_types.dart';
 /// Describes what the isolated preview renderer actually executes.
 /// Unsupported strategies deliberately fall back to the reference envelope.
 abstract final class DjTransitionPreviewContract {
+  /// Canonical names accepted by both Dart and the native preview boundary.
+  static const Set<String> supportedStrategyNames = <String>{
+    'outroIntro', 'phraseBlend', 'breakdownDrop',
+    'beatBlend', 'energyBridge', 'safeCrossfade',
+  };
+
+  static bool supportsStrategyName(String strategy) =>
+      supportedStrategyNames.contains(strategy);
   static bool executesSelectedStrategy(DjTransitionKind kind) =>
       kind == DjTransitionKind.breakdownDrop;
 
