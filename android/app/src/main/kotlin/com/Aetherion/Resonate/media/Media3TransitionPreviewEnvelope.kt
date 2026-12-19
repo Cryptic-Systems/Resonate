@@ -5,7 +5,10 @@ internal object Media3TransitionPreviewEnvelope {
     data class Gains(val outgoing: Double, val incoming: Double)
 
     /** Only breakdownDrop has a dedicated execution today; all others fall back safely. */
-    fun gains(strategy: String, progress: Double): Gains {
+    fun gains(strategy: String, progress: Double, mode: String = "transition"): Gains {
+        require(mode in setOf("transition", "outgoing", "incoming"))
+        if (mode == "outgoing") return Gains(outgoing = 1.0, incoming = 0.0)
+        if (mode == "incoming") return Gains(outgoing = 0.0, incoming = 1.0)
         val p = if (progress.isFinite()) progress.coerceIn(0.0, 1.0) else 0.0
         if (strategy == "breakdownDrop") {
             // Let the outgoing section establish the breakdown, then introduce
