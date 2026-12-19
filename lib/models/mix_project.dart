@@ -535,8 +535,11 @@ class MixProject {
       if (transition.sfxCues.length > 4) {
         throw FormatException('Transition ${transition.id} cannot contain more than four SFX cues.');
       }
+      final effectiveTransitionDurationMs = transition.durationMs == 0
+          ? settings.transitionDurationMs
+          : transition.durationMs;
       for (final cue in transition.sfxCues) {
-        cue.validate(transitionDurationMs: transition.durationMs);
+        cue.validate(transitionDurationMs: effectiveTransitionDurationMs);
       }
       jsonEncode(transition.overrides);
     }
