@@ -76,9 +76,7 @@ class MixExportRenderPlan {
       if (bassDuckDurationFrames != null && bassDuckDurationFrames > window.durationFrames) {
         throw const FormatException('Incoming bass duck exceeds the rendered transition window.');
       }
-      final sfxSteps = window.fallback
-          ? const <MixExportStep>[]
-          : manifestTransition.steps
+      final sfxSteps = manifestTransition.steps
               .where((step) => step.action == 'trigger_sfx')
               .toList(growable: false);
       if (sfxSteps.length > 4) {
@@ -92,7 +90,7 @@ class MixExportRenderPlan {
         final gain = parameters['gain'];
         final outputFrame =
             window.outputStartFrame + _frames(sfxStep.atMs, manifest.sampleRate);
-        if (sfxStep.atMs <= 0 ||
+        if (sfxStep.atMs < 0 ||
             parameters['kind'] != manifestTransition.kind ||
             parameters['snapped'] != true ||
             assetId is! String ||
@@ -100,7 +98,7 @@ class MixExportRenderPlan {
             djSfxAssetPaths[assetId] != assetPath ||
             gain is! num || !gain.isFinite ||
             gain <= 0 || gain > 0.12 ||
-            outputFrame <= window.outputStartFrame ||
+            outputFrame < window.outputStartFrame ||
             outputFrame >= window.outputEndFrame) {
           throw const FormatException('Transition has an invalid SFX instruction.');
         }
