@@ -16,7 +16,7 @@ Future<List<MixProjectSfxCue>?> showMixTransitionSfxEditor({
   if (!context.mounted) return null;
   return showDialog<List<MixProjectSfxCue>>(
     context: context,
-    builder: (_) => _MixTransitionSfxDialog(
+    builder: (_) => MixTransitionSfxEditor(
       assets: assets,
       durationMs: transitionDurationMs,
       initialCues: initialCues,
@@ -24,8 +24,8 @@ Future<List<MixProjectSfxCue>?> showMixTransitionSfxEditor({
   );
 }
 
-class _MixTransitionSfxDialog extends StatefulWidget {
-  const _MixTransitionSfxDialog({
+class MixTransitionSfxEditor extends StatefulWidget {
+  const MixTransitionSfxEditor({
     required this.assets,
     required this.durationMs,
     required this.initialCues,
@@ -36,10 +36,10 @@ class _MixTransitionSfxDialog extends StatefulWidget {
   final List<MixProjectSfxCue> initialCues;
 
   @override
-  State<_MixTransitionSfxDialog> createState() => _MixTransitionSfxDialogState();
+  State<MixTransitionSfxEditor> createState() => _MixTransitionSfxEditorState();
 }
 
-class _MixTransitionSfxDialogState extends State<_MixTransitionSfxDialog> {
+class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
   late List<MixProjectSfxCue> _cues;
 
   @override
