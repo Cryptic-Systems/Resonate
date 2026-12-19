@@ -7,6 +7,7 @@ import '../services/audio_file_service.dart';
 import '../services/library_visibility_store.dart';
 import '../services/backup_change_tracker.dart';
 import '../services/task_notification_service.dart';
+import '../services/library_scan_progress.dart';
 
 class LibraryProvider extends ChangeNotifier {
   final DatabaseHelper _db = DatabaseHelper();
@@ -83,7 +84,7 @@ class LibraryProvider extends ChangeNotifier {
     if (_disposed || _isScanning) return;
     _isScanning = true;
     _scanError = null;
-    var indexedCount = 0;
+    final scanProgress = LibraryScanProgressCounter();
     var completed = false;
     _notifyIfAlive();
     await TaskNotificationService.update(
@@ -103,6 +104,10 @@ class LibraryProvider extends ChangeNotifier {
         'includeNonMusic': false,
       });
       var afterId = await _db.prepareLibraryScan(fingerprint);
+      // Include IDs committed before a previous process interruption.
+      scanProgress.addSongIds(
+        await _db.getLibraryScanDiscoveredSongIds(fingerprint),
+      );
       var hasMore = true;
       while (hasMore && !_disposed) {
         final page = await AudioFileService.scanAudioPage(
@@ -112,7 +117,7 @@ class LibraryProvider extends ChangeNotifier {
           pageSize: 200,
         );
         final songs = page['songs'] as List<Song>;
-        indexedCount += songs.length;
+        scanProgress.addSongs(songs);
         final nextAfterId = page['nextAfterId'] as int;
         hasMore = page['hasMore'] as bool;
         // Songs, discovered IDs and the native MediaStore cursor checkpoint are
@@ -127,13 +132,44 @@ class LibraryProvider extends ChangeNotifier {
         await TaskNotificationService.update(
           taskId: 'library_scan',
           title: 'Resonate library scan',
-          detail: 'Indexed $indexedCount tracks so far.',
+          detail: 'Found ${scanProgress.uniqueCount} unique tracks so far.',
           status: 'running',
           ongoing: true,
         );
         if (!hasMore) break;
       }
       if (_disposed) return;
+      // MediaStore.Audio can omit unusual formats and files that have not
+      // been indexed. For explicitly selected SAF folders, run a second pass
+      // through the tree scanner. Indexed files resolve back to their canonical
+      // MediaStore URI; unindexed audio candidates retain their SAF URI.
+      if (restricted) {
+        for (final folderUri in folderUris) {
+          if (_disposed) return;
+          final folderSongs = await AudioFileService.scanModeFolder(folderUri);
+          final eligible = folderSongs.where((song) =>
+            song.duration.inMilliseconds == 0 ||
+            song.duration.inMilliseconds >= _minimumScanDurationMs
+          ).toList(growable: false);
+          for (var offset = 0; offset < eligible.length; offset += 200) {
+            final end = (offset + 200).clamp(0, eligible.length).toInt();
+            final batch = eligible.sublist(offset, end);
+            await _db.commitLibraryScanBatch(
+              fingerprint: fingerprint,
+              lastMediaId: afterId,
+              songs: batch,
+            );
+            scanProgress.addSongs(batch);
+            await TaskNotificationService.update(
+              taskId: 'library_scan',
+              title: 'Resonate library scan',
+              detail: 'Found ${scanProgress.uniqueCount} unique tracks, including selected-folder audio.',
+              status: 'running',
+              ongoing: true,
+            );
+          }
+        }
+      }
       final discoveredIds = await _db.getLibraryScanDiscoveredSongIds(fingerprint);
       await _visibility.setRestrictedSongIds(
         restricted ? discoveredIds : null,
@@ -157,7 +193,7 @@ class LibraryProvider extends ChangeNotifier {
         detail: _scanError != null
             ? 'Scan failed: ${_scanError!}'
             : completed
-                ? 'Library scan completed. $indexedCount tracks were indexed.'
+                ? 'Library scan completed. ${scanProgress.uniqueCount} unique tracks found.'
                 : 'Library scan stopped before completion. Its checkpoint is saved for the next scan.',
         status: _scanError != null
             ? 'failed'
