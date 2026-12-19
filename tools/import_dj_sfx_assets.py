@@ -124,7 +124,11 @@ def classify_usage(category: str) -> str:
 
 
 def main() -> int:
-    archives = [ARCHIVE_DIR / name for name in ARCHIVE_NAMES]
+    archives = [
+        (ARCHIVE_DIR / name) if (ARCHIVE_DIR / name).is_file()
+        else (SOURCE_ARCHIVE_DIR / name)
+        for name in ARCHIVE_NAMES
+    ]
     missing = [str(path) for path in archives if not path.is_file()]
     if missing:
         raise SystemExit("Missing expected SFX archives: " + ", ".join(missing))
@@ -295,7 +299,9 @@ def main() -> int:
     # delete the six retired generic samples only after catalogue generation.
     SOURCE_ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
     for archive in archives:
-        shutil.move(str(archive), str(SOURCE_ARCHIVE_DIR / archive.name))
+        retained = SOURCE_ARCHIVE_DIR / archive.name
+        if archive.resolve() != retained.resolve():
+            shutil.move(str(archive), str(retained))
     for name in LEGACY_ASSETS:
         legacy = ASSET_ROOT / name
         if legacy.exists():
