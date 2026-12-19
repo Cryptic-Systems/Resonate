@@ -651,7 +651,7 @@ class MixProjectTransition {
     this.startMs = 0,
     this.durationMs = 6000,
     this.locked = false,
-    this.sfxCues = const [],
+    List<MixProjectSfxCue> sfxCues = const [],
     Map<String, Object?> overrides = const {},
   }) : overrides = _freezeMap(overrides),
        sfxCues = List.unmodifiable(sfxCues);
