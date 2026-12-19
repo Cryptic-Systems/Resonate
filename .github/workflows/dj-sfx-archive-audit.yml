@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: dj-sfx-import-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   inventory:
     name: Validate and inventory DJ SFX archives
@@ -50,7 +54,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A assets/sfx tools/source_archives/dj_sfx android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineMixSfxCatalog.kt
+          git add -A assets/sfx tools/source_archives/dj_sfx android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineMixSfxCatalog.kt lib/data/dj_sfx_asset_paths.g.dart
           if git diff --cached --quiet; then
             echo "SFX catalogue already matches the validated archive contents."
             exit 0
