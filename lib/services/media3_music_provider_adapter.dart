@@ -213,10 +213,11 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
   Future<void> playTransitionPreview({
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
-    required Duration duration,
+    required Duration duration, required String strategy,
   }) => _client.previewTransition(
     outgoingUri: outgoingUri, incomingUri: incomingUri,
     outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
+    strategy: strategy,
   );
 
   @override
