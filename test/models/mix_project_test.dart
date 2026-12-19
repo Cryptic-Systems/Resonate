@@ -1,0 +1,154 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resonate/dj_engine/core/dj_types.dart';
+import 'package:resonate/models/mix_project.dart';
+
+void main() {
+  final created = DateTime.utc(2026, 12, 19, 7);
+
+  MixProjectTrack track(String id, String songId) => MixProjectTrack(
+    id: id, songId: songId, title: 'Title $songId', artist: 'Artist',
+    album: 'Album', durationMs: 240000,
+  );
+
+  test('round-trips an editable manual project and its complete structure', () {
+    final project = MixProject(
+      id: 'project-1', name: 'First mix', createdAt: created,
+      creationMode: MixCreationMode.manual, revision: 3,
+      tracks: [track('occurrence-a', 'song-a'), track('occurrence-b', 'song-b')],
+      transitions: [
+        MixProjectTransition(
+          id: 'transition-a-b', outgoingTrackId: 'occurrence-a',
+          incomingTrackId: 'occurrence-b', kind: DjTransitionKind.phraseBlend,
+          startMs: 120000, durationMs: 8000, locked: true,
+          overrides: {'bassSwap': true, 'filterCutoffHz': 1800},
+        ),
+      ],
+      automation: [
+        MixAutomationLane(
+          id: 'automation-1', targetId: 'transition-a-b',
+          parameter: 'outgoingGain',
+          points: const [
+            MixAutomationPoint(timeMs: 0, value: 1),
+            MixAutomationPoint(timeMs: 8000, value: 0),
+          ],
+        ),
+      ],
+      settings: const MixProjectSettings(
+        beatMatch: true, phraseAlign: true, normalize: true,
+        peakCeilingDb: -1.2,
+      ),
+      rendererVersion: 'dsp-contract-1',
+      exportIds: ['export-1'],
+    );
+
+    final restored = MixProject.fromJson(project.toJson());
+    expect(restored.id, project.id);
+    expect(restored.creationMode, MixCreationMode.manual);
+    expect(restored.revision, 3);
+    expect(restored.tracks.map((value) => value.id).toList(),
+        ['occurrence-a', 'occurrence-b']);
+    expect(restored.transitions.single.kind, DjTransitionKind.phraseBlend);
+    expect(restored.transitions.single.overrides['filterCutoffHz'], 1800);
+    expect(restored.automation.single.points.last.value, 0);
+    expect(restored.settings.beatMatch, isTrue);
+    expect(restored.exportIds, ['export-1']);
+    expect(restored.createdAt.isUtc, isTrue);
+  });
+
+  test('allows the same library song more than once using occurrence IDs', () {
+    final project = MixProject(
+      id: 'repeat-project', name: 'Repeat', createdAt: created,
+      tracks: [track('opening', 'same-song'), track('encore', 'same-song')],
+      transitions: [
+        MixProjectTransition(
+          id: 'repeat-transition', outgoingTrackId: 'opening',
+          incomingTrackId: 'encore',
+        ),
+      ],
+    );
+    expect(project.tracks.map((value) => value.songId).toSet(), {'same-song'});
+    expect(project.tracks.map((value) => value.id).toSet().length, 2);
+  });
+
+  test('allows an incomplete empty draft to be saved', () {
+    final project = MixProject(
+      id: 'empty-draft', name: 'Untitled draft', createdAt: created,
+    );
+    expect(MixProject.fromJson(project.toJson()).tracks, isEmpty);
+  });
+
+  test('rejects duplicate occurrence IDs', () {
+    expect(() => MixProject(
+      id: 'bad', name: 'Bad', createdAt: created,
+      tracks: [track('duplicate', 'song-a'), track('duplicate', 'song-b')],
+    ), throwsFormatException);
+  });
+
+  test('rejects transitions that no longer connect adjacent ordered tracks', () {
+    expect(() => MixProject(
+      id: 'bad-order', name: 'Bad order', createdAt: created,
+      tracks: [track('a', 'song-a'), track('b', 'song-b'), track('c', 'song-c')],
+      transitions: [
+        MixProjectTransition(
+          id: 'a-c', outgoingTrackId: 'a', incomingTrackId: 'c',
+        ),
+      ],
+    ), throwsFormatException);
+  });
+
+  test('rejects source cues outside the source duration', () {
+    expect(() => MixProject(
+      id: 'bad-cue', name: 'Bad cue', createdAt: created,
+      tracks: [
+        MixProjectTrack(
+          id: 'a', songId: 'song-a', title: 'A', artist: 'Artist',
+          album: 'Album', durationMs: 10000, cueInMs: 9000, cueOutMs: 12000,
+        ),
+      ],
+    ), throwsFormatException);
+  });
+
+  test('rejects unordered automation points and unknown targets', () {
+    expect(() => MixProject(
+      id: 'bad-automation', name: 'Bad automation', createdAt: created,
+      tracks: [track('a', 'song-a')],
+      automation: [
+        MixAutomationLane(
+          id: 'lane', targetId: 'a', parameter: 'gain',
+          points: const [
+            MixAutomationPoint(timeMs: 100, value: 1),
+            MixAutomationPoint(timeMs: 100, value: 0),
+          ],
+        ),
+      ],
+    ), throwsFormatException);
+
+    expect(() => MixProject(
+      id: 'bad-target', name: 'Bad target', createdAt: created,
+      automation: [
+        MixAutomationLane(
+          id: 'lane', targetId: 'missing', parameter: 'gain',
+          points: const [MixAutomationPoint(timeMs: 0, value: 1)],
+        ),
+      ],
+    ), throwsFormatException);
+  });
+
+  test('rejects unknown schema versions and malformed JSON', () {
+    final project = MixProject(id: 'v1', name: 'V1', createdAt: created);
+    final map = Map<String, dynamic>.from(
+      // The JSON round-trip intentionally tests the persisted document boundary.
+      project.toJson().isEmpty ? {} : _decode(project.toJson()),
+    )..['schemaVersion'] = 99;
+    expect(() => MixProject.fromJson(_encode(map)), throwsFormatException);
+    expect(() => MixProject.fromJson('{not json'), throwsFormatException);
+  });
+}
+
+Map<String, dynamic> _decode(String raw) =>
+    Map<String, dynamic>.from(_jsonDecode(raw) as Map);
+String _encode(Object value) => _jsonEncode(value);
+dynamic _jsonDecode(String value) => jsonDecode(value);
+String _jsonEncode(Object value) => jsonEncode(value);
