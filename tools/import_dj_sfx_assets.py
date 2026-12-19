@@ -261,7 +261,7 @@ def main() -> int:
         aliases[alias] = match["path"]
 
     kotlin_entries = "\n".join(
-        f'        "{item["id"]}" to "{item["path"]}",' for item in unique
+        f'        "{item["id"]}" to "{item["path"]}",' for item in unique if item["usage"] == "dj"
     )
     kotlin_aliases = "\n".join(
         f'        "{alias}" to "{path}",' for alias, path in sorted(aliases.items())
@@ -278,7 +278,7 @@ def main() -> int:
     )
 
     dart_entries = "\n".join(
-        f'  "{item["id"]}": "{item["path"]}",' for item in unique
+        f'  "{item["id"]}": "{item["path"]}",' for item in unique if item["usage"] == "dj"
     )
     dart_aliases = "\n".join(
         f'  "{alias}": "{path}",' for alias, path in sorted(aliases.items())
