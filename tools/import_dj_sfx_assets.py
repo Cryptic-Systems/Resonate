@@ -217,8 +217,9 @@ def main() -> int:
     if CATALOG_ROOT.exists():
         shutil.rmtree(CATALOG_ROOT)
     CATALOG_ROOT.mkdir(parents=True)
+    archive_by_name = {archive.name: archive for archive in archives}
     for record in unique:
-        archive = ASSET_ROOT / record["sourceArchive"]
+        archive = archive_by_name[record["sourceArchive"]]
         with tempfile.TemporaryDirectory(prefix="resonate-sfx-copy-") as temp:
             destination = Path(temp)
             subprocess.run(
@@ -227,7 +228,6 @@ def main() -> int:
                 check=True,
             )
             extracted = destination / record["sourcePath"]
-            target = ROOT / record["path"] if record["path"] else None
             category_dir = CATALOG_ROOT / record["category"]
             category_dir.mkdir(parents=True, exist_ok=True)
             target = category_dir / f"{record['id']}.wav"
