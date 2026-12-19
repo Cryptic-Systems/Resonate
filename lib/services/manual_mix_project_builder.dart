@@ -16,23 +16,47 @@ class ManualMixProjectBuilder {
     required String Function() newTransitionId,
   }) {
     final previousByPair = <String, MixProjectTransition>{
-      for (final transition in existing?.transitions ?? const <MixProjectTransition>[])
-        _pairKey(transition.outgoingTrackId, transition.incomingTrackId): transition,
+      for (final transition
+          in existing?.transitions ?? const <MixProjectTransition>[])
+        _pairKey(transition.outgoingTrackId, transition.incomingTrackId):
+            transition,
     };
+
+    // Reserve IDs for every transition that will survive before generating
+    // IDs for new adjacencies. This prevents an early generated ID from
+    // colliding with a preserved transition encountered later in the list.
+    final preservedByCurrentPair = <String, MixProjectTransition>{};
+    final reservedTransitionIds = <String>{};
+    for (var index = 0; index + 1 < tracks.length; index++) {
+      final pair = _pairKey(tracks[index].id, tracks[index + 1].id);
+      final preserved = previousByPair[pair];
+      if (preserved != null) {
+        preservedByCurrentPair[pair] = preserved;
+        reservedTransitionIds.add(preserved.id);
+      }
+    }
+
     final transitions = <MixProjectTransition>[];
     final transitionIds = <String>{};
     for (var index = 0; index + 1 < tracks.length; index++) {
       final outgoing = tracks[index];
       final incoming = tracks[index + 1];
-      final preserved = previousByPair[_pairKey(outgoing.id, incoming.id)];
+      final pair = _pairKey(outgoing.id, incoming.id);
+      final preserved = preservedByCurrentPair[pair];
       if (preserved != null) {
-        transitionIds.add(preserved.id);
+        if (!transitionIds.add(preserved.id)) {
+          throw StateError('Preserved transition IDs must be unique.');
+        }
         transitions.add(preserved);
         continue;
       }
       final transitionId = newTransitionId();
-      if (transitionId.trim().isEmpty || !transitionIds.add(transitionId)) {
-        throw StateError('The transition ID generator must return unique, non-empty IDs.');
+      if (transitionId.trim().isEmpty ||
+          reservedTransitionIds.contains(transitionId) ||
+          !transitionIds.add(transitionId)) {
+        throw StateError(
+          'The transition ID generator must return unique, non-empty IDs.',
+        );
       }
       transitions.add(MixProjectTransition(
         id: transitionId,
@@ -41,6 +65,18 @@ class ManualMixProjectBuilder {
         durationMs: 6000,
       ));
     }
+
+    // Automation belongs to its target track/transition. Remove only lanes
+    // whose owner no longer exists after the arrangement changed; global and
+    // still-valid lanes remain intact.
+    final validAutomationTargets = <String>{
+      'global',
+      ...tracks.map((track) => track.id),
+      ...transitions.map((transition) => transition.id),
+    };
+    final automation = (existing?.automation ?? const <MixAutomationLane>[])
+        .where((lane) => validAutomationTargets.contains(lane.targetId))
+        .toList(growable: false);
 
     return MixProject(
       id: existing?.id ?? id,
@@ -54,7 +90,7 @@ class ManualMixProjectBuilder {
       tracks: tracks,
       transitions: transitions,
       settings: existing?.settings ?? const MixProjectSettings(),
-      automation: existing?.automation ?? const [],
+      automation: automation,
       analysisSnapshotVersion: existing?.analysisSnapshotVersion ?? 1,
       rendererVersion: existing?.rendererVersion ?? 'unassigned',
       exportIds: existing?.exportIds ?? const [],
@@ -63,5 +99,5 @@ class ManualMixProjectBuilder {
   }
 
   String _pairKey(String outgoingId, String incomingId) =>
-      '$outgoingId\u0000$incomingId';
+      '$outgoingId\\u0000$incomingId';
 }
