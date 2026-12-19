@@ -45,6 +45,7 @@ class MixExportRenderPlan {
     }
 
     final transitions = <Map<String, Object?>>[];
+    var totalSfxCueCount = 0;
     for (var index = 0; index < timeline.transitions.length; index++) {
       final window = timeline.transitions[index];
       final outgoing = timeline.tracks[index];
@@ -109,6 +110,10 @@ class MixExportRenderPlan {
           'outputFrame': outputFrame,
           'gain': gain,
         });
+      }
+      totalSfxCueCount += sfxCues.length;
+      if (totalSfxCueCount > 32) {
+        throw const FormatException('Mix exceeds the 32-cue SFX limit.');
       }
       transitions.add({
         'outgoingSongId': window.outgoingSongId,
