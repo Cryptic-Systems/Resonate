@@ -30,6 +30,23 @@ class OfflineSfxWavDecoderTest {
         assertEquals(Short.MIN_VALUE, decoded[3])
     }
 
+
+    @Test
+    fun roundsPcm24ToNearestPcm16SampleWithoutSignBias() {
+        val decoded = OfflineSfxWavDecoder.decode(
+            wav24(
+                sampleRate = 48_000,
+                channels = 2,
+                samples = intArrayOf(0x12347f, 0x123480, -0x123480, -0x12347f),
+            ),
+            48_000,
+        )
+        assertEquals(0x1234.toShort(), decoded[0])
+        assertEquals(0x1235.toShort(), decoded[1])
+        assertEquals((-0x1235).toShort(), decoded[2])
+        assertEquals((-0x1234).toShort(), decoded[3])
+    }
+
     @Test
     fun acceptsPcm24AssetLargerThanPreviousOneMiBLimit() {
         val decoded = OfflineSfxWavDecoder.decode(
