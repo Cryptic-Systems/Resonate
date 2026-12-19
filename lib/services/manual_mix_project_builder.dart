@@ -99,5 +99,5 @@ class ManualMixProjectBuilder {
   }
 
   String _pairKey(String outgoingId, String incomingId) =>
-      '$outgoingId\\u0000$incomingId';
+      '$outgoingId\u0000$incomingId';
 }
