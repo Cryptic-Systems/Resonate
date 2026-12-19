@@ -1,0 +1,19 @@
+package com.Aetherion.Resonate
+
+import java.util.concurrent.CancellationException
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class BackupWorkerExecutionPolicyTest {
+    @Test
+    fun activeWorkerMayContinue() {
+        BackupWorkerExecutionPolicy.throwIfStopped(isStopped = false)
+    }
+
+    @Test
+    fun stoppedWorkerExitsThroughCancellationPath() {
+        assertThrows(CancellationException::class.java) {
+            BackupWorkerExecutionPolicy.throwIfStopped(isStopped = true)
+        }
+    }
+}

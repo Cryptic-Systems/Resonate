@@ -16,6 +16,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CancellationException
 
 /**
  * Builds a fresh encrypted recovery snapshot from durable app state.
@@ -133,8 +134,12 @@ class ResonateWeeklyBackupWorker(
             }
             if (!hasAccess) throw SecurityException("Backup folder access was revoked. Choose the folder again.")
 
+            ensureWorkActive()
             createSnapshot(treeUriParsed, passphrase, includeProgress)
             recordStatus("success", "The latest encrypted recovery snapshot was verified and saved.")
+            Result.success()
+        } catch (_: CancellationException) {
+            recordStatus("cancelled", "Automatic backup was cancelled before publication.")
             Result.success()
         } catch (error: Throwable) {
             recordStatus("failed", error.message ?: "Automatic backup failed.")
@@ -143,6 +148,7 @@ class ResonateWeeklyBackupWorker(
     }
 
     private fun createSnapshot(treeUri: Uri, passphrase: String, includeProgress: Boolean) {
+        ensureWorkActive()
         val consentRevision = prefs.getString(CONSENT_REVISION, "0") ?: "0"
         val progressConsentRevision = prefs.getString(PROGRESS_CONSENT_REVISION, "0") ?: "0"
         val now = Date()
@@ -215,8 +221,11 @@ class ResonateWeeklyBackupWorker(
                     .put("replaySensitivity", prefInt("intelligence_mix_replay_sensitivity", 2))
                     .put("autoEvolutionEnabled", prefs.getBoolean("flutter.intelligence_mix_auto_evolution_enabled", true)))
 
+            ensureWorkActive()
             writeEncryptedJson(pending, "Settings/general_settings.json", generalDocument, passphrase)
+            ensureWorkActive()
             writeEncryptedJson(pending, "Equalizer/equalizer.json", equalizer, passphrase)
+            ensureWorkActive()
             writeEncryptedJson(pending, "Intelligence/intelligence_settings.json", intelligence, passphrase)
 
             val manifest = JSONObject()
@@ -242,6 +251,7 @@ class ResonateWeeklyBackupWorker(
                 .put("restoreNote", "Music files are not included. Track analysis reconnects when the original files are available again.")
 
             if (includeProgress) {
+                ensureWorkActive()
                 ResonateBackupFileCrypto.encryptFile(
                     databaseSnapshot, encryptedDatabase, passphrase, "Progress/resonate_library.db",
                 )
@@ -264,12 +274,14 @@ class ResonateWeeklyBackupWorker(
                 writeEncryptedJson(pending, "Intelligence/intelligence_memory.json", memoryDocument, passphrase)
             }
 
+            ensureWorkActive()
             writeJsonAtomically(pending, "manifest.json", manifest)
             val auth = ResonateBackupFileCrypto.encryptJsonPayload(
                 manifest.toString().toByteArray(Charsets.UTF_8), passphrase, "manifest.auth.json",
             )
             writeJsonAtomically(pending, "manifest.auth.json", auth)
 
+            ensureWorkActive()
             // Consent can be revoked while SQLite is being copied or the
             // encrypted payloads are being written. Recheck immediately before
             // promotion so a stale worker cannot publish after revocation.
@@ -285,7 +297,9 @@ class ResonateWeeklyBackupWorker(
                 destinationUnchanged = prefs.getString("flutter.resonate_backup_tree_uri_v1", null) == treeUri.toString(),
                 passphraseUnchanged = BackupPassphraseVault.load(applicationContext) == passphrase,
             )
+            ensureWorkActive()
             validateSnapshot(pending, manifest, passphrase)
+            ensureWorkActive()
             if (!pending.renameTo(snapshotName)) {
                 throw IOException("Android could not publish the completed recovery snapshot.")
             }
@@ -297,6 +311,11 @@ class ResonateWeeklyBackupWorker(
             encryptedDatabase.delete()
             if (!published) pending.delete()
         }
+    }
+
+
+    private fun ensureWorkActive() {
+        BackupWorkerExecutionPolicy.throwIfStopped(isStopped)
     }
 
     /** Returns the SQLite engine version used for the consistent snapshot. */
