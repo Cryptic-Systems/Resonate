@@ -521,7 +521,7 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
       .trim()
-      .replaceAll(RegExp(r'\\s+'), ' ');
+      .replaceAll(RegExp(r'\s+'), ' ');
 
   /// Product-family catalogue for common Bluetooth personal-audio devices.
   /// Match distinctive family names, not a manufacturer alone: many brands
