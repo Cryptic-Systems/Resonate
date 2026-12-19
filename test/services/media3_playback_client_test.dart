@@ -1184,6 +1184,16 @@ void main() {
       await client.stopTransitionPreview();
       expect(captured?.method, 'stopTransitionPreview');
     });
+    test('rejects unknown strategies before invoking the platform channel', () async {
+      await expectLater(client.previewTransition(
+        outgoingUri: Uri.file('/music/outgoing.flac'),
+        incomingUri: Uri.file('/music/incoming.flac'),
+        outgoingStart: Duration.zero,
+        incomingStart: Duration.zero,
+        duration: const Duration(seconds: 5),
+        strategy: 'madeUpTransition',
+      ), throwsArgumentError);
+    });
     test('rejects unsupported URIs, negative cues and short blends', () async {
       final uri = Uri.file('/music/track.flac');
       await expectLater(client.previewTransition(
