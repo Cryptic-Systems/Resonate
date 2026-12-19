@@ -17,13 +17,14 @@ void main() {
   );
 
   test('builds manual projects with occurrence identity and ordered transitions', () {
+    var transitionSequence = 0;
     final project = builder.build(
       id: 'manual-1',
       name: 'My first manual mix',
       createdAt: createdAt,
       modifiedAt: createdAt,
       tracks: [track('occ-1', 'song-a'), track('occ-2', 'song-a'), track('occ-3', 'song-b')],
-      newTransitionId: () => 'transition-new',
+      newTransitionId: () => 'transition-${transitionSequence++}',
     );
 
     expect(project.creationMode, MixCreationMode.manual);
