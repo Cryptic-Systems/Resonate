@@ -323,6 +323,9 @@ class MixExportRenderPlan {
       throw const FormatException('The saved mix has no renderable output duration.');
     }
     return MixExportRenderPlan._(Map.unmodifiable({
+      'projectId': executionPlan.projectId,
+      'projectRevision': executionPlan.projectRevision,
+      'rendererVersion': executionPlan.rendererVersion,
       'sampleRate': executionPlan.sampleRate,
       'totalFrames': totalFrames,
       'dspSettings': Map<String, Object?>.unmodifiable(dspSettings),
