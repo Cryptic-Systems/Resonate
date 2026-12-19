@@ -831,7 +831,7 @@ class Media3PlaybackClient {
   Future<void> previewTransition({
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
-    required Duration duration,
+    required Duration duration, required String strategy,
   }) async {
     bool supported(Uri uri) => uri.hasScheme &&
         const {'asset', 'file', 'content', 'http', 'https'}.contains(uri.scheme);
@@ -846,6 +846,7 @@ class Media3PlaybackClient {
       'outgoingUri': outgoingUri.toString(), 'incomingUri': incomingUri.toString(),
       'outgoingStartMs': outgoingStart.inMilliseconds,
       'incomingStartMs': incomingStart.inMilliseconds, 'durationMs': duration.inMilliseconds,
+      'strategy': strategy,
     });
   }
 
