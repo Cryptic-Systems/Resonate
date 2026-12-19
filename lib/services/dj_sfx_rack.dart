@@ -99,6 +99,8 @@ class DjSfxRack {
   ];
 
   static const _musicalPresets = <DjSfxPreset>[
+    DjSfxPreset.airHorn,
+    DjSfxPreset.gunshot,
     DjSfxPreset.tightGlue,
     DjSfxPreset.echo,
     DjSfxPreset.flanger,
