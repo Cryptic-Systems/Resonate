@@ -320,6 +320,10 @@ class MusicProvider extends ChangeNotifier {
   // Separate phase marker: native state reconciliation may transiently clear
   // the generic crossfade flag while the repeat-self ramp is already audible.
   bool _repeatSelfFadeExecuting = false;
+  // Completion snapshots can arrive after a crossfade has promoted the other
+  // physical deck. Retain the retired occurrence identity to fence late EOS.
+  String? _lastRetiredCrossfadeDeckId;
+  String? _lastRetiredCrossfadeSongId;
   set _repeatSelfHandoffInFlight(bool value) =>
       _crossfadeRuntime.repeatSelfHandoffInFlight = value;
   int get _repeatSelfGeneration => _crossfadeRuntime.repeatSelfGeneration;
@@ -1039,8 +1043,14 @@ class MusicProvider extends ChangeNotifier {
     _ensureMedia3HandoffAlive(session);
     _media3StateSub = session.stateStream.listen((state) {
       if (_disposed) return;
-      _media3ShadowState = state;
-      if (_media3ProviderSessionActive) this._acceptMedia3ProviderState(state);
+      if (_media3ProviderSessionActive) {
+        this._acceptMedia3ProviderState(state);
+      } else {
+        // Keep startup snapshots available for the handoff commit. Once the
+        // provider is active, the state handler validates ownership before
+        // publishing a snapshot to the shadow state.
+        _media3ShadowState = state;
+      }
     }, onError: (Object error) {
       debugPrint('Media3 provider state stream error: $error');
     });

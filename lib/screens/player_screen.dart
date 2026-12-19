@@ -728,6 +728,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     BuildContext context,
     PlaybackFeaturesProvider playback,
   ) async {
+    // Preview the thumb locally while dragging. Reconfiguring Media3 and
+    // writing preferences for every pointer tick can produce audible rate
+    // discontinuities; commit exactly once when the gesture is released.
+    var previewSpeed = playback.speed;
     await showDialog<void>(
       context: context,
       builder: (_) {
@@ -738,13 +742,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('${playback.speed.toStringAsFixed(2)}×'),
+                  Text('${previewSpeed.toStringAsFixed(2)}×'),
                   Slider(
-                    min: 0.25,
+                    min: 0.5,
                     max: 2,
-                    divisions: 35,
-                    value: playback.speed,
+                    divisions: 30,
+                    value: previewSpeed.clamp(0.5, 2.0).toDouble(),
                     onChanged: (value) {
+                      setDialogState(() => previewSpeed = value);
+                    },
+                    onChangeEnd: (value) {
+                      previewSpeed = value;
                       playback.setSpeed(value);
                       setDialogState(() {});
                     },

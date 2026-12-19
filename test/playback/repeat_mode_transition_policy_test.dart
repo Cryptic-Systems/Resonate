@@ -3,6 +3,58 @@ import 'package:resonate/playback/repeat_mode_transition_policy.dart';
 
 void main() {
   group('RepeatModeTransitionPolicy', () {
+    test('ignores a delayed completion from the retired deck after a self-handoff', () {
+      expect(
+        RepeatModeTransitionPolicy.shouldIgnoreRetiredDeckCompletion(
+          isCompleted: true,
+          retiredDeckId: 'A',
+          retiredSongId: 'track-a',
+          eventDeckId: 'A',
+          eventSongId: 'track-a',
+        ),
+        isTrue,
+      );
+    });
+
+    test('does not ignore completion from the newly promoted deck for the same song', () {
+      expect(
+        RepeatModeTransitionPolicy.shouldIgnoreRetiredDeckCompletion(
+          isCompleted: true,
+          retiredDeckId: 'A',
+          retiredSongId: 'track-a',
+          eventDeckId: 'B',
+          eventSongId: 'track-a',
+        ),
+        isFalse,
+      );
+    });
+
+    test('does not ignore a later completion for a different song on the retired deck', () {
+      expect(
+        RepeatModeTransitionPolicy.shouldIgnoreRetiredDeckCompletion(
+          isCompleted: true,
+          retiredDeckId: 'A',
+          retiredSongId: 'track-a',
+          eventDeckId: 'A',
+          eventSongId: 'track-b',
+        ),
+        isFalse,
+      );
+    });
+
+    test('does not ignore a non-completed state from the retired deck', () {
+      expect(
+        RepeatModeTransitionPolicy.shouldIgnoreRetiredDeckCompletion(
+          isCompleted: false,
+          retiredDeckId: 'A',
+          retiredSongId: 'track-a',
+          eventDeckId: 'A',
+          eventSongId: 'track-a',
+        ),
+        isFalse,
+      );
+    });
+
     test('Repeat One schedules a self-crossfade when crossfade is enabled', () {
       expect(
         RepeatModeTransitionPolicy.shouldScheduleAutomaticSelfCrossfade(

@@ -48,10 +48,16 @@ class _ListeningHistoryScreenState extends State<ListeningHistoryScreen>
 
   Future<void> _play(BuildContext context, Song song, {int? resumeAtMs}) async {
     final music = context.read<MusicProvider>();
+    // The per-song checkpoint is persisted during playback and on app
+    // backgrounding, so it is fresher than the last finalized history event.
+    // Use the event position only when no useful checkpoint is available.
+    final latestPosition = resumeAtMs == null
+        ? null
+        : (music.resumePositionFor(song.id) ?? resumeAtMs);
     final ok = await music.playSong(
       song,
-      resumeIfPossible: resumeAtMs != null,
-      resumeAtMs: resumeAtMs,
+      resumeIfPossible: latestPosition != null,
+      resumeAtMs: latestPosition,
     );
     if (ok && context.mounted) {
       openShellPlayer(context);
