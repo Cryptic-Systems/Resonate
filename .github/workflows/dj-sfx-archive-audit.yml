@@ -8,6 +8,12 @@ on:
       - "assets/sfx/*.7z"
       - "tools/audit_dj_sfx_archives.py"
       - "tools/import_dj_sfx_assets.py"
+      - "lib/models/dj_sfx_asset_catalog.dart"
+      - "lib/services/mix_export_render_plan.dart"
+      - "lib/services/dj_sfx_rack.dart"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineMixRenderPlan.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineSfxWavDecoder.kt"
+      - "test/models/dj_sfx_asset_catalog_test.dart"
       - ".github/workflows/dj-sfx-archive-audit.yml"
 
 permissions:
