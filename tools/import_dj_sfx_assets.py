@@ -23,6 +23,7 @@ SOURCE_ARCHIVE_DIR = ROOT / "tools" / "source_archives" / "dj_sfx"
 CATALOG_ROOT = ASSET_ROOT / "catalog"
 MANIFEST = ASSET_ROOT / "catalog.json"
 KOTLIN_CATALOG = ROOT / "android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineMixSfxCatalog.kt"
+DART_CATALOG_PATHS = ROOT / "lib/data/dj_sfx_asset_paths.g.dart"
 ARCHIVE_NAMES = (
     "resonate_dj_sfx_batch_1.7z",
     "resonate_dj_sfx_batch_2.7z",
@@ -241,17 +242,52 @@ def main() -> int:
     }
     MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
+    legacy_alias_names = {
+        "whoosh": ("whooshes", "whoosh-medium-medium"),
+        "impact": ("impacts", "impact-heavy-firm"),
+        "rewind": ("reverse-whooshes", "reverse-whoosh-medium-strong"),
+    }
+    aliases: dict[str, str] = {}
+    for alias, (category, stem) in legacy_alias_names.items():
+        match = next(
+            item for item in unique
+            if item["category"] == category
+            and Path(item["sourcePath"]).stem == stem
+        )
+        aliases[alias] = match["path"]
+
     kotlin_entries = "\n".join(
         f'        "{item["id"]}" to "{item["path"]}",' for item in unique
+    )
+    kotlin_aliases = "\n".join(
+        f'        "{alias}" to "{path}",' for alias, path in sorted(aliases.items())
     )
     KOTLIN_CATALOG.write_text(
         "package com.Aetherion.Resonate.export\n\n"
         "/** Generated from assets/sfx/catalog.json; do not edit by hand. */\n"
         "internal object OfflineMixSfxCatalog {\n"
         "    val APPROVED_ASSETS: Map<String, String> = mapOf(\n"
-        + kotlin_entries + "\n"
+        + kotlin_entries + "\n" + kotlin_aliases + "\n"
         "    )\n"
         "}\n",
+        encoding="utf-8",
+    )
+
+    dart_entries = "\n".join(
+        f'  "{item["id"]}": "{item["path"]}",' for item in unique
+    )
+    dart_aliases = "\n".join(
+        f'  "{alias}": "{path}",' for alias, path in sorted(aliases.items())
+    )
+    DART_CATALOG_PATHS.parent.mkdir(parents=True, exist_ok=True)
+    DART_CATALOG_PATHS.write_text(
+        "// Generated from assets/sfx/catalog.json; do not edit by hand.\n"
+        "const Map<String, String> djSfxAssetPaths = {\n"
+        + dart_entries + "\n" + dart_aliases + "\n"
+        "};\n"
+        f'const String djSfxWhooshAssetPath = "{aliases["whoosh"]}";\n'
+        f'const String djSfxImpactAssetPath = "{aliases["impact"]}";\n'
+        f'const String djSfxRewindAssetPath = "{aliases["rewind"]}";\n',
         encoding="utf-8",
     )
 
