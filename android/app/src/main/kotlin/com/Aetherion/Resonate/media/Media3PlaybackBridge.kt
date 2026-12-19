@@ -663,7 +663,8 @@ class Media3PlaybackBridge(
                     val durationMs = call.argument<Number>("durationMs")?.toLong()
                     val strategy = call.argument<String>("strategy")
                     if (outUri == null || inUri == null || outMs == null || inMs == null ||
-                        durationMs == null || strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
+                        durationMs == null || strategy == null ||
+                        strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
                         outMs < 0L || inMs < 0L || durationMs !in 2000L..15000L
                     ) {
                         result.error("INVALID_TRANSITION_PREVIEW", "Supported track URIs, non-negative cues and a 2–15 second blend are required.", null)
