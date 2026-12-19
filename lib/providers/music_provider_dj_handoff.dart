@@ -704,7 +704,7 @@ extension MusicProviderDjHandoff on MusicProvider {
   Future<void> previewDjTransition({
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
-    required Duration duration, required String strategy,
+    required Duration duration, required String strategy, required String mode,
   }) async {
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive) {
@@ -716,7 +716,7 @@ extension MusicProviderDjHandoff on MusicProvider {
     await (session as PlaybackTransitionPreviewBackend).playTransitionPreview(
       outgoingUri: outgoingUri, incomingUri: incomingUri,
       outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
-      strategy: strategy,
+      strategy: strategy, mode: mode,
     );
   }
 
