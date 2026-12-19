@@ -274,7 +274,7 @@ internal data class OfflineMixRenderPlan(
                 "SFX cue references an unapproved bundled asset."
             }
             require(gain.isFinite() && gain > 0.0 && gain <= 0.12 &&
-                outputFrame > outputStart &&
+                outputFrame >= outputStart &&
                 outputFrame < Math.addExact(outputStart, duration)) {
                 "SFX cue timing or gain is outside the approved transition window."
             }
