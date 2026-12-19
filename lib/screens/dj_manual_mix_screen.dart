@@ -55,6 +55,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       '$prefix-${DateTime.now().microsecondsSinceEpoch}-${_idSequence++}';
 
   void _addSong(Song song) {
+    if (_exporting) return;
     if (_tracks.length >= MixProject.maxTracks) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('A mix can contain at most 500 track occurrences.')),
@@ -80,10 +81,12 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   }
 
   void _removeTrack(String occurrenceId) {
+    if (_exporting) return;
     setState(() => _tracks.removeWhere((track) => track.id == occurrenceId));
   }
 
   void _reorder(int oldIndex, int newIndex) {
+    if (_exporting) return;
     if (newIndex > oldIndex) newIndex--;
     setState(() {
       final track = _tracks.removeAt(oldIndex);
@@ -242,7 +245,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   }
 
   Future<void> _editTransitionSfx(int index) async {
-    if (_saving || index < 0 || index + 1 >= _tracks.length) return;
+    if (_saving || _exporting || index < 0 || index + 1 >= _tracks.length) return;
     // Persist the current arrangement first so cue edits always attach to a
     // stable, repository-owned transition occurrence pair.
     if (_savedProject == null ||
@@ -381,6 +384,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                     TextField(
                       controller: _nameController,
                       maxLength: 160,
+                      enabled: !_exporting,
                       onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
                         labelText: 'Mix name',
@@ -439,12 +443,12 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                                 if (index + 1 < _tracks.length)
                                   IconButton(
                                     tooltip: 'Edit transition sound effects',
-                                    onPressed: _saving ? null : () => _editTransitionSfx(index),
+                                    onPressed: _saving || _exporting ? null : () => _editTransitionSfx(index),
                                     icon: const Icon(Icons.graphic_eq_rounded),
                                   ),
                                 IconButton(
                                   tooltip: 'Remove occurrence',
-                                  onPressed: () => _removeTrack(track.id),
+                                  onPressed: _exporting ? null : () => _removeTrack(track.id),
                                   icon: const Icon(Icons.remove_circle_outline_rounded),
                                 ),
                               ],
@@ -502,7 +506,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                               subtitle: Text('${song.artist} • ${_duration(song.duration.inMilliseconds)}', maxLines: 1, overflow: TextOverflow.ellipsis),
                               trailing: IconButton(
                                 tooltip: 'Add track occurrence',
-                                onPressed: _tracks.length >= MixProject.maxTracks ? null : () => _addSong(song),
+                                onPressed: _exporting || _tracks.length >= MixProject.maxTracks ? null : () => _addSong(song),
                                 icon: const Icon(Icons.add_circle_outline_rounded),
                               ),
                             );
@@ -521,7 +525,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                   child: SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      onPressed: _saving || _nameController.text.trim().isEmpty ? null : _saveDraft,
+                      onPressed: _saving || _exporting || _nameController.text.trim().isEmpty ? null : _saveDraft,
                       icon: _saving
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.save_rounded),
