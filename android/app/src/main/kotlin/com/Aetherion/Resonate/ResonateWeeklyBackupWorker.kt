@@ -89,29 +89,6 @@ class ResonateWeeklyBackupWorker(
             "audio_viz_fps",
             "ask_resonate_selected_shape_v1",
         )
-        private val progressPreferenceKeys = listOf(
-            "intelligence_listening_patterns_v1",
-            "intelligence_pattern_learned_events_v1",
-            "intelligence_listening_states_v1",
-            "companion_decision_log_v1",
-            "eq_lean_song_v1",
-            "eq_lean_artist_v1",
-            "resonate_dj_hot_cues_v2",
-            "resonate_dj_cue_points_v1",
-            "dj_transition_memory_v2",
-            "dj_transition_memory_v1",
-            "dj_transition_pair_presets_v1",
-            "intelligence_feedback",
-            "intelligence_avoided_artists",
-            "intelligence_generated_mix_memory_v1",
-            "intelligence_long_mix_memory_v1",
-            "intelligence_seek_memory_v1",
-            "playback_queue_song_ids",
-            "playback_queue_index",
-            "last_queue_song_ids",
-            "last_queue_index",
-            "last_queue_saved_at",
-        )
     }
 
     private val resolver get() = applicationContext.contentResolver
@@ -275,8 +252,7 @@ class ResonateWeeklyBackupWorker(
                     encryptedDatabase,
                 )
                 val memory = JSONObject()
-                for (key in progressPreferenceKeys) {
-                    val value = prefs.all["flutter.$key"] ?: continue
+                for ((key, value) in BackupProgressPreferencePolicy.collect(prefs.all)) {
                     memory.put(key, portableValue(value))
                 }
                 val memoryDocument = JSONObject()
