@@ -442,6 +442,12 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
         if (_looksLikeHeadphones(deviceName)) {
           return (AudioOutputRoute.headphones, (6, 0.95));
         }
+        if (_looksLikeExternalSpeaker(deviceName)) {
+          return (AudioOutputRoute.externalSpeaker, (7, 0.90));
+        }
+        // Preserve the external Bluetooth transport as a non-phone route.
+        // Unknown Bluetooth products must never inherit the built-in speaker
+        // protection profile merely because their product name is unfamiliar.
         return (AudioOutputRoute.bluetooth, (0, 0.0));
       case 'usb_audio':
         return (AudioOutputRoute.externalSpeaker, (7, 0.95));
@@ -511,33 +517,57 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
     return hasManufacturer && hasVehicleDescriptor;
   }
 
+  static String _normalizeDeviceName(String raw) => raw
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'\\s+'), ' ');
+
+  /// Product-family catalogue for common Bluetooth personal-audio devices.
+  /// Match distinctive family names, not a manufacturer alone: many brands
+  /// sell both headphones and speakers.
   static bool _looksLikeHeadphones(String raw) {
-    final n = raw.toLowerCase();
+    final n = _normalizeDeviceName(raw);
     if (n.isEmpty) return false;
-    const keys = [
-      'headphone',
-      'headset',
-      'buds',
-      'airpods',
-      'earphone',
-      'wh-',
-      'sony wh',
-      'quietcomfort',
-      'qc35',
-      'qc45',
-      'qc ultra',
-      'jabra elite',
-      'beats studio',
-      'beats solo',
-      'galaxy buds',
-      'pixel buds',
-      'freebuds',
-      'earbuds',
-      'necklace',
-      'neckband',
-      'iem',
+    const families = [
+      'headphone', 'headset', 'earphone', 'earbud', 'buds', 'airpods',
+      'neckband', 'necklace', 'iem', 'in ear', 'over ear', 'on ear',
+      'sony wh', 'sony wf', 'wh 1000', 'wh xb', 'wf 1000',
+      'bose quietcomfort', 'quietcomfort', 'qc35', 'qc45', 'qc ultra',
+      'bose 700', 'jabra elite', 'jabra evolve', 'beats studio',
+      'beats solo', 'beats fit pro', 'beats flex', 'galaxy buds',
+      'pixel buds', 'freebuds', 'huawei freeclip', 'sennheiser momentum',
+      'sennheiser hd', 'sennheiser cx', 'soundcore liberty',
+      'soundcore life', 'soundcore space', 'anker liberty',
+      'skullcandy', 'soundpeats', 'edifier w', 'marshall major',
+      'marshall monitor', 'oraimo freepods', 'oraimo riff',
+      'oraimo necklace', 'redmi buds', 'xiaomi buds', 'oppo enco',
+      'oneplus buds', 'nothing ear', 'nothing ear stick',
     ];
-    return keys.any(n.contains);
+    return families.any(n.contains);
+  }
+
+  /// Common portable/home speaker and home-theatre product families.
+  /// A manufacturer name by itself is deliberately not enough evidence.
+  static bool _looksLikeExternalSpeaker(String raw) {
+    final n = _normalizeDeviceName(raw);
+    if (n.isEmpty) return false;
+    const families = [
+      'speaker', 'soundbar', 'sound bar', 'home theatre', 'home theater',
+      'home audio', 'av receiver', 'audio receiver', 'stereo system',
+      'party speaker', 'partybox', 'boombox', 'subwoofer',
+      'jbl charge', 'jbl flip', 'jbl clip', 'jbl go', 'jbl xtreme',
+      'jbl boombox', 'jbl partybox', 'jbl authentics', 'jbl bar',
+      'sony srs', 'sony ht', 'sony xv', 'bose soundlink',
+      'bose home speaker', 'bose smart soundbar', 'soundcore motion',
+      'soundcore boom', 'soundcore rave', 'marshall emberton',
+      'marshall acton', 'marshall stanmore', 'marshall woburn',
+      'sonos', 'harman kardon onyx', 'harman kardon aura',
+      'harman kardon go play', 'lg xboom', 'samsung soundbar',
+      'samsung hw', 'samsung mx', 'yamaha rx', 'denon avr',
+      'marantz nr', 'edifier r', 'edifier s',
+    ];
+    return families.any(n.contains);
   }
 
   @override
