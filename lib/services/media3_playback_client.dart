@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../models/song.dart';
+import 'dj_transition_preview_contract.dart';
 import 'resonate_diagnostics.dart';
 
 /// Physical A/B deck telemetry published by the native DJ mixer.
@@ -835,6 +836,9 @@ class Media3PlaybackClient {
   }) async {
     bool supported(Uri uri) => uri.hasScheme &&
         const {'asset', 'file', 'content', 'http', 'https'}.contains(uri.scheme);
+    if (!DjTransitionPreviewContract.supportsStrategyName(strategy)) {
+      throw ArgumentError.value(strategy, 'strategy', 'Unsupported transition preview strategy.');
+    }
     if (!supported(outgoingUri) || !supported(incomingUri)) {
       throw ArgumentError('Both preview tracks must use supported media URIs.');
     }
