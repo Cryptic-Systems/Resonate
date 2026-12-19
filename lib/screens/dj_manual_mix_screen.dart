@@ -25,7 +25,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   late List<MixProjectTrack> _tracks;
   MixProject? _savedProject;
   bool _saving = false;
-  String _filter = 'All';
+
 
   @override
   void initState() {
