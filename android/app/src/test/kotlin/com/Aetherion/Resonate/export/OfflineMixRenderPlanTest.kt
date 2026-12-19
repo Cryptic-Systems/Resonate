@@ -91,6 +91,17 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
+    fun acceptsSfxCueAtExactTransitionStartFrame() {
+        val raw = validPlan().replace(
+            """"incomingSourceStartFrame":0}""",
+            """"incomingSourceStartFrame":0,"sfxCues":[{"assetId":"reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b","assetPath":"assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav","outputFrame":8,"gain":0.10}]}""",
+        )
+        val cue = OfflineMixRenderPlan.fromJson(raw).transitions.single().sfxCues.single()
+        assertEquals(8L, cue.outputFrame)
+        assertEquals(0.10, cue.gain, 0.0)
+    }
+
+    @Test
     fun rejectsUnapprovedOrOutOfWindowSfxCueMetadata() {
         assertInvalid(validPlan().replace(
             "\"incomingSourceStartFrame\":0}",
