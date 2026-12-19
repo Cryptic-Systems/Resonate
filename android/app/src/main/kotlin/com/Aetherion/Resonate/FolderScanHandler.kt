@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ContentUris
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import io.flutter.plugin.common.MethodChannel
@@ -20,35 +21,41 @@ internal class FolderScanHandler(
 ) {
     private val folderScanExecutor = Executors.newSingleThreadExecutor()
 
-        private fun selectedPrefixes(folders: List<String>): Set<String> = folders.mapNotNull { value ->
-            try {
-                val id = DocumentsContract.getTreeDocumentId(Uri.parse(value))
-                val path = id.substringAfter(':', "").trim('/')
-                if (path.isEmpty()) "" else "$path/"
-            } catch (_: Exception) { null }
-        }.toSet()
-    
-        private fun isInSelectedFolder(relativePath: String?, dataPath: String?, prefixes: Set<String>): Boolean {
-            if (prefixes.isEmpty()) return false
-            if (prefixes.contains("")) return true
-            val relative = (relativePath ?: "").trim('/') + "/"
-            if (prefixes.any { relative.startsWith(it) || it.startsWith(relative) }) return true
-            val absolute = dataPath ?: return false
-            val normalized = absolute.replace('\\', '/').trim('/') + "/"
-            return prefixes.any { p ->
-                val needle = p.trim('/')
-                needle.isNotEmpty() && (normalized.contains("/$needle/") || normalized.endsWith("/$needle") || normalized.contains(needle))
+        private fun selectedPrefixes(folders: List<String>): Map<String, Set<String>> {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return emptyMap()
+            val availableVolumes = MediaStore.getExternalVolumeNames(activity)
+            val result = mutableMapOf<String, MutableSet<String>>()
+            folders.forEach { value ->
+                try {
+                    val documentId = DocumentsContract.getTreeDocumentId(Uri.parse(value))
+                    val volumeName = SelectedFolderPathPolicy.volumeNameForDocumentId(
+                        documentId,
+                        availableVolumes,
+                        MediaStore.VOLUME_EXTERNAL_PRIMARY,
+                    ) ?: return@forEach
+                    val path = documentId.substringAfter(':').trim('/')
+                    val prefix = if (path.isEmpty()) "" else "$path/"
+                    result.getOrPut(volumeName) { mutableSetOf() }.add(prefix)
+                } catch (_: Exception) {
+                    // SAF remains authoritative for provider-backed or unmappable IDs.
+                }
             }
+            return result
         }
+    
+        private fun isInSelectedFolder(
+            relativePath: String?,
+            volumeName: String?,
+            prefixesByVolume: Map<String, Set<String>>,
+        ): Boolean = SelectedFolderPathPolicy.matches(relativePath, volumeName, prefixesByVolume)
+
     
         private fun querySelectedAudio(folders: List<String>, minimumDurationMs: Int = 0, includeSize: Boolean = false, includeNonMusic: Boolean = false, afterId: Long = 0L, pageSize: Int = 0): Any {
             if (!hasAudioPermission()) throw SecurityException("Audio library permission is required to scan MediaStore.")
-            val prefixes = selectedPrefixes(folders)
-            if (prefixes.isEmpty() && folders.isNotEmpty()) throw IllegalArgumentException("A selected library folder URI could not be read. Re-select the folder and try again.")
-            // RELATIVE_PATH was added in Android 10 (API 29). Including it in
-            // the projection on Android 7/8 makes MediaStore queries fail before
-            // any tracks are returned, even though mode-folder playback can work.
-            // Keep the older DATA column as the compatibility fallback.
+            val prefixesByVolume = selectedPrefixes(folders)
+            // RELATIVE_PATH and VOLUME_NAME were added in Android 10 (API 29).
+            // Older Android versions still scan the library, while selected
+            // folders are authoritatively enumerated through their SAF trees.
             val projectionColumns = mutableListOf(
                 MediaStore.Audio.Media._ID,
                 MediaStore.Audio.Media.TITLE,
@@ -57,10 +64,10 @@ internal class FolderScanHandler(
                 MediaStore.Audio.Media.DURATION,
                 MediaStore.Audio.Media.DATE_ADDED,
                 MediaStore.Audio.Media.SIZE,
-                MediaStore.Audio.Media.DATA,
             )
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 projectionColumns.add(MediaStore.Audio.Media.RELATIVE_PATH)
+                projectionColumns.add(MediaStore.MediaColumns.VOLUME_NAME)
             }
             val projection = projectionColumns.toTypedArray()
             // includeNonMusic is a classification override, not a folder-only option.
@@ -94,12 +101,12 @@ internal class FolderScanHandler(
                 val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
-                val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
                 val relativeCol = cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
+                val volumeCol = cursor.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
                 while (cursor.moveToNext()) {
                     val relativePath = if (relativeCol >= 0) cursor.getString(relativeCol) else null
-                    val dataPath = if (dataCol >= 0) cursor.getString(dataCol) else null
-                    if (folders.isNotEmpty() && !isInSelectedFolder(relativePath, dataPath, prefixes)) continue
+                    val volumeName = if (volumeCol >= 0) cursor.getString(volumeCol) else null
+                    if (folders.isNotEmpty() && !isInSelectedFolder(relativePath, volumeName, prefixesByVolume)) continue
                     if (pageSize > 0 && songs.size >= pageSize) {
                         hasMore = true
                         break
@@ -149,6 +156,33 @@ internal class FolderScanHandler(
             }
         }
     
+    /**
+     * Prefer the canonical MediaStore URI when a SAF-discovered file is already
+     * indexed. This makes the SAF fallback idempotent with the paged MediaStore
+     * pass instead of inserting a second library row for the same file.
+     */
+    private fun findIndexedAudioUri(documentId: String, displayName: String): Uri? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val relativePath = AudioFormatRecognitionPolicy.relativeParentPath(documentId) ?: return null
+        val volumeName = SelectedFolderPathPolicy.volumeNameForDocumentId(
+            documentId,
+            MediaStore.getExternalVolumeNames(activity),
+            MediaStore.VOLUME_EXTERNAL_PRIMARY,
+        ) ?: return null
+        val projection = arrayOf(MediaStore.Audio.Media._ID)
+        val selection = "${MediaStore.Audio.Media.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.VOLUME_NAME} = ?"
+        return activity.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            selection,
+            arrayOf(relativePath, displayName, volumeName),
+            null,
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) null
+            else ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0))
+        }
+    }
+
         private fun scanModeFolder(folderUri: String): List<Map<String, Any?>> {
             if (folderUri.isBlank()) return emptyList()
             val treeUri = Uri.parse(folderUri)
@@ -196,6 +230,7 @@ internal class FolderScanHandler(
                         }
                         if (!AudioFormatRecognitionPolicy.isRecognized(name, mime)) continue
                         val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                        val libraryUri = findIndexedAudioUri(childId, name) ?: fileUri
                         var title = name.substringBeforeLast('.', name).ifBlank { "Unknown Title" }
                         var artist = "Unknown Artist"
                         var album = "Unknown Album"
@@ -218,7 +253,7 @@ internal class FolderScanHandler(
                         }
                         results.add(
                             mapOf(
-                                "filePath" to fileUri.toString(),
+                                "filePath" to libraryUri.toString(),
                                 "title" to title,
                                 "artist" to artist,
                                 "album" to album,
