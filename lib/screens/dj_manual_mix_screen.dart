@@ -1,0 +1,543 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/dsp_settings.dart';
+import '../models/mix_project.dart';
+import '../models/song.dart';
+import '../providers/library_provider.dart';
+import '../services/manual_mix_project_builder.dart';
+import '../services/mix_execution_plan.dart';
+import '../services/mix_export_naming.dart';
+import '../services/mix_export_render_plan.dart';
+import '../services/mix_project_repository.dart';
+import 'mix_transition_sfx_editor.dart';
+
+/// Manual mix builder. It is deliberately independent of DJ auto-mix settings
+/// and never starts playback or mutates the library queue.
+class DjManualMixScreen extends StatefulWidget {
+  const DjManualMixScreen({super.key, this.project});
+
+  final MixProject? project;
+
+  @override
+  State<DjManualMixScreen> createState() => _DjManualMixScreenState();
+}
+
+class _DjManualMixScreenState extends State<DjManualMixScreen> {
+  final _nameController = TextEditingController();
+  final _searchController = TextEditingController();
+  final _repository = MixProjectRepository();
+  late final DateTime _createdAt;
+  late List<MixProjectTrack> _tracks;
+  MixProject? _savedProject;
+  bool _saving = false;
+  bool _exporting = false;
+  int _idSequence = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.project;
+    _createdAt = existing?.createdAt ?? DateTime.now().toUtc();
+    _nameController.text = existing?.name ?? 'Untitled mix';
+    _tracks = List<MixProjectTrack>.of(existing?.tracks ?? const []);
+    _savedProject = existing;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  String _newId(String prefix) =>
+      '$prefix-${DateTime.now().microsecondsSinceEpoch}-${_idSequence++}';
+
+  void _addSong(Song song) {
+    if (_exporting) return;
+    if (_tracks.length >= MixProject.maxTracks) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A mix can contain at most 500 track occurrences.')),
+      );
+      return;
+    }
+    if (song.duration.inMilliseconds <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This track has no usable duration and cannot be added.')),
+      );
+      return;
+    }
+    setState(() {
+      _tracks.add(MixProjectTrack(
+        id: _newId('track'),
+        songId: song.id,
+        title: song.title,
+        artist: song.artist,
+        album: song.album,
+        durationMs: song.duration.inMilliseconds,
+      ));
+    });
+  }
+
+  void _removeTrack(String occurrenceId) {
+    if (_exporting) return;
+    setState(() => _tracks.removeWhere((track) => track.id == occurrenceId));
+  }
+
+  void _reorder(int oldIndex, int newIndex) {
+    if (_exporting) return;
+    if (newIndex > oldIndex) newIndex--;
+    setState(() {
+      final track = _tracks.removeAt(oldIndex);
+      _tracks.insert(newIndex, track);
+    });
+  }
+
+  MixProject _buildProject() => const ManualMixProjectBuilder().build(
+    id: _newId('manual-mix'),
+    name: _nameController.text.trim(),
+    createdAt: _createdAt,
+    modifiedAt: DateTime.now().toUtc(),
+    tracks: _tracks,
+    existing: _savedProject,
+    newTransitionId: () => _newId('transition'),
+  );
+
+  Future<MixProject?> _persistDraft({bool showMessage = true}) async {
+    if (_saving) return null;
+    setState(() => _saving = true);
+    try {
+      final project = _buildProject();
+      final saved = _savedProject == null
+          ? await _repository.create(project)
+          : await _repository.save(project, expectedRevision: _savedProject!.revision);
+      if (!mounted) return null;
+      setState(() => _savedProject = saved);
+      if (showMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Saved “${saved.name}” • ${saved.tracks.length} track(s) • revision ${saved.revision}')),
+        );
+      }
+      return saved;
+    } catch (error) {
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save this mix: $error')),
+      );
+      return null;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _saveDraft() async {
+    await _persistDraft();
+  }
+
+  Future<void> _exportMixProject() async {
+    if (_saving || _exporting || _tracks.length < 2) return;
+    setState(() => _exporting = true);
+    try {
+      final project = await _persistDraft(showMessage: false);
+      if (!mounted || project == null) return;
+
+      final execution = const MixExecutionPlanCompiler().compile(project);
+      if (!execution.canRender) {
+        final errors = execution.issues
+            .where((issue) => issue.severity == MixPlanIssueSeverity.error)
+            .map((issue) => issue.message)
+            .take(3)
+            .join(' ');
+        throw FormatException(errors.isEmpty
+            ? 'This project is not ready to render.'
+            : errors);
+      }
+
+      final songsById = <String, Song>{
+        for (final song in context.read<LibraryProvider>().allSongs)
+          song.id: song,
+      };
+      final sourceUris = <String, String>{};
+      for (final track in execution.tracks) {
+        final song = songsById[track.songId];
+        if (song == null || song.filePath.trim().isEmpty) {
+          throw FormatException(
+            '“${track.title}” is no longer available in the library. Locate or replace it before exporting.',
+          );
+        }
+        sourceUris[track.songId] = song.filePath;
+      }
+
+      final dspSnapshot = await DspSettings.load();
+      final renderPlan = MixExportRenderPlan.fromExecutionPlan(
+        executionPlan: execution,
+        sourceUrisBySongId: sourceUris,
+        dspSettings: dspSnapshot.toJson(),
+      );
+      final artists = execution.tracks
+          .map((track) => track.artist.trim())
+          .where((artist) => artist.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      final displayName = mixExportNameForScope(project.name);
+      final metadata = MixExportMetadata(
+        title: project.name,
+        artists: artists.isEmpty ? const ['Various Artists'] : artists,
+        album: 'Resonate DJ Mixes',
+        trackListing: [
+          for (var index = 0; index < execution.tracks.length; index++)
+            '${index + 1}. ${execution.tracks[index].title} — ${execution.tracks[index].artist}',
+        ],
+      );
+      final jobId = await MixExportRenderPlanBridge.enqueue(
+        plan: renderPlan,
+        metadata: metadata,
+        bitrateKbps: execution.bitrateKbps,
+        displayName: '$displayName.mp3',
+      );
+      var historyLinkFailed = false;
+      try {
+        final linkedProject = MixProject(
+          id: project.id,
+          name: project.name,
+          createdAt: project.createdAt,
+          modifiedAt: DateTime.now().toUtc(),
+          creationMode: project.creationMode,
+          revision: project.revision,
+          tracks: project.tracks,
+          transitions: project.transitions,
+          settings: project.settings,
+          automation: project.automation,
+          analysisSnapshotVersion: project.analysisSnapshotVersion,
+          rendererVersion: project.rendererVersion,
+          exportIds: [...project.exportIds, jobId],
+          sourcePlaylistId: project.sourcePlaylistId,
+        );
+        final linked = await _repository.save(
+          linkedProject,
+          expectedRevision: project.revision,
+        );
+        if (mounted) setState(() => _savedProject = linked);
+      } catch (_) {
+        // The native job already owns an immutable snapshot. A concurrent
+        // project edit must not roll it back merely to attach export history.
+        historyLinkFailed = true;
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(historyLinkFailed
+              ? '“${project.name}” MP3 export queued, but its project history link could not be saved.'
+              : '“${project.name}” MP3 export queued. Job: ${jobId.substring(0, jobId.length < 8 ? jobId.length : 8)}'),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not export this mix: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _editTransitionSfx(int index) async {
+    if (_saving || _exporting || index < 0 || index + 1 >= _tracks.length) return;
+    // Persist the current arrangement first so cue edits always attach to a
+    // stable, repository-owned transition occurrence pair.
+    if (_savedProject == null ||
+        _savedProject!.tracks.map((track) => track.id).join('|') !=
+            _tracks.map((track) => track.id).join('|')) {
+      await _saveDraft();
+    }
+    if (!mounted || _savedProject == null) return;
+
+    final project = _buildProject();
+    if (index >= project.transitions.length) return;
+    final transition = project.transitions[index];
+    List<MixProjectSfxCue>? cues;
+    try {
+      cues = await showMixTransitionSfxEditor(
+        context: context,
+        transitionDurationMs: transition.durationMs,
+        initialCues: transition.sfxCues,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load the SFX catalogue: $error')),
+        );
+      }
+      return;
+    }
+    if (cues == null || !mounted) return;
+
+    final replacement = MixProjectTransition(
+      id: transition.id,
+      outgoingTrackId: transition.outgoingTrackId,
+      incomingTrackId: transition.incomingTrackId,
+      kind: transition.kind,
+      startMs: transition.startMs,
+      durationMs: transition.durationMs,
+      locked: transition.locked,
+      overrides: transition.overrides,
+      sfxCues: cues,
+    );
+    final transitions = List<MixProjectTransition>.of(project.transitions);
+    transitions[index] = replacement;
+    final updated = MixProject(
+      id: project.id,
+      name: project.name,
+      createdAt: project.createdAt,
+      modifiedAt: DateTime.now().toUtc(),
+      creationMode: project.creationMode,
+      revision: project.revision,
+      tracks: project.tracks,
+      transitions: transitions,
+      settings: project.settings,
+      automation: project.automation,
+      analysisSnapshotVersion: project.analysisSnapshotVersion,
+      rendererVersion: project.rendererVersion,
+      exportIds: project.exportIds,
+      sourcePlaylistId: project.sourcePlaylistId,
+    );
+
+    setState(() => _saving = true);
+    try {
+      final saved = await _repository.save(
+        updated,
+        expectedRevision: project.revision,
+      );
+      if (!mounted) return;
+      setState(() => _savedProject = saved);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Saved ${cues.length} SFX cue(s) for ${_tracks[index].title} → ${_tracks[index + 1].title}.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save transition cues: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _duration(int milliseconds) {
+    final seconds = milliseconds ~/ 1000;
+    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_savedProject == null ? 'Manual Mix' : 'Edit Manual Mix'),
+        actions: [
+          IconButton(
+            tooltip: 'Export mix to MP3',
+            onPressed: _saving || _exporting || _tracks.length < 2
+                ? null
+                : _exportMixProject,
+            icon: _exporting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.file_upload_outlined),
+          ),
+          IconButton(
+            tooltip: 'Save draft',
+            onPressed: _saving || _exporting ? null : _saveDraft,
+            icon: const Icon(Icons.save_rounded),
+          ),
+        ],
+      ),
+      body: Consumer<LibraryProvider>(
+        builder: (context, library, _) {
+          final query = _searchController.text.trim().toLowerCase();
+          final available = library.allSongs.where((song) {
+            if (song.filePath.trim().isEmpty || song.duration.inMilliseconds <= 0) return false;
+            if (query.isEmpty) return true;
+            return song.title.toLowerCase().contains(query) ||
+                song.artist.toLowerCase().contains(query) ||
+                song.album.toLowerCase().contains(query);
+          }).toList(growable: false);
+          final totalMs = _tracks.fold<int>(0, (sum, track) => sum + track.durationMs);
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _nameController,
+                      maxLength: 160,
+                      enabled: !_exporting,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        labelText: 'Mix name',
+                        prefixIcon: Icon(Icons.edit_rounded),
+                        border: OutlineInputBorder(),
+                        counterText: '',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(child: Text('${_tracks.length} track occurrences • ${_duration(totalMs)} total source time', style: theme.textTheme.bodySmall)),
+                        if (_savedProject != null)
+                          Text('Saved r${_savedProject!.revision}', style: theme.textTheme.labelSmall),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      sliver: SliverToBoxAdapter(
+                        child: Row(
+                          children: [
+                            Text('YOUR ARRANGEMENT', style: theme.textTheme.labelLarge),
+                            const Spacer(),
+                            Text('Drag to reorder', style: theme.textTheme.labelSmall),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_tracks.isEmpty)
+                      const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: Text('Your mix is empty. Add tracks below in the order you want them to play.')),
+                        ),
+                      )
+                    else
+                      SliverReorderableList(
+                        itemCount: _tracks.length,
+                        onReorder: _reorder,
+                        itemBuilder: (context, index) {
+                          final track = _tracks[index];
+                          return ListTile(
+                            key: ValueKey(track.id),
+                            leading: CircleAvatar(child: Text('${index + 1}')),
+                            title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text('${track.artist} • ${_duration(track.durationMs)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (index + 1 < _tracks.length)
+                                  IconButton(
+                                    tooltip: 'Edit transition sound effects',
+                                    onPressed: _saving || _exporting ? null : () => _editTransitionSfx(index),
+                                    icon: const Icon(Icons.graphic_eq_rounded),
+                                  ),
+                                IconButton(
+                                  tooltip: 'Remove occurrence',
+                                  onPressed: _exporting ? null : () => _removeTrack(track.id),
+                                  icon: const Icon(Icons.remove_circle_outline_rounded),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                      sliver: SliverToBoxAdapter(
+                        child: Row(
+                          children: [
+                            Text('ADD FROM YOUR LIBRARY', style: theme.textTheme.labelLarge),
+                            const Spacer(),
+                            Text('${available.length} available', style: theme.textTheme.labelSmall),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      sliver: SliverToBoxAdapter(
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            hintText: 'Search title, artist or album',
+                            suffixIcon: _searchController.text.isEmpty ? null : IconButton(
+                              onPressed: () { _searchController.clear(); setState(() {}); },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (!library.isInitialized)
+                      const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator()))
+                    else if (available.isEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Center(child: Text(query.isEmpty ? 'No playable library tracks are available.' : 'No tracks match your search.')),
+                        ),
+                      )
+                    else
+                      SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            final song = available[index];
+                            return ListTile(
+                              leading: const Icon(Icons.music_note_rounded),
+                              title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              subtitle: Text('${song.artist} • ${_duration(song.duration.inMilliseconds)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                              trailing: IconButton(
+                                tooltip: 'Add track occurrence',
+                                onPressed: _exporting || _tracks.length >= MixProject.maxTracks ? null : () => _addSong(song),
+                                icon: const Icon(Icons.add_circle_outline_rounded),
+                              ),
+                            );
+                          },
+                          childCount: available.length,
+                        ),
+                      ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                  ],
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _saving || _exporting || _nameController.text.trim().isEmpty ? null : _saveDraft,
+                      icon: _saving
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.save_rounded),
+                      label: Text(_saving ? 'Saving…' : 'Save editable mix'),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

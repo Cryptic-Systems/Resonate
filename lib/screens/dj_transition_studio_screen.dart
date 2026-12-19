@@ -8,6 +8,7 @@ import '../providers/dj_mode_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
 import '../services/dj_transition_preset_store.dart';
+import '../services/dj_transition_preview_contract.dart';
 import '../services/dj_cue_snapper.dart';
 import '../services/media3_playback_client.dart';
 import '../ui/resonate_glass.dart';
@@ -15,7 +16,15 @@ import '../ui/resonate_glass.dart';
 /// Pair-based cue editor. Saved markers are consumed by the DJ profiles used
 /// by the live playback transition brain.
 class DjTransitionStudioScreen extends StatefulWidget {
-  const DjTransitionStudioScreen({super.key});
+  const DjTransitionStudioScreen({
+    super.key,
+    this.initialOutgoing,
+    this.initialIncoming,
+  });
+
+  final Song? initialOutgoing;
+  final Song? initialIncoming;
+
   @override
   State<DjTransitionStudioScreen> createState() => _DjTransitionStudioScreenState();
 }
@@ -37,6 +46,18 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   int _previewGeneration = 0;
   MusicProvider? _previewProvider;
   String? _status, _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _outgoing = widget.initialOutgoing;
+    _incoming = widget.initialIncoming;
+    if (_outgoing != null && _incoming != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _analyze();
+      });
+    }
+  }
 
   int _duration(Song? song, DjTrackProfile? profile) {
     final ms = song?.duration.inMilliseconds ?? 0;
@@ -214,7 +235,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     }
   }
 
-  Future<void> _playAudioPreview() async {
+  Future<void> _playAudioPreview({String mode = 'transition'}) async {
     final candidate = _recommended;
     final outgoing = _outgoing, incoming = _incoming;
     if (candidate == null || outgoing == null || incoming == null ||
@@ -239,6 +260,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         outgoingStart: Duration(milliseconds: candidate.outgoingStartMs),
         incomingStart: Duration(milliseconds: candidate.incomingStartMs),
         duration: Duration(milliseconds: candidate.durationMs),
+        strategy: candidate.kind.name,
+        mode: mode,
       );
       // A stop, track change, or route disposal may have happened while the
       // platform command was in flight. Issue a final stop after it completes
@@ -247,8 +270,10 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         await provider.stopDjTransitionPreview();
         return;
       }
-      setState(() => _status =
-        'Audible preview started. It stops automatically when the blend finishes.');
+      setState(() => _status = mode == 'transition'
+        ? DjTransitionPreviewContract.startedStatusFor(candidate.kind)
+        : (mode == 'outgoing' ? 'Outgoing track audition started.' : 'Incoming track audition started.') +
+            ' No transition envelope is applied in single-track mode.');
     } catch (e) {
       if (generation == _previewGeneration) {
         _audioPreviewActive = false;
@@ -299,6 +324,13 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_kind(candidate.kind), style: Theme.of(dialogContext).textTheme.titleMedium),
               const SizedBox(height: 6),
+              Text(DjTransitionPreviewContract.modeLabelFor(candidate.kind),
+                style: Theme.of(dialogContext).textTheme.labelLarge),
+              const SizedBox(height: 6),
+              Text(DjTransitionPreviewContract.disclosureFor(candidate.kind),
+                style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(dialogContext).colorScheme.error)),
+              const SizedBox(height: 10),
               Text(outgoing.title + ' → ' + incoming.title,
                 maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: Theme.of(dialogContext).textTheme.bodySmall),
@@ -337,7 +369,9 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
           ),
         ),
         actions: [
-          TextButton.icon(onPressed: _playAudioPreview, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play audio')),
+          TextButton.icon(onPressed: () => _playAudioPreview(mode: 'outgoing'), icon: const Icon(Icons.skip_previous_rounded), label: const Text('Outgoing')),
+          TextButton.icon(onPressed: () => _playAudioPreview(mode: 'incoming'), icon: const Icon(Icons.skip_next_rounded), label: const Text('Incoming')),
+          TextButton.icon(onPressed: _playAudioPreview, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play transition')),
           TextButton.icon(onPressed: _stopAudioPreview, icon: const Icon(Icons.stop_rounded), label: const Text('Stop')),
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
         ],

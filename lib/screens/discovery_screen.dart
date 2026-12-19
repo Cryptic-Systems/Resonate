@@ -2,22 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/song.dart';
+import '../models/playlist.dart';
 import '../providers/intelligence_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
+import '../providers/playlist_provider.dart';
 import '../navigation/shell_nav.dart';
+import '../services/dj_shuffle_flow.dart';
 import '../ui/resonate_glass.dart';
 import '../widgets/driving_suggestion_banner.dart';
 import '../widgets/evolving_mix_card.dart';
 import '../widgets/mode_shelf_card.dart';
+import 'playlists_screen.dart';
 
 class DiscoveryScreen extends StatelessWidget {
   const DiscoveryScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer2<IntelligenceProvider, LibraryProvider>(
-      builder: (context, intelligence, library, _) {
+    return Consumer3<IntelligenceProvider, LibraryProvider, PlaylistProvider>(
+      builder: (context, intelligence, library, playlists, _) {
         final recommendations = intelligence.recommendations.skip(1).toList();
         final songs = library.allSongs;
         return ResonateGlassScaffold(
@@ -37,6 +41,46 @@ class DiscoveryScreen extends StatelessWidget {
                 const ModeShelfCard(),
                 const SizedBox(height: 12),
                 const EvolvingMixCard(),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'DJ MIXES FROM YOUR PLAYLISTS',
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const PlaylistsScreen()),
+                      ),
+                      child: const Text('All playlists'),
+                    ),
+                  ],
+                ),
+                if (playlists.isLoading && playlists.playlists.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (playlists.playlists.isEmpty)
+                  ResonateGlassCard(
+                    blurEnabled: false,
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: const Icon(Icons.queue_music_rounded),
+                      title: const Text('Start with a playlist'),
+                      subtitle: const Text('Create a playlist, then let DJ Shuffle arrange it into a reviewable mix.'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const PlaylistsScreen()),
+                      ),
+                    ),
+                  )
+                else
+                  ...playlists.playlists.map((playlist) => _DiscoveryPlaylistMixTile(
+                    playlist: playlist,
+                  )),
                 const SizedBox(height: 20),
                 Text('MORE MUSIC FOR THIS MOMENT',
                     style: Theme.of(context).textTheme.labelLarge),
@@ -158,4 +202,48 @@ class _DiscoveryRecommendationTileState
       ),
     );
   }
+}
+
+class _DiscoveryPlaylistMixTile extends StatefulWidget {
+  const _DiscoveryPlaylistMixTile({required this.playlist});
+  final Playlist playlist;
+
+  @override
+  State<_DiscoveryPlaylistMixTile> createState() => _DiscoveryPlaylistMixTileState();
+}
+
+class _DiscoveryPlaylistMixTileState extends State<_DiscoveryPlaylistMixTile> {
+  bool _creating = false;
+
+  Future<void> _createMix() async {
+    if (_creating || widget.playlist.songIds.length < 2) return;
+    setState(() => _creating = true);
+    try {
+      await DjShuffleFlow.createSuggestionFromPlaylist(
+        context,
+        playlistId: widget.playlist.id,
+        playlistName: widget.playlist.name,
+      );
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ResonateGlassCard(
+    blurEnabled: false,
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: EdgeInsets.zero,
+    child: ListTile(
+      leading: const CircleAvatar(child: Icon(Icons.graphic_eq_rounded)),
+      title: Text(widget.playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(widget.playlist.songIds.length < 2
+          ? 'Add at least two tracks to create a DJ mix'
+          : '${widget.playlist.songIds.length} tracks · review and reorder before playback'),
+      trailing: _creating
+          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.auto_awesome_rounded),
+      onTap: widget.playlist.songIds.length < 2 || _creating ? null : _createMix,
+    ),
+  );
 }

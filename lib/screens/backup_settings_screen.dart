@@ -606,10 +606,21 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
             : 'Settings restored and audio settings applied immediately.');
       }
     } catch (error) {
+      if (error is RestoreCommittedException) {
+        restoreCommitted = true;
+      }
       if (mounted) {
-        _message(restoreCommitted
-            ? 'Data was restored, but some live views could not refresh: $error'
-            : 'Restore could not be completed: $error');
+        if (error is RestoreCommittedException) {
+          _message(
+            'Your restored data is committed. A final cleanup step needs recovery; '
+            'close and reopen Resonate when convenient so startup can finish it. '
+            'Details: ${error.cause}',
+          );
+        } else {
+          _message(restoreCommitted
+              ? 'Data was restored, but some live views could not refresh: $error'
+              : 'Restore could not be completed: $error');
+        }
       }
     } finally {
       if (mounted) {
@@ -627,7 +638,16 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         'Creating a safety snapshot of the current app…',
         if (_restoreIncludesProgress)
           'Restoring the saved library and analysis database…',
-        'Applying playback, appearance, EQ and Intelligence settings…',
+        'Applying playback and appearance settings…',
+        'Applying EQ and DSP settings…',
+        'Applying Intelligence settings…',
+        if (_restoreIncludesProgress)
+          'Restoring listening and analysis preferences…',
+        'Committing restored data…',
+        if (_restoreIncludesProgress) ...[
+          'Finalizing restored library database…',
+          'Refreshing restored library scan state…',
+        ],
         'Finalizing restored settings…',
         'Refreshing live playback, Intelligence and listening history…',
       ];

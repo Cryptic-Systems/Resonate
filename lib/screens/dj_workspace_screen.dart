@@ -4,16 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/song.dart';
+import '../models/dj_analysis.dart';
+import '../models/dj_analysis_readiness.dart';
 import '../navigation/shell_nav.dart';
 
 import '../providers/dj_mode_provider.dart';
 import '../providers/audio_visualization_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
-import '../services/dj_session_coordinator.dart';
 import '../services/playback_snapshot.dart';
 import '../ui/resonate_glass.dart';
-import 'dj_suggestion_mix_screen.dart';
+import 'dj_create_mix_screen.dart';
+import 'dj_export_center_screen.dart';
 import 'dj_transition_studio_screen.dart';
 
 /// Watch-only control-room view for DJ intelligence and Media3 deck state.
@@ -33,7 +35,35 @@ class DjWorkspaceScreen extends StatefulWidget {
 }
 
 class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
-  bool _buildingMix = false;
+  final Map<String, _DjAnalysisFutureCacheEntry> _analysisFutures = {};
+
+  Future<(DjAnalysis?, DjAnalysisReadiness)> _loadCurrentTrackAnalysis(
+    DjModeProvider dj,
+    Song song,
+  ) async {
+    final analysis = await dj.analysis.getAnalysis(song.id);
+    final readiness = await dj.analysis.getReadiness(song.id);
+    return (analysis, readiness);
+  }
+
+  Future<(DjAnalysis?, DjAnalysisReadiness)> _analysisFutureFor(
+    DjModeProvider dj,
+    Song song,
+  ) {
+    // Idle analysis can update the DJ profile without changing waveform
+    // chunk revision. Refresh only when a profile is actually improved, not
+    // for every unrelated track scanned in the batch. Keep one cache entry per
+    // song so a later scan counter reset cannot resurrect an old Future.
+    final revision = '${dj.analysisActivityRevision}:${dj.waveformRevision}';
+    final cached = _analysisFutures[song.id];
+    if (cached != null && cached.revision == revision) return cached.future;
+    final future = _loadCurrentTrackAnalysis(dj, song);
+    _analysisFutures[song.id] = _DjAnalysisFutureCacheEntry(revision, future);
+    if (_analysisFutures.length > 12) {
+      _analysisFutures.remove(_analysisFutures.keys.first);
+    }
+    return future;
+  }
   // DJ Workspace is deliberately observational. Transport and manual deck
   // preparation controls belong to the dedicated DJ Console.
   String _clock(Duration value) {
@@ -47,62 +77,10 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
     );
   }
 
-  Future<void> _buildLibraryMix() async {
-    if (_buildingMix || !mounted) return;
-    // Acquire the guard before the first await so rapid taps cannot start
-    // parallel analysis jobs or push competing result routes.
-    setState(() => _buildingMix = true);
-    try {
-      final dj = context.read<DjModeProvider>();
-      await dj.ready;
-      if (!mounted) return;
-      if (!dj.isEnabled) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.playerFacing
-                  ? 'Enable automatic mixing before preparing a DJ set.'
-                  : 'Enable automatic mixing before preparing a DJ set.',
-            ),
-          ),
-        );
-        return;
-      }
-
-      final songs = context.read<LibraryProvider>().allSongs
-          .where((song) => song.filePath.trim().isNotEmpty)
-          .toList(growable: false);
-      if (songs.length < 2) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Add at least two available tracks to prepare a DJ set.')),
-        );
-        return;
-      }
-
-      final coordinator = DjSessionCoordinator(analysis: dj.analysis);
-      final mix = await coordinator.create(
-        songs: songs,
-        scope: DjSessionScope.library,
-        policy: dj.policy,
-      );
-      if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => DjSuggestionMixScreen(
-            initialMix: mix,
-            coordinator: coordinator,
-            scopeLabel: 'Music library',
-          ),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not prepare a DJ set: $error')),
-      );
-    } finally {
-      if (mounted) setState(() => _buildingMix = false);
-    }
+  Future<void> _openCreateMix() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const DjCreateMixScreen()),
+    );
   }
 
   Widget _buildToolsWorkspace(BuildContext context) {
@@ -121,140 +99,236 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
       ),
       drawer: _DjModeDrawer(onSwitchToPlayer: widget.onSwitchToPlayer),
       body: SafeArea(
-        child: Consumer<DjModeProvider>(
-          builder: (context, dj, _) => ListView(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      theme.colorScheme.primary.withValues(alpha: 0.16),
-                      theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.42),
-                    ],
-                  ),
-                  border: Border.all(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.20),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        child: Consumer2<DjModeProvider, LibraryProvider>(
+          builder: (context, dj, library, _) {
+            final availableTracks = library.allSongs
+                .where((song) => song.filePath.trim().isNotEmpty)
+                .length;
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 720 ? 3 : 2;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: Icon(
-                            Icons.graphic_eq_rounded,
-                            color: theme.colorScheme.primary,
-                            size: 25,
-                          ),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            theme.colorScheme.primary.withValues(alpha: 0.20),
+                            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.48),
+                            theme.colorScheme.surface,
+                          ],
                         ),
-                        const Spacer(),
-                        _StatusPill(
-                          label: dj.isEnabled ? 'AUTO MIX ON' : 'AUTO MIX OFF',
-                          active: dj.isEnabled,
+                        border: Border.all(
+                          color: theme.colorScheme.primary.withValues(alpha: 0.24),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Icon(
+                                  Icons.graphic_eq_rounded,
+                                  color: theme.colorScheme.primary,
+                                  size: 26,
+                                ),
+                              ),
+                              const SizedBox(width: 11),
+                              Expanded(
+                                child: Text(
+                                  'MIX CREATION STUDIO',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.15,
+                                  ),
+                                ),
+                              ),
+                              _StatusPill(
+                                label: dj.isEnabled ? 'AUTO MIX ON' : 'AUTO MIX OFF',
+                                active: dj.isEnabled,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 22),
+                          Text(
+                            'Build your next great mix.',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              height: 1.05,
+                              letterSpacing: -0.7,
+                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          Text(
+                            'Discover music, shape the sequence, preview transitions and export a mix that feels intentional.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              _WorkspaceMetric(
+                                icon: Icons.library_music_rounded,
+                                value: '$availableTracks',
+                                label: 'available tracks',
+                              ),
+                              _WorkspaceMetric(
+                                icon: Icons.tune_rounded,
+                                value: dj.isEnabled ? 'Ready' : 'Off',
+                                label: 'automatic mixing',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _openCreateMix,
+                              icon: const Icon(Icons.auto_awesome_rounded),
+                              label: const Text('Create a mix'),
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 15),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    Text(
+                      'THE MIX WORKFLOW',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'One connected journey, from finding music to the finished export.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 13),
+                    GridView.count(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: constraints.maxWidth >= 720 ? 1.48 : 1.20,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: const [
+                        _WorkspaceStageTile(
+                          number: '01',
+                          icon: Icons.explore_rounded,
+                          title: 'Discover',
+                          detail: 'Find tracks and playlist mixes to start from.',
+                        ),
+                        _WorkspaceStageTile(
+                          number: '02',
+                          icon: Icons.auto_awesome_rounded,
+                          title: 'Create',
+                          detail: 'Generate a sequence using DJ intelligence.',
+                        ),
+                        _WorkspaceStageTile(
+                          number: '03',
+                          icon: Icons.reorder_rounded,
+                          title: 'Arrange',
+                          detail: 'Order tracks and review every pairing.',
+                        ),
+                        _WorkspaceStageTile(
+                          number: '04',
+                          icon: Icons.headphones_rounded,
+                          title: 'Preview',
+                          detail: 'Listen to transitions before committing.',
+                        ),
+                        _WorkspaceStageTile(
+                          number: '05',
+                          icon: Icons.tune_rounded,
+                          title: 'Refine',
+                          detail: 'Adjust cue points and transition timing.',
+                        ),
+                        _WorkspaceStageTile(
+                          number: '06',
+                          icon: Icons.file_upload_rounded,
+                          title: 'Export',
+                          detail: 'Render your reviewed mix as an MP3.',
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 26),
                     Text(
-                      'Shape the next transition.',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
+                      'SPECIALIST TOOLS',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.0,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Prepare sets, inspect track pairings and refine how your music moves. Take hands-on control in DJ Console when you are ready.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.35,
+                    const SizedBox(height: 11),
+                    _WorkspaceAction(
+                      icon: Icons.compare_arrows_rounded,
+                      title: 'Transition Studio',
+                      subtitle: 'Analyze a track pair, preview the blend and refine Mix-In / Mix-Out cues.',
+                      onTap: _openTransitionStudio,
+                    ),
+                    const SizedBox(height: 10),
+                    _WorkspaceAction(
+                      icon: Icons.file_download_outlined,
+                      title: 'Export Center',
+                      subtitle: 'Track rendering, review completed mixes and inspect failed jobs.',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const DjExportCenterScreen()),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-              Text('CREATE & PREPARE', style: theme.textTheme.labelLarge),
-              const SizedBox(height: 10),
-              _WorkspaceAction(
-                icon: Icons.compare_arrows_rounded,
-                title: 'Transition Studio',
-                subtitle: 'Analyze two tracks, edit Mix-In / Mix-Out cues and review the transition plan.',
-                onTap: _openTransitionStudio,
-              ),
-              const SizedBox(height: 10),
-              _WorkspaceAction(
-                icon: Icons.queue_music_rounded,
-                title: 'Prepare a DJ set',
-                subtitle: 'Build a reviewable sequence from available tracks in your library.',
-                loading: _buildingMix,
-                onTap: _buildingMix ? null : _buildLibraryMix,
-              ),
-              const SizedBox(height: 22),
-              Text('YOUR DJ WORKFLOW', style: theme.textTheme.labelLarge),
-              const SizedBox(height: 10),
-              ResonateGlassCard(
-                blurEnabled: false,
-                margin: EdgeInsets.zero,
-                padding: const EdgeInsets.all(15),
-                child: Column(
-                  children: [
-                    _WorkflowStep(
-                      number: '01',
+                    const SizedBox(height: 10),
+                    _WorkspaceAction(
                       icon: Icons.library_music_rounded,
-                      title: 'Choose your music',
-                      detail: 'Use tracks already available in your library.',
+                      title: 'DJ Library',
+                      subtitle: 'Manage the music sources available to your DJ sessions.',
+                      onTap: () => context.read<ShellNav>().goToTab(1),
                     ),
-                    const SizedBox(height: 14),
-                    _WorkflowStep(
-                      number: '02',
-                      icon: Icons.tune_rounded,
-                      title: 'Shape the transition',
-                      detail: 'Review track compatibility and adjust cue points in Transition Studio.',
-                    ),
-                    const SizedBox(height: 14),
-                    _WorkflowStep(
-                      number: '03',
-                      icon: Icons.headphones_rounded,
-                      title: 'Perform in DJ Console',
-                      detail: 'Move to the Console for manual deck operation and live performance.',
-                      isLast: true,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              ResonateGlassCard(
-                blurEnabled: false,
-                margin: EdgeInsets.zero,
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.shield_outlined, color: theme.colorScheme.primary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Playback integrity: Workspace tools prepare and review DJ decisions. Media3 remains the sole playback authority; live deck controls stay in DJ Console.',
-                        style: theme.textTheme.bodySmall,
+                    const SizedBox(height: 18),
+                    ResonateGlassCard(
+                      blurEnabled: false,
+                      margin: EdgeInsets.zero,
+                      padding: const EdgeInsets.all(15),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.shield_outlined, color: theme.colorScheme.primary),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Text(
+                              'Clear roles, reliable playback: DJ Workspace is for creating and refining mixes. DJ Console remains the live-performance environment, while DJ Library manages your music sources.',
+                              style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-              ),
-            ],
-          ),
+                );
+              },
+            );
+          },
         ),
       ),
     );
@@ -267,7 +341,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        title: Text(widget.playerFacing ? 'Mix Monitor' : 'DJ Workspace'),
+        title: Text(widget.playerFacing ? 'Mix & Analysis Monitor' : 'DJ Workspace'),
         leading: widget.playerFacing ? null : Builder(
           builder: (context) => IconButton(
             tooltip: 'Switch experience',
@@ -345,6 +419,7 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
               : null;
           final music = context.read<MusicProvider>();
           final song = music.currentSong;
+          final analysisFuture = song == null ? null : _analysisFutureFor(dj, song);
           final deckState = music.media3ShadowState;
           final djDeckSession = deckState?.djDualDeckMode == true;
           final deckA = deckState?.deckA;
@@ -505,6 +580,19 @@ class _DjWorkspaceScreenState extends State<DjWorkspaceScreen> {
                 ),
               ),
 
+              if (widget.playerFacing) ...[
+                const SizedBox(height: 14),
+                _DjAnalysisMonitorCard(
+                  song: song,
+                  analysisFuture: analysisFuture,
+                  isRunning: dj.isLibraryAnalysisRunning,
+                  isPaused: dj.isAnalysisPausedForBackground || dj.isAnalysisPausedForPlayback,
+                  scanned: dj.analysisScanned,
+                  updated: dj.analysisUpdated,
+                  failed: dj.analysisFailed,
+                  libraryTrackCount: context.read<LibraryProvider>().allSongs.length,
+                ),
+              ],
               const SizedBox(height: 14),
               Text(
                 widget.playerFacing ? 'AUTOMATIC MIX' : 'LIVE DECK MONITOR',
@@ -735,10 +823,9 @@ margin: EdgeInsets.zero,
               ],
               _WorkspaceAction(
                 icon: Icons.queue_music_rounded,
-                title: 'Prepare a DJ set',
-                subtitle: 'Build a reviewable library sequence with track-pair transition plans.',
-                loading: _buildingMix,
-                onTap: _buildingMix ? null : _buildLibraryMix,
+                title: 'Create a mix',
+                subtitle: 'Choose your music library or a saved playlist, then build a reviewable mix.',
+                onTap: _openCreateMix,
               ),
               const SizedBox(height: 18),
               ResonateGlassCard(
@@ -771,6 +858,241 @@ margin: EdgeInsets.zero,
   }
 }
 
+
+
+class _DjAnalysisFutureCacheEntry {
+  const _DjAnalysisFutureCacheEntry(this.revision, this.future);
+
+  final String revision;
+  final Future<(DjAnalysis?, DjAnalysisReadiness)> future;
+}
+
+/// Analysis observability for the existing Mix Monitor. It is deliberately
+/// read-only and reuses the same cached analysis service as DJ playback.
+class _DjAnalysisMonitorCard extends StatelessWidget {
+  const _DjAnalysisMonitorCard({
+    required this.song,
+    required this.analysisFuture,
+    required this.isRunning,
+    required this.isPaused,
+    required this.scanned,
+    required this.updated,
+    required this.failed,
+    required this.libraryTrackCount,
+  });
+
+  final Song? song;
+  final Future<(DjAnalysis?, DjAnalysisReadiness)>? analysisFuture;
+  final bool isRunning;
+  final bool isPaused;
+  final int scanned;
+  final int updated;
+  final int failed;
+  final int libraryTrackCount;
+
+  String _tempo(DjAnalysis? analysis) {
+    if (analysis == null || !analysis.hasUsableBpm) return '—';
+    return '${analysis.bpm!.round()} BPM';
+  }
+
+  String _key(DjAnalysis? analysis) {
+    if (analysis == null || !analysis.hasUsableKey) return '—';
+    const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F',
+      'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+    return '${names[analysis.keyRoot!]} ${analysis.keyMode}';
+  }
+
+  Widget _capability(BuildContext context, String label, bool ready) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            ready ? Icons.check_circle_rounded : Icons.hourglass_empty_rounded,
+            size: 15,
+            color: ready ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 6),
+          Text(label, style: theme.textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ResonateGlassCard(
+      blurEnabled: false,
+      margin: EdgeInsets.zero,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.analytics_outlined, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Text('DJ ANALYSIS', style: theme.textTheme.labelLarge),
+              const Spacer(),
+              _StatusPill(
+                label: isRunning ? 'Analyzing' : isPaused ? 'Paused' : 'Idle',
+                active: isRunning,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isRunning
+                ? 'Background analysis is processing a bounded library batch.'
+                : isPaused
+                    ? 'Analysis is paused until the app or playback state is safe.'
+                    : 'Feature coverage for the current track and library analysis activity.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _AnalysisStat(label: 'Scanned this run', value: '$scanned')),
+              Expanded(child: _AnalysisStat(label: 'Improved', value: '$updated')),
+              Expanded(child: _AnalysisStat(label: 'Issues', value: '$failed')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Library: $libraryTrackCount tracks',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (song == null || analysisFuture == null)
+            Text(
+              'Play a track to inspect its DJ analysis profile.',
+              style: theme.textTheme.bodyMedium,
+            )
+          else
+            FutureBuilder<(DjAnalysis?, DjAnalysisReadiness)>(
+              future: analysisFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const LinearProgressIndicator();
+                }
+                if (snapshot.hasError || !snapshot.hasData) {
+                  return Text(
+                    'Analysis details are temporarily unavailable.',
+                    style: theme.textTheme.bodySmall,
+                  );
+                }
+                final analysis = snapshot.data!.$1;
+                final readiness = snapshot.data!.$2;
+                final coverage = readiness.featureCoverage;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      song!.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${_tempo(analysis)}  ·  ${_key(analysis)}',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Feature readiness',
+                              style: theme.textTheme.labelMedium),
+                        ),
+                        Text(
+                          '${(coverage * 100).round()}%',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: coverage,
+                        minHeight: 7,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: [
+                        _capability(context, 'Analysis current', readiness.analysisCurrent),
+                        _capability(context, 'BPM / key', readiness.hasUsableTags),
+                        _capability(context, 'Beat grid', readiness.hasBeatGrid),
+                        _capability(context, 'Energy', readiness.hasEnergyProfile),
+                        _capability(context, 'Sections', readiness.hasSectionProfile),
+                        _capability(context, 'Waveform evidence', readiness.hasWaveformEvidence),
+                        _capability(context, 'Psychic report', readiness.hasPsychicReport),
+                        _capability(context, 'Psychic quality', readiness.hasUsablePsychicAnalysis),
+                      ],
+                    ),
+                    if (readiness.hasWaveformEvidence) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Measured waveform sample coverage: ${(readiness.waveformSampleCoverage * 100).round()}% of track duration. Unsampled gaps remain unknown.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                    if (!readiness.analysisCurrent) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Cached analysis is stale or missing; this track is not counted as current.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnalysisStat extends StatelessWidget {
+  const _AnalysisStat({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value, style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w800,
+        )),
+        Text(label, style: theme.textTheme.labelSmall),
+      ],
+    );
+  }
+}
 
 /// Dedicated Player-side destination for the two-engine automatic mix monitor.
 /// The DJ Workspace remains a separate tools-only surface.
@@ -1359,6 +1681,28 @@ class _DeckPerformancePanel extends StatelessWidget {
               isPlaying: false,
               unresolvedIdentityLabel: standbyIdentityLabel,
             );
+            final animatedStandbyDeck = AnimatedSwitcher(
+              duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 480),
+              reverseDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final slide = Tween<Offset>(
+                  begin: const Offset(0, 0.14),
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: slide, child: child),
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<String>(
+                  standbySong?.id ?? standbyIdentityLabel ?? 'standby-empty',
+                ),
+                child: standbyDeck,
+              ),
+            );
 
             // Keep both decks side by side on normal screens, but give each
             // deck the full card width on compact windows to preserve readable
@@ -1369,7 +1713,7 @@ class _DeckPerformancePanel extends StatelessWidget {
                 children: [
                   activeDeck,
                   const SizedBox(height: 8),
-                  standbyDeck,
+                  animatedStandbyDeck,
                 ],
               );
             }
@@ -1378,7 +1722,7 @@ class _DeckPerformancePanel extends StatelessWidget {
               children: [
                 Expanded(child: activeDeck),
                 const SizedBox(width: 8),
-                Expanded(child: standbyDeck),
+                Expanded(child: animatedStandbyDeck),
               ],
             );
           },
@@ -1807,67 +2151,97 @@ class _TelemetryRow extends StatelessWidget {
   }
 }
 
-class _WorkflowStep extends StatelessWidget {
-  const _WorkflowStep({
+class _WorkspaceMetric extends StatelessWidget {
+  const _WorkspaceMetric({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: theme.colorScheme.primary),
+          const SizedBox(width: 7),
+          Text(value, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(width: 5),
+          Text(label, style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          )),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkspaceStageTile extends StatelessWidget {
+  const _WorkspaceStageTile({
     required this.number,
     required this.icon,
     required this.title,
     required this.detail,
-    this.isLast = false,
   });
 
   final String number;
   final IconData icon;
   final String title;
   final String detail;
-  final bool isLast;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 28,
-          child: Text(
-            number,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        Column(
-          children: [
-            Icon(icon, size: 19, color: theme.colorScheme.primary),
-            if (!isLast) ...[
-              const SizedBox(height: 5),
-              Container(
-                width: 1,
-                height: 28,
-                color: theme.colorScheme.outlineVariant,
+    return ResonateGlassCard(
+      blurEnabled: false,
+      margin: EdgeInsets.zero,
+      padding: const EdgeInsets.all(13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 19, color: theme.colorScheme.primary),
+              const Spacer(),
+              Text(
+                number,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.8,
+                ),
               ),
             ],
-          ],
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                )),
-                const SizedBox(height: 3),
-                Text(detail, style: theme.textTheme.bodySmall),
-              ],
+          ),
+          const Spacer(),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            detail,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              height: 1.25,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

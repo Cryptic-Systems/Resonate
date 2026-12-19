@@ -127,6 +127,12 @@ class Media3PlaybackService : MediaSessionService() {
     // The sink playback-head clock is the only permitted source for a future
     // release-tail splice boundary; ExoPlayer currentPosition may be decoder-ahead.
     private val timestampedSinksByDeck = ConcurrentHashMap<String, TimestampedDjAudioSink>()
+
+    /** Remove and permanently invalidate a sink before its physical player is released. */
+    private fun retireTimestampedSink(deckId: String) {
+        timestampedSinksByDeck.remove(deckId)?.retire()
+    }
+
     private val scratchOutputRouteGeneration = DjScratchOutputRouteGeneration()
     private val djScratchReleaseOwnership = DjScratchReleaseTailOwnership()
     private lateinit var djScratchReleaseLifecycle: DjScratchReleaseLifecycle
@@ -314,11 +320,14 @@ class Media3PlaybackService : MediaSessionService() {
         )
     }
 
-    /** Actual selected output route of the canonical Media3 AudioTrack. */
+    /** Actual selected output route, resilient to the brief A/B promotion gap. */
     internal fun activeOutputRouteSnapshot(): Map<String, Any?>? = runOnMainBlocking {
-        val deckId = activeDeckId
-        val route = timestampedSinksByDeck[deckId]?.actualSelectedOutputRoute()
-            ?: return@runOnMainBlocking null
+        val selected = DjScratchAudioTrackRoute.selectCanonicalRoute(
+            activeDeckId = activeDeckId,
+            routeA = timestampedSinksByDeck["A"]?.actualSelectedOutputRoute(),
+            routeB = timestampedSinksByDeck["B"]?.actualSelectedOutputRoute(),
+        ) ?: return@runOnMainBlocking null
+        val (deckId, route) = selected
         mapOf(
             "deckId" to deckId,
             "routeDeviceId" to route.routeDeviceId,
@@ -895,6 +904,7 @@ class Media3PlaybackService : MediaSessionService() {
             DspEngineRegistry.setDeckTrack(retiringDeckId, null)
             DspEngineSinkHook.suspendDeck(retiringDeckId)
             DspEngineSinkHook.forgetDeck(retiringDeckId)
+            retireTimestampedSink(retiringDeckId)
             standby.release()
         }
         // Clearing the DJ queues suspends both physical DSP processors.
@@ -1627,10 +1637,12 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** Play an isolated two-track audition; canonical decks and focus remain untouched. */
     fun playTransitionPreview(outgoingUri: Uri, incomingUri: Uri, outgoingStartMs: Long,
-        incomingStartMs: Long, durationMs: Long): Boolean {
+        incomingStartMs: Long, durationMs: Long, strategy: String, mode: String): Boolean {
         fun supported(uri: Uri) = uri.isHierarchical &&
             uri.scheme in setOf("asset", "file", "content", "http", "https")
-        if (isDestroyed || !supported(outgoingUri) || !supported(incomingUri) ||
+        if (isDestroyed || mode !in setOf("transition", "outgoing", "incoming") ||
+            strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
+            !supported(outgoingUri) || !supported(incomingUri) ||
             outgoingStartMs < 0L || incomingStartMs < 0L || durationMs !in 2000L..15000L ||
             outgoingStartMs > Long.MAX_VALUE - durationMs ||
             incomingStartMs > Long.MAX_VALUE - durationMs || isCommunicationActive() ||
@@ -1646,13 +1658,16 @@ class Media3PlaybackService : MediaSessionService() {
                 .also { previewIncomingPlayer = it }
             DspEngineSinkHook.activateDeck("preview_out")
             DspEngineSinkHook.activateDeck("preview_in")
-            outgoing.volume = 0.78f
-            incoming.volume = 0f
+            outgoing.volume = if (mode == "incoming") 0f else 0.78f
+            incoming.volume = if (mode == "outgoing") 0f else 0.78f
             previewStartRequested = false
 
             fun maybeBeginRamp() {
+                val requiredDecksPlaying = Media3TransitionPreviewEnvelope.requiredDecksReady(
+                    mode, outgoing.isPlaying, incoming.isPlaying,
+                )
                 if (generation != previewGeneration || !previewStartRequested ||
-                    !outgoing.isPlaying || !incoming.isPlaying || previewRampRunnable != null
+                    !requiredDecksPlaying || previewRampRunnable != null
                 ) return
                 previewPrepareTimeout?.let(mainHandler::removeCallbacks)
                 previewPrepareTimeout = null
@@ -1662,9 +1677,9 @@ class Media3PlaybackService : MediaSessionService() {
                         if (generation != previewGeneration) return
                         val progress = ((android.os.SystemClock.elapsedRealtime() - startedAt).toDouble() /
                             durationMs.toDouble()).coerceIn(0.0, 1.0)
-                        val angle = progress * PI / 2.0
-                        outgoing.volume = (0.78 * cos(angle)).toFloat()
-                        incoming.volume = (0.78 * sin(angle)).toFloat()
+                        val gains = Media3TransitionPreviewEnvelope.gains(strategy, progress, mode)
+                        outgoing.volume = (0.78 * gains.outgoing).toFloat()
+                        incoming.volume = (0.78 * gains.incoming).toFloat()
                         if (progress >= 1.0) stopTransitionPreview()
                         else mainHandler.postDelayed(this, 20L)
                     }
@@ -1673,15 +1688,19 @@ class Media3PlaybackService : MediaSessionService() {
                 mainHandler.post(ramp)
             }
             fun maybeStart() {
-                if (generation != previewGeneration ||
-                    outgoing.playbackState != Player.STATE_READY ||
-                    incoming.playbackState != Player.STATE_READY || previewStartRequested
+                val requiredDecksReady = Media3TransitionPreviewEnvelope.requiredDecksReady(
+                    mode,
+                    outgoing.playbackState == Player.STATE_READY,
+                    incoming.playbackState == Player.STATE_READY,
+                )
+                if (generation != previewGeneration || !requiredDecksReady ||
+                    previewStartRequested
                 ) return
                 previewStartRequested = true
                 gainPolicy.setPreviewDuckGain(0.22f)
                 applyDeckVolumes()
-                outgoing.playWhenReady = true
-                incoming.playWhenReady = true
+                outgoing.playWhenReady = mode != "incoming"
+                incoming.playWhenReady = mode != "outgoing"
                 maybeBeginRamp()
             }
             val outListener = object : Player.Listener {
@@ -1702,16 +1721,20 @@ class Media3PlaybackService : MediaSessionService() {
             previewIncomingListener = inListener
             outgoing.addListener(outListener)
             incoming.addListener(inListener)
-            outgoing.setMediaItem(MediaItem.Builder().setUri(outgoingUri).setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(outgoingStartMs)
-                    .setEndPositionMs(outgoingStartMs + durationMs).build(),
-            ).build())
-            incoming.setMediaItem(MediaItem.Builder().setUri(incomingUri).setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(incomingStartMs)
-                    .setEndPositionMs(incomingStartMs + durationMs).build(),
-            ).build())
-            outgoing.prepare()
-            incoming.prepare()
+            if (mode != "incoming") {
+                outgoing.setMediaItem(MediaItem.Builder().setUri(outgoingUri).setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(outgoingStartMs)
+                        .setEndPositionMs(outgoingStartMs + durationMs).build(),
+                ).build())
+                outgoing.prepare()
+            }
+            if (mode != "outgoing") {
+                incoming.setMediaItem(MediaItem.Builder().setUri(incomingUri).setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(incomingStartMs)
+                        .setEndPositionMs(incomingStartMs + durationMs).build(),
+                ).build())
+                incoming.prepare()
+            }
             val timeout = Runnable {
                 if (generation == previewGeneration && previewRampRunnable == null) {
                     stopTransitionPreview()
@@ -2614,6 +2637,7 @@ class Media3PlaybackService : MediaSessionService() {
                         DspEngineSinkHook.suspendDeck(outgoingDeckId)
                     } else {
                         standbyPlayer = null
+                        retireTimestampedSink(outgoingDeckId)
                         oldPlayer.release()
                         DspEngineSinkHook.forgetDeck(outgoingDeckId)
                     }
@@ -2750,6 +2774,7 @@ class Media3PlaybackService : MediaSessionService() {
                 standbyPlayer = null
                 DspEngineSinkHook.suspendDeck(retiringDeckId)
                 DspEngineSinkHook.forgetDeck(retiringDeckId)
+                retireTimestampedSink(retiringDeckId)
                 standby.release()
             }
         }
@@ -2789,6 +2814,7 @@ class Media3PlaybackService : MediaSessionService() {
             standbyPlayer = null
             retiredStandby?.let { retired ->
                 retired.pause()
+                retireTimestampedSink("B")
                 retired.release()
             }
             DspEngineRegistry.setDeckTrack("B", null)
@@ -2811,6 +2837,7 @@ class Media3PlaybackService : MediaSessionService() {
         standbyPlayer = null
         retiredPrimary?.let { retired ->
             retired.pause()
+            retireTimestampedSink("A")
             retired.release()
         }
         DspEngineRegistry.setDeckTrack("A", null)
@@ -2847,6 +2874,7 @@ class Media3PlaybackService : MediaSessionService() {
         mediaSession?.setPlayer(primary)
 
         outgoing.pause()
+        retireTimestampedSink("B")
         outgoing.release()
         DspEngineSinkHook.suspendDeck("B")
         DspEngineSinkHook.forgetDeck("B")
@@ -3164,7 +3192,11 @@ class Media3PlaybackService : MediaSessionService() {
             val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
             audioManager.unregisterAudioDeviceCallback(scratchAudioDeviceCallback)
         }
-        timestampedSinksByDeck.clear()
+        // Permanently retire each deck wrapper before releasing its player.
+        // Clearing the map alone would leave wrappers active inside Media3 and
+        // allow late callbacks to query a released AudioTrack.
+        retireTimestampedSink("A")
+        retireTimestampedSink("B")
         // Do not instantiate the lazy scratch sources merely to tear them down.
         // A service that never used platter PCM should not register fresh DSP
         // sources while destruction is already in progress.
@@ -3181,6 +3213,12 @@ class Media3PlaybackService : MediaSessionService() {
         stopTransitionPreview()
         DspEngineSinkHook.suspendDeck("A")
         DspEngineSinkHook.suspendDeck("B")
+        // Service destruction is the final ownership boundary for both
+        // physical Media3 decks. Retire their timestamp wrappers before
+        // releasing either player so late renderer callbacks cannot keep
+        // reading stale AudioTrack clocks or route snapshots.
+        retireTimestampedSink("A")
+        retireTimestampedSink("B")
         if (::activePlayer.isInitialized) activePlayer.release()
         standbyPlayer?.release()
         standbyPlayer = null

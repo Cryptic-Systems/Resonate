@@ -59,10 +59,12 @@ class DjModeProvider extends ChangeNotifier {
   bool _analysisNotificationActive = false;
   bool _disposed = false;
   int _waveformRevision = 0;
+  int _analysisActivityRevision = 0;
   Timer? _eventScanDebounce;
 
   bool get isLoaded => _loaded;
   int get waveformRevision => _waveformRevision;
+  int get analysisActivityRevision => _analysisActivityRevision;
   bool get isEnabled => _enabled;
 
   /// Effective gates: always false when master is off (like Intelligence).
@@ -233,6 +235,11 @@ class DjModeProvider extends ChangeNotifier {
 
   void _onAnalysisActivityChanged() {
     if (_disposed) return;
+    // Monotonic revision for completed/started analysis activity. The per-run
+    // updated counter can reset and only counts newly gained BPM/key tags;
+    // neither is sufficient to invalidate cached profiles after section,
+    // energy, or Psychic-only improvements.
+    _analysisActivityRevision++;
     if (_idle.isAnalysisRunning) {
       final scanned = _idle.scanned;
       if (_lastAnalysisNotificationScanned < 0 ||
