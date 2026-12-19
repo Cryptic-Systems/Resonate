@@ -26,7 +26,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   late List<MixProjectTrack> _tracks;
   MixProject? _savedProject;
   bool _saving = false;
-
+  int _idSequence = 0;
 
   @override
   void initState() {
@@ -45,7 +45,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     super.dispose();
   }
 
-  String _newId(String prefix) => '$prefix-${DateTime.now().microsecondsSinceEpoch}';
+  String _newId(String prefix) =>
+      '$prefix-${DateTime.now().microsecondsSinceEpoch}-${_idSequence++}';
 
   void _addSong(Song song) {
     if (_tracks.length >= MixProject.maxTracks) {
