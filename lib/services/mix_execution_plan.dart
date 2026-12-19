@@ -151,6 +151,7 @@ class MixExecutionPlanCompiler {
       sampleRate: project.settings.sampleRate, channels: project.settings.channels, bitrateKbps: project.settings.bitrateKbps,
       tracks: List.unmodifiable(plannedTracks), transitions: List.unmodifiable(plannedTransitions),
       automation: List.unmodifiable(project.automation), issues: List.unmodifiable(issues),
+      settings: Map<String, Object?>.unmodifiable(project.settings.toJson()),
       totalDurationMs: totalDuration, targetDurationMs: target,
     );
   }
