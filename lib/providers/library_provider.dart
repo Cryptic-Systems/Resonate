@@ -18,6 +18,7 @@ class LibraryProvider extends ChangeNotifier {
   Map<String, dynamic> _statistics = {};
   bool _isInitialized = false;
   bool _isScanning = false;
+  String? _scanError;
   bool _disposed = false;
   bool _autoScanEnabled = true;
   int _minimumScanDurationMs = 30000;
@@ -31,6 +32,7 @@ class LibraryProvider extends ChangeNotifier {
   Map<String, dynamic> get statistics => _statistics;
   bool get isInitialized => _isInitialized;
   bool get isScanning => _isScanning;
+  String? get scanError => _scanError;
   bool get autoScanEnabled => _autoScanEnabled;
   int get minimumScanDurationMs => _minimumScanDurationMs;
   bool isFavoriteSync(String songId) => _favoriteSongs.any((song) => song.id == songId);
@@ -78,6 +80,7 @@ class LibraryProvider extends ChangeNotifier {
   Future<void> scanDeviceAudio() async {
     if (_disposed || _isScanning) return;
     _isScanning = true;
+    _scanError = null;
     _notifyIfAlive();
     try {
       final folders = await AudioFileService.getSelectedFolders();
@@ -89,8 +92,15 @@ class LibraryProvider extends ChangeNotifier {
         if (songs.isNotEmpty) await _db.insertSongs(songs);
         await loadAllSongs(); await loadFavoriteSongs(); await loadStatistics();
       }
-    } catch (e) { debugPrint('LibraryProvider device scan failed: $e'); }
-    finally { _isScanning = false; _notifyIfAlive(); }
+    } catch (e) {
+      // A failed scan is not an empty library. Keep the last known folder
+      // visibility and database contents until a scan has completed cleanly.
+      _scanError = e.toString();
+      debugPrint('LibraryProvider device scan failed: $e');
+    } finally {
+      _isScanning = false;
+      _notifyIfAlive();
+    }
   }
   /// Rebuilds all database-backed library projections after a recovery restore.
   /// This deliberately does not rescan media or request permissions: the restore

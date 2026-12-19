@@ -1,0 +1,47 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resonate/services/audio_file_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const channel = MethodChannel('com.aetherion.resonate/media_store');
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  test('a completed empty scan is a valid empty result', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'scanAudio');
+      return <dynamic>[];
+    });
+
+    final songs = await AudioFileService.scanAudioFiles(folderUris: []);
+
+    expect(songs, isEmpty);
+  });
+
+  test('a failed native scan is surfaced instead of becoming empty success', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      throw PlatformException(
+        code: 'MEDIA_STORE_SCAN_FAILED',
+        message: 'MediaStore query failed',
+      );
+    });
+
+    await expectLater(
+      AudioFileService.scanAudioFiles(folderUris: []),
+      throwsA(
+        isA<PlatformException>().having(
+          (error) => error.code,
+          'code',
+          'MEDIA_STORE_SCAN_FAILED',
+        ),
+      ),
+    );
+  });
+}
