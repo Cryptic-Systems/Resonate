@@ -96,13 +96,14 @@ internal object OfflineSfxWavDecoder {
         return result
     }
 
-    /** Takes the most significant 16 bits of a signed little-endian PCM24 sample. */
+    /** Rounds a signed little-endian PCM24 sample to the nearest PCM16 value. */
     private fun pcm24ToPcm16(bytes: ByteArray, offset: Int): Short {
         val raw = (bytes[offset].toInt() and 0xff) or
             ((bytes[offset + 1].toInt() and 0xff) shl 8) or
             ((bytes[offset + 2].toInt() and 0xff) shl 16)
         val signed = if ((raw and 0x800000) != 0) raw or -0x1000000 else raw
-        return (signed shr 8).toShort()
+        val rounded = if (signed >= 0) signed + 0x80 else signed + 0x7f
+        return (rounded shr 8).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
     }
 
     private fun append(output: ByteArrayOutputStream, samples: ShortArray) {
