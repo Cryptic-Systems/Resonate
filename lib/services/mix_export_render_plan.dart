@@ -165,6 +165,13 @@ class MixExportRenderPlan {
       );
     }
     final settings = executionPlan.settings;
+    final targetDurationMs = settings['targetDurationMs'];
+    if (targetDurationMs is int &&
+        (executionPlan.totalDurationMs - targetDurationMs).abs() > 1000) {
+      throw const FormatException(
+        'The mix does not meet its target duration; the offline project renderer cannot trim or time-stretch tracks to reach it.',
+      );
+    }
     if (settings['beatMatch'] == true ||
         settings['phraseAlign'] == true ||
         settings['normalize'] == true ||
