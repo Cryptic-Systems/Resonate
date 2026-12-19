@@ -79,11 +79,11 @@ void main() {
   test('reports an overlap that exceeds the outgoing source window', () {
     final plan = compiler.compile(project(
       tracks: [
-        MixProjectTrack(id: 'a', songId: 'song-a', title: 'A', artist: '', album: '', durationMs: 120000),
+        MixProjectTrack(id: 'a', songId: 'song-a', title: 'A', artist: '', album: '', durationMs: 120000, cueOutMs: 10000),
         MixProjectTrack(id: 'b', songId: 'song-b', title: 'B', artist: '', album: '', durationMs: 100000),
       ],
       transitions: [
-        MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b', durationMs: 150000),
+        MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b', durationMs: 15000),
       ],
     ));
     expect(plan.isValid, isFalse);
