@@ -1173,11 +1173,13 @@ void main() {
         outgoingStart: const Duration(seconds: 92),
         incomingStart: const Duration(seconds: 14),
         duration: const Duration(milliseconds: 6500),
+        strategy: 'breakdownDrop',
       );
       expect(captured?.method, 'previewTransition');
       expect(captured?.arguments, {
         'outgoingUri': outUri.toString(), 'incomingUri': inUri.toString(),
         'outgoingStartMs': 92000, 'incomingStartMs': 14000, 'durationMs': 6500,
+        'strategy': 'breakdownDrop',
       });
       await client.stopTransitionPreview();
       expect(captured?.method, 'stopTransitionPreview');
@@ -1188,6 +1190,7 @@ void main() {
         outgoingUri: Uri.parse('javascript:alert(1)'), incomingUri: uri,
         outgoingStart: Duration.zero, incomingStart: Duration.zero,
         duration: const Duration(seconds: 5),
+        strategy: 'safeCrossfade',
       ), throwsArgumentError);
       await expectLater(client.previewTransition(
         outgoingUri: uri, incomingUri: uri,
@@ -1198,6 +1201,7 @@ void main() {
         outgoingUri: uri, incomingUri: uri,
         outgoingStart: Duration.zero, incomingStart: Duration.zero,
         duration: const Duration(seconds: 1),
+        strategy: 'safeCrossfade',
       ), throwsArgumentError);
     });
   });
