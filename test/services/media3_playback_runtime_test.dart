@@ -156,8 +156,9 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     required Duration incomingStart,
     required Duration duration,
     required String strategy,
+    required String mode,
   }) async {
-    previewCalls.add('start:$strategy');
+    previewCalls.add('start:$strategy:$mode');
     await previewGate?.future;
     previewCalls.add('started');
   }
@@ -415,11 +416,12 @@ void main() {
         incomingStart: const Duration(seconds: 12),
         duration: const Duration(seconds: 6),
         strategy: 'breakdownDrop',
+        mode: 'transition',
       );
       final stop = runtime.stopTransitionPreview();
       await Future<void>.delayed(Duration.zero);
 
-      expect(backend.previewCalls, ['start:breakdownDrop']);
+      expect(backend.previewCalls, ['start:breakdownDrop:transition']);
       backend.previewGate!.complete();
       await Future.wait<void>([start, stop]);
 
@@ -436,6 +438,7 @@ void main() {
           incomingStart: Duration.zero,
           duration: const Duration(seconds: 6),
           strategy: 'safeCrossfade',
+          mode: 'transition',
         ),
         throwsArgumentError,
       );
