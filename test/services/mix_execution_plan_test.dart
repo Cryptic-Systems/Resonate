@@ -1,0 +1,118 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resonate/dj_engine/core/dj_types.dart';
+import 'package:resonate/models/mix_project.dart';
+import 'package:resonate/services/mix_execution_plan.dart';
+
+void main() {
+  final created = DateTime.utc(2026, 12, 19);
+
+  MixProject project({
+    List<MixProjectTrack>? tracks,
+    List<MixProjectTransition>? transitions,
+    MixProjectSettings settings = const MixProjectSettings(),
+  }) => MixProject(
+    id: 'project-1',
+    name: 'Test mix',
+    createdAt: created,
+    rendererVersion: 'renderer-test',
+    tracks: tracks ?? [
+      MixProjectTrack(id: 'a', songId: 'song-a', title: 'A', artist: 'Artist', album: 'Album', durationMs: 120000),
+      MixProjectTrack(id: 'b', songId: 'song-b', title: 'B', artist: 'Artist', album: 'Album', durationMs: 100000),
+    ],
+    transitions: transitions ?? [
+      MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b', kind: DjTransitionKind.phraseBlend, durationMs: 8000),
+    ],
+    settings: settings,
+  );
+
+  const compiler = MixExecutionPlanCompiler();
+
+  test('compiles cues, playback rate and overlap into deterministic timeline', () {
+    final plan = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(id: 'a', songId: 'song-a', title: 'A', artist: '', album: '', durationMs: 120000, cueInMs: 1000, cueOutMs: 111000),
+        MixProjectTrack(id: 'b', songId: 'song-b', title: 'B', artist: '', album: '', durationMs: 100000, cueInMs: 2000, playbackRate: 2),
+      ],
+    ));
+
+    expect(plan.isValid, isTrue);
+    expect(plan.tracks[0].outputStartMs, 0);
+    expect(plan.tracks[0].outputDurationMs, 110000);
+    expect(plan.tracks[1].outputStartMs, 102000);
+    expect(plan.tracks[1].outputDurationMs, 49000);
+    expect(plan.transitions.single.startMs, 102000);
+    expect(plan.transitions.single.durationMs, 8000);
+    expect(plan.totalDurationMs, 151000);
+    expect(plan.transitions.single.kind, DjTransitionKind.phraseBlend);
+  });
+
+  test('preserves explicit incoming timeline placement', () {
+    final plan = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(id: 'a', songId: 'song-a', title: 'A', artist: '', album: '', durationMs: 120000),
+        MixProjectTrack(id: 'b', songId: 'song-b', title: 'B', artist: '', album: '', durationMs: 100000, timelineStartMs: 90000),
+      ],
+    ));
+    expect(plan.tracks[1].outputStartMs, 90000);
+    expect(plan.transitions.single.startMs, 90000);
+    expect(plan.isValid, isTrue);
+  });
+
+  test('excluded track does not silently retain a stale transition', () {
+    final plan = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(id: 'a', songId: 'song-a', title: 'A', artist: '', album: '', durationMs: 120000),
+        MixProjectTrack(id: 'b', songId: 'song-b', title: 'B', artist: '', album: '', durationMs: 100000, included: false),
+        MixProjectTrack(id: 'c', songId: 'song-c', title: 'C', artist: '', album: '', durationMs: 90000),
+      ],
+      transitions: [
+        MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b', durationMs: 6000),
+        MixProjectTransition(id: 'bc', outgoingTrackId: 'b', incomingTrackId: 'c', durationMs: 6000),
+      ],
+    ));
+    expect(plan.tracks.map((track) => track.occurrenceId), ['a', 'c']);
+    expect(plan.transitions.single.fallback, isTrue);
+    expect(plan.transitions.single.fallbackReason, 'missing_transition_for_included_pair');
+    expect(plan.transitions.single.kind, DjTransitionKind.safeCrossfade);
+  });
+
+  test('reports an overlap that exceeds the outgoing source window', () {
+    final plan = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(id: 'a', songId: 'song-a', title: 'A', artist: '', album: '', durationMs: 120000),
+        MixProjectTrack(id: 'b', songId: 'song-b', title: 'B', artist: '', album: '', durationMs: 100000),
+      ],
+      transitions: [
+        MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b', durationMs: 150000),
+      ],
+    ));
+    expect(plan.isValid, isFalse);
+    expect(plan.issues.any((issue) => issue.code == 'transition_exceeds_outgoing_window'), isTrue);
+  });
+
+  test('empty draft remains inspectable but is not renderable', () {
+    final plan = compiler.compile(project(tracks: [], transitions: []));
+    expect(plan.tracks, isEmpty);
+    expect(plan.canRender, isFalse);
+    expect(plan.issues.single.code, 'no_included_tracks');
+  });
+
+  test('serializes a deterministic immutable plan with project revision', () {
+    final plan = compiler.compile(project());
+    final decoded = plan.toJson();
+    expect(decoded['projectRevision'], 1);
+    expect(decoded['rendererVersion'], 'renderer-test');
+    expect(decoded['tracks'], hasLength(2));
+    expect(plan.toJsonString(), contains('"projectId":"project-1"'));
+  });
+
+  test('uses global transition duration when transition duration is zero', () {
+    final plan = compiler.compile(project(
+      transitions: [
+        MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b', durationMs: 0),
+      ],
+      settings: const MixProjectSettings(transitionDurationMs: 4000),
+    ));
+    expect(plan.transitions.single.durationMs, 4000);
+  });
+}
