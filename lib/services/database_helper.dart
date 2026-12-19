@@ -311,6 +311,42 @@ class DatabaseHelper {
   Future<int> updateListeningEvent(ListeningEvent event) async { try { final count = await (await database).update(tableListeningEvents, event.toMap(), where: '$columnEventId = ?', whereArgs: [event.id]); if (count > 0) BackupChangeTracker.changed(progress: true); return count; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error updating listening event: $e'); return -1; } }
   Future<List<ListeningEvent>> getRecentListeningEvents({int limit = 100}) async { try { final maps = await (await database).query(tableListeningEvents, orderBy: '$columnEventStartedAt DESC', limit: limit); return maps.map(ListeningEvent.fromMap).toList(); } catch (e) { _markDatabaseFailure('database_operation', e); print('Error fetching listening events: $e'); return []; } }
   Future<List<ListeningEvent>> getListeningHistory({int limit = 200, int offset = 0}) async { try { final maps = await (await database).query(tableListeningEvents, orderBy: '$columnEventStartedAt DESC', limit: limit, offset: offset); return maps.map(ListeningEvent.fromMap).toList(); } catch (e) { _markDatabaseFailure('database_operation', e); print('Error fetching listening history: $e'); return []; } }
+  /// Aggregated listening evidence for one artist. Uses all recorded events,
+  /// not a UI-limited recent-history sample.
+  Future<Map<String, dynamic>> getArtistListeningStats(String artist) async {
+    try {
+      final rows = await (await database).rawQuery(
+        '''SELECT
+          COUNT(e.$columnEventId) AS events,
+          COALESCE(AVG(e.$columnEventCompletionRatio), 0) AS avg_completion,
+          COALESCE(SUM(CASE WHEN e.$columnEventSkipped = 1 THEN 1 ELSE 0 END), 0) AS skipped,
+          COALESCE(SUM(e.$columnEventDurationPlayedMs), 0) AS played_ms,
+          COUNT(DISTINCT e.$columnEventSongId) AS heard_tracks
+        FROM $tableListeningEvents e
+        INNER JOIN $tableSongs s ON s.$columnSongId = e.$columnEventSongId
+        WHERE s.$columnSongArtist = ?''',
+        [artist],
+      );
+      final row = rows.first;
+      return {
+        'events': (row['events'] as num?)?.toInt() ?? 0,
+        'averageCompletion': (row['avg_completion'] as num?)?.toDouble() ?? 0.0,
+        'skipped': (row['skipped'] as num?)?.toInt() ?? 0,
+        'playedMs': (row['played_ms'] as num?)?.toInt() ?? 0,
+        'heardTracks': (row['heard_tracks'] as num?)?.toInt() ?? 0,
+      };
+    } catch (e) {
+      _markDatabaseFailure('artist_listening_stats', e);
+      return const {
+        'events': 0,
+        'averageCompletion': 0.0,
+        'skipped': 0,
+        'playedMs': 0,
+        'heardTracks': 0,
+      };
+    }
+  }
+
   Future<Map<String, dynamic>> getListeningHistoryStatistics() async { try { final db = await database; final rows = await db.rawQuery('SELECT COUNT(*) AS events, COALESCE(SUM($columnEventDurationPlayedMs),0) AS played_ms, COALESCE(SUM(CASE WHEN $columnEventCompleted = 1 THEN 1 ELSE 0 END),0) AS completed, COALESCE(SUM(CASE WHEN $columnEventSkipped = 1 THEN 1 ELSE 0 END),0) AS skipped FROM $tableListeningEvents'); final r = rows.first; return {'events': (r['events'] as num?)?.toInt() ?? 0, 'playedMs': (r['played_ms'] as num?)?.toInt() ?? 0, 'completed': (r['completed'] as num?)?.toInt() ?? 0, 'skipped': (r['skipped'] as num?)?.toInt() ?? 0}; } catch (e) { _markDatabaseFailure('database_operation', e); return {'events': 0, 'playedMs': 0, 'completed': 0, 'skipped': 0}; } }
   Future<int> clearListeningHistory() async { try { final count = await (await database).delete(tableListeningEvents); if (count > 0) BackupChangeTracker.changed(progress: true); return count; } catch (e) { _markDatabaseFailure('database_operation', e); print('Error clearing listening history: $e'); return -1; } }
   Future<List<Map<String, dynamic>>> getTransitionCounts(String songId) async { try { return await (await database).rawQuery('SELECT $columnEventSongId AS next_song_id, COUNT(*) AS transition_count FROM $tableListeningEvents WHERE $columnEventPreviousSongId = ? GROUP BY $columnEventSongId ORDER BY transition_count DESC', [songId]); } catch (e) { _markDatabaseFailure('database_operation', e); return []; } }
