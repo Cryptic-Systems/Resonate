@@ -46,6 +46,62 @@ void main() {
     expect(plan.transitions.single.kind, DjTransitionKind.phraseBlend);
   });
 
+  test('carries authored SFX cue identity, offset, gain and enabled state', () {
+    final plan = compiler.compile(project(
+      transitions: [
+        MixProjectTransition(
+          id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b',
+          durationMs: 8000,
+          sfxCues: const [
+            MixProjectSfxCue(
+              assetId: 'whooshes-whoosh-medium-medium-f044a68bb4',
+              offsetMs: 2400,
+              gain: 0.055,
+            ),
+            MixProjectSfxCue(
+              assetId: 'impacts-impact-heavy-firm-c819342771',
+              offsetMs: 5200,
+              gain: 0.04,
+              enabled: false,
+            ),
+          ],
+        ),
+      ],
+    ));
+
+    final cues = plan.transitions.single.sfxCues;
+    expect(cues, hasLength(2));
+    expect(cues.first.assetId, 'whooshes-whoosh-medium-medium-f044a68bb4');
+    expect(cues.first.offsetMs, 2400);
+    expect(cues.first.outputTimeMs(plan.transitions.single.startMs),
+        plan.transitions.single.startMs + 2400);
+    expect(cues.first.gain, 0.055);
+    expect(cues.first.enabled, isTrue);
+    expect(cues.last.enabled, isFalse);
+    final serialized = plan.toJson()['transitions'] as List;
+    expect((serialized.single as Map)['sfxCues'], hasLength(2));
+  });
+
+  test('does not carry SFX from a stale transition across excluded-track adjacency', () {
+    final plan = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(id: 'a', songId: 'song-a', title: 'A', artist: '', album: '', durationMs: 120000),
+        MixProjectTrack(id: 'b', songId: 'song-b', title: 'B', artist: '', album: '', durationMs: 100000, included: false),
+        MixProjectTrack(id: 'c', songId: 'song-c', title: 'C', artist: '', album: '', durationMs: 90000),
+      ],
+      transitions: [
+        MixProjectTransition(
+          id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b',
+          durationMs: 6000,
+          sfxCues: const [MixProjectSfxCue(assetId: 'whoosh-test')],
+        ),
+        MixProjectTransition(id: 'bc', outgoingTrackId: 'b', incomingTrackId: 'c', durationMs: 6000),
+      ],
+    ));
+    expect(plan.transitions.single.fallback, isTrue);
+    expect(plan.transitions.single.sfxCues, isEmpty);
+  });
+
   test('preserves explicit incoming timeline placement', () {
     final plan = compiler.compile(project(
       tracks: [

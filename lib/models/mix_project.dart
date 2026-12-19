@@ -95,6 +95,52 @@ class MixProjectTrack {
   }
 }
 
+/// A one-shot sound effect attached to a transition.
+///
+/// [offsetMs] is relative to the transition start. Asset paths are deliberately
+/// not persisted: stable IDs resolve through the current bundled SFX catalogue.
+class MixProjectSfxCue {
+  const MixProjectSfxCue({
+    required this.assetId,
+    this.offsetMs = 0,
+    this.gain = 0.08,
+    this.enabled = true,
+  });
+
+  final String assetId;
+  final int offsetMs;
+  final double gain;
+  final bool enabled;
+
+  Map<String, Object?> toJson() => {
+    'assetId': assetId,
+    'offsetMs': offsetMs,
+    'gain': gain,
+    'enabled': enabled,
+  };
+
+  factory MixProjectSfxCue.fromJson(Object? raw) {
+    final map = _objectMap(raw, 'transition SFX cue');
+    return MixProjectSfxCue(
+      assetId: _string(map['assetId'], 'sfxCue.assetId'),
+      offsetMs: _integer(map['offsetMs'] ?? 0, 'sfxCue.offsetMs'),
+      gain: _number(map['gain'] ?? 0.08, 'sfxCue.gain'),
+      enabled: _boolean(map['enabled'] ?? true, 'sfxCue.enabled'),
+    );
+  }
+
+  void validate({required int transitionDurationMs}) {
+    if (!RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(assetId) ||
+        offsetMs < 0 ||
+        offsetMs >= transitionDurationMs ||
+        !gain.isFinite ||
+        gain <= 0 ||
+        gain > 0.12) {
+      throw const FormatException('Transition SFX cue has an invalid asset ID, position, or gain.');
+    }
+  }
+}
+
 /// Transition between two adjacent track occurrences in the current order.
 class MixProjectTransition {
   MixProjectTransition({
@@ -105,8 +151,10 @@ class MixProjectTransition {
     this.startMs = 0,
     this.durationMs = 6000,
     this.locked = false,
+    List<MixProjectSfxCue> sfxCues = const [],
     Map<String, Object?> overrides = const {},
-  }) : overrides = _freezeMap(overrides);
+  }) : overrides = _freezeMap(overrides),
+       sfxCues = List.unmodifiable(sfxCues);
 
   final String id;
   final String outgoingTrackId;
@@ -118,6 +166,7 @@ class MixProjectTransition {
   final int durationMs;
   final bool locked;
   final Map<String, Object?> overrides;
+  final List<MixProjectSfxCue> sfxCues;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -128,6 +177,7 @@ class MixProjectTransition {
     'durationMs': durationMs,
     'locked': locked,
     'overrides': overrides,
+    'sfxCues': sfxCues.map((cue) => cue.toJson()).toList(growable: false),
   };
 
   factory MixProjectTransition.fromJson(Object? raw) {
@@ -141,6 +191,10 @@ class MixProjectTransition {
     final overrides = map['overrides'] == null
         ? <String, Object?>{}
         : _objectMap(map['overrides'], 'transition.overrides');
+    final rawSfxCues = map['sfxCues'] ?? const [];
+    if (rawSfxCues is! List) {
+      throw const FormatException('Transition SFX cues must be a list.');
+    }
     return MixProjectTransition(
       id: _string(map['id'], 'transition.id'),
       outgoingTrackId: _string(map['outgoingTrackId'], 'transition.outgoingTrackId'),
@@ -150,6 +204,7 @@ class MixProjectTransition {
       durationMs: _integer(map['durationMs'] ?? 6000, 'transition.durationMs'),
       locked: _boolean(map['locked'] ?? false, 'transition.locked'),
       overrides: Map<String, Object?>.from(overrides),
+      sfxCues: rawSfxCues.map(MixProjectSfxCue.fromJson).toList(growable: false),
     );
   }
 }
@@ -501,6 +556,15 @@ class MixProject {
       if (transition.startMs < 0 || transition.durationMs < 0 ||
           transition.durationMs > 120000) {
         throw FormatException('Transition ${transition.id} has invalid timeline timing.');
+      }
+      if (transition.sfxCues.length > 4) {
+        throw FormatException('Transition ${transition.id} cannot contain more than four SFX cues.');
+      }
+      final effectiveTransitionDurationMs = transition.durationMs == 0
+          ? settings.transitionDurationMs
+          : transition.durationMs;
+      for (final cue in transition.sfxCues) {
+        cue.validate(transitionDurationMs: effectiveTransitionDurationMs);
       }
       jsonEncode(transition.overrides);
     }

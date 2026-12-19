@@ -26,16 +26,40 @@ class MixExecutionTrack {
   Map<String, Object?> toJson() => {'occurrenceId': occurrenceId, 'songId': songId, 'title': title, 'artist': artist, 'album': album, 'sourceFingerprint': sourceFingerprint, 'sourceStartMs': sourceStartMs, 'sourceEndMs': sourceEndMs, 'outputStartMs': outputStartMs, 'outputDurationMs': outputDurationMs, 'gainDb': gainDb, 'playbackRate': playbackRate, 'locked': locked};
 }
 
+class MixExecutionSfxCue {
+  const MixExecutionSfxCue({
+    required this.assetId,
+    required this.offsetMs,
+    required this.gain,
+    required this.enabled,
+  });
+
+  final String assetId;
+  final int offsetMs;
+  final double gain;
+  final bool enabled;
+
+  int outputTimeMs(int transitionStartMs) => transitionStartMs + offsetMs;
+
+  Map<String, Object?> toJson() => {
+    'assetId': assetId,
+    'offsetMs': offsetMs,
+    'gain': gain,
+    'enabled': enabled,
+  };
+}
+
 /// Planned instructions only: this object does not claim that any DSP ran.
 class MixExecutionTransition {
-  MixExecutionTransition({required this.id, required this.outgoingOccurrenceId, required this.incomingOccurrenceId, required this.kind, required this.startMs, required this.durationMs, required this.fallback, required this.fallbackReason, required this.locked, required Map<String, Object?> overrides}) : overrides = Map<String, Object?>.unmodifiable(overrides);
+  MixExecutionTransition({required this.id, required this.outgoingOccurrenceId, required this.incomingOccurrenceId, required this.kind, required this.startMs, required this.durationMs, required this.fallback, required this.fallbackReason, required this.locked, required List<MixExecutionSfxCue> sfxCues, required Map<String, Object?> overrides}) : overrides = Map<String, Object?>.unmodifiable(overrides), sfxCues = List.unmodifiable(sfxCues);
   final String id, outgoingOccurrenceId, incomingOccurrenceId, fallbackReason;
   final DjTransitionKind kind;
   final int startMs, durationMs;
   final bool fallback, locked;
   final Map<String, Object?> overrides;
+  final List<MixExecutionSfxCue> sfxCues;
   int get endMs => startMs + durationMs;
-  Map<String, Object?> toJson() => {'id': id, 'outgoingOccurrenceId': outgoingOccurrenceId, 'incomingOccurrenceId': incomingOccurrenceId, 'kind': kind.name, 'startMs': startMs, 'durationMs': durationMs, 'fallback': fallback, 'fallbackReason': fallbackReason, 'locked': locked, 'overrides': overrides};
+  Map<String, Object?> toJson() => {'id': id, 'outgoingOccurrenceId': outgoingOccurrenceId, 'incomingOccurrenceId': incomingOccurrenceId, 'kind': kind.name, 'startMs': startMs, 'durationMs': durationMs, 'fallback': fallback, 'fallbackReason': fallbackReason, 'locked': locked, 'overrides': overrides, 'sfxCues': sfxCues.map((cue) => cue.toJson()).toList(growable: false)};
 }
 
 class MixExecutionPlan {
@@ -135,6 +159,16 @@ class MixExecutionPlanCompiler {
           fallbackReason: fallbackReason,
           locked: authored?.locked ?? false,
           overrides: authored?.overrides ?? const {},
+          sfxCues: missingPair
+              ? const []
+              : (authored?.sfxCues ?? const [])
+                  .map((cue) => MixExecutionSfxCue(
+                    assetId: cue.assetId,
+                    offsetMs: cue.offsetMs,
+                    gain: cue.gain,
+                    enabled: cue.enabled,
+                  ))
+                  .toList(growable: false),
         ));
       }
 

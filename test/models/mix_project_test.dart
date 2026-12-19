@@ -24,6 +24,13 @@ void main() {
           incomingTrackId: 'occurrence-b', kind: DjTransitionKind.phraseBlend,
           startMs: 120000, durationMs: 8000, locked: true,
           overrides: {'bassSwap': true, 'filterCutoffHz': 1800},
+          sfxCues: const [
+            MixProjectSfxCue(
+              assetId: 'whooshes-whoosh-medium-medium-f044a68bb4',
+              offsetMs: 1200,
+              gain: 0.06,
+            ),
+          ],
         ),
       ],
       automation: [
@@ -54,10 +61,56 @@ void main() {
     expect(restored.tracks.first.timelineStartMs, isNull);
     expect(restored.transitions.single.kind, DjTransitionKind.phraseBlend);
     expect(restored.transitions.single.overrides['filterCutoffHz'], 1800);
+    expect(restored.transitions.single.sfxCues.single.assetId,
+        'whooshes-whoosh-medium-medium-f044a68bb4');
+    expect(restored.transitions.single.sfxCues.single.offsetMs, 1200);
+    expect(restored.transitions.single.sfxCues.single.gain, 0.06);
+    expect(restored.transitions.single.sfxCues.single.enabled, isTrue);
     expect(restored.automation.single.points.last.value, 0);
     expect(restored.settings.beatMatch, isTrue);
     expect(restored.exportIds, ['export-1']);
     expect(restored.createdAt.isUtc, isTrue);
+  });
+
+
+  test('loads older projects that do not contain transition SFX cues', () {
+    final project = MixProject(
+      id: 'legacy-no-sfx', name: 'Legacy', createdAt: created,
+      tracks: [track('a', 'song-a'), track('b', 'song-b')],
+      transitions: [
+        MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b'),
+      ],
+    );
+    final json = Map<String, dynamic>.from(jsonDecode(project.toJson()) as Map);
+    (json['transitions'] as List).single.remove('sfxCues');
+    final restored = MixProject.fromJson(jsonEncode(json));
+    expect(restored.transitions.single.sfxCues, isEmpty);
+  });
+
+  test('rejects invalid transition SFX positions, gain, and excessive cue count', () {
+    MixProjectTransition transition(List<MixProjectSfxCue> cues) =>
+        MixProjectTransition(
+          id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b',
+          durationMs: 5000, sfxCues: cues,
+        );
+    void expectInvalid(List<MixProjectSfxCue> cues) {
+      expect(() => MixProject(
+        id: 'bad-sfx', name: 'Bad SFX', createdAt: created,
+        tracks: [track('a', 'song-a'), track('b', 'song-b')],
+        transitions: [transition(cues)],
+      ), throwsFormatException);
+    }
+
+    expectInvalid(const [MixProjectSfxCue(assetId: 'invalid id')]);
+    expectInvalid(const [MixProjectSfxCue(assetId: 'valid-id', offsetMs: 5000)]);
+    expectInvalid(const [MixProjectSfxCue(assetId: 'valid-id', gain: 0.13)]);
+    expectInvalid(const [
+      MixProjectSfxCue(assetId: 'valid-one'),
+      MixProjectSfxCue(assetId: 'valid-two'),
+      MixProjectSfxCue(assetId: 'valid-three'),
+      MixProjectSfxCue(assetId: 'valid-four'),
+      MixProjectSfxCue(assetId: 'valid-five'),
+    ]);
   });
 
   test('allows the same library song more than once using occurrence IDs', () {
