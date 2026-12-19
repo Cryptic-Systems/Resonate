@@ -68,7 +68,7 @@ void main() {
       name: 'Saved mix',
       createdAt: createdAt,
       modifiedAt: createdAt.add(const Duration(minutes: 1)),
-      tracks: [track('b', 'song-b'), track('a', 'song-a'), track('c', 'song-c')],
+      tracks: [track('x', 'song-x'), track('a', 'song-a'), track('b', 'song-b'), track('c', 'song-c')],
       existing: existing,
       newTransitionId: () => 'new-transition',
     );
@@ -76,9 +76,12 @@ void main() {
     expect(reordered.id, 'manual-1');
     expect(reordered.revision, existing.revision);
     expect(reordered.rendererVersion, 'renderer-v1');
-    expect(reordered.transitions, hasLength(2));
+    expect(reordered.transitions, hasLength(3));
     expect(reordered.transitions.first.id, 'new-transition');
     expect(reordered.transitions.first.kind, DjTransitionKind.safeCrossfade);
+    expect(reordered.transitions[1].id, 'custom-ab');
+    expect(reordered.transitions[1].kind, DjTransitionKind.beatBlend);
+    expect(reordered.transitions[1].locked, isTrue);
     expect(reordered.transitions.last.id, 'custom-bc');
     expect(reordered.transitions.last.kind, DjTransitionKind.phraseBlend);
   });
