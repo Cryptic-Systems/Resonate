@@ -754,7 +754,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           }
                         });
                       },
-                      child: const Text('All'),
+                      child: Text(
+                        _selectedIds.length == (context.read<LibraryProvider>().filteredSongs.isNotEmpty ||
+                                context.read<LibraryProvider>().searchQuery.isNotEmpty ||
+                                context.read<LibraryProvider>().filterBy != 'all'
+                            ? context.read<LibraryProvider>().filteredSongs.length
+                            : context.read<LibraryProvider>().allSongs.length)
+                            ? 'Unmark All'
+                            : 'Mark All',
+                      ),
                     ),
                     const Spacer(),
                     TextButton.icon(
@@ -986,18 +994,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                             .onSurfaceVariant,
                                       ),
                                 ),
-                                IconButton(
-                                  tooltip: liked ? 'Unlike' : 'Like',
-                                  icon: Icon(
-                                    liked
-                                        ? Icons.favorite_rounded
-                                        : Icons.favorite_border_rounded,
-                                    color: liked
-                                        ? Theme.of(context).colorScheme.primary
-                                        : null,
-                                  ),
-                                  onPressed: () => library.toggleFavorite(song),
-                                ),
                               ],
                             ),
                             onTap: () {
@@ -1008,11 +1004,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               _playSong(songs, index);
                             },
                             onLongPress: () {
-                              if (_selectMode) {
-                                _toggleSelected(song.id);
-                                return;
+                              if (!_selectMode) {
+                                _toggleSelectMode(true);
                               }
-                              _addToQueueWithHaptic(song);
+                              _toggleSelected(song.id);
+                              HapticFeedback.selectionClick();
                             },
                           );
                         },
