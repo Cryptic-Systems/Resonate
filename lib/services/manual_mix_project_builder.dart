@@ -20,12 +20,22 @@ class ManualMixProjectBuilder {
         _pairKey(transition.outgoingTrackId, transition.incomingTrackId): transition,
     };
     final transitions = <MixProjectTransition>[];
+    final transitionIds = <String>{};
     for (var index = 0; index + 1 < tracks.length; index++) {
       final outgoing = tracks[index];
       final incoming = tracks[index + 1];
       final preserved = previousByPair[_pairKey(outgoing.id, incoming.id)];
-      transitions.add(preserved ?? MixProjectTransition(
-        id: newTransitionId(),
+      if (preserved != null) {
+        transitionIds.add(preserved.id);
+        transitions.add(preserved);
+        continue;
+      }
+      final transitionId = newTransitionId();
+      if (transitionId.trim().isEmpty || !transitionIds.add(transitionId)) {
+        throw StateError('The transition ID generator must return unique, non-empty IDs.');
+      }
+      transitions.add(MixProjectTransition(
+        id: transitionId,
         outgoingTrackId: outgoing.id,
         incomingTrackId: incoming.id,
         durationMs: 6000,
