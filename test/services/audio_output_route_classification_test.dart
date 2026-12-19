@@ -93,7 +93,7 @@ void main() {
           'bluetooth_a2dp',
           'Oraimo Necklace Lite',
         ),
-        'bluetooth_transport_only',
+        'bluetooth_device_name_headphone_heuristic',
       );
       expect(
         AudioOutputRouteService.classificationEvidenceForTesting(
@@ -104,10 +104,20 @@ void main() {
       );
     });
 
-    test('keeps ambiguous Bluetooth output on unknown Psychic device profile', () {
+    test('recognizes a Bluetooth neckband as headphones with confident Psychic profile', () {
       final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
         'bluetooth_a2dp',
         'Oraimo Necklace Lite',
+      );
+      expect(result.$1, AudioOutputRoute.headphones);
+      expect(result.$2.$1, 6);
+      expect(result.$2.$2, 0.95);
+    });
+
+    test('does not classify a generic Bluetooth speaker as headphones', () {
+      final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+        'bluetooth_a2dp',
+        'Bluetooth Speaker',
       );
       expect(result.$1, AudioOutputRoute.bluetooth);
       expect(result.$2.$1, 0);
