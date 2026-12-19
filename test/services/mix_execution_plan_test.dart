@@ -102,8 +102,26 @@ void main() {
     final decoded = plan.toJson();
     expect(decoded['projectRevision'], 1);
     expect(decoded['rendererVersion'], 'renderer-test');
+    expect(decoded['settings'], isA<Map>());
+    expect((decoded['settings'] as Map)['beatMatch'], isFalse);
     expect(decoded['tracks'], hasLength(2));
     expect(plan.toJsonString(), contains('"projectId":"project-1"'));
+  });
+
+  test('rejects consecutive transition windows that would require triple overlap', () {
+    final plan = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(id: 'a', songId: 'song-a', title: 'A', artist: '', album: '', durationMs: 120000),
+        MixProjectTrack(id: 'b', songId: 'song-b', title: 'B', artist: '', album: '', durationMs: 120000),
+        MixProjectTrack(id: 'c', songId: 'song-c', title: 'C', artist: '', album: '', durationMs: 120000),
+      ],
+      transitions: [
+        MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b', durationMs: 60000),
+        MixProjectTransition(id: 'bc', outgoingTrackId: 'b', incomingTrackId: 'c', durationMs: 60000),
+      ],
+    ));
+    expect(plan.isValid, isFalse);
+    expect(plan.issues.any((issue) => issue.code == 'transition_windows_overlap'), isTrue);
   });
 
   test('uses global transition duration when transition duration is zero', () {
