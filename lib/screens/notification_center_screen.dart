@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../modes/models/driving_intent.dart';
 import '../modes/models/resonate_mode.dart';
 import '../modes/providers/mode_provider.dart';
+import '../providers/dj_mode_provider.dart';
+import '../providers/library_provider.dart';
 import '../ui/resonate_glass.dart';
 
 /// In-app inbox for Driving-context events. Android playback controls are
@@ -45,12 +47,87 @@ class NotificationCenterScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Notifications')),
       body: SafeArea(
-        child: Consumer<ModeProvider>(
-          builder: (context, modes, _) {
+        child: Consumer3<ModeProvider, DjModeProvider, LibraryProvider>(
+          builder: (context, modes, dj, library, _) {
             final alerts = modes.lastDrivingIntents.reversed.toList(growable: false);
+            final analysisTitle = dj.isLibraryAnalysisRunning
+                ? 'DJ analysis is running'
+                : dj.isAnalysisPausedForBackground
+                    ? 'DJ analysis paused in background'
+                    : 'DJ analysis waiting for an idle window';
+            final analysisDetail = dj.isLibraryAnalysisRunning
+                ? '${dj.analysisScanned} tracks checked · ${dj.analysisUpdated} improved · ${dj.analysisFailed} failed'
+                : dj.isAnalysisPausedForBackground
+                    ? 'Completed track results are saved. Analysis resumes in bounded batches when Resonate returns and playback is idle.'
+                    : 'Library analysis runs in small batches while Resonate is open and playback is idle.';
+            final libraryTitle = library.isScanning
+                ? 'Library scan is active'
+                : library.scanError != null
+                    ? 'Library scan needs attention'
+                    : 'Library scan is idle';
+            final libraryDetail = library.scanError ??
+                (library.isScanning
+                    ? 'Discovering audio files and updating the library.'
+                    : 'No library scan is currently running.');
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
+                Text('CURRENT APP ACTIVITY', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 8),
+                ResonateGlassCard(
+                  blurEnabled: false,
+                  margin: EdgeInsets.zero,
+                  padding: const EdgeInsets.all(14),
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      library.isScanning
+                          ? Icons.sync_rounded
+                          : library.scanError != null
+                              ? Icons.error_outline_rounded
+                              : Icons.library_music_outlined,
+                      color: library.scanError != null
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.primary,
+                    ),
+                    title: Text(libraryTitle),
+                    subtitle: Text(libraryDetail),
+                    trailing: library.isScanning
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ResonateGlassCard(
+                  blurEnabled: false,
+                  margin: EdgeInsets.zero,
+                  padding: const EdgeInsets.all(14),
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      dj.isLibraryAnalysisRunning
+                          ? Icons.analytics_rounded
+                          : dj.isAnalysisPausedForBackground
+                              ? Icons.pause_circle_outline_rounded
+                              : Icons.auto_awesome_outlined,
+                      color: theme.colorScheme.primary,
+                    ),
+                    title: Text(analysisTitle),
+                    subtitle: Text(analysisDetail),
+                    trailing: dj.isLibraryAnalysisRunning
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 18),
                 ResonateGlassCard(
                   blurEnabled: false,
                   margin: EdgeInsets.zero,
