@@ -258,6 +258,11 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
           ? (await session.getDevices(includeInputs: false, includeOutputs: true))
               .toList()
           : const <AudioDevice>[];
+      // A newer route/device event arrived while this native query was in
+      // flight. Discard this potentially stale snapshot and let the coalesced
+      // follow-up read apply the newest selected route instead.
+      if (_refreshPending) return;
+
       final retainLastKnownRoute = activeRoute == null &&
           shouldRetainLastKnownRouteForTesting(
             devices.map((device) => device.type),
