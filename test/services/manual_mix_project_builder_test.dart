@@ -226,4 +226,47 @@ void main() {
     expect(edited.transitions.single.id, 'new-ac');
   });
 
+
+  test('does not reuse an ID from a removed transition', () {
+    final existing = MixProject(
+      id: 'manual-removed-transition-id',
+      name: 'Saved mix',
+      createdAt: createdAt,
+      tracks: [track('a', 'song-a'), track('b', 'song-b'), track('c', 'song-c')],
+      transitions: [
+        MixProjectTransition(
+          id: 'old-ab',
+          outgoingTrackId: 'a',
+          incomingTrackId: 'b',
+        ),
+        MixProjectTransition(
+          id: 'old-bc',
+          outgoingTrackId: 'b',
+          incomingTrackId: 'c',
+        ),
+      ],
+      automation: [
+        MixAutomationLane(
+          id: 'old-transition-automation',
+          targetId: 'old-ab',
+          parameter: 'filter',
+          points: const [MixAutomationPoint(timeMs: 0, value: 1)],
+        ),
+      ],
+    );
+
+    expect(
+      () => builder.build(
+        id: 'ignored',
+        name: 'Saved mix',
+        createdAt: createdAt,
+        modifiedAt: createdAt,
+        tracks: [track('a', 'song-a'), track('c', 'song-c')],
+        existing: existing,
+        newTransitionId: () => 'old-ab',
+      ),
+      throwsStateError,
+    );
+  });
+
 }
