@@ -97,7 +97,8 @@ class MixExecutionPlanCompiler {
         final missingPair = authored == null || originalIncomingIndex != originalOutgoingIndex + 1;
         final fallbackReason = missingPair
             ? (authored == null && originalIncomingIndex != originalOutgoingIndex + 1
-                ? 'excluded_track_created_new_adjacency'\n                : 'missing_transition_for_included_pair')\n            : '';
+                ? 'excluded_track_created_new_adjacency'
+                : 'missing_transition_for_included_pair')\n            : '';
         if (outputStart < 0 || outputStart < previous.outputStartMs) {
           issues.add(MixPlanIssue(code: 'invalid_track_placement', message: 'Incoming track starts before the outgoing track timeline.', severity: MixPlanIssueSeverity.error, trackId: track.id, transitionId: authored?.id));
           outputStart = previous.outputEndMs;
