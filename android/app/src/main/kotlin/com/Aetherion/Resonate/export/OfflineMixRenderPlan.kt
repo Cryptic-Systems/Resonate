@@ -166,8 +166,9 @@ internal data class OfflineMixRenderPlan(
                         sfxCues += parseSfxCue(cue, outputStart, duration)
                     }
                 } else {
-                    // Read the original single-cue contract so already queued jobs
-                    // remain renderable after the catalogue and cue schema upgrade.
+                    // Read the original single-cue shape, but only when its asset
+                    // identity/path resolves in the current catalogue. Retired paths
+                    // are rejected rather than silently substituted.
                     val rawSfxAssetId = item.opt("sfxAssetId")
                     val rawSfxAssetPath = item.opt("sfxAssetPath")
                     val rawSfxOutputFrame = item.opt("sfxOutputFrame")
