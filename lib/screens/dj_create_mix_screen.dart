@@ -7,7 +7,7 @@ import '../providers/dj_mode_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/playlist_provider.dart';
 import '../services/dj_session_coordinator.dart';
-import '../services/mix_project_repository.dart';
+
 import 'dj_manual_mix_screen.dart';
 import 'dj_my_mixes_screen.dart';
 import 'dj_suggestion_mix_screen.dart';
