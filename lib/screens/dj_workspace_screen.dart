@@ -1359,6 +1359,28 @@ class _DeckPerformancePanel extends StatelessWidget {
               isPlaying: false,
               unresolvedIdentityLabel: standbyIdentityLabel,
             );
+            final animatedStandbyDeck = AnimatedSwitcher(
+              duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 480),
+              reverseDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final slide = Tween<Offset>(
+                  begin: const Offset(0, 0.14),
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: slide, child: child),
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<String>(
+                  standbySong?.id ?? standbyIdentityLabel ?? 'standby-empty',
+                ),
+                child: standbyDeck,
+              ),
+            );
 
             // Keep both decks side by side on normal screens, but give each
             // deck the full card width on compact windows to preserve readable
@@ -1369,7 +1391,7 @@ class _DeckPerformancePanel extends StatelessWidget {
                 children: [
                   activeDeck,
                   const SizedBox(height: 8),
-                  standbyDeck,
+                  animatedStandbyDeck,
                 ],
               );
             }
@@ -1378,7 +1400,7 @@ class _DeckPerformancePanel extends StatelessWidget {
               children: [
                 Expanded(child: activeDeck),
                 const SizedBox(width: 8),
-                Expanded(child: standbyDeck),
+                Expanded(child: animatedStandbyDeck),
               ],
             );
           },
