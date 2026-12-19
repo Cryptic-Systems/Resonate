@@ -80,7 +80,7 @@ void main() {
     expect(reordered.transitions.first.id, 'new-transition');
     expect(reordered.transitions.first.kind, DjTransitionKind.safeCrossfade);
     expect(reordered.transitions.last.id, 'custom-bc');
-    expect(reordered.transitions.last.kind, DjTransitionKind.echoOut);
+    expect(reordered.transitions.last.kind, DjTransitionKind.phraseBlend);
   });
 
   test('creates an incomplete manual draft without requiring tracks', () {
