@@ -10,6 +10,7 @@ void main() {
   MixProjectTrack track(String id, String songId) => MixProjectTrack(
     id: id, songId: songId, title: 'Title $songId', artist: 'Artist',
     album: 'Album', durationMs: 240000,
+    timelineStartMs: id == 'occurrence-b' ? 232000 : null,
   );
 
   test('round-trips an editable manual project and its complete structure', () {
@@ -49,6 +50,8 @@ void main() {
     expect(restored.revision, 3);
     expect(restored.tracks.map((value) => value.id).toList(),
         ['occurrence-a', 'occurrence-b']);
+    expect(restored.tracks.last.timelineStartMs, 232000);
+    expect(restored.tracks.first.timelineStartMs, isNull);
     expect(restored.transitions.single.kind, DjTransitionKind.phraseBlend);
     expect(restored.transitions.single.overrides['filterCutoffHz'], 1800);
     expect(restored.automation.single.points.last.value, 0);
