@@ -6,6 +6,7 @@ import '../models/song.dart';
 import '../providers/library_provider.dart';
 import '../services/mix_project_repository.dart';
 import '../services/manual_mix_project_builder.dart';
+import 'mix_transition_sfx_editor.dart';
 
 /// Manual mix builder. It is deliberately independent of DJ auto-mix settings
 /// and never starts playback or mutates the library queue.
@@ -118,6 +119,93 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     }
   }
 
+  Future<void> _editTransitionSfx(int index) async {
+    if (_saving || index < 0 || index + 1 >= _tracks.length) return;
+    // Persist the current arrangement first so cue edits always attach to a
+    // stable, repository-owned transition occurrence pair.
+    if (_savedProject == null ||
+        _savedProject!.tracks.map((track) => track.id).join('|') !=
+            _tracks.map((track) => track.id).join('|')) {
+      await _saveDraft();
+    }
+    if (!mounted || _savedProject == null) return;
+
+    final project = _buildProject();
+    if (index >= project.transitions.length) return;
+    final transition = project.transitions[index];
+    List<MixProjectSfxCue>? cues;
+    try {
+      cues = await showMixTransitionSfxEditor(
+        context: context,
+        transitionDurationMs: transition.durationMs,
+        initialCues: transition.sfxCues,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load the SFX catalogue: $error')),
+        );
+      }
+      return;
+    }
+    if (cues == null || !mounted) return;
+
+    final replacement = MixProjectTransition(
+      id: transition.id,
+      outgoingTrackId: transition.outgoingTrackId,
+      incomingTrackId: transition.incomingTrackId,
+      kind: transition.kind,
+      startMs: transition.startMs,
+      durationMs: transition.durationMs,
+      locked: transition.locked,
+      overrides: transition.overrides,
+      sfxCues: cues,
+    );
+    final transitions = List<MixProjectTransition>.of(project.transitions);
+    transitions[index] = replacement;
+    final updated = MixProject(
+      id: project.id,
+      name: project.name,
+      createdAt: project.createdAt,
+      modifiedAt: DateTime.now().toUtc(),
+      creationMode: project.creationMode,
+      revision: project.revision,
+      tracks: project.tracks,
+      transitions: transitions,
+      settings: project.settings,
+      automation: project.automation,
+      analysisSnapshotVersion: project.analysisSnapshotVersion,
+      rendererVersion: project.rendererVersion,
+      exportIds: project.exportIds,
+      sourcePlaylistId: project.sourcePlaylistId,
+    );
+
+    setState(() => _saving = true);
+    try {
+      final saved = await _repository.save(
+        updated,
+        expectedRevision: project.revision,
+      );
+      if (!mounted) return;
+      setState(() => _savedProject = saved);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Saved ${cues.length} SFX cue(s) for ${_tracks[index].title} → ${_tracks[index + 1].title}.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save transition cues: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   String _duration(int milliseconds) {
     final seconds = milliseconds ~/ 1000;
     return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -210,10 +298,21 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                             leading: CircleAvatar(child: Text('${index + 1}')),
                             title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                             subtitle: Text('${track.artist} • ${_duration(track.durationMs)}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                            trailing: IconButton(
-                              tooltip: 'Remove occurrence',
-                              onPressed: () => _removeTrack(track.id),
-                              icon: const Icon(Icons.remove_circle_outline_rounded),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (index + 1 < _tracks.length)
+                                  IconButton(
+                                    tooltip: 'Edit transition sound effects',
+                                    onPressed: _saving ? null : () => _editTransitionSfx(index),
+                                    icon: const Icon(Icons.graphic_eq_rounded),
+                                  ),
+                                IconButton(
+                                  tooltip: 'Remove occurrence',
+                                  onPressed: () => _removeTrack(track.id),
+                                  icon: const Icon(Icons.remove_circle_outline_rounded),
+                                ),
+                              ],
                             ),
                           );
                         },
