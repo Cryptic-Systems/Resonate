@@ -5,6 +5,7 @@ import '../models/mix_project.dart';
 import '../models/song.dart';
 import '../providers/library_provider.dart';
 import '../services/mix_project_repository.dart';
+import '../services/manual_mix_project_builder.dart';
 
 /// Manual mix builder. It is deliberately independent of DJ auto-mix settings
 /// and never starts playback or mutates the library queue.
@@ -83,40 +84,15 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     });
   }
 
-  MixProject _buildProject() {
-    final now = DateTime.now().toUtc();
-    final transitions = <MixProjectTransition>[];
-    for (var i = 0; i + 1 < _tracks.length; i++) {
-      final outgoing = _tracks[i];
-      final incoming = _tracks[i + 1];
-      final previous = _savedProject?.transitions.where((t) =>
-          t.outgoingTrackId == outgoing.id && t.incomingTrackId == incoming.id);
-      transitions.add(previous != null && previous.isNotEmpty
-          ? previous.first
-          : MixProjectTransition(
-              id: _newId('transition'),
-              outgoingTrackId: outgoing.id,
-              incomingTrackId: incoming.id,
-              durationMs: 6000,
-            ));
-    }
-    return MixProject(
-      id: _savedProject?.id ?? _newId('manual-mix'),
-      name: _nameController.text.trim(),
-      createdAt: _createdAt,
-      modifiedAt: now.isBefore(_createdAt) ? _createdAt : now,
-      creationMode: MixCreationMode.manual,
-      revision: _savedProject?.revision ?? 1,
-      tracks: _tracks,
-      transitions: transitions,
-      settings: _savedProject?.settings ?? const MixProjectSettings(),
-      automation: _savedProject?.automation ?? const [],
-      analysisSnapshotVersion: _savedProject?.analysisSnapshotVersion ?? 1,
-      rendererVersion: _savedProject?.rendererVersion ?? 'unassigned',
-      exportIds: _savedProject?.exportIds ?? const [],
-      sourcePlaylistId: _savedProject?.sourcePlaylistId,
-    );
-  }
+  MixProject _buildProject() => const ManualMixProjectBuilder().build(
+    id: _newId('manual-mix'),
+    name: _nameController.text.trim(),
+    createdAt: _createdAt,
+    modifiedAt: DateTime.now().toUtc(),
+    tracks: _tracks,
+    existing: _savedProject,
+    newTransitionId: () => _newId('transition'),
+  );
 
   Future<void> _saveDraft() async {
     if (_saving) return;
