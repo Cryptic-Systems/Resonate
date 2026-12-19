@@ -185,9 +185,9 @@ void main() {
         'bluetooth_a2dp',
         'Bluetooth Speaker',
       );
-      expect(result.$1, AudioOutputRoute.bluetooth);
-      expect(result.$2.$1, 0);
-      expect(result.$2.$2, 0.0);
+      expect(result.$1, AudioOutputRoute.externalSpeaker);
+      expect(result.$2.$1, 7);
+      expect(result.$2.$2, 0.90);
     });
   });
 
