@@ -129,6 +129,41 @@ void main() {
         ['first-use', 'second-use']);
   });
 
+  test('rejects an unverified saved source fingerprint', () {
+    final execution = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(
+          id: 'occurrence-a',
+          songId: 'song-a',
+          title: 'A',
+          artist: 'Artist A',
+          album: 'Album',
+          durationMs: 120000,
+          sourceFingerprint: 'sha256:original-source',
+        ),
+        MixProjectTrack(
+          id: 'occurrence-b',
+          songId: 'song-b',
+          title: 'B',
+          artist: 'Artist B',
+          album: 'Album',
+          durationMs: 100000,
+        ),
+      ],
+    ));
+    expect(
+      () => MixExportRenderPlan.fromExecutionPlan(
+        executionPlan: execution,
+        sourceUrisBySongId: const {
+          'song-a': 'content://media/song-a',
+          'song-b': 'content://media/song-b',
+        },
+        dspSettings: dspSettings,
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('rejects missing source resolution before native enqueue', () {
     final execution = compiler.compile(project());
     expect(
