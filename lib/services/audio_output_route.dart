@@ -54,6 +54,8 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
   Timer? _debounce;
   Timer? _routePoll;
   DateTime? _lastRefreshAt;
+  Future<void>? _refreshInFlight;
+  bool _refreshPending = false;
 
   AudioOutputRoute get route => _route;
   String get deviceLabel => _deviceLabel;
@@ -214,7 +216,31 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
     }
   }
 
-  Future<void> refresh([AudioSession? session]) async {
+  Future<void> refresh([AudioSession? session]) {
+    final inFlight = _refreshInFlight;
+    if (inFlight != null) {
+      // Native route reads can overlap (polling, Media3 state and device
+      // callbacks). Coalesce them so a slower stale null result cannot overwrite
+      // a newer confirmed Bluetooth route.
+      _refreshPending = true;
+      return inFlight;
+    }
+
+    final operation = _refreshInternal(session);
+    late final Future<void> tracked;
+    tracked = operation.whenComplete(() {
+      if (identical(_refreshInFlight, tracked)) _refreshInFlight = null;
+      if (_refreshPending) {
+        _refreshPending = false;
+        _lastRefreshAt = null;
+        unawaited(refresh(session));
+      }
+    });
+    _refreshInFlight = tracked;
+    return tracked;
+  }
+
+  Future<void> _refreshInternal([AudioSession? session]) async {
     final now = DateTime.now();
     if (_lastRefreshAt != null &&
         now.difference(_lastRefreshAt!) < const Duration(milliseconds: 120)) {
@@ -232,31 +258,51 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
           ? (await session.getDevices(includeInputs: false, includeOutputs: true))
               .toList()
           : const <AudioDevice>[];
+      // A newer route/device event arrived while this native query was in
+      // flight. Discard this potentially stale snapshot and let the coalesced
+      // follow-up read apply the newest selected route instead.
+      if (_refreshPending) return;
+
+      final retainLastKnownRoute = activeRoute == null &&
+          shouldRetainLastKnownRouteForTesting(
+            devices.map((device) => device.type),
+            _route,
+          );
       final next = activeRoute == null
-          ? _classifyUnresolvedOutputs(devices)
+          ? (retainLastKnownRoute ? _route : _classifyUnresolvedOutputs(devices))
           : _classifyActiveOutputRoute(
               activeRoute['deviceType'] as String? ?? 'unknown',
               activeRoute['deviceName'] as String? ?? '',
             ).$1;
-      final routeDeviceId = activeRoute?['routeDeviceId'] as int?;
-      final activeDeviceType = activeRoute?['deviceType'] as String? ?? 'unknown';
-      final label = activeRoute == null
-          ? (next == AudioOutputRoute.builtInSpeaker ? 'Built-in' : 'Route unresolved')
-          : ((activeRoute['deviceName'] as String?)?.trim().isNotEmpty == true
-              ? (activeRoute['deviceName'] as String).trim()
-              : next.name);
-      final psychic = activeRoute == null
-          ? (next == AudioOutputRoute.builtInSpeaker ? (1, 0.78) : (0, 0.0))
-          : _classifyActiveOutputRoute(
-              activeRoute['deviceType'] as String? ?? 'unknown',
-              activeRoute['deviceName'] as String? ?? '',
-            ).$2;
-      final classificationEvidence = activeRoute == null
-          ? 'available_outputs_fallback'
-          : _classificationEvidence(
-              activeDeviceType,
-              activeRoute['deviceName'] as String? ?? '',
-            );
+      final routeDeviceId = retainLastKnownRoute
+          ? _routeDeviceId
+          : activeRoute?['routeDeviceId'] as int?;
+      final activeDeviceType = retainLastKnownRoute
+          ? _activeDeviceType
+          : activeRoute?['deviceType'] as String? ?? 'unknown';
+      final label = retainLastKnownRoute
+          ? _deviceLabel
+          : activeRoute == null
+              ? (next == AudioOutputRoute.builtInSpeaker ? 'Built-in' : 'Route unresolved')
+              : ((activeRoute['deviceName'] as String?)?.trim().isNotEmpty == true
+                  ? (activeRoute['deviceName'] as String).trim()
+                  : next.name);
+      final psychic = retainLastKnownRoute
+          ? (_psychicDetectedDeviceKind, _psychicDetectionConfidence)
+          : activeRoute == null
+              ? (next == AudioOutputRoute.builtInSpeaker ? (1, 0.78) : (0, 0.0))
+              : _classifyActiveOutputRoute(
+                  activeRoute['deviceType'] as String? ?? 'unknown',
+                  activeRoute['deviceName'] as String? ?? '',
+                ).$2;
+      final classificationEvidence = retainLastKnownRoute
+          ? 'last_confirmed_route_retained_while_selected_route_unresolved'
+          : activeRoute == null
+              ? 'available_outputs_fallback'
+              : _classificationEvidence(
+                  activeDeviceType,
+                  activeRoute['deviceName'] as String? ?? '',
+                );
       if (next != _route || label != _deviceLabel ||
           routeDeviceId != _routeDeviceId ||
           activeDeviceType != _activeDeviceType ||
@@ -313,6 +359,22 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
       classifyUnresolvedOutputTypesForTesting(
         devices.map((device) => device.type),
       );
+
+  @visibleForTesting
+  static bool shouldRetainLastKnownRouteForTesting(
+    Iterable<AudioDeviceType> availableTypes,
+    AudioOutputRoute lastKnownRoute,
+  ) {
+    if (lastKnownRoute == AudioOutputRoute.unknown) return false;
+    final types = availableTypes.toList(growable: false);
+    final onlyBuiltInOutputs = types.isNotEmpty &&
+        types.every((type) =>
+            type == AudioDeviceType.builtInSpeaker ||
+            type == AudioDeviceType.builtInEarpiece);
+    // A built-in-only list is useful disconnect evidence. Any external endpoint
+    // (or an empty transient OEM list) is insufficient to erase a confirmed route.
+    return !onlyBuiltInOutputs;
+  }
 
   @visibleForTesting
   static AudioOutputRoute classifyUnresolvedOutputTypesForTesting(
@@ -380,6 +442,12 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
         if (_looksLikeHeadphones(deviceName)) {
           return (AudioOutputRoute.headphones, (6, 0.95));
         }
+        if (_looksLikeExternalSpeaker(deviceName)) {
+          return (AudioOutputRoute.externalSpeaker, (7, 0.90));
+        }
+        // Preserve the external Bluetooth transport as a non-phone route.
+        // Unknown Bluetooth products must never inherit the built-in speaker
+        // protection profile merely because their product name is unfamiliar.
         return (AudioOutputRoute.bluetooth, (0, 0.0));
       case 'usb_audio':
         return (AudioOutputRoute.externalSpeaker, (7, 0.95));
@@ -449,31 +517,57 @@ class AudioOutputRouteService extends ChangeNotifier with WidgetsBindingObserver
     return hasManufacturer && hasVehicleDescriptor;
   }
 
+  static String _normalizeDeviceName(String raw) => raw
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Product-family catalogue for common Bluetooth personal-audio devices.
+  /// Match distinctive family names, not a manufacturer alone: many brands
+  /// sell both headphones and speakers.
   static bool _looksLikeHeadphones(String raw) {
-    final n = raw.toLowerCase();
+    final n = _normalizeDeviceName(raw);
     if (n.isEmpty) return false;
-    const keys = [
-      'headphone',
-      'headset',
-      'buds',
-      'airpods',
-      'earphone',
-      'wh-',
-      'sony wh',
-      'quietcomfort',
-      'qc35',
-      'qc45',
-      'qc ultra',
-      'jabra elite',
-      'beats studio',
-      'beats solo',
-      'galaxy buds',
-      'pixel buds',
-      'freebuds',
-      'earbuds',
-      'iem',
+    const families = [
+      'headphone', 'headset', 'earphone', 'earbud', 'buds', 'airpods',
+      'neckband', 'necklace', 'iem', 'in ear', 'over ear', 'on ear',
+      'sony wh', 'sony wf', 'wh 1000', 'wh xb', 'wf 1000',
+      'bose quietcomfort', 'quietcomfort', 'qc35', 'qc45', 'qc ultra',
+      'bose 700', 'jabra elite', 'jabra evolve', 'beats studio',
+      'beats solo', 'beats fit pro', 'beats flex', 'galaxy buds',
+      'pixel buds', 'freebuds', 'huawei freeclip', 'sennheiser momentum',
+      'sennheiser hd', 'sennheiser cx', 'soundcore liberty',
+      'soundcore life', 'soundcore space', 'anker liberty',
+      'skullcandy', 'soundpeats', 'edifier w', 'marshall major',
+      'marshall monitor', 'oraimo freepods', 'oraimo riff',
+      'oraimo necklace', 'redmi buds', 'xiaomi buds', 'oppo enco',
+      'oneplus buds', 'nothing ear', 'nothing ear stick',
     ];
-    return keys.any(n.contains);
+    return families.any(n.contains);
+  }
+
+  /// Common portable/home speaker and home-theatre product families.
+  /// A manufacturer name by itself is deliberately not enough evidence.
+  static bool _looksLikeExternalSpeaker(String raw) {
+    final n = _normalizeDeviceName(raw);
+    if (n.isEmpty) return false;
+    const families = [
+      'speaker', 'soundbar', 'sound bar', 'home theatre', 'home theater',
+      'home audio', 'av receiver', 'audio receiver', 'stereo system',
+      'party speaker', 'partybox', 'boombox', 'subwoofer',
+      'jbl charge', 'jbl flip', 'jbl clip', 'jbl go', 'jbl xtreme',
+      'jbl boombox', 'jbl partybox', 'jbl authentics', 'jbl bar',
+      'sony srs', 'sony ht', 'sony xv', 'bose soundlink',
+      'bose home speaker', 'bose smart soundbar', 'soundcore motion',
+      'soundcore boom', 'soundcore rave', 'marshall emberton',
+      'marshall acton', 'marshall stanmore', 'marshall woburn',
+      'sonos', 'harman kardon onyx', 'harman kardon aura',
+      'harman kardon go play', 'lg xboom', 'samsung soundbar',
+      'samsung hw', 'samsung mx', 'yamaha rx', 'denon avr',
+      'marantz nr', 'edifier r', 'edifier s',
+    ];
+    return families.any(n.contains);
   }
 
   @override

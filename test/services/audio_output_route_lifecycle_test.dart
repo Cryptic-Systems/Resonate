@@ -33,6 +33,47 @@ void main() {
     );
   });
 
+
+  test('retains a confirmed Bluetooth route while selected route is temporarily unresolved', () {
+    expect(
+      AudioOutputRouteService.shouldRetainLastKnownRouteForTesting(
+        [AudioDeviceType.builtInSpeaker, AudioDeviceType.bluetoothA2dp],
+        AudioOutputRoute.bluetooth,
+      ),
+      isTrue,
+    );
+  });
+
+  test('retains a confirmed route when OEM reports a transient empty device list', () {
+    expect(
+      AudioOutputRouteService.shouldRetainLastKnownRouteForTesting(
+        const <AudioDeviceType>[],
+        AudioOutputRoute.bluetooth,
+      ),
+      isTrue,
+    );
+  });
+
+  test('built-in-only outputs permit replacing a disconnected Bluetooth route', () {
+    expect(
+      AudioOutputRouteService.shouldRetainLastKnownRouteForTesting(
+        [AudioDeviceType.builtInSpeaker, AudioDeviceType.builtInEarpiece],
+        AudioOutputRoute.bluetooth,
+      ),
+      isFalse,
+    );
+  });
+
+  test('does not retain an unknown route without confirmed history', () {
+    expect(
+      AudioOutputRouteService.shouldRetainLastKnownRouteForTesting(
+        [AudioDeviceType.builtInSpeaker, AudioDeviceType.bluetoothA2dp],
+        AudioOutputRoute.unknown,
+      ),
+      isFalse,
+    );
+  });
+
   test('selected output route is refreshed when app resumes', () {
     expect(
       AudioOutputRouteService.shouldRefreshOnLifecycleState(

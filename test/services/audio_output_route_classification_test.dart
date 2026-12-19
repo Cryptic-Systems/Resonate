@@ -93,7 +93,7 @@ void main() {
           'bluetooth_a2dp',
           'Oraimo Necklace Lite',
         ),
-        'bluetooth_transport_only',
+        'bluetooth_device_name_headphone_heuristic',
       );
       expect(
         AudioOutputRouteService.classificationEvidenceForTesting(
@@ -104,14 +104,90 @@ void main() {
       );
     });
 
-    test('keeps ambiguous Bluetooth output on unknown Psychic device profile', () {
+    test('recognizes a Bluetooth neckband as headphones with confident Psychic profile', () {
       final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
         'bluetooth_a2dp',
         'Oraimo Necklace Lite',
       );
-      expect(result.$1, AudioOutputRoute.bluetooth);
-      expect(result.$2.$1, 0);
-      expect(result.$2.$2, 0.0);
+      expect(result.$1, AudioOutputRoute.headphones);
+      expect(result.$2.$1, 6);
+      expect(result.$2.$2, 0.95);
+    });
+
+    test('recognizes common headphone and earbud product families', () {
+      const names = [
+        'Sony WH-1000XM5',
+        'Sony WF-1000XM4',
+        'Bose QuietComfort Ultra',
+        'Jabra Elite 8 Active',
+        'Samsung Galaxy Buds2 Pro',
+        'Google Pixel Buds Pro',
+        'Huawei FreeBuds Pro',
+        'Sennheiser Momentum 4',
+        'Anker Soundcore Liberty 4',
+        'Beats Studio Pro',
+        'Oraimo FreePods 4',
+        'Xiaomi Redmi Buds 5',
+        'OPPO Enco Air',
+        'OnePlus Buds Pro',
+        'Nothing Ear',
+      ];
+      for (final name in names) {
+        final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+          'bluetooth_a2dp',
+          name,
+        );
+        expect(result.$1, AudioOutputRoute.headphones, reason: name);
+        expect(result.$2.$1, 6, reason: name);
+      }
+    });
+
+    test('recognizes common portable speakers and home audio families', () {
+      const names = [
+        'JBL Charge 5',
+        'JBL Flip 6',
+        'JBL PartyBox 310',
+        'Sony SRS-XB43',
+        'Bose SoundLink Revolve',
+        'Soundcore Motion Boom',
+        'Marshall Emberton',
+        'Sonos Roam',
+        'Harman Kardon Onyx',
+        'LG XBOOM',
+        'Samsung HW-Q800',
+        'Yamaha RX-V6A',
+        'Denon AVR-X1700H',
+        'Edifier R1280DB',
+      ];
+      for (final name in names) {
+        final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+          'bluetooth_a2dp',
+          name,
+        );
+        expect(result.$1, AudioOutputRoute.externalSpeaker, reason: name);
+        expect(result.$2.$1, 7, reason: name);
+      }
+    });
+
+    test('does not infer a product category from manufacturer alone', () {
+      for (final name in ['Sony', 'JBL', 'Bose', 'Samsung', 'Yamaha']) {
+        final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+          'bluetooth_a2dp',
+          name,
+        );
+        expect(result.$1, AudioOutputRoute.bluetooth, reason: name);
+        expect(result.$2.$1, 0, reason: name);
+      }
+    });
+
+    test('does not classify a generic Bluetooth speaker as headphones', () {
+      final result = AudioOutputRouteService.classifyActiveOutputRouteForTesting(
+        'bluetooth_a2dp',
+        'Bluetooth Speaker',
+      );
+      expect(result.$1, AudioOutputRoute.externalSpeaker);
+      expect(result.$2.$1, 7);
+      expect(result.$2.$2, 0.90);
     });
   });
 

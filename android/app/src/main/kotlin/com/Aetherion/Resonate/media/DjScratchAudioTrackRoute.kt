@@ -88,6 +88,25 @@ internal class DjScratchAudioTrackRoute {
     fun snapshot(): Snapshot? = outputSnapshot()?.takeIf { it.isUsableForScratch() }
 
     companion object {
+        /**
+         * Route detection follows the canonical deck, but a crossfade can promote
+         * a deck before its AudioTrack exposes routedDevice. Both physical decks
+         * render through Android's selected output, so retain the other live
+         * deck's selected route during that short promotion window.
+         */
+        internal fun selectCanonicalRoute(
+            activeDeckId: String,
+            routeA: Snapshot?,
+            routeB: Snapshot?,
+        ): Pair<String, Snapshot>? {
+            val preferredDeck = if (activeDeckId == "B") "B" else "A"
+            val preferredRoute = if (preferredDeck == "A") routeA else routeB
+            if (preferredRoute != null) return preferredDeck to preferredRoute
+            val fallbackDeck = if (preferredDeck == "A") "B" else "A"
+            val fallbackRoute = if (fallbackDeck == "A") routeA else routeB
+            return fallbackRoute?.let { fallbackDeck to it }
+        }
+
         @androidx.annotation.VisibleForTesting
         internal fun routeTypeNameForTest(type: Int): String = routeTypeName(type)
 
