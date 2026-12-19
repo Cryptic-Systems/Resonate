@@ -1,0 +1,38 @@
+name: DJ SFX archive audit
+
+on:
+  pull_request:
+    branches:
+      - feature/resonate-phase5-library-saf-audio-fallback
+    paths:
+      - "assets/sfx/*.7z"
+      - "tools/audit_dj_sfx_archives.py"
+      - ".github/workflows/dj-sfx-archive-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Validate and inventory DJ SFX archives
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Install archive and audio inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes p7zip-full ffmpeg
+      - name: Validate archives and inspect audio files
+        env:
+          SFX_AUDIT_OUTPUT: \${{ runner.temp }}/sfx-audit
+        run: python3 tools/audit_dj_sfx_archives.py
+      - name: Upload SFX inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resonate-dj-sfx-inventory
+          path: \${{ runner.temp }}/sfx-audit/
+          if-no-files-found: warn
+          retention-days: 14
