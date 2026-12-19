@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../data/dj_sfx_asset_paths.g.dart';
 import 'mix_export_manifest.dart';
 import 'mix_export_timeline.dart';
 
@@ -10,13 +11,6 @@ class MixExportRenderPlan {
   MixExportRenderPlan._(this._value);
 
   final Map<String, Object?> _value;
-
-  static const Map<String, String> _approvedSfxAssets = {
-    'whoosh': 'assets/sfx/whoosh.wav',
-    'impact': 'assets/sfx/impact.wav',
-    'rewind': 'assets/sfx/rewind.wav',
-    'vinylScratch': 'assets/sfx/vinyl_scratch.wav',
-  };
 
   int get sampleRate => _value['sampleRate']! as int;
   int get totalFrames => _value['totalFrames']! as int;
@@ -81,33 +75,40 @@ class MixExportRenderPlan {
       if (bassDuckDurationFrames != null && bassDuckDurationFrames > window.durationFrames) {
         throw const FormatException('Incoming bass duck exceeds the rendered transition window.');
       }
-      final sfxSteps = manifestTransition.steps
-          .where((step) => step.action == 'trigger_sfx')
-          .toList(growable: false);
-      if (sfxSteps.length > 1) {
-        throw const FormatException('Transition has multiple SFX instructions.');
+      final sfxSteps = window.fallback
+          ? const <MixExportInstruction>[]
+          : manifestTransition.steps
+              .where((step) => step.action == 'trigger_sfx')
+              .toList(growable: false);
+      if (sfxSteps.length > 4) {
+        throw const FormatException('Transition exceeds the four-cue SFX limit.');
       }
-      final sfxStep = window.fallback || sfxSteps.isEmpty ? null : sfxSteps.single;
-      final sfxParameters = sfxStep?.parameters;
-      final sfxAssetId = sfxParameters?['assetId'];
-      final sfxAssetPath = sfxParameters?['assetPath'];
-      final sfxGain = sfxParameters?['gain'];
-      final sfxOutputFrame = sfxStep == null
-          ? null
-          : window.outputStartFrame + _frames(sfxStep.atMs, manifest.sampleRate);
-      if (sfxStep != null &&
-          (sfxStep.atMs <= 0 ||
-              sfxParameters?['kind'] != manifestTransition.kind ||
-              sfxParameters?['snapped'] != true ||
-              sfxAssetId is! String ||
-              sfxAssetPath is! String ||
-              _approvedSfxAssets[sfxAssetId] != sfxAssetPath ||
-              sfxGain is! num || !sfxGain.isFinite ||
-              sfxGain <= 0 || sfxGain > 0.12 ||
-              sfxOutputFrame == null ||
-              sfxOutputFrame <= window.outputStartFrame ||
-              sfxOutputFrame >= window.outputEndFrame)) {
-        throw const FormatException('Transition has an invalid SFX instruction.');
+      final sfxCues = <Map<String, Object?>>[];
+      for (final sfxStep in sfxSteps) {
+        final parameters = sfxStep.parameters;
+        final assetId = parameters['assetId'];
+        final assetPath = parameters['assetPath'];
+        final gain = parameters['gain'];
+        final outputFrame =
+            window.outputStartFrame + _frames(sfxStep.atMs, manifest.sampleRate);
+        if (sfxStep.atMs <= 0 ||
+            parameters['kind'] != manifestTransition.kind ||
+            parameters['snapped'] != true ||
+            assetId is! String ||
+            assetPath is! String ||
+            djSfxAssetPaths[assetId] != assetPath ||
+            gain is! num || !gain.isFinite ||
+            gain <= 0 || gain > 0.12 ||
+            outputFrame <= window.outputStartFrame ||
+            outputFrame >= window.outputEndFrame) {
+          throw const FormatException('Transition has an invalid SFX instruction.');
+        }
+        sfxCues.add({
+          'assetId': assetId,
+          'assetPath': assetPath,
+          'outputFrame': outputFrame,
+          'gain': gain,
+        });
       }
       transitions.add({
         'outgoingSongId': window.outgoingSongId,
@@ -119,10 +120,7 @@ class MixExportRenderPlan {
         'incomingSourceStartFrame': incoming.sourceStartFrame,
         if (bassDuck != null) 'bassDuckAmount': bassDuckAmount,
         if (bassDuckDurationFrames != null) 'bassDuckDurationFrames': bassDuckDurationFrames,
-        if (sfxStep != null) 'sfxAssetId': sfxAssetId,
-        if (sfxStep != null) 'sfxAssetPath': sfxAssetPath,
-        if (sfxStep != null) 'sfxOutputFrame': sfxOutputFrame,
-        if (sfxStep != null) 'sfxGain': sfxGain,
+        if (sfxCues.isNotEmpty) 'sfxCues': List.unmodifiable(sfxCues),
       });
     }
 
