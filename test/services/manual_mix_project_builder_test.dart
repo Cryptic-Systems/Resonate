@@ -133,4 +133,97 @@ void main() {
     );
   });
 
+
+  test('does not generate an ID reserved by a preserved transition', () {
+    final existing = MixProject(
+      id: 'manual-reserved-id',
+      name: 'Saved mix',
+      createdAt: createdAt,
+      tracks: [track('a', 'song-a'), track('b', 'song-b')],
+      transitions: [
+        MixProjectTransition(
+          id: 'kept-ab',
+          outgoingTrackId: 'a',
+          incomingTrackId: 'b',
+        ),
+      ],
+    );
+
+    expect(
+      () => builder.build(
+        id: 'ignored',
+        name: 'Saved mix',
+        createdAt: createdAt,
+        modifiedAt: createdAt,
+        tracks: [track('x', 'song-x'), track('a', 'song-a'), track('b', 'song-b')],
+        existing: existing,
+        newTransitionId: () => 'kept-ab',
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('drops only automation whose track or transition owner was removed', () {
+    final existing = MixProject(
+      id: 'manual-automation',
+      name: 'Automation mix',
+      createdAt: createdAt,
+      tracks: [track('a', 'song-a'), track('b', 'song-b'), track('c', 'song-c')],
+      transitions: [
+        MixProjectTransition(
+          id: 'ab',
+          outgoingTrackId: 'a',
+          incomingTrackId: 'b',
+        ),
+        MixProjectTransition(
+          id: 'bc',
+          outgoingTrackId: 'b',
+          incomingTrackId: 'c',
+        ),
+      ],
+      automation: [
+        MixAutomationLane(
+          id: 'global-volume',
+          targetId: 'global',
+          parameter: 'volume',
+          points: const [MixAutomationPoint(timeMs: 0, value: 1)],
+        ),
+        MixAutomationLane(
+          id: 'track-a-volume',
+          targetId: 'a',
+          parameter: 'volume',
+          points: const [MixAutomationPoint(timeMs: 0, value: 1)],
+        ),
+        MixAutomationLane(
+          id: 'track-b-volume',
+          targetId: 'b',
+          parameter: 'volume',
+          points: const [MixAutomationPoint(timeMs: 0, value: 1)],
+        ),
+        MixAutomationLane(
+          id: 'transition-ab-filter',
+          targetId: 'ab',
+          parameter: 'filter',
+          points: const [MixAutomationPoint(timeMs: 0, value: 1)],
+        ),
+      ],
+    );
+
+    final edited = builder.build(
+      id: 'ignored',
+      name: 'Automation mix',
+      createdAt: createdAt,
+      modifiedAt: createdAt.add(const Duration(minutes: 1)),
+      tracks: [track('a', 'song-a'), track('c', 'song-c')],
+      existing: existing,
+      newTransitionId: () => 'new-ac',
+    );
+
+    expect(
+      edited.automation.map((lane) => lane.id),
+      ['global-volume', 'track-a-volume'],
+    );
+    expect(edited.transitions.single.id, 'new-ac');
+  });
+
 }
