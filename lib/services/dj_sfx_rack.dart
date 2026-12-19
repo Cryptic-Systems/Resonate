@@ -71,12 +71,9 @@ class DjSfxRack {
 
   /// Asset paths for sample-based presets.
   static const sampleAssets = <DjSfxPreset, String>{
-    DjSfxPreset.airHorn: 'assets/sfx/airhorn.wav',
-    DjSfxPreset.gunshot: 'assets/sfx/gunshot.wav',
-    DjSfxPreset.vinylScratch: 'assets/sfx/vinyl_scratch.wav',
-    DjSfxPreset.rewind: 'assets/sfx/rewind.wav',
-    DjSfxPreset.whoosh: 'assets/sfx/whoosh.wav',
-    DjSfxPreset.impact: 'assets/sfx/impact.wav',
+    DjSfxPreset.rewind: 'assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav',
+    DjSfxPreset.whoosh: 'assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav',
+    DjSfxPreset.impact: 'assets/sfx/catalog/impacts/impacts-impact-heavy-firm-c819342771.wav',
   };
 
   bool _isSample(DjSfxPreset p) => sampleAssets.containsKey(p);
@@ -116,8 +113,6 @@ class DjSfxRack {
     DjSfxPreset.brake,
     // Repeat SFX seeks the outgoing player during a live fade; keep it out
     // of the automatic candidate pool until that interaction is redesigned.
-    DjSfxPreset.airHorn,
-    DjSfxPreset.gunshot,
     DjSfxPreset.beatRepeat,
   ];
 
