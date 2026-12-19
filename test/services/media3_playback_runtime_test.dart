@@ -156,8 +156,9 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     required Duration incomingStart,
     required Duration duration,
     required String strategy,
+    required String mode,
   }) async {
-    previewCalls.add('start:$strategy');
+    previewCalls.add('start:$strategy:$mode');
     await previewGate?.future;
     previewCalls.add('started');
   }
@@ -415,15 +416,26 @@ void main() {
         incomingStart: const Duration(seconds: 12),
         duration: const Duration(seconds: 6),
         strategy: 'breakdownDrop',
+        mode: 'transition',
       );
       final stop = runtime.stopTransitionPreview();
       await Future<void>.delayed(Duration.zero);
 
-      expect(backend.previewCalls, ['start:breakdownDrop']);
+      expect(backend.previewCalls, ['start:breakdownDrop:transition']);
       backend.previewGate!.complete();
       await Future.wait<void>([start, stop]);
 
-      expect(backend.previewCalls, ['start:breakdownDrop', 'started', 'stop']);
+      expect(backend.previewCalls, ['start:breakdownDrop:transition', 'started', 'stop']);
+    });
+
+    test('rejects unsupported transition preview mode before reaching backend', () async {
+      final uri = Uri.parse('content://media/track');
+      await expectLater(runtime.playTransitionPreview(
+        outgoingUri: uri, incomingUri: uri,
+        outgoingStart: Duration.zero, incomingStart: Duration.zero,
+        duration: const Duration(seconds: 6), strategy: 'safeCrossfade', mode: 'both',
+      ), throwsArgumentError);
+      expect(backend.previewCalls, isEmpty);
     });
 
     test('rejects invalid transition preview cues before reaching backend', () async {
@@ -436,6 +448,7 @@ void main() {
           incomingStart: Duration.zero,
           duration: const Duration(seconds: 6),
           strategy: 'safeCrossfade',
+          mode: 'transition',
         ),
         throwsArgumentError,
       );
@@ -447,6 +460,7 @@ void main() {
           incomingStart: Duration.zero,
           duration: const Duration(milliseconds: 1999),
           strategy: 'safeCrossfade',
+          mode: 'transition',
         ),
         throwsArgumentError,
       );

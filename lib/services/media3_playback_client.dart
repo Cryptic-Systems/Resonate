@@ -831,12 +831,15 @@ class Media3PlaybackClient {
   Future<void> previewTransition({
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
-    required Duration duration, required String strategy,
+    required Duration duration, required String strategy, required String mode,
   }) async {
     bool supported(Uri uri) => uri.hasScheme &&
         const {'asset', 'file', 'content', 'http', 'https'}.contains(uri.scheme);
     if (!supported(outgoingUri) || !supported(incomingUri)) {
       throw ArgumentError('Both preview tracks must use supported media URIs.');
+    }
+    if (!const {'transition', 'outgoing', 'incoming'}.contains(mode)) {
+      throw ArgumentError.value(mode, 'mode', 'Must be transition, outgoing or incoming.');
     }
     if (outgoingStart.isNegative || incomingStart.isNegative ||
         duration < const Duration(seconds: 2) || duration > const Duration(seconds: 15)) {
@@ -846,7 +849,7 @@ class Media3PlaybackClient {
       'outgoingUri': outgoingUri.toString(), 'incomingUri': incomingUri.toString(),
       'outgoingStartMs': outgoingStart.inMilliseconds,
       'incomingStartMs': incomingStart.inMilliseconds, 'durationMs': duration.inMilliseconds,
-      'strategy': strategy,
+      'strategy': strategy, 'mode': mode,
     });
   }
 

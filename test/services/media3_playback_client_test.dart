@@ -1173,16 +1173,24 @@ void main() {
         outgoingStart: const Duration(seconds: 92),
         incomingStart: const Duration(seconds: 14),
         duration: const Duration(milliseconds: 6500),
-        strategy: 'breakdownDrop',
+        strategy: 'breakdownDrop', mode: 'transition',
       );
       expect(captured?.method, 'previewTransition');
       expect(captured?.arguments, {
         'outgoingUri': outUri.toString(), 'incomingUri': inUri.toString(),
         'outgoingStartMs': 92000, 'incomingStartMs': 14000, 'durationMs': 6500,
-        'strategy': 'breakdownDrop',
+        'strategy': 'breakdownDrop', 'mode': 'transition',
       });
       await client.stopTransitionPreview();
       expect(captured?.method, 'stopTransitionPreview');
+    });
+    test('rejects unsupported preview modes', () async {
+      final uri = Uri.file('/music/track.flac');
+      await expectLater(client.previewTransition(
+        outgoingUri: uri, incomingUri: uri,
+        outgoingStart: Duration.zero, incomingStart: Duration.zero,
+        duration: const Duration(seconds: 5), strategy: 'safeCrossfade', mode: 'both',
+      ), throwsArgumentError);
     });
     test('rejects unsupported URIs, negative cues and short blends', () async {
       final uri = Uri.file('/music/track.flac');
@@ -1190,19 +1198,19 @@ void main() {
         outgoingUri: Uri.parse('javascript:alert(1)'), incomingUri: uri,
         outgoingStart: Duration.zero, incomingStart: Duration.zero,
         duration: const Duration(seconds: 5),
-        strategy: 'safeCrossfade',
+        strategy: 'safeCrossfade', mode: 'transition',
       ), throwsArgumentError);
       await expectLater(client.previewTransition(
         outgoingUri: uri, incomingUri: uri,
         outgoingStart: const Duration(milliseconds: -1), incomingStart: Duration.zero,
         duration: const Duration(seconds: 5),
-        strategy: 'safeCrossfade',
+        strategy: 'safeCrossfade', mode: 'transition',
       ), throwsArgumentError);
       await expectLater(client.previewTransition(
         outgoingUri: uri, incomingUri: uri,
         outgoingStart: Duration.zero, incomingStart: Duration.zero,
         duration: const Duration(seconds: 1),
-        strategy: 'safeCrossfade',
+        strategy: 'safeCrossfade', mode: 'transition',
       ), throwsArgumentError);
     });
   });

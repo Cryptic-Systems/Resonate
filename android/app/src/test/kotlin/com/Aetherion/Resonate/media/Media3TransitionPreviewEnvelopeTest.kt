@@ -39,4 +39,18 @@ class Media3TransitionPreviewEnvelopeTest {
             Media3TransitionPreviewEnvelope.gains("breakdownDrop", 2.0),
         )
     }
+    @Test
+    fun singleTrackModesKeepOnlyTheSelectedDeckAudible() {
+        val outgoing = Media3TransitionPreviewEnvelope.gains("breakdownDrop", 0.4, "outgoing")
+        val incoming = Media3TransitionPreviewEnvelope.gains("breakdownDrop", 0.4, "incoming")
+        assertEquals(1.0, outgoing.outgoing, 0.000001)
+        assertEquals(0.0, outgoing.incoming, 0.000001)
+        assertEquals(0.0, incoming.outgoing, 0.000001)
+        assertEquals(1.0, incoming.incoming, 0.000001)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnknownPreviewMode() {
+        Media3TransitionPreviewEnvelope.gains("safeCrossfade", 0.5, "both")
+    }
 }

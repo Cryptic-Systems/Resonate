@@ -235,7 +235,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     }
   }
 
-  Future<void> _playAudioPreview() async {
+  Future<void> _playAudioPreview({String mode = 'transition'}) async {
     final candidate = _recommended;
     final outgoing = _outgoing, incoming = _incoming;
     if (candidate == null || outgoing == null || incoming == null ||
@@ -261,6 +261,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         incomingStart: Duration(milliseconds: candidate.incomingStartMs),
         duration: Duration(milliseconds: candidate.durationMs),
         strategy: candidate.kind.name,
+        mode: mode,
       );
       // A stop, track change, or route disposal may have happened while the
       // platform command was in flight. Issue a final stop after it completes
@@ -269,8 +270,10 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         await provider.stopDjTransitionPreview();
         return;
       }
-      setState(() => _status =
-        DjTransitionPreviewContract.startedStatusFor(candidate.kind));
+      setState(() => _status = mode == 'transition'
+        ? DjTransitionPreviewContract.startedStatusFor(candidate.kind)
+        : (mode == 'outgoing' ? 'Outgoing track audition started.' : 'Incoming track audition started.') +
+            ' No transition envelope is applied in single-track mode.');
     } catch (e) {
       if (generation == _previewGeneration) {
         _audioPreviewActive = false;
@@ -366,7 +369,9 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
           ),
         ),
         actions: [
-          TextButton.icon(onPressed: _playAudioPreview, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play reference audio')),
+          TextButton.icon(onPressed: () => _playAudioPreview(mode: 'outgoing'), icon: const Icon(Icons.skip_previous_rounded), label: const Text('Outgoing')),
+          TextButton.icon(onPressed: () => _playAudioPreview(mode: 'incoming'), icon: const Icon(Icons.skip_next_rounded), label: const Text('Incoming')),
+          TextButton.icon(onPressed: _playAudioPreview, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play transition')),
           TextButton.icon(onPressed: _stopAudioPreview, icon: const Icon(Icons.stop_rounded), label: const Text('Stop')),
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
         ],

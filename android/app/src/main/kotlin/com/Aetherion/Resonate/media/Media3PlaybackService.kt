@@ -1637,10 +1637,11 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** Play an isolated two-track audition; canonical decks and focus remain untouched. */
     fun playTransitionPreview(outgoingUri: Uri, incomingUri: Uri, outgoingStartMs: Long,
-        incomingStartMs: Long, durationMs: Long, strategy: String): Boolean {
+        incomingStartMs: Long, durationMs: Long, strategy: String, mode: String): Boolean {
         fun supported(uri: Uri) = uri.isHierarchical &&
             uri.scheme in setOf("asset", "file", "content", "http", "https")
-        if (isDestroyed || strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
+        if (isDestroyed || mode !in setOf("transition", "outgoing", "incoming") ||
+            strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
             !supported(outgoingUri) || !supported(incomingUri) ||
             outgoingStartMs < 0L || incomingStartMs < 0L || durationMs !in 2000L..15000L ||
             outgoingStartMs > Long.MAX_VALUE - durationMs ||
@@ -1657,8 +1658,8 @@ class Media3PlaybackService : MediaSessionService() {
                 .also { previewIncomingPlayer = it }
             DspEngineSinkHook.activateDeck("preview_out")
             DspEngineSinkHook.activateDeck("preview_in")
-            outgoing.volume = 0.78f
-            incoming.volume = 0f
+            outgoing.volume = if (mode == "incoming") 0f else 0.78f
+            incoming.volume = if (mode == "outgoing") 0f else 0.78f
             previewStartRequested = false
 
             fun maybeBeginRamp() {
@@ -1673,7 +1674,7 @@ class Media3PlaybackService : MediaSessionService() {
                         if (generation != previewGeneration) return
                         val progress = ((android.os.SystemClock.elapsedRealtime() - startedAt).toDouble() /
                             durationMs.toDouble()).coerceIn(0.0, 1.0)
-                        val gains = Media3TransitionPreviewEnvelope.gains(strategy, progress)
+                        val gains = Media3TransitionPreviewEnvelope.gains(strategy, progress, mode)
                         outgoing.volume = (0.78 * gains.outgoing).toFloat()
                         incoming.volume = (0.78 * gains.incoming).toFloat()
                         if (progress >= 1.0) stopTransitionPreview()

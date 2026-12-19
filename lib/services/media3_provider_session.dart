@@ -309,10 +309,11 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
     required Duration outgoingStart, required Duration incomingStart,
     required Duration duration,
     required String strategy,
+    required String mode,
   }) => _runtime.playTransitionPreview(
     outgoingUri: outgoingUri, incomingUri: incomingUri,
     outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
-    strategy: strategy,
+    strategy: strategy, mode: mode,
   );
 
   @override
