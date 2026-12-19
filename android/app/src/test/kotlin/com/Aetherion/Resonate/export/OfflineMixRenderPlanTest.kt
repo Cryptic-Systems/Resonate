@@ -70,27 +70,35 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
-    fun parsesAndPreservesValidatedSfxCueMetadata() {
+    fun parsesAndPreservesMultipleValidatedSfxCues() {
         val raw = validPlan().replace(
             "\"incomingSourceStartFrame\":0}",
-            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/rewind.wav\",\"sfxOutputFrame\":9,\"sfxGain\":0.10}",
+            "\"incomingSourceStartFrame\":0,\"sfxCues\":[" +
+                "{\"assetId\":\"reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b\"," +
+                "\"assetPath\":\"assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav\"," +
+                "\"outputFrame\":9,\"gain\":0.10}," +
+                "{\"assetId\":\"whooshes-whoosh-medium-medium-f044a68bb4\"," +
+                "\"assetPath\":\"assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav\"," +
+                "\"outputFrame\":9,\"gain\":0.08}]}",
         )
-        val transition = OfflineMixRenderPlan.fromJson(raw).transitions.single()
-        assertEquals("rewind", transition.sfxAssetId)
-        assertEquals("assets/sfx/rewind.wav", transition.sfxAssetPath)
-        assertEquals(9L, transition.sfxOutputFrame)
-        assertEquals(0.10, transition.sfxGain!!, 0.0)
+        val cues = OfflineMixRenderPlan.fromJson(raw).transitions.single().sfxCues
+        assertEquals(2, cues.size)
+        assertEquals("reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b", cues[0].assetId)
+        assertEquals(9L, cues[0].outputFrame)
+        assertEquals(0.10, cues[0].gain, 0.0)
+        assertEquals("whooshes-whoosh-medium-medium-f044a68bb4", cues[1].assetId)
+        assertEquals(0.08, cues[1].gain, 0.0)
     }
 
     @Test
     fun rejectsUnapprovedOrOutOfWindowSfxCueMetadata() {
         assertInvalid(validPlan().replace(
             "\"incomingSourceStartFrame\":0}",
-            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/whoosh.wav\",\"sfxOutputFrame\":9,\"sfxGain\":0.10}",
+            "\"incomingSourceStartFrame\":0,\"sfxCues\":[{\"assetId\":\"not-approved\",\"assetPath\":\"assets/sfx/catalog/whooshes/unknown.wav\",\"outputFrame\":9,\"gain\":0.10}]}",
         ))
         assertInvalid(validPlan().replace(
             "\"incomingSourceStartFrame\":0}",
-            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/rewind.wav\",\"sfxOutputFrame\":10,\"sfxGain\":0.10}",
+            "\"incomingSourceStartFrame\":0,\"sfxCues\":[{\"assetId\":\"reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b\",\"assetPath\":\"assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav\",\"outputFrame\":10,\"gain\":0.10}]}",
         ))
     }
 
@@ -98,7 +106,17 @@ class OfflineMixRenderPlanTest {
     fun rejectsFloatingPointSfxCueFrames() {
         assertInvalid(validPlan().replace(
             "\"incomingSourceStartFrame\":0}",
-            "\"incomingSourceStartFrame\":0,\"sfxAssetId\":\"rewind\",\"sfxAssetPath\":\"assets/sfx/rewind.wav\",\"sfxOutputFrame\":9.0,\"sfxGain\":0.10}",
+            "\"incomingSourceStartFrame\":0,\"sfxCues\":[{\"assetId\":\"reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b\",\"assetPath\":\"assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav\",\"outputFrame\":9.0,\"gain\":0.10}]}",
+        ))
+    }
+
+    @Test
+    fun enforcesPerTransitionSfxCueLimit() {
+        val cue = "{\"assetId\":\"reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b\",\"assetPath\":\"assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav\",\"outputFrame\":9,\"gain\":0.10}"
+        assertInvalid(validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"sfxCues\":[" +
+                listOf(cue, cue, cue, cue, cue).joinToString(",") + "]}",
         ))
     }
 
