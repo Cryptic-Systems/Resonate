@@ -155,8 +155,9 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     required Duration outgoingStart,
     required Duration incomingStart,
     required Duration duration,
+    required String strategy,
   }) async {
-    previewCalls.add('start');
+    previewCalls.add('start:$strategy');
     await previewGate?.future;
     previewCalls.add('started');
   }
