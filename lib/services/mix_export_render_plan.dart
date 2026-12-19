@@ -76,7 +76,7 @@ class MixExportRenderPlan {
         throw const FormatException('Incoming bass duck exceeds the rendered transition window.');
       }
       final sfxSteps = window.fallback
-          ? const <MixExportInstruction>[]
+          ? const <MixExportStep>[]
           : manifestTransition.steps
               .where((step) => step.action == 'trigger_sfx')
               .toList(growable: false);
