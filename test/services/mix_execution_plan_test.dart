@@ -116,8 +116,8 @@ void main() {
         MixProjectTrack(id: 'c', songId: 'song-c', title: 'C', artist: '', album: '', durationMs: 120000),
       ],
       transitions: [
-        MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b', durationMs: 60000),
-        MixProjectTransition(id: 'bc', outgoingTrackId: 'b', incomingTrackId: 'c', durationMs: 60000),
+        MixProjectTransition(id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b', durationMs: 80000),
+        MixProjectTransition(id: 'bc', outgoingTrackId: 'b', incomingTrackId: 'c', durationMs: 80000),
       ],
     ));
     expect(plan.isValid, isFalse);
