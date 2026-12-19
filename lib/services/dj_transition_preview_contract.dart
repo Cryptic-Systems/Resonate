@@ -1,20 +1,28 @@
 import '../dj_engine/core/dj_types.dart';
 
-/// Describes the exact behaviour currently executed by Transition Studio's
-/// isolated Media3 audition path. Keep this explicit until preview and export
-/// share the same transition execution contract.
+/// Describes what the isolated preview renderer actually executes.
+/// Unsupported strategies deliberately fall back to the reference envelope.
 abstract final class DjTransitionPreviewContract {
-  static const String modeLabel = 'Equal-power reference blend';
+  static bool executesSelectedStrategy(DjTransitionKind kind) =>
+      kind == DjTransitionKind.breakdownDrop;
 
-  static String disclosureFor(DjTransitionKind selectedKind) =>
-      'The audio audition currently plays the selected track sections with '
-      'an equal-power volume ramp. It does not execute the selected '
-      '${selectedKind.name} strategy, bass ducking, transition SFX, or '
-      'tempo/pitch adjustments. Do not treat this as a faithful preview of '
-      'the selected transition yet.';
+  static String modeLabelFor(DjTransitionKind kind) =>
+      executesSelectedStrategy(kind) ? 'Breakdown-drop preview' : 'Equal-power reference blend';
 
-  static String startedStatusFor(DjTransitionKind selectedKind) =>
-      'Reference audio started using an equal-power blend. The selected '
-      '${selectedKind.name} strategy and its transition-specific processing '
-      'are not applied in this audition.';
+  static String disclosureFor(DjTransitionKind kind) {
+    if (executesSelectedStrategy(kind)) {
+      return 'This audition applies the breakdown-drop gain envelope. '
+          'Bass swapping, transition SFX, beat/phrase alignment, and '
+          'tempo/pitch adjustments are not applied.';
+    }
+    return 'The selected ' + kind.name + ' strategy is not yet rendered. '
+        'This audition uses an equal-power reference blend; bass swapping, '
+        'transition SFX, beat/phrase alignment, and tempo/pitch adjustments '
+        'are not applied.';
+  }
+
+  static String startedStatusFor(DjTransitionKind kind) =>
+      executesSelectedStrategy(kind)
+          ? 'Breakdown-drop preview started with its delayed incoming-deck envelope.'
+          : 'Reference blend started. ' + kind.name + ' is not yet implemented in preview.';
 }

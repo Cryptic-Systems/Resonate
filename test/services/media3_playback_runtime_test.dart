@@ -155,8 +155,9 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     required Duration outgoingStart,
     required Duration incomingStart,
     required Duration duration,
+    required String strategy,
   }) async {
-    previewCalls.add('start');
+    previewCalls.add('start:$strategy');
     await previewGate?.future;
     previewCalls.add('started');
   }
@@ -413,15 +414,16 @@ void main() {
         outgoingStart: const Duration(seconds: 30),
         incomingStart: const Duration(seconds: 12),
         duration: const Duration(seconds: 6),
+        strategy: 'breakdownDrop',
       );
       final stop = runtime.stopTransitionPreview();
       await Future<void>.delayed(Duration.zero);
 
-      expect(backend.previewCalls, ['start']);
+      expect(backend.previewCalls, ['start:breakdownDrop']);
       backend.previewGate!.complete();
       await Future.wait<void>([start, stop]);
 
-      expect(backend.previewCalls, ['start', 'started', 'stop']);
+      expect(backend.previewCalls, ['start:breakdownDrop', 'started', 'stop']);
     });
 
     test('rejects invalid transition preview cues before reaching backend', () async {
@@ -433,6 +435,7 @@ void main() {
           outgoingStart: const Duration(milliseconds: -1),
           incomingStart: Duration.zero,
           duration: const Duration(seconds: 6),
+          strategy: 'safeCrossfade',
         ),
         throwsArgumentError,
       );
@@ -443,6 +446,7 @@ void main() {
           outgoingStart: Duration.zero,
           incomingStart: Duration.zero,
           duration: const Duration(milliseconds: 1999),
+          strategy: 'safeCrossfade',
         ),
         throwsArgumentError,
       );

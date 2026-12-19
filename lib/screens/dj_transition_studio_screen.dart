@@ -260,6 +260,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         outgoingStart: Duration(milliseconds: candidate.outgoingStartMs),
         incomingStart: Duration(milliseconds: candidate.incomingStartMs),
         duration: Duration(milliseconds: candidate.durationMs),
+        strategy: candidate.kind.name,
       );
       // A stop, track change, or route disposal may have happened while the
       // platform command was in flight. Issue a final stop after it completes
@@ -320,7 +321,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_kind(candidate.kind), style: Theme.of(dialogContext).textTheme.titleMedium),
               const SizedBox(height: 6),
-              Text(DjTransitionPreviewContract.modeLabel,
+              Text(DjTransitionPreviewContract.modeLabelFor(candidate.kind),
                 style: Theme.of(dialogContext).textTheme.labelLarge),
               const SizedBox(height: 6),
               Text(DjTransitionPreviewContract.disclosureFor(candidate.kind),

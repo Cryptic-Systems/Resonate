@@ -3,24 +3,18 @@ import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/services/dj_transition_preview_contract.dart';
 
 void main() {
-  test('discloses that every selected strategy is not executed by the preview', () {
-    for (final kind in DjTransitionKind.values) {
-      final disclosure = DjTransitionPreviewContract.disclosureFor(kind);
-      expect(disclosure, contains(kind.name));
-      expect(disclosure, contains('equal-power volume ramp'));
-      expect(disclosure, contains('does not execute'));
-      expect(disclosure, contains('bass ducking'));
-      expect(disclosure, contains('transition SFX'));
-      expect(disclosure, contains('tempo/pitch adjustments'));
-    }
+  test('breakdown drop is identified as the only strategy-specific preview', () {
+    expect(DjTransitionPreviewContract.executesSelectedStrategy(DjTransitionKind.breakdownDrop), isTrue);
+    expect(DjTransitionPreviewContract.modeLabelFor(DjTransitionKind.breakdownDrop), 'Breakdown-drop preview');
+    expect(DjTransitionPreviewContract.disclosureFor(DjTransitionKind.breakdownDrop), contains('applies the breakdown-drop gain envelope'));
   });
 
-  test('started status does not claim the selected strategy was rendered', () {
-    for (final kind in DjTransitionKind.values) {
-      final status = DjTransitionPreviewContract.startedStatusFor(kind);
-      expect(status, contains('equal-power blend'));
-      expect(status, contains(kind.name));
-      expect(status, contains('not applied'));
+  test('unsupported strategies disclose the equal-power fallback', () {
+    for (final kind in DjTransitionKind.values.where((value) => value != DjTransitionKind.breakdownDrop)) {
+      expect(DjTransitionPreviewContract.executesSelectedStrategy(kind), isFalse);
+      expect(DjTransitionPreviewContract.modeLabelFor(kind), 'Equal-power reference blend');
+      expect(DjTransitionPreviewContract.disclosureFor(kind), contains('not yet rendered'));
+      expect(DjTransitionPreviewContract.startedStatusFor(kind), contains('not yet implemented'));
     }
   });
 }

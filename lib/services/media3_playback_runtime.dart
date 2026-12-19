@@ -1130,6 +1130,7 @@ class Media3PlaybackRuntime {
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
     required Duration duration,
+    required String strategy,
   }) => _run(() async {
     if (outgoingStart.isNegative || incomingStart.isNegative ||
         duration < const Duration(seconds: 2) || duration > const Duration(seconds: 15)) {
@@ -1142,6 +1143,7 @@ class Media3PlaybackRuntime {
     await (backend as PlaybackTransitionPreviewBackend).playTransitionPreview(
       outgoingUri: outgoingUri, incomingUri: incomingUri,
       outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
+      strategy: strategy,
     );
   });
 

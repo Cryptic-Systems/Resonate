@@ -1637,10 +1637,11 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** Play an isolated two-track audition; canonical decks and focus remain untouched. */
     fun playTransitionPreview(outgoingUri: Uri, incomingUri: Uri, outgoingStartMs: Long,
-        incomingStartMs: Long, durationMs: Long): Boolean {
+        incomingStartMs: Long, durationMs: Long, strategy: String): Boolean {
         fun supported(uri: Uri) = uri.isHierarchical &&
             uri.scheme in setOf("asset", "file", "content", "http", "https")
-        if (isDestroyed || !supported(outgoingUri) || !supported(incomingUri) ||
+        if (isDestroyed || strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
+            !supported(outgoingUri) || !supported(incomingUri) ||
             outgoingStartMs < 0L || incomingStartMs < 0L || durationMs !in 2000L..15000L ||
             outgoingStartMs > Long.MAX_VALUE - durationMs ||
             incomingStartMs > Long.MAX_VALUE - durationMs || isCommunicationActive() ||
@@ -1672,9 +1673,9 @@ class Media3PlaybackService : MediaSessionService() {
                         if (generation != previewGeneration) return
                         val progress = ((android.os.SystemClock.elapsedRealtime() - startedAt).toDouble() /
                             durationMs.toDouble()).coerceIn(0.0, 1.0)
-                        val angle = progress * PI / 2.0
-                        outgoing.volume = (0.78 * cos(angle)).toFloat()
-                        incoming.volume = (0.78 * sin(angle)).toFloat()
+                        val gains = Media3TransitionPreviewEnvelope.gains(strategy, progress)
+                        outgoing.volume = (0.78 * gains.outgoing).toFloat()
+                        incoming.volume = (0.78 * gains.incoming).toFloat()
                         if (progress >= 1.0) stopTransitionPreview()
                         else mainHandler.postDelayed(this, 20L)
                     }
