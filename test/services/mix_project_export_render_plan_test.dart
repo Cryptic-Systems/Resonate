@@ -235,6 +235,41 @@ void main() {
     );
   });
 
+  test('allows a source cue-in on the first track while keeping timeline origin at zero', () {
+    final execution = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(
+          id: 'occurrence-a',
+          songId: 'song-a',
+          title: 'A',
+          artist: 'Artist A',
+          album: 'Album',
+          durationMs: 120000,
+          cueInMs: 2000,
+        ),
+        MixProjectTrack(
+          id: 'occurrence-b',
+          songId: 'song-b',
+          title: 'B',
+          artist: 'Artist B',
+          album: 'Album',
+          durationMs: 100000,
+        ),
+      ],
+    ));
+    final renderPlan = MixExportRenderPlan.fromExecutionPlan(
+      executionPlan: execution,
+      sourceUrisBySongId: const {
+        'song-a': 'content://media/song-a',
+        'song-b': 'content://media/song-b',
+      },
+      dspSettings: dspSettings,
+    );
+    final firstTrack = (renderPlan.toMap()['tracks'] as List).first as Map;
+    expect(firstTrack['sourceStartFrame'], (2000 * 44100 / 1000).round());
+    expect(firstTrack['outputStartFrame'], 0);
+  });
+
   test('rejects a project whose first track does not start at output zero', () {
     final execution = compiler.compile(project(
       tracks: [
