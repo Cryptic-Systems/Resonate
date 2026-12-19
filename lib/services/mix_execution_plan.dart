@@ -51,7 +51,7 @@ class MixExecutionSfxCue {
 
 /// Planned instructions only: this object does not claim that any DSP ran.
 class MixExecutionTransition {
-  MixExecutionTransition({required this.id, required this.outgoingOccurrenceId, required this.incomingOccurrenceId, required this.kind, required this.startMs, required this.durationMs, required this.fallback, required this.fallbackReason, required this.locked, required this.sfxCues, required Map<String, Object?> overrides}) : overrides = Map<String, Object?>.unmodifiable(overrides), sfxCues = List.unmodifiable(sfxCues);
+  MixExecutionTransition({required this.id, required this.outgoingOccurrenceId, required this.incomingOccurrenceId, required this.kind, required this.startMs, required this.durationMs, required this.fallback, required this.fallbackReason, required this.locked, required List<MixExecutionSfxCue> sfxCues, required Map<String, Object?> overrides}) : overrides = Map<String, Object?>.unmodifiable(overrides), sfxCues = List.unmodifiable(sfxCues);
   final String id, outgoingOccurrenceId, incomingOccurrenceId, fallbackReason;
   final DjTransitionKind kind;
   final int startMs, durationMs;
