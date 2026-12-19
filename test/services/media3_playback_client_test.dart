@@ -1184,6 +1184,14 @@ void main() {
       await client.stopTransitionPreview();
       expect(captured?.method, 'stopTransitionPreview');
     });
+    test('rejects unsupported preview modes', () async {
+      final uri = Uri.file('/music/track.flac');
+      await expectLater(client.previewTransition(
+        outgoingUri: uri, incomingUri: uri,
+        outgoingStart: Duration.zero, incomingStart: Duration.zero,
+        duration: const Duration(seconds: 5), strategy: 'safeCrossfade', mode: 'both',
+      ), throwsArgumentError);
+    });
     test('rejects unsupported URIs, negative cues and short blends', () async {
       final uri = Uri.file('/music/track.flac');
       await expectLater(client.previewTransition(
@@ -1202,7 +1210,7 @@ void main() {
         outgoingUri: uri, incomingUri: uri,
         outgoingStart: Duration.zero, incomingStart: Duration.zero,
         duration: const Duration(seconds: 1),
-        strategy: 'safeCrossfade',
+        strategy: 'safeCrossfade', mode: 'transition',
       ), throwsArgumentError);
     });
   });
