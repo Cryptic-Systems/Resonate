@@ -159,11 +159,32 @@ class MixExportRenderPlan {
       throw const FormatException('The saved mix has an unsupported export configuration.');
     }
     jsonEncode(dspSettings);
+    if (executionPlan.automation.isNotEmpty) {
+      throw const FormatException(
+        'This project contains automation lanes that the offline project renderer does not support yet.',
+      );
+    }
+    final settings = executionPlan.settings;
+    if (settings['beatMatch'] == true ||
+        settings['phraseAlign'] == true ||
+        settings['normalize'] == true ||
+        settings['energyProgression'] != 'preserve' ||
+        (settings['peakCeilingDb'] is num &&
+            (settings['peakCeilingDb'] as num).toDouble() != -1.0)) {
+      throw const FormatException(
+        'The project uses mix-wide processing settings that the offline project renderer does not support yet.',
+      );
+    }
 
     final tracksByOccurrence = <String, MixExecutionTrack>{};
     final nativeTracks = <Map<String, Object?>>[];
     for (var index = 0; index < executionPlan.tracks.length; index++) {
       final track = executionPlan.tracks[index];
+      if (track.gainDb.abs() > 0.000001) {
+        throw FormatException(
+          'Track "${track.title}" has a gain adjustment, which the offline project renderer does not support yet.',
+        );
+      }
       if (!track.playbackRate.isFinite || (track.playbackRate - 1).abs() > 0.000001) {
         throw FormatException(
           'Track "${track.title}" uses playback-rate adjustment, which the offline project renderer does not support yet.',
@@ -213,6 +234,16 @@ class MixExportRenderPlan {
       final transition = executionPlan.transitions[index];
       final outgoing = tracksByOccurrence[transition.outgoingOccurrenceId];
       final incoming = tracksByOccurrence[transition.incomingOccurrenceId];
+      if (transition.kind.name != 'safeCrossfade' && !transition.fallback) {
+        throw FormatException(
+          'Transition "${transition.id}" uses ${transition.kind.name}, which the offline project renderer does not support yet.',
+        );
+      }
+      if (transition.overrides.isNotEmpty) {
+        throw FormatException(
+          'Transition "${transition.id}" has overrides that the offline project renderer does not support yet.',
+        );
+      }
       if (outgoing == null || incoming == null ||
           transition.durationMs <= 0 ||
           transition.startMs < outgoing.outputStartMs ||
