@@ -36,6 +36,32 @@ class OfflinePcmMixerTest {
     }
 
     @Test
+    fun appliesLinearAndEasedCurvesToActualPcmSamples() {
+        val outgoing = ShortArray(10) { 10000 }
+        val incoming = ShortArray(10) { 10000 }
+        fun midpoint(curve: String): Int = OfflinePcmMixer.mixStereoPcm16(
+            outgoing, incoming, outputStartFrame = 0,
+            crossfadeStartFrame = 0, crossfadeDurationFrames = 5,
+            crossfadeCurve = curve,
+        )[4].toInt()
+
+        assertEquals(10000, midpoint("linear"))
+        assertEquals(5000, midpoint("ease_in"))
+        assertEquals(15000, midpoint("ease_out"))
+        assertEquals(10000, midpoint("ease_in_out"))
+        assertEquals(14142, midpoint("equal_power"))
+    }
+
+    @Test
+    fun rejectsUnknownCrossfadeCurve() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OfflinePcmMixer.mixStereoPcm16(
+                ShortArray(2), ShortArray(2), 0, 0, 1, "spring",
+            )
+        }
+    }
+
+    @Test
     fun saturatesSummedSamplesInsteadOfWrapping() {
         val outgoing = ShortArray(2) { Short.MAX_VALUE }
         val incoming = ShortArray(2) { Short.MAX_VALUE }
