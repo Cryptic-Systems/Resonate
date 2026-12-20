@@ -513,17 +513,20 @@ class _LegendDot extends StatelessWidget {
   }
 }
 
-/// Maps linear time 0–1 through the same easing used by the playback engine.
-double _fadeT(String fadeType, double linear) {
+/// Maps linear time to the exact gain pair used by native and offline audio.
+(double, double) _fadeGains(String fadeType, double linear) {
   final x = linear.clamp(0.0, 1.0);
-  return switch (fadeType) {
+  if (fadeType == 'equal_power') {
+    final angle = x * math.pi / 2.0;
+    return (math.cos(angle), math.sin(angle));
+  }
+  final incoming = switch (fadeType) {
     'ease_in' => x * x,
     'ease_out' => 1.0 - ((1.0 - x) * (1.0 - x)),
-    'ease_in_out' => x < 0.5
-        ? 2.0 * x * x
-        : 1.0 - math.pow(-2.0 * x + 2.0, 2).toDouble() / 2.0,
+    'ease_in_out' => x * x * (3.0 - 2.0 * x),
     _ => x,
   };
+  return (1.0 - incoming, incoming);
 }
 
 class _CrossfadeCurvePainter extends CustomPainter {
@@ -567,9 +570,9 @@ class _CrossfadeCurvePainter extends CustomPainter {
 
     for (var i = 0; i < samples; i++) {
       final linear = i / (samples - 1);
-      final t = _fadeT(fadeType, linear);
-      final outVol = 1.0 - t;
-      final inVol = t;
+      final gains = _fadeGains(fadeType, linear);
+      final outVol = gains.$1;
+      final inVol = gains.$2;
       final x = linear * size.width;
       final outY = size.height * (1 - outVol);
       final inY = size.height * (1 - inVol);
@@ -602,8 +605,8 @@ class _CrossfadeCurvePainter extends CustomPainter {
     // Cross point marker near mid when linear, or at equal volume
     for (var i = 0; i < samples; i++) {
       final linear = i / (samples - 1);
-      final t = _fadeT(fadeType, linear);
-      if ((t - 0.5).abs() < 0.02) {
+      final incoming = _fadeGains(fadeType, linear).$2;
+      if ((incoming - 0.5).abs() < 0.02) {
         final x = linear * size.width;
         final y = size.height * 0.5;
         canvas.drawCircle(
