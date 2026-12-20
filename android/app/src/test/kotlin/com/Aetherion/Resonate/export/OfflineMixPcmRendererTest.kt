@@ -51,6 +51,57 @@ class OfflineMixPcmRendererTest {
 
 
     @Test
+    fun rendersFirstTrackFromSavedCueInWhileOutputStartsAtZero() {
+        val firstFile = File.createTempFile("resonate-render-cue-in-a-", ".pcm")
+        val secondFile = File.createTempFile("resonate-render-cue-in-b-", ".pcm")
+        try {
+            OfflinePcmSpool(firstFile).use { spool ->
+                spool.appendStereoPcm16(ShortArray(20) { index ->
+                    (((index / 2) + 1) * 1_000).toShort()
+                })
+            }
+            OfflinePcmSpool(secondFile).use {
+                it.appendStereoPcm16(ShortArray(20) { 9_000 })
+            }
+            val first = openSpool(firstFile)
+            val second = openSpool(secondFile)
+            try {
+                val blocks = mutableListOf<Pair<Long, ShortArray>>()
+                val result = OfflineMixPcmRenderer(blockFrames = 1).render(
+                    tracks = listOf(first, second),
+                    transitions = listOf(
+                        OfflineRenderTransition(
+                            outputStartFrame = 3,
+                            durationFrames = 2,
+                            outgoingSourceStartFrame = 5,
+                            incomingSourceStartFrame = 0,
+                        ),
+                    ),
+                    totalFrames = 8,
+                    initialSourceStartFrame = 2,
+                    onPcmBlock = { start, samples -> blocks += start to samples.copyOf() },
+                )
+
+                assertEquals(OfflineMixRenderResult.Status.COMPLETED, result.status)
+                assertEquals(8L, result.renderedFrames)
+                assertEquals((0L..7L).toList(), blocks.map { it.first })
+                assertEquals(3_000.toShort(), blocks[0].second[0])
+                assertEquals(4_000.toShort(), blocks[1].second[0])
+                assertEquals(5_000.toShort(), blocks[2].second[0])
+                assertEquals(6_000.toShort(), blocks[3].second[0])
+                assertEquals(9_000.toShort(), blocks[4].second[0])
+                assertEquals(9_000.toShort(), blocks[5].second[0])
+            } finally {
+                first.close()
+                second.close()
+            }
+        } finally {
+            firstFile.delete()
+            secondFile.delete()
+        }
+    }
+
+    @Test
     fun rendersThreeTrackChainWithGapAndContinuousSourceCues() {
         val files = listOf(
             File.createTempFile("resonate-render-chain-a-", ".pcm"),
