@@ -14,7 +14,7 @@ import 'playback_engine_session.dart';
 /// constructing multiple clients or listening to native snapshots independently.
 /// The app composition root injects it and commits the provider handoff after
 /// settings and queue restoration.
-class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession, PlaybackAutomaticDjGainBackend, PlaybackAutomaticDjLoopBackend {
+class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackCrossfadeCurveBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession, PlaybackAutomaticDjGainBackend, PlaybackAutomaticDjLoopBackend {
   Media3ProviderSession({PlaybackBackend? backend})
       : _runtime = Media3PlaybackRuntime(
           backend ?? Media3MusicProviderAdapter(),
@@ -400,6 +400,9 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
       _runtime.crossfade(duration: duration);
   @override
   Future<void> cancelCrossfade() => _runtime.cancelCrossfade();
+
+  @override
+  Future<void> setCrossfadeCurve(String curve) => _runtime.setCrossfadeCurve(curve);
 
   @override
   Future<void> enableDjDualDeckMode() => _runtime.enableDjDualDeckMode();
