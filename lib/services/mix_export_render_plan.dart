@@ -310,6 +310,15 @@ class MixExportRenderPlan {
         throw const FormatException('Mix exceeds the 32-cue SFX limit.');
       }
 
+      final rawCrossfadeCurve =
+          transition.overrides['crossfadeCurve'] ?? settings['crossfadeCurve'] ?? 'equal_power';
+      if (rawCrossfadeCurve is! String ||
+          !const {'linear', 'equal_power', 'ease_in', 'ease_out', 'ease_in_out'}
+              .contains(rawCrossfadeCurve)) {
+        throw FormatException(
+          'Transition "${transition.id}" has an unsupported crossfade curve.',
+        );
+      }
       nativeTransitions.add({
         'outgoingSongId': transition.outgoingOccurrenceId,
         'incomingSongId': transition.incomingOccurrenceId,
@@ -317,6 +326,7 @@ class MixExportRenderPlan {
         'durationFrames': durationFrames,
         'outgoingSourceStartFrame': outgoingSourceStartFrame,
         'incomingSourceStartFrame': incomingSourceStartFrame,
+        'crossfadeCurve': rawCrossfadeCurve,
         if (sfxCues.isNotEmpty) 'sfxCues': List.unmodifiable(sfxCues),
       });
     }
