@@ -4,34 +4,42 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Equal-power gains for the active and incoming Media3 decks.
+ * Canonical gain laws for the selectable two-deck crossfade curves.
  *
- * The service uses this exact envelope for every ramp tick, while JVM tests
- * verify the audible overlap independently of Android/ExoPlayer runtime.
+ * Non-equal-power curves use complementary amplitude envelopes. Equal-power
+ * uses the trigonometric pair to maintain approximately constant perceived
+ * loudness for uncorrelated programme material.
  */
 internal object Media3CrossfadeEnvelope {
-    fun gains(progress: Float): Pair<Float, Float> {
+    val supportedCurves = setOf("linear", "equal_power", "ease_in", "ease_out", "ease_in_out")
+
+    fun gains(progress: Float): Pair<Float, Float> = gains(progress, "equal_power")
+
+    fun gains(progress: Float, curve: String): Pair<Float, Float> {
         val t = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
-        val angle = t * Math.PI.toFloat() / 2f
-        return cos(angle).coerceIn(0f, 1f) to sin(angle).coerceIn(0f, 1f)
+        if (curve == "equal_power") {
+            val angle = t * Math.PI.toFloat() / 2f
+            return cos(angle).coerceIn(0f, 1f) to sin(angle).coerceIn(0f, 1f)
+        }
+        val incoming = when (curve) {
+            "linear" -> t
+            "ease_in" -> t * t
+            "ease_out" -> 1f - (1f - t) * (1f - t)
+            "ease_in_out" -> t * t * (3f - 2f * t)
+            else -> t
+        }.coerceIn(0f, 1f)
+        return (1f - incoming) to incoming
     }
 
-    /**
-     * Reverse an interrupted fade toward its outgoing deck without jumping
-     * the active gain. The caller mutes/pauses the incoming deck, then samples
-     * this progress over a short recovery window until it reaches zero.
-     */
     fun restorationProgress(startProgress: Float, elapsedFraction: Float): Float {
         val start = if (startProgress.isFinite()) startProgress.coerceIn(0f, 1f) else 0f
         val elapsed = if (elapsedFraction.isFinite()) elapsedFraction.coerceIn(0f, 1f) else 1f
         return (start * (1f - elapsed)).coerceIn(0f, 1f)
     }
 
-    /** A scheduled gain tick is valid only while this exact fade still owns both outputs. */
     fun shouldAdvanceRamp(generationMatches: Boolean, status: String): Boolean =
         generationMatches && status == "fading"
 
-    /** A cancellation restore belongs to one canonical physical deck occurrence. */
     fun shouldRestoreCancelledGain(
         generationMatches: Boolean,
         canonicalDeckMatches: Boolean,
