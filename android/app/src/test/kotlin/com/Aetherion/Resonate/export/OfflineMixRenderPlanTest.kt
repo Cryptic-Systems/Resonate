@@ -19,6 +19,30 @@ class OfflineMixRenderPlanTest {
     }
 
     @Test
+    fun preservesSelectedCrossfadeCurveAndDefaultsLegacyPlansToEqualPower() {
+        val legacy = OfflineMixRenderPlan.fromJson(validPlan())
+        assertEquals("equal_power", legacy.transitions.single().crossfadeCurve)
+        assertEquals("equal_power", legacy.rendererTransitions().single().crossfadeCurve)
+
+        val selected = OfflineMixRenderPlan.fromJson(
+            validPlan().replace(
+                "\"incomingSourceStartFrame\":0}",
+                "\"incomingSourceStartFrame\":0,\"crossfadeCurve\":\"ease_in_out\"}",
+            ),
+        )
+        assertEquals("ease_in_out", selected.transitions.single().crossfadeCurve)
+        assertEquals("ease_in_out", selected.rendererTransitions().single().crossfadeCurve)
+    }
+
+    @Test
+    fun rejectsUnknownCrossfadeCurveAtNativeBoundary() {
+        assertInvalid(validPlan().replace(
+            "\"incomingSourceStartFrame\":0}",
+            "\"incomingSourceStartFrame\":0,\"crossfadeCurve\":\"spring\"}",
+        ))
+    }
+
+    @Test
     fun acceptsNonZeroFirstTrackSourceCueAtOutputOrigin() {
         val raw = validPlan()
             .replace("\"totalFrames\": 18", "\"totalFrames\": 16")
