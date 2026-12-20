@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter/services.dart';
 
 /// One immutable, content-addressed sound effect in Resonate's bundled library.
@@ -21,8 +23,6 @@ class DjSfxAsset {
   final String id;
   final String name;
   final String category;
-
-  /// dj, ui, or branding. UI/branding sounds are not offered as mix cues.
   final String usage;
   final String path;
   final String sha256;
@@ -99,6 +99,31 @@ class DjSfxAsset {
         bitsPerSample != 24) {
       throw const FormatException('SFX asset audio metadata is outside supported bounds.');
     }
+  }
+
+  /// Verifies exact bundled bytes on demand, avoiding eager hashing of all
+  /// 203 assets when the catalogue itself is loaded.
+  Future<Uint8List> verifyBytes(Uint8List bytes) async {
+    if (bytes.length != sizeBytes) {
+      throw FormatException(
+        'SFX asset $id has ${bytes.length} bytes; expected $sizeBytes.',
+      );
+    }
+    final digest = await Sha256().hash(bytes);
+    final actual = digest.bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    if (actual != sha256) {
+      throw FormatException('SFX asset $id failed SHA-256 integrity verification.');
+    }
+    return bytes;
+  }
+
+  /// Loads and verifies one asset before it is handed to an audio decoder.
+  Future<Uint8List> loadVerifiedBytes({AssetBundle? bundle}) async {
+    final data = await (bundle ?? rootBundle).load(path);
+    final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    return verifyBytes(bytes);
   }
 
   Map<String, Object?> toJson() => {
