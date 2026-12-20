@@ -126,6 +126,7 @@ internal class OfflineMixRenderCoordinator(
                 tracks = spools,
                 transitions = plan.rendererTransitions(),
                 totalFrames = plan.totalFrames,
+                initialSourceStartFrame = plan.tracks.first().sourceStartFrame,
                 sampleRate = plan.sampleRate,
                 dspSession = dspSession,
                 sfxCues = sfxCues,
