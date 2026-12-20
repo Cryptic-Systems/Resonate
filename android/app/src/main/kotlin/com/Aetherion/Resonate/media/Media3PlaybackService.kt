@@ -95,6 +95,7 @@ class Media3PlaybackService : MediaSessionService() {
     private var crossfadeStatus = "idle"
     private var pendingCrossfadeDurationMs: Long? = null
     @Volatile private var crossfadeCurve: String = "linear"
+    private var activeCrossfadeCurve: String = "linear"
     // A standby decoder must not remain indefinitely in preparing/buffering.
     // The generation fence prevents a retired deck timing out a newer preload.
     private var standbyPrepareTimeout: Runnable? = null
@@ -2564,6 +2565,7 @@ class Media3PlaybackService : MediaSessionService() {
         }
         val generation = ++fadeGeneration
         startingCrossfadeDurationMs = durationMs
+        activeCrossfadeCurve = crossfadeCurve
         crossfadeStatus = "starting"
         gainPolicy.resetDecks()
         applyDeckVolumes()
@@ -2597,7 +2599,7 @@ class Media3PlaybackService : MediaSessionService() {
                     )
                 ) return
                 val progress = crossfadeClock.progress(android.os.SystemClock.elapsedRealtime())
-                val (activeGain, standbyGain) = Media3CrossfadeEnvelope.gains(progress, crossfadeCurve)
+                val (activeGain, standbyGain) = Media3CrossfadeEnvelope.gains(progress, activeCrossfadeCurve)
                 gainPolicy.setCrossfadeGains(
                     active = activeGain,
                     standby = standbyGain,
