@@ -31,14 +31,14 @@ class OfflinePcmMixerTest {
             outgoing, incoming, outputStartFrame = 0,
             crossfadeStartFrame = 0, crossfadeDurationFrames = 5,
         )
-        assertEquals(14142.0, mixed[4].toDouble(), 1.0)
-        assertEquals(14142.0, mixed[5].toDouble(), 1.0)
+        assertEquals(21213.0, mixed[4].toDouble(), 1.0)
+        assertEquals(21213.0, mixed[5].toDouble(), 1.0)
     }
 
     @Test
     fun appliesLinearAndEasedCurvesToActualPcmSamples() {
         val outgoing = ShortArray(10) { 10000 }
-        val incoming = ShortArray(10) { 10000 }
+        val incoming = ShortArray(10) { 20000 }
         fun midpoint(curve: String): Int = OfflinePcmMixer.mixStereoPcm16(
             outgoing, incoming, outputStartFrame = 0,
             crossfadeStartFrame = 0, crossfadeDurationFrames = 5,
