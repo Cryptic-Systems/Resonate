@@ -3,8 +3,9 @@ name: DJ SFX archive audit
 on:
   pull_request:
     branches:
-      - feature/resonate-phase5-library-saf-audio-fallback
+      - Resonate-True-Apk
     paths:
+      - "tools/source_archives/dj_sfx/*.7z"
       - "assets/sfx/*.7z"
       - "tools/audit_dj_sfx_archives.py"
       - "tools/import_dj_sfx_assets.py"
@@ -15,12 +16,28 @@ on:
       - "android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineSfxWavDecoder.kt"
       - "test/models/dj_sfx_asset_catalog_test.dart"
       - ".github/workflows/dj-sfx-archive-audit.yml"
+  push:
+    branches:
+      - Resonate-True-Apk
+    paths:
+      - "tools/source_archives/dj_sfx/*.7z"
+      - "assets/sfx/*.7z"
+      - "tools/audit_dj_sfx_archives.py"
+      - "tools/import_dj_sfx_assets.py"
+      - "lib/models/dj_sfx_asset_catalog.dart"
+      - "lib/services/mix_export_render_plan.dart"
+      - "lib/services/dj_sfx_rack.dart"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineMixRenderPlan.kt"
+      - "android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineSfxWavDecoder.kt"
+      - "test/models/dj_sfx_asset_catalog_test.dart"
+      - ".github/workflows/dj-sfx-archive-audit.yml"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: dj-sfx-import-${{ github.event.pull_request.number }}
+  group: dj-sfx-import-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -29,31 +46,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout pull request branch
+      - name: Checkout the event commit
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
       - name: Install archive and audio inspection tools
         run: |
           sudo apt-get update
           sudo apt-get install --yes p7zip-full ffmpeg
       - name: Validate archives and inspect audio files
         env:
-          SFX_AUDIT_OUTPUT: \${{ runner.temp }}/sfx-audit
+          SFX_AUDIT_OUTPUT: ${{ runner.temp }}/sfx-audit
         run: python3 tools/audit_dj_sfx_archives.py
       - name: Upload SFX inventory
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: resonate-dj-sfx-inventory
-          path: \${{ runner.temp }}/sfx-audit/
+          path: ${{ runner.temp }}/sfx-audit/
           if-no-files-found: warn
           retention-days: 14
-
       - name: Import deduplicated catalogue and retire legacy samples
         run: python3 tools/import_dj_sfx_assets.py
-      - name: Commit generated SFX catalogue and move source archives out of bundled assets
-        if: github.event.pull_request.head.repo.full_name == github.repository
+      - name: Commit generated SFX catalogue and archive relocation
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |

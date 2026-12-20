@@ -6,6 +6,7 @@ import 'playback_engine_session.dart';
 import 'playback_backend.dart';
 import '../dj_engine/core/dj_types.dart';
 import '../dj_engine/core/dj_policy.dart';
+import '../models/dj_sfx_asset_catalog.dart';
 
 /// Transition SFX — engine FX + optional one-shot sample packs.
 /// Conservative base gain for one-shot DJ samples, before transition ducking.
@@ -43,6 +44,8 @@ enum DjSfxPreset {
 }
 
 class DjSfxRack {
+  static final Map<String, Future<void>> _sampleIntegrityChecks = {};
+
   DjSfxRack({math.Random? random}) : _rng = random ?? math.Random();
 
   final math.Random _rng;
@@ -459,6 +462,19 @@ class DjSfxRack {
     }
   }
 
+  Future<void> _verifySampleAsset(String path) async {
+    await _sampleIntegrityChecks.putIfAbsent(path, () async {
+      final catalog = await DjSfxAssetCatalog.load();
+      final matches = catalog.assets.where(
+        (asset) => asset.path == path && asset.usage == 'dj',
+      );
+      if (matches.length != 1) {
+        throw FormatException('DJ SFX path is not uniquely approved: $path');
+      }
+      await matches.single.loadVerifiedBytes();
+    });
+  }
+
   Future<void> _playOneshot(DjSfxPreset preset, double score) async {
     final asset = sampleAssets[preset];
     final candidate = _playbackSession;
@@ -467,6 +483,9 @@ class DjSfxRack {
     final gen = ++_oneshotGen;
     try {
       await _stopOneshot();
+      if (gen != _oneshotGen || !engaged) return;
+      // Verify the exact packaged bytes before asking Media3 to play the asset.
+      await _verifySampleAsset(asset);
       if (gen != _oneshotGen || !engaged) return;
       _oneshotBaseVolume = djSfxOneShotVolumeForEnergy(score);
       final assetUri = Uri.parse('asset:///flutter_assets/$asset');
