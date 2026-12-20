@@ -32,5 +32,5 @@ abstract final class DjTransitionPreviewContract {
   static String startedStatusFor(DjTransitionKind kind) =>
       executesSelectedStrategy(kind)
           ? 'Breakdown-drop preview started with its delayed incoming-deck envelope.'
-          : 'Reference blend started. ' + kind.name + ' is not yet implemented in preview.';
+          : 'Reference blend started using your selected crossfade curve. ' + kind.name + ' is not yet implemented in preview.';
 }
