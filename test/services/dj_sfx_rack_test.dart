@@ -152,7 +152,7 @@ void main() {
       }
     });
 
-    test('plays Media3 sample presets through the auxiliary deck and stops them on restore', () async {
+    test('does not play an SFX when its bundled bytes cannot be verified', () async {
       final rack = DjSfxRack(random: _SequenceRandom());
       final session = _RecordingDeckOverlaySession();
 
@@ -163,18 +163,15 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
+      expect(rack.activePreset, DjSfxPreset.whoosh);
       expect(
         session.auxiliaryCalls,
-        hasLength(1),
-        reason: 'A Media3 sample preset must reach the service-owned auxiliary player',
-      );
-      expect(
-        session.auxiliaryCalls.single,
-        startsWith('play:asset:///flutter_assets/assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav:'),
+        isEmpty,
+        reason: 'Unverified or unavailable sample bytes must fail closed before Media3 playback',
       );
 
       await rack.restore();
-      expect(session.auxiliaryCalls.last, 'stop');
+      expect(session.auxiliaryCalls, isEmpty);
       expect(rack.engaged, isFalse);
     });
 
