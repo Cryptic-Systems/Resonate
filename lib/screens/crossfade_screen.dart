@@ -359,6 +359,7 @@ class CrossfadeScreen extends StatelessWidget {
                   children: [
                     for (final entry in const [
                       ('linear', 'Linear'),
+                      ('equal_power', 'Equal power'),
                       ('ease_in', 'Ease in'),
                       ('ease_out', 'Ease out'),
                       ('ease_in_out', 'Ease in–out'),
@@ -406,6 +407,7 @@ class CrossfadeScreen extends StatelessWidget {
 
   static String _curveDescription(String type) {
     return switch (type) {
+      'equal_power' => 'Constant perceived loudness through the overlap, using cosine/sine gain curves.',
       'ease_in' => 'Starts slow, then speeds up — incoming arrives more abruptly at the end.',
       'ease_out' => 'Starts fast, then settles — outgoing drops quickly at first.',
       'ease_in_out' => 'Smooth S-curve — gentle at both ends, faster in the middle.',
