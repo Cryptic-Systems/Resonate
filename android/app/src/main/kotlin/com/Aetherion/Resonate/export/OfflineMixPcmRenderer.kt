@@ -47,6 +47,7 @@ internal class OfflineMixPcmRenderer(
         tracks: List<OfflinePcmSpool>,
         transitions: List<OfflineRenderTransition>,
         totalFrames: Long,
+        initialSourceStartFrame: Long = 0L,
         sampleRate: Int = 44_100,
         dspSession: OfflineDspSession? = null,
         sfxCues: List<OfflineRenderSfxCue> = emptyList(),
@@ -74,8 +75,13 @@ internal class OfflineMixPcmRenderer(
             }
         }
 
+        require(initialSourceStartFrame >= 0L) {
+            "Initial source cue must not be negative."
+        }
         var outputCursor = 0L
-        var activeSourceCursor = 0L
+        // The output timeline always begins at frame zero, but the first
+        // source window may begin later when the project has a saved cue-in.
+        var activeSourceCursor = initialSourceStartFrame
         var renderedFrames = 0L
 
         fun emitSingle(track: OfflinePcmSpool, outputStart: Long, sourceStart: Long, frames: Long): Boolean {
