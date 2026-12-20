@@ -9,10 +9,10 @@ void main() {
     expect(DjTransitionPreviewContract.disclosureFor(DjTransitionKind.breakdownDrop), contains('applies the breakdown-drop gain envelope'));
   });
 
-  test('unsupported strategies disclose the equal-power fallback', () {
+  test('unsupported strategies disclose the selected-curve reference fallback', () {
     for (final kind in DjTransitionKind.values.where((value) => value != DjTransitionKind.breakdownDrop)) {
       expect(DjTransitionPreviewContract.executesSelectedStrategy(kind), isFalse);
-      expect(DjTransitionPreviewContract.modeLabelFor(kind), 'Equal-power reference blend');
+      expect(DjTransitionPreviewContract.modeLabelFor(kind), 'Selected-curve reference blend');
       expect(DjTransitionPreviewContract.disclosureFor(kind), contains('not yet rendered'));
       expect(DjTransitionPreviewContract.startedStatusFor(kind), contains('not yet implemented'));
     }
