@@ -94,6 +94,7 @@ class Media3PlaybackService : MediaSessionService() {
     private val crossfadeClock = Media3CrossfadeClock()
     private var crossfadeStatus = "idle"
     private var pendingCrossfadeDurationMs: Long? = null
+    @Volatile private var crossfadeCurve: String = "linear"
     // A standby decoder must not remain indefinitely in preparing/buffering.
     // The generation fence prevents a retired deck timing out a newer preload.
     private var standbyPrepareTimeout: Runnable? = null
@@ -2384,7 +2385,7 @@ class Media3PlaybackService : MediaSessionService() {
                     return
                 }
                 if (crossfadeStatus != "fading") return
-                // Freeze the native equal-power clock when the active deck
+                // Freeze the native crossfade clock when the active deck
                 // pauses, then resume the exact ramp position on playback.
                 if (isPlaying) {
                     resumeCrossfade()
@@ -2402,6 +2403,13 @@ class Media3PlaybackService : MediaSessionService() {
         .setUsage(C.USAGE_MEDIA)
         .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
         .build()
+
+    /** Updates the gain law used by future and in-flight automatic crossfades. */
+    fun setCrossfadeCurve(curve: String): Boolean {
+        if (curve !in Media3CrossfadeEnvelope.supportedCurves) return false
+        crossfadeCurve = curve
+        return true
+    }
 
     /** Prepares the inactive deck without disturbing current playback. */
     fun preloadNext(
@@ -2514,7 +2522,7 @@ class Media3PlaybackService : MediaSessionService() {
         return beginCrossfade(durationMs)
     }
 
-    /** Start the native equal-power ramp only after standby is actually ready. */
+    /** Start the native selected-curve ramp only after standby is actually ready. */
     private fun beginCrossfade(durationMs: Long): Boolean {
         val standby = standbyPlayer ?: return false
         if (durationMs !in 250L..Int.MAX_VALUE.toLong() || !activePlayer.isPlaying ||
@@ -2589,7 +2597,7 @@ class Media3PlaybackService : MediaSessionService() {
                     )
                 ) return
                 val progress = crossfadeClock.progress(android.os.SystemClock.elapsedRealtime())
-                val (activeGain, standbyGain) = Media3CrossfadeEnvelope.gains(progress)
+                val (activeGain, standbyGain) = Media3CrossfadeEnvelope.gains(progress, crossfadeCurve)
                 gainPolicy.setCrossfadeGains(
                     active = activeGain,
                     standby = standbyGain,
