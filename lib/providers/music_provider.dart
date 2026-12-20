@@ -1505,6 +1505,10 @@ class MusicProvider extends ChangeNotifier {
 
   Future<void> setCrossfadeFadeType(String value) async {
     if (!_crossfadeSettings.setFadeType(value)) return;
+    final session = _media3ProviderSession;
+    if (session is PlaybackCrossfadeCurveBackend && _media3ProviderSessionActive) {
+      await session.setCrossfadeCurve(value);
+    }
     notifyListeners();
   }
 
