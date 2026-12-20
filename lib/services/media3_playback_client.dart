@@ -1427,6 +1427,14 @@ class Media3PlaybackClient {
 
   Future<void> cancelCrossfade() => _command('cancelCrossfade');
 
+  Future<void> setCrossfadeCurve(String curve) async {
+    const supported = {'linear', 'equal_power', 'ease_in', 'ease_out', 'ease_in_out'};
+    if (!supported.contains(curve)) {
+      throw ArgumentError.value(curve, 'curve', 'Unsupported crossfade curve.');
+    }
+    await _invokeAccepted('setCrossfadeCurve', <String, Object>{'curve': curve});
+  }
+
   Future<Map<Object?, Object?>> getCrossfadeState() async {
     final state = await _methodChannel.invokeMapMethod<Object?, Object?>('crossfadeState');
     return state ?? <Object?, Object?>{'status': 'unknown'};
