@@ -1032,6 +1032,14 @@ class MusicProvider extends ChangeNotifier {
     _ensureMedia3HandoffAlive(session);
     await session.setVolume(1.0);
     _ensureMedia3HandoffAlive(session);
+    // Crossfade preferences can hydrate before or after native session startup.
+    // Apply the stored curve here as well so a restored non-linear preference
+    // cannot leave the native service on its default linear envelope.
+    if (session is PlaybackCrossfadeCurveBackend) {
+      await (session as PlaybackCrossfadeCurveBackend)
+          .setCrossfadeCurve(_crossfadeSettings.fadeType);
+      _ensureMedia3HandoffAlive(session);
+    }
     await session.setGainFactors(
       trackLevel: _levelingRuntime.composeAdditionalTrackScale(_featureNormalizationScale),
       preamp: _eqPreampScale,
