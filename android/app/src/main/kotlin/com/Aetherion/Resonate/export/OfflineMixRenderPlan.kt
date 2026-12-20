@@ -40,6 +40,7 @@ internal data class OfflineMixRenderPlan(
         val bassDuckAmount: Double? = null,
         val bassDuckDurationFrames: Long? = null,
         val sfxCues: List<SfxCue> = emptyList(),
+        val crossfadeCurve: String = "equal_power",
     ) {
         fun toRendererTransition() = OfflineRenderTransition(
             outputStartFrame = outputStartFrame,
@@ -48,6 +49,7 @@ internal data class OfflineMixRenderPlan(
             incomingSourceStartFrame = incomingSourceStartFrame,
             bassDuckAmount = bassDuckAmount,
             bassDuckDurationFrames = bassDuckDurationFrames,
+            crossfadeCurve = crossfadeCurve,
         )
     }
 
@@ -107,6 +109,10 @@ internal data class OfflineMixRenderPlan(
                 val duration = item.requiredLong("durationFrames")
                 val outgoingStart = item.requiredLong("outgoingSourceStartFrame")
                 val incomingStart = item.requiredLong("incomingSourceStartFrame")
+                val crossfadeCurve = item.optString("crossfadeCurve", "equal_power")
+                require(crossfadeCurve in setOf("linear", "equal_power", "ease_in", "ease_out", "ease_in_out")) {
+                    "Unsupported crossfade curve."
+                }
                 val rawBassDuckAmount = item.opt("bassDuckAmount")
                 val rawBassDuckDuration = item.opt("bassDuckDurationFrames")
                 val bassDuckAmount: Double?
@@ -191,7 +197,7 @@ internal data class OfflineMixRenderPlan(
                 Transition(
                     outgoingId, incomingId, outputStart, duration, outgoingStart, incomingStart,
                     bassDuckAmount, bassDuckDurationFrames,
-                    sfxCues.toList(),
+                    sfxCues.toList(), crossfadeCurve,
                 )
             }
 
