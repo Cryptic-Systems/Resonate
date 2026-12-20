@@ -21,12 +21,12 @@ class OfflineMixRenderPlanTest {
     @Test
     fun acceptsNonZeroFirstTrackSourceCueAtOutputOrigin() {
         val raw = validPlan()
-            .replace("\\"totalFrames\\": 18", "\\"totalFrames\\": 16")
+            .replace("\"totalFrames\": 18", "\"totalFrames\": 16")
             .replace(
-                "\\"outputStartFrame\\":0,\\"sourceStartFrame\\":0,\\"sourceEndFrame\\":10",
-                "\\"outputStartFrame\\":0,\\"sourceStartFrame\\":2,\\"sourceEndFrame\\":10",
+                "\"outputStartFrame\":0,\"sourceStartFrame\":0,\"sourceEndFrame\":10",
+                "\"outputStartFrame\":0,\"sourceStartFrame\":2,\"sourceEndFrame\":10",
             )
-            .replace("\\"outputStartFrame\\":8", "\\"outputStartFrame\\":6")
+            .replace("\"outputStartFrame\":8", "\"outputStartFrame\":6")
         val plan = OfflineMixRenderPlan.fromJson(raw)
 
         assertEquals(2L, plan.tracks.first().sourceStartFrame)
