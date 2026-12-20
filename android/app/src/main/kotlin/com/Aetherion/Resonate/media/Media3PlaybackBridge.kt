@@ -1256,6 +1256,16 @@ class Media3PlaybackBridge(
                     if (accepted) result.success(true)
                     else result.error("STANDBY_SEEK_REJECTED", "The incoming deck is not safely cueable or its identity changed.", null)
                 }
+                "setCrossfadeCurve" -> {
+                    val curve = call.argument<String>("curve")
+                    if (curve == null || curve !in Media3CrossfadeEnvelope.supportedCurves) {
+                        result.error("INVALID_CROSSFADE_CURVE", "A supported crossfade curve is required.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.setCrossfadeCurve(curve) == true
+                    if (accepted) result.success(true)
+                    else result.error("CROSSFADE_CURVE_REJECTED", "The native crossfade engine is unavailable.", null)
+                }
                 "crossfade" -> {
                     val durationMs = call.argument<Number>("durationMs")?.toLong()
                     if (durationMs == null || durationMs !in 250L..Int.MAX_VALUE.toLong()) {

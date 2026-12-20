@@ -11,7 +11,7 @@ import 'playback_snapshot.dart';
 /// Resonate's Song/queue model into immutable Media3 descriptors and forwards
 /// the native state stream. MusicProvider can migrate its transport boundary
 /// through this facade without exposing Media3 implementation details.
-class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAutomaticDjGainBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackAutomaticDjLoopBackend, PlaybackDjScratchBackend, PlaybackDjScratchReleaseBackend, PlaybackDjScratchReadinessBackend {
+class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackCrossfadeCurveBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAutomaticDjGainBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackAutomaticDjLoopBackend, PlaybackDjScratchBackend, PlaybackDjScratchReleaseBackend, PlaybackDjScratchReadinessBackend {
   Media3MusicProviderAdapter({Media3PlaybackClient? client})
       : _client = client ?? Media3PlaybackClient();
 
@@ -359,6 +359,9 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
 
   @override
   Future<void> cancelCrossfade() => _client.cancelCrossfade();
+
+  @override
+  Future<void> setCrossfadeCurve(String curve) => _client.setCrossfadeCurve(curve);
 
   @override
   Future<void> enableDjDualDeckMode() => _client.enableDjDualDeckMode();

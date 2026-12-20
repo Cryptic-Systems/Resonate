@@ -62,7 +62,7 @@ class CrossfadeProvider extends ChangeNotifier {
 
   Future<void> setFadeType(String value) async {
     if (_disposed) return;
-    const validTypes = ['linear', 'ease_in', 'ease_out', 'ease_in_out'];
+    const validTypes = ['linear', 'equal_power', 'ease_in', 'ease_out', 'ease_in_out'];
     if (!validTypes.contains(value)) return;
     _userChangedSettings = true;
     final revision = ++_settingsRevision;
@@ -111,7 +111,7 @@ class CrossfadeProvider extends ChangeNotifier {
       isEnabled = prefs.getBool('crossfade_enabled') ?? false;
       duration = prefs.getDouble('crossfade_duration') ?? 0.0;
       fadeType = prefs.getString('crossfade_fade_type') ?? 'linear';
-      if (!['linear', 'ease_in', 'ease_out', 'ease_in_out'].contains(fadeType)) {
+      if (!['linear', 'equal_power', 'ease_in', 'ease_out', 'ease_in_out'].contains(fadeType)) {
         fadeType = 'linear';
       }
       await _syncPlayerSettings();

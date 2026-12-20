@@ -25,14 +25,40 @@ class OfflinePcmMixerTest {
     @Test
     fun usesEqualPowerGainsAtCrossfadeMidpoint() {
         val outgoing = ShortArray(10) { 10000 }
-        val incoming = ShortArray(10) { 10000 }
+        val incoming = ShortArray(10) { 20000 }
 
         val mixed = OfflinePcmMixer.mixStereoPcm16(
             outgoing, incoming, outputStartFrame = 0,
             crossfadeStartFrame = 0, crossfadeDurationFrames = 5,
         )
-        assertEquals(14142.0, mixed[4].toDouble(), 1.0)
-        assertEquals(14142.0, mixed[5].toDouble(), 1.0)
+        assertEquals(21213.0, mixed[4].toDouble(), 1.0)
+        assertEquals(21213.0, mixed[5].toDouble(), 1.0)
+    }
+
+    @Test
+    fun appliesLinearAndEasedCurvesToActualPcmSamples() {
+        val outgoing = ShortArray(10) { 10000 }
+        val incoming = ShortArray(10) { 20000 }
+        fun midpoint(curve: String): Int = OfflinePcmMixer.mixStereoPcm16(
+            outgoing, incoming, outputStartFrame = 0,
+            crossfadeStartFrame = 0, crossfadeDurationFrames = 5,
+            crossfadeCurve = curve,
+        )[4].toInt()
+
+        assertEquals(15000, midpoint("linear"))
+        assertEquals(12500, midpoint("ease_in"))
+        assertEquals(17500, midpoint("ease_out"))
+        assertEquals(15000, midpoint("ease_in_out"))
+        assertEquals(21213, midpoint("equal_power"))
+    }
+
+    @Test
+    fun rejectsUnknownCrossfadeCurve() {
+        assertThrows(IllegalArgumentException::class.java) {
+            OfflinePcmMixer.mixStereoPcm16(
+                ShortArray(2), ShortArray(2), 0, 0, 1, "spring",
+            )
+        }
     }
 
     @Test

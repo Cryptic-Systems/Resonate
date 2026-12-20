@@ -3,7 +3,6 @@ package com.Aetherion.Resonate.export
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
  * Stateless block mixer for the offline export path.
@@ -19,11 +18,15 @@ internal object OfflinePcmMixer {
         outputStartFrame: Long,
         crossfadeStartFrame: Long,
         crossfadeDurationFrames: Long,
+        crossfadeCurve: String = "equal_power",
     ): ShortArray {
         require(outgoing.size == incoming.size) { "Deck blocks must have equal sample counts." }
         require(outgoing.size % 2 == 0) { "Stereo PCM16 blocks must contain complete frames." }
         require(crossfadeStartFrame >= 0L) { "Crossfade start must not be negative." }
         require(crossfadeDurationFrames > 0L) { "Crossfade duration must be positive." }
+        require(crossfadeCurve in setOf("linear", "equal_power", "ease_in", "ease_out", "ease_in_out")) {
+            "Unsupported crossfade curve."
+        }
 
         val result = ShortArray(outgoing.size)
         val frameCount = outgoing.size / 2
@@ -49,9 +52,21 @@ internal object OfflinePcmMixer {
                         (timelineFrame - crossfadeStartFrame).toDouble() /
                             (crossfadeDurationFrames - 1L).toDouble()
                     }
-                    val angle = progress.coerceIn(0.0, 1.0) * (PI / 2.0)
-                    outgoingGain = cos(angle)
-                    incomingGain = sin(angle)
+                    val t = progress.coerceIn(0.0, 1.0)
+                    if (crossfadeCurve == "equal_power") {
+                        val angle = t * (PI / 2.0)
+                        outgoingGain = cos(angle)
+                        incomingGain = kotlin.math.sin(angle)
+                    } else {
+                        incomingGain = when (crossfadeCurve) {
+                            "linear" -> t
+                            "ease_in" -> t * t
+                            "ease_out" -> 1.0 - (1.0 - t) * (1.0 - t)
+                            "ease_in_out" -> t * t * (3.0 - 2.0 * t)
+                            else -> t
+                        }
+                        outgoingGain = 1.0 - incomingGain
+                    }
                 }
             }
 

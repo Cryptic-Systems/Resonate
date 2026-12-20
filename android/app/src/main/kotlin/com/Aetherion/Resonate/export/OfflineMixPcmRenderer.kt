@@ -19,6 +19,7 @@ internal data class OfflineRenderTransition(
     val incomingSourceStartFrame: Long,
     val bassDuckAmount: Double? = null,
     val bassDuckDurationFrames: Long? = null,
+    val crossfadeCurve: String = "equal_power",
 )
 
 internal data class OfflineMixRenderResult(
@@ -32,7 +33,7 @@ internal data class OfflineMixRenderResult(
 /**
  * Sequential, bounded-memory renderer for already prepared normalized tracks.
  *
- * It emits the outgoing-only section, each adjacent equal-power transition,
+ * It emits the outgoing-only section, each adjacent selected-curve transition,
  * and the final incoming-only section in timeline order. One isolated DSP
  * session processes the continuous output stream; live playback is untouched.
  */
@@ -182,6 +183,7 @@ internal class OfflineMixPcmRenderer(
                         outputStartFrame = transition.outputStartFrame + transitionOffset,
                         crossfadeStartFrame = transition.outputStartFrame,
                         crossfadeDurationFrames = transition.durationFrames,
+                        crossfadeCurve = transition.crossfadeCurve,
                     )
                     if (!processDsp(dspSession, mixed, count)) {
                         throw IllegalStateException("Offline DSP processing failed.")

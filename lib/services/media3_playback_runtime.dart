@@ -719,6 +719,18 @@ class Media3PlaybackRuntime {
     await _run(() => (backend as PlaybackAutomaticDjGainBackend).clearAutomaticDjPairGains());
   }
 
+  Future<void> setCrossfadeCurve(String curve) async {
+    _ensureAlive();
+    if (!const {'linear', 'equal_power', 'ease_in', 'ease_out', 'ease_in_out'}.contains(curve)) {
+      throw ArgumentError.value(curve, 'curve', 'Unsupported crossfade curve.');
+    }
+    final backend = _backend;
+    if (backend is! PlaybackCrossfadeCurveBackend) {
+      throw UnsupportedError('This playback backend does not support selectable crossfade curves.');
+    }
+    await _run(() => (backend as PlaybackCrossfadeCurveBackend).setCrossfadeCurve(curve));
+  }
+
   Future<void> crossfade({required Duration duration}) async {
     _ensureAlive();
     if (duration < const Duration(milliseconds: 250) ||

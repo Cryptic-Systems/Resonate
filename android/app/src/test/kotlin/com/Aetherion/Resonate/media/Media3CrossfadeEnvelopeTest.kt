@@ -27,6 +27,37 @@ class Media3CrossfadeEnvelopeTest {
     }
 
     @Test
+    fun selectableCurvesUseTheirDocumentedGainLaws() {
+        val midpoint = mapOf(
+            "linear" to 0.5f,
+            "ease_in" to 0.25f,
+            "ease_out" to 0.75f,
+            "ease_in_out" to 0.5f,
+        )
+        for ((curve, expectedIncoming) in midpoint) {
+            val (outgoing, incoming) = Media3CrossfadeEnvelope.gains(0.5f, curve)
+            assertEquals(expectedIncoming, incoming, 0.0001f)
+            assertEquals(1f - expectedIncoming, outgoing, 0.0001f)
+            assertEquals(1f, outgoing + incoming, 0.0001f)
+        }
+        val (equalPowerOut, equalPowerIn) = Media3CrossfadeEnvelope.gains(0.5f, "equal_power")
+        assertEquals(equalPowerOut, equalPowerIn, 0.0001f)
+        assertEquals(1f, equalPowerOut * equalPowerOut + equalPowerIn * equalPowerIn, 0.0001f)
+    }
+
+    @Test
+    fun everyCurveHasExactEndpointsAndUnknownCurveFallsBackToLinear() {
+        for (curve in Media3CrossfadeEnvelope.supportedCurves) {
+            assertEquals(1f, Media3CrossfadeEnvelope.gains(0f, curve).first, 0.0001f)
+            assertEquals(0f, Media3CrossfadeEnvelope.gains(0f, curve).second, 0.0001f)
+            assertEquals(0f, Media3CrossfadeEnvelope.gains(1f, curve).first, 0.0001f)
+            assertEquals(1f, Media3CrossfadeEnvelope.gains(1f, curve).second, 0.0001f)
+        }
+        assertEquals(Media3CrossfadeEnvelope.gains(0.4f, "linear"),
+            Media3CrossfadeEnvelope.gains(0.4f, "unsupported"))
+    }
+
+    @Test
     fun cancellationRestoresOutgoingGainContinuouslyAndMutesIncomingDeck() {
         val startProgress = 0.5f
         val startGains = Media3CrossfadeEnvelope.gains(startProgress)

@@ -22,6 +22,12 @@ void main() {
       expect(settings.setEnabled(false), isFalse);
     });
 
+    test('accepts equal-power as an explicit supported curve', () {
+      final settings = CrossfadeSettings();
+      expect(settings.setFadeType('equal_power'), isTrue);
+      expect(settings.fadeType, 'equal_power');
+    });
+
     test('rejects unknown fade curves without overwriting current value', () {
       final settings = CrossfadeSettings();
       expect(settings.setFadeType('ease_in_out'), isTrue);
