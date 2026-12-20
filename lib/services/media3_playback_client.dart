@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../models/song.dart';
+import 'dj_transition_preview_contract.dart';
 import 'resonate_diagnostics.dart';
 
 /// Physical A/B deck telemetry published by the native DJ mixer.
@@ -118,6 +119,7 @@ class Media3PlaybackState {
     required this.volume,
     this.audioSessionId,
     this.standbyAudioSessionId,
+    this.activeOutputRoute = const <String, Object?>{},
     this.activeDeckId = 'A',
     this.crossfadeStatus = 'idle',
     this.crossfadeProgress = 0.0,
@@ -180,6 +182,7 @@ class Media3PlaybackState {
   final int? audioSessionId;
   /// Prepared standby deck's Android audio session, when allocated.
   final int? standbyAudioSessionId;
+  final Map<String, Object?> activeOutputRoute;
   /// Physical A/B deck currently promoted by the Media3 service.
   final String activeDeckId;
   /// Native A/B transition phase and independently applied physical deck gains.
@@ -236,6 +239,7 @@ class Media3PlaybackState {
     final rawDuration = map['durationMs'];
     final rawAudioDiagnostics = map['audioDiagnostics'];
     final rawDeckA = map['deckA'];
+    final rawActiveOutputRoute = map['activeOutputRoute'];
     final rawDeckB = map['deckB'];
     final audioDiagnostics = rawAudioDiagnostics is Map
         ? Map<Object?, Object?>.from(rawAudioDiagnostics)
@@ -243,6 +247,7 @@ class Media3PlaybackState {
     Map<String, Object?> diagnosticMap(Object? value) => value is Map
         ? Map<String, Object?>.from(value)
         : const <String, Object?>{};
+    final activeOutputRoute = diagnosticMap(rawActiveOutputRoute);
     return Media3PlaybackState(
       connected: boolValue(map['connected']),
       isPlaying: boolValue(map['isPlaying']),
@@ -278,6 +283,7 @@ class Media3PlaybackState {
       standbyAudioSessionId: integerValue(map['standbyAudioSessionId'], 0) > 0
           ? integerValue(map['standbyAudioSessionId'])
           : null,
+      activeOutputRoute: activeOutputRoute,
       activeDeckId: map['activeDeckId'] == 'B' ? 'B' : 'A',
       crossfadeStatus: const {
         'idle', 'preparing', 'waiting_ready', 'ready', 'starting',
@@ -408,26 +414,35 @@ class Media3PhysicalGainDiagnostics {
 }
 
 class Media3PlaybackClient {
+  static const EventChannel _defaultEventChannel =
+      EventChannel('com.aetherion.resonate/media3_events');
+  static final Stream<dynamic> _defaultEventStream =
+      _defaultEventChannel.receiveBroadcastStream();
+
   Media3PlaybackClient({
     MethodChannel? methodChannel,
     EventChannel? eventChannel,
+    bool recordDiagnostics = true,
   })  : _methodChannel = methodChannel ??
             const MethodChannel('com.aetherion.resonate/media3'),
-        _eventChannel = eventChannel ??
-            const EventChannel('com.aetherion.resonate/media3_events');
+        _eventChannel = eventChannel ?? _defaultEventChannel,
+        _recordDiagnosticsEnabled = recordDiagnostics;
 
   final MethodChannel _methodChannel;
   final EventChannel _eventChannel;
+  final bool _recordDiagnosticsEnabled;
   Media3PlaybackState? _lastObservedState;
 
-  Stream<Media3PlaybackState> get states => _eventChannel
-      .receiveBroadcastStream()
+  Stream<Media3PlaybackState> get states =>
+      (identical(_eventChannel, _defaultEventChannel)
+              ? _defaultEventStream
+              : _eventChannel.receiveBroadcastStream())
       .where((event) => event is Map)
       .map((event) {
         final state = Media3PlaybackState.fromMap(
           Map<Object?, Object?>.from(event as Map),
         );
-        _recordNativeDiagnostics(state);
+        if (_recordDiagnosticsEnabled) _recordNativeDiagnostics(state);
         return state;
       });
 
@@ -817,12 +832,18 @@ class Media3PlaybackClient {
   Future<void> previewTransition({
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
-    required Duration duration,
+    required Duration duration, required String strategy, required String mode,
   }) async {
     bool supported(Uri uri) => uri.hasScheme &&
         const {'asset', 'file', 'content', 'http', 'https'}.contains(uri.scheme);
+    if (!DjTransitionPreviewContract.supportsStrategyName(strategy)) {
+      throw ArgumentError.value(strategy, 'strategy', 'Unsupported transition preview strategy.');
+    }
     if (!supported(outgoingUri) || !supported(incomingUri)) {
       throw ArgumentError('Both preview tracks must use supported media URIs.');
+    }
+    if (!const {'transition', 'outgoing', 'incoming'}.contains(mode)) {
+      throw ArgumentError.value(mode, 'mode', 'Must be transition, outgoing or incoming.');
     }
     if (outgoingStart.isNegative || incomingStart.isNegative ||
         duration < const Duration(seconds: 2) || duration > const Duration(seconds: 15)) {
@@ -832,6 +853,7 @@ class Media3PlaybackClient {
       'outgoingUri': outgoingUri.toString(), 'incomingUri': incomingUri.toString(),
       'outgoingStartMs': outgoingStart.inMilliseconds,
       'incomingStartMs': incomingStart.inMilliseconds, 'durationMs': duration.inMilliseconds,
+      'strategy': strategy, 'mode': mode,
     });
   }
 

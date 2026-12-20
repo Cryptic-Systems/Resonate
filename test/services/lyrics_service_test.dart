@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/models/song.dart';
 import 'package:resonate/services/lyrics_service.dart';
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   group('LyricsService.parseLrc', () {
     test('parses and sorts timed lines', () {
       final lines = LyricsService.parseLrc(
@@ -67,6 +69,32 @@ void main() {
       expect(result, isNotNull);
       expect(result!.isTimed, isFalse);
       expect(result.lines.map((line) => line.text), ['First line', 'Second line']);
+    });
+
+
+    test('loads timed lyrics from a MediaStore content URI', () async {
+      const channel = MethodChannel('com.aetherion.resonate/media_store');
+      binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'readLyricsSidecar');
+        expect(call.arguments, {'uri': 'content://media/external/audio/media/42', 'extension': 'lrc'});
+        return '[00:01.00]Content-backed line';
+      });
+      final contentSong = Song(
+        id: 'content-song',
+        title: 'Sample Track',
+        artist: 'Test Artist',
+        album: 'Test Album',
+        filePath: 'content://media/external/audio/media/42',
+        duration: Duration.zero,
+        dateAdded: DateTime(2026),
+      );
+      final result = await service.loadForSong(contentSong);
+      expect(result, isNotNull);
+      expect(result!.isTimed, isTrue);
+      expect(result.lines.single.text, 'Content-backed line');
+      binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
     });
 
     test('returns null when lyrics are missing', () async {

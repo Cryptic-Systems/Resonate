@@ -1,13 +1,23 @@
 package com.Aetherion.Resonate
 
+import com.Aetherion.Resonate.export.OfflineId3Tag
+import com.Aetherion.Resonate.export.OfflineMixExportJobStore
+import com.Aetherion.Resonate.export.OfflineMixExportScheduler
+
 import android.app.Activity
 import android.content.Intent
+import android.content.ContentUris
+import android.os.Build
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import java.io.ByteArrayOutputStream
 import android.net.Uri
 import android.media.AudioManager
 import android.database.sqlite.SQLiteDatabase
 import androidx.documentfile.provider.DocumentFile
 import android.provider.DocumentsContract
 import android.provider.Settings
+import com.Aetherion.Resonate.export.OfflineMixRenderPlan
 import com.Aetherion.Resonate.media.PermissionHelper
 import com.Aetherion.Resonate.media.Media3PlaybackBridge
 import com.Aetherion.Resonate.media.AudioCommunicationGuard
@@ -53,6 +63,58 @@ class MainActivity : FlutterActivity() {
      * Compare parsed JSON recursively so object key ordering is irrelevant while
      * array ordering and primitive values remain significant.
      */
+    private fun readLyricsSidecar(audioUriString: String, extension: String): String? {
+        if (extension != "lrc" && extension != "txt") return null
+        val audioUri = Uri.parse(audioUriString)
+        if (audioUri.scheme != "content") {
+            val audioFile = if (audioUri.scheme == "file") File(audioUri.path ?: return null) else File(audioUriString)
+            val sidecar = File(audioFile.parentFile, "${audioFile.nameWithoutExtension}.$extension")
+            return if (sidecar.isFile && sidecar.length() <= 1024L * 1024L) sidecar.readText(Charsets.UTF_8) else null
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val projection = arrayOf(OpenableColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH)
+            val metadata = contentResolver.query(audioUri, projection, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) null else {
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val pathIndex = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+                    if (nameIndex < 0) null else Pair(
+                        cursor.getString(nameIndex),
+                        if (pathIndex >= 0) cursor.getString(pathIndex) else null,
+                    )
+                }
+            } ?: return null
+            val relativePath = metadata.second ?: return null
+            val sidecarName = metadata.first.substringBeforeLast('.', metadata.first) + ".$extension"
+            val filesUri = MediaStore.Files.getContentUri("external")
+            val projectionIds = arrayOf(MediaStore.MediaColumns._ID)
+            val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+            val sidecarUri = contentResolver.query(
+                filesUri, projectionIds, selection, arrayOf(sidecarName, relativePath), null,
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) null else ContentUris.withAppendedId(filesUri, cursor.getLong(0))
+            } ?: return null
+            return contentResolver.openInputStream(sidecarUri)?.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 1024 * 1024) return null
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            }
+        }
+        val path = contentResolver.query(audioUri, arrayOf("_data"), null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) null else cursor.getString(0)
+        } ?: return null
+        val audioFile = File(path)
+        val sidecar = File(audioFile.parentFile, "${audioFile.nameWithoutExtension}.$extension")
+        return if (sidecar.isFile && sidecar.length() <= 1024L * 1024L) sidecar.readText(Charsets.UTF_8) else null
+    }
+
     private fun jsonValuesEqual(left: Any?, right: Any?): Boolean {
         if (left is org.json.JSONObject && right is org.json.JSONObject) {
             val leftKeys = left.keys().asSequence().toSet()
@@ -76,7 +138,12 @@ class MainActivity : FlutterActivity() {
     private val permissionHelper by lazy { PermissionHelper(this) }
     private val effectsChannelHandler = AudioEffectsChannelHandler.shared
     private var media3PlaybackBridge: Media3PlaybackBridge? = null
-    private val pcmAnalysisHandler = PcmAnalysisHandler(this)
+    // Activity properties are initialized before Android attaches the base Context.
+    // Defer handler construction until the first platform-channel use, when the
+    // Activity has a valid applicationContext; the handler stores only that app scope.
+    private val pcmAnalysisHandler by lazy(LazyThreadSafetyMode.NONE) {
+        PcmAnalysisHandler(applicationContext)
+    }
     private val folderScanHandler = FolderScanHandler(this) { permissionHelper.hasAudioPermission() }
     private val psychicAnalysisExecutor = Executors.newSingleThreadExecutor()
     private val psychicCalibrationExecutor = Executors.newSingleThreadExecutor()
@@ -84,6 +151,12 @@ class MainActivity : FlutterActivity() {
     // Serialize backup I/O away from Flutter's platform/UI thread.
     private val backupIoExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ResonateBackupIO").apply { isDaemon = true }
+    }
+    private val exportPlanExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ResonateExportPlan").apply { isDaemon = true }
+    }
+    private val lyricsIoExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ResonateLyricsIO").apply { isDaemon = true }
     }
 
     private fun runBackupIo(
@@ -112,6 +185,12 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Recover the narrow crash window between durable descriptor creation
+        // and WorkManager accepting the corresponding request. Existing active
+        // WorkManager requests are left untouched by the scheduler.
+        exportPlanExecutor.execute {
+            OfflineMixExportScheduler.recoverPendingJobs(applicationContext)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "updateTaskNotification" -> TaskNotificationPublisher.update(
@@ -246,6 +325,123 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("sourcePath") ?: "",
                     backupResult,
                 ) }
+                "readLyricsSidecar" -> {
+                    val audioUri = call.argument<String>("uri") ?: ""
+                    val extension = call.argument<String>("extension") ?: ""
+                    lyricsIoExecutor.execute {
+                        val lyrics = try { readLyricsSidecar(audioUri, extension) } catch (_: Throwable) { null }
+                        runOnUiThread { result.success(lyrics) }
+                    }
+                }
+                "validateOfflineMixRenderPlan" -> {
+                    val planJson = call.argument<String>("planJson") ?: ""
+                    exportPlanExecutor.execute {
+                        try {
+                            val plan = OfflineMixRenderPlan.fromJson(planJson)
+                            runOnUiThread {
+                                result.success(
+                                    mapOf(
+                                        "valid" to true,
+                                        "sampleRate" to plan.sampleRate,
+                                        "totalFrames" to plan.totalFrames,
+                                        "trackCount" to plan.tracks.size,
+                                        "transitionCount" to plan.transitions.size,
+                                    ),
+                                )
+                            }
+                        } catch (error: Throwable) {
+                            runOnUiThread {
+                                result.error(
+                                    "INVALID_OFFLINE_MIX_RENDER_PLAN",
+                                    error.message ?: "Offline mix render plan validation failed.",
+                                    null,
+                                )
+                            }
+                        }
+                    }
+                }
+                "enqueueOfflineMixExport" -> {
+                    val planJson = call.argument<String>("planJson") ?: ""
+                    val metadata = call.argument<Map<String, Any?>>("metadata") ?: emptyMap()
+                    val title = metadata["title"] as? String ?: ""
+                    val album = metadata["album"] as? String ?: ""
+                    val artists = (metadata["artists"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                    val trackListing = (metadata["trackListing"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                    val encoder = metadata["encoder"] as? String ?: "Resonate"
+                    val bitrate = call.argument<Number>("bitrateKbps")?.toInt() ?: 320
+                    val displayName = call.argument<String>("displayName") ?: ""
+                    exportPlanExecutor.execute {
+                        try {
+                            val jobId = OfflineMixExportScheduler.enqueue(
+                                applicationContext,
+                                planJson,
+                                OfflineId3Tag.Metadata(title, artists, album, trackListing, encoder),
+                                bitrate,
+                                displayName,
+                            )
+                            runOnUiThread { result.success(mapOf("jobId" to jobId, "status" to "queued")) }
+                        } catch (error: Throwable) {
+                            runOnUiThread {
+                                result.error("OFFLINE_MIX_EXPORT_ENQUEUE_FAILED", error.message, null)
+                            }
+                        }
+                    }
+                }
+                "cancelOfflineMixExport" -> {
+                    val jobId = call.argument<String>("jobId") ?: ""
+                    exportPlanExecutor.execute {
+                        try {
+                            OfflineMixExportScheduler.cancel(applicationContext, jobId)
+                            runOnUiThread { result.success(true) }
+                        } catch (error: Throwable) {
+                            runOnUiThread { result.error("OFFLINE_MIX_EXPORT_CANCEL_FAILED", error.message, null) }
+                        }
+                    }
+                }
+                "listOfflineMixExports" -> {
+                    exportPlanExecutor.execute {
+                        try {
+                            val entries = OfflineMixExportJobStore.listEntries(applicationContext).map { entry ->
+                                mapOf(
+                                    "jobId" to entry.id,
+                                    "status" to entry.state.status,
+                                    "renderedFrames" to entry.state.renderedFrames,
+                                    "totalFrames" to entry.state.totalFrames,
+                                    "detail" to entry.state.detail,
+                                    "outputUri" to entry.state.outputUri,
+                                    "displayName" to entry.state.displayName,
+                                    "createdAtEpochMs" to entry.state.createdAtEpochMs,
+                                )
+                            }
+                            runOnUiThread { result.success(entries) }
+                        } catch (error: Throwable) {
+                            runOnUiThread { result.error("OFFLINE_MIX_EXPORT_LIST_FAILED", error.message, null) }
+                        }
+                    }
+                }
+                "getOfflineMixExportStatus" -> {
+                    val jobId = call.argument<String>("jobId") ?: ""
+                    exportPlanExecutor.execute {
+                        try {
+                            val state = OfflineMixExportJobStore.readState(applicationContext, jobId)
+                            runOnUiThread {
+                                result.success(
+                                    state?.let {
+                                        mapOf(
+                                            "status" to it.status,
+                                            "renderedFrames" to it.renderedFrames,
+                                            "totalFrames" to it.totalFrames,
+                                            "detail" to it.detail,
+                                            "outputUri" to it.outputUri,
+                                        )
+                                    },
+                                )
+                            }
+                        } catch (error: Throwable) {
+                            runOnUiThread { result.error("OFFLINE_MIX_EXPORT_STATUS_FAILED", error.message, null) }
+                        }
+                    }
+                }
                 "scanAudioPage" -> folderScanHandler.scanAudioPageAsync(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Number>("afterId")?.toLong() ?: 0L, call.argument<Int>("pageSize") ?: 200, call.argument<Boolean>("includeNonMusic") ?: false, result)
                 "scanAudio" -> result.success(folderScanHandler.scanAudio(call.argument<List<String>>("folders") ?: emptyList(), call.argument<Int>("minimumDurationMs") ?: 30000, call.argument<Boolean>("includeNonMusic") ?: false))
                 "scanModeFolder" -> folderScanHandler.scanModeFolderAsync(call.argument<String>("folderUri") ?: "", result)
@@ -1478,6 +1674,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         backupIoExecutor.shutdown()
+        // Drain accepted lyrics lookups; a retained FlutterEngine still owns
+        // their MethodChannel results during configuration recreation.
+        lyricsIoExecutor.shutdown()
         // FlutterActivity retains its FlutterEngine during configuration
         // changes. The Media3 bridge is bound to that engine's messenger, so
         // keep it alive when only this Activity instance is being recreated.

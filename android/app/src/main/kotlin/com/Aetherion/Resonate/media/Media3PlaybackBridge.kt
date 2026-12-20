@@ -661,14 +661,18 @@ class Media3PlaybackBridge(
                     val outMs = call.argument<Number>("outgoingStartMs")?.toLong()
                     val inMs = call.argument<Number>("incomingStartMs")?.toLong()
                     val durationMs = call.argument<Number>("durationMs")?.toLong()
+                    val strategy = call.argument<String>("strategy")
+                    val mode = call.argument<String>("mode")
                     if (outUri == null || inUri == null || outMs == null || inMs == null ||
-                        durationMs == null || outMs < 0L || inMs < 0L || durationMs !in 2000L..15000L
+                        durationMs == null || strategy == null || mode !in setOf("transition", "outgoing", "incoming") ||
+                        strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
+                        outMs < 0L || inMs < 0L || durationMs !in 2000L..15000L
                     ) {
                         result.error("INVALID_TRANSITION_PREVIEW", "Supported track URIs, non-negative cues and a 2–15 second blend are required.", null)
                         return
                     }
                     val accepted = Media3PlaybackService.instance?.playTransitionPreview(
-                        outUri, inUri, outMs, inMs, durationMs,
+                        outUri, inUri, outMs, inMs, durationMs, strategy, mode!!,
                     ) == true
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_PREVIEW_UNAVAILABLE", "The isolated DSP preview could not start.", null)
@@ -1449,6 +1453,7 @@ class Media3PlaybackBridge(
         "auxiliarySoundPlaying" to (Media3PlaybackService.instance?.isAuxiliarySoundPlaying() == true),
         "voiceCuePlaying" to (Media3PlaybackService.instance?.isVoiceCueSoundPlaying() == true),
         "audioSessionId" to (Media3PlaybackService.instance?.activeAudioSessionId() ?: 0),
+        "activeOutputRoute" to Media3PlaybackService.instance?.activeOutputRouteSnapshot(),
         "standbyAudioSessionId" to (Media3PlaybackService.instance?.standbyAudioSessionId() ?: 0),
         "activeDeckId" to (Media3PlaybackService.instance?.activeDeckId() ?: "A"),
         "djDualDeckMode" to (crossfade["djDualDeckMode"] == true),

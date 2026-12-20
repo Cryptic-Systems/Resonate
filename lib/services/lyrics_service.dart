@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../models/song.dart';
+import 'audio_file_service.dart';
 
 class LyricLine {
   const LyricLine({required this.text, this.timestamp});
@@ -24,7 +25,32 @@ class LyricsService {
 
   Future<LyricsDocument?> loadForSong(Song song) async {
     try {
-      final audio = File(song.filePath);
+      final uri = Uri.tryParse(song.filePath);
+      if (uri?.scheme == 'content') {
+        final lrcText = await AudioFileService.readLyricsSidecar(song.filePath, 'lrc');
+        if (lrcText != null) {
+          final lines = parseLrc(lrcText);
+          if (lines.isNotEmpty) {
+            return LyricsDocument(lines: lines, isTimed: true, sourcePath: '${song.filePath}#lyrics.lrc');
+          }
+        }
+        final txtText = await AudioFileService.readLyricsSidecar(song.filePath, 'txt');
+        if (txtText != null) {
+          final lines = txtText
+              .split(RegExp(r'\r?\n'))
+              .map((line) => line.trimRight())
+              .where((line) => line.trim().isNotEmpty)
+              .map((line) => LyricLine(text: line))
+              .toList(growable: false);
+          if (lines.isNotEmpty) {
+            return LyricsDocument(lines: lines, isTimed: false, sourcePath: '${song.filePath}#lyrics.txt');
+          }
+        }
+        return null;
+      }
+
+      final audioPath = uri?.scheme == 'file' ? uri!.toFilePath() : song.filePath;
+      final audio = File(audioPath);
       final directory = p.dirname(audio.path);
       final basename = p.basenameWithoutExtension(audio.path);
       final lrc = File(p.join(directory, '$basename.lrc'));
