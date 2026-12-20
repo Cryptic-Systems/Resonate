@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/models/dj_sfx_asset_catalog.dart';
 
@@ -9,6 +11,7 @@ Map<String, Object?> asset({
   String category = 'whooshes',
   String usage = 'dj',
   String sha256 = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  int sizeBytes = 120000,
 }) => {
   'id': id,
   'name': 'Whoosh Medium Hard',
@@ -16,7 +19,7 @@ Map<String, Object?> asset({
   'usage': usage,
   'path': path ?? 'assets/sfx/catalog/$category/$id.wav',
   'sha256': sha256,
-  'sizeBytes': 120000,
+  'sizeBytes': sizeBytes,
   'durationSeconds': 1.25,
   'sampleRate': 48000,
   'channels': 2,
@@ -44,13 +47,29 @@ void main() {
       expect(catalog.byId(catalog.assets.first.id)?.durationMs, 1250);
     });
 
+    test('verifies exact asset bytes against the manifest SHA-256 and size', () async {
+      final bytes = Uint8List(120000);
+      final digest = await Sha256().hash(bytes);
+      final expectedHash = digest.bytes
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+          .join();
+      final sfx = DjSfxAsset.fromJson(asset(sha256: expectedHash));
+      expect(await sfx.verifyBytes(bytes), bytes);
+
+      final tampered = Uint8List.fromList(bytes)..[bytes.length - 1] = 1;
+      await expectLater(sfx.verifyBytes(tampered), throwsFormatException);
+      await expectLater(
+        sfx.verifyBytes(Uint8List(119999)),
+        throwsFormatException,
+      );
+    });
+
     test('rejects duplicate stable asset IDs', () {
       expect(
         () => DjSfxAssetCatalog.fromJson(manifest([asset(), asset()])),
         throwsFormatException,
       );
     });
-
 
     test('rejects duplicate content hashes even when IDs and paths differ', () {
       final first = asset();
@@ -62,7 +81,6 @@ void main() {
         throwsFormatException,
       );
     });
-
 
     test('rejects a category that does not match its asset path and ID', () {
       expect(
