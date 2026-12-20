@@ -130,6 +130,10 @@ abstract interface class PlaybackStandbyCueBackend {
 /// Optional crossfade capability for engines that own two synchronized decks.
 /// A backend without this capability must not emulate a crossfade by starting a
 /// second independent playback authority.
+abstract interface class PlaybackCrossfadeCurveBackend {
+  Future<void> setCrossfadeCurve(String curve);
+}
+
 abstract interface class PlaybackCrossfadeBackend {
   Future<void> preloadNext(
     Song song, {
