@@ -31,6 +31,38 @@ class Media3TransitionPreviewEnvelopeTest {
     }
 
     @Test
+    fun referencePreviewUsesTheSelectedCrossfadeCurve() {
+        val expectedIncoming = mapOf(
+            "linear" to 0.5,
+            "ease_in" to 0.25,
+            "ease_out" to 0.75,
+            "ease_in_out" to 0.5,
+            "equal_power" to kotlin.math.sqrt(0.5),
+        )
+        for ((curve, incoming) in expectedIncoming) {
+            val midpoint = Media3TransitionPreviewEnvelope.gains(
+                "phraseBlend", 0.5, crossfadeCurve = curve,
+            )
+            assertEquals(incoming, midpoint.incoming, 0.00001)
+            if (curve == "equal_power") {
+                assertEquals(1.0, midpoint.outgoing * midpoint.outgoing +
+                    midpoint.incoming * midpoint.incoming, 0.00001)
+            } else {
+                assertEquals(1.0, midpoint.outgoing + midpoint.incoming, 0.00001)
+            }
+        }
+    }
+
+    @Test
+    fun breakdownDropKeepsItsDedicatedEnvelopeRegardlessOfGlobalCurve() {
+        val midpoint = Media3TransitionPreviewEnvelope.gains(
+            "breakdownDrop", 0.55, crossfadeCurve = "linear",
+        )
+        assertEquals(1.0, midpoint.outgoing, 0.000001)
+        assertEquals(0.0, midpoint.incoming, 0.000001)
+    }
+
+    @Test
     fun progressIsClampedAndNonFiniteProgressStartsSafely() {
         assertEquals(
             Media3TransitionPreviewEnvelope.gains("breakdownDrop", 0.0),
