@@ -8,6 +8,7 @@ class CrossfadeSettings {
   static const int maxDurationMs = 12000;
   static const List<String> allowedFadeTypes = [
     'linear',
+    'equal_power',
     'ease_in',
     'ease_out',
     'ease_in_out',
