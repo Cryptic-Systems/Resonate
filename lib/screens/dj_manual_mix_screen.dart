@@ -1219,6 +1219,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     }
   }
 
+  String _trackRole(int index) {
+    if (_tracks.length == 1) return 'Opening / closing';
+    if (index == 0) return 'Opening';
+    if (index == _tracks.length - 1) return 'Closing';
+    return 'Middle';
+  }
+
   String _duration(int milliseconds) {
     final seconds = milliseconds ~/ 1000;
     return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -1330,7 +1337,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                             key: ValueKey(track.id),
                             leading: CircleAvatar(child: Text('${index + 1}')),
                             title: Text(track.included ? track.title : '${track.title} (excluded)', maxLines: 1, overflow: TextOverflow.ellipsis, style: track.included ? null : TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-                            subtitle: Text('${track.artist} • ${ManualMixTrackCuePolicy.formatTimecode(track.cueInMs)}–${ManualMixTrackCuePolicy.formatTimecode(track.effectiveCueOutMs)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text('${_trackRole(index)} • ${track.artist} • ${ManualMixTrackCuePolicy.formatTimecode(track.cueInMs)}–${ManualMixTrackCuePolicy.formatTimecode(track.effectiveCueOutMs)}', maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: PopupMenuButton<String>(
                               tooltip: 'Track and transition actions',
                               enabled: !_saving && !_exporting,
