@@ -165,10 +165,14 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
         });
       }
     } catch (error) {
-      _previewClock?.stop();
-      _previewClock = null;
-      if (_previewBackend != null) {
-        unawaited(_previewBackend!.stopAuxiliarySound().catchError((_) {}));
+      if (generation == _previewGeneration) {
+        _previewClock?.stop();
+        _previewClock = null;
+        final backend = _previewBackend;
+        _previewBackend = null;
+        if (backend != null) {
+          unawaited(backend.stopAuxiliarySound().catchError((_) {}));
+        }
       }
       if (!mounted || generation != _previewGeneration) return;
       setState(() {
