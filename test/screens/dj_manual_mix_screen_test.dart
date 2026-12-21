@@ -84,15 +84,15 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Track A'), findsOneWidget);
     expect(find.textContaining('Opening •'), findsOneWidget);
     expect(find.textContaining('Closing •'), findsOneWidget);
     await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Exclude from mix'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Track A (excluded)'), findsOneWidget);
     expect(find.textContaining('1 included'), findsOneWidget);
@@ -102,9 +102,9 @@ void main() {
     expect(exportButton.onPressed, isNull);
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Gain and playback rate'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     final gainField = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.decoration?.labelText == 'Gain (dB)',
     );
@@ -114,12 +114,12 @@ void main() {
     await tester.enterText(gainField, '-3');
     await tester.enterText(rateField, '1.25');
     await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Source cue in / out'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     final cueInField = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.decoration?.labelText == 'Cue in (M:SS)',
     );
@@ -129,10 +129,10 @@ void main() {
     await tester.enterText(cueInField, '0:10');
     await tester.enterText(cueOutField, '2:30');
     await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.byTooltip('Save draft'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     final reopened = await repository.load(saved.id);
     expect(reopened, isNotNull);
@@ -169,13 +169,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.byTooltip('Save draft'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('This mix changed elsewhere'), findsOneWidget);
     await tester.tap(find.text('Save my edits as copy'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     final projects = await repository.listProjects();
     expect(projects, hasLength(2));
@@ -196,12 +196,12 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Transition settings'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Transition type'), findsOneWidget);
     expect(find.text('Transition start (milliseconds)'), findsOneWidget);
     expect(find.text('Crossfade curve override'), findsOneWidget);
@@ -211,11 +211,11 @@ void main() {
     );
     await tester.enterText(transitionDuration, '7000');
     await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect((await repository.load(saved.id))!.transitions.single.durationMs, 7000);
 
     await tester.tap(find.byTooltip('Mix settings'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Mix settings'), findsOneWidget);
     expect(find.text('Sample rate'), findsOneWidget);
     expect(find.text('MP3 bitrate'), findsOneWidget);
@@ -225,11 +225,11 @@ void main() {
     );
     await tester.enterText(targetDuration, '5');
     await tester.tap(find.text('44.1 kHz'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('48 kHz').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     final persistedSettings = (await repository.load(saved.id))!.settings;
     expect(persistedSettings.sampleRate, 48000);
     expect(persistedSettings.targetDurationMs, 300000);
