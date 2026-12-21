@@ -211,9 +211,11 @@ class DjSfxRack {
     final score =
         energyScore.isFinite ? energyScore.clamp(0.0, 1.0).toDouble() : 0.5;
     DjSfxAsset? catalogAsset;
+    final catalogSelectionAttempted =
+        preset == null && playbackSession is PlaybackAuxiliaryEffectsBackend;
     // Catalogue samples are selected only for the canonical Media3 auxiliary
     // capability. A missing catalogue or decoder capability fails closed.
-    if (preset == null && playbackSession is PlaybackAuxiliaryEffectsBackend) {
+    if (catalogSelectionAttempted) {
       try {
         final catalog = await (_catalogLoad ??= DjSfxAssetCatalog.load());
         if (generation != _engageGen) return;
@@ -241,13 +243,15 @@ class DjSfxRack {
     // Media3 session effects are restricted to capabilities implemented by
     // its canonical service session; track automation uses serialized seek/speed.
     final requested = preset ??
-        _pickPhraseAwarePreset(
-          energyScore: score,
-          transitionKind: transitionKind,
-          sections: sections,
-          positionMs: playbackSession?.position.inMilliseconds ?? 0,
-          aggressiveness: aggressiveness,
-        );
+        (catalogSelectionAttempted && catalogAsset == null
+            ? DjSfxPreset.tightGlue
+            : _pickPhraseAwarePreset(
+                energyScore: score,
+                transitionKind: transitionKind,
+                sections: sections,
+                positionMs: playbackSession?.position.inMilliseconds ?? 0,
+                aggressiveness: aggressiveness,
+              ));
 
     // Legacy repeat/repeat-restart are still kept out of automatic selection
     // until the user has explicitly opted into track automation. Media3's
