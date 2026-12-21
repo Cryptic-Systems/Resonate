@@ -705,6 +705,12 @@ extension MusicProviderDjHandoff on MusicProvider {
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
     required Duration duration, required String strategy, required String mode,
+    Uri? sfxUri,
+    int sfxDurationMs = 0,
+    int sfxTriggerOffsetMs = 0,
+    double sfxGain = 0.65,
+    int sfxFadeInMs = 80,
+    int sfxFadeOutMs = 300,
   }) async {
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive) {
