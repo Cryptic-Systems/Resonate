@@ -582,6 +582,22 @@ void main() {
         ),
         throwsArgumentError,
       );
+      await expectLater(
+        client.previewTransition(
+          outgoingUri: args['outgoingUri'] as Uri,
+          incomingUri: args['incomingUri'] as Uri,
+          outgoingStart: args['outgoingStart'] as Duration,
+          incomingStart: args['incomingStart'] as Duration,
+          duration: args['duration'] as Duration,
+          strategy: args['strategy'] as String,
+          mode: args['mode'] as String,
+          sfxUri: args['sfxUri'] as Uri,
+          sfxDuration: args['sfxDuration'] as Duration,
+          sfxFadeIn: const Duration(milliseconds: 600),
+          sfxFadeOut: const Duration(milliseconds: 500),
+        ),
+        throwsArgumentError,
+      );
     });
 
     test('sends validated auxiliary sample playback and gain commands', () async {
