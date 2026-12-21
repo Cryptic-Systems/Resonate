@@ -37,6 +37,27 @@ void main() {
       expect(DjSfxPersonalityX.fromId('party'), DjSfxPersonality.party);
     });
 
+    test('likely vocal sections strongly reduce automatic SFX frequency', () {
+      final withoutSection = policy.playProbability(
+        personality: DjSfxPersonality.explore,
+        energyScore: 0.8,
+        transitionKind: DjTransitionKind.energyBridge,
+      );
+      final likelyVocal = policy.playProbability(
+        personality: DjSfxPersonality.explore,
+        energyScore: 0.8,
+        transitionKind: DjTransitionKind.energyBridge,
+        section: const DjSection(
+          type: DjSectionType.chorus,
+          startMs: 0,
+          endMs: 8000,
+          confidence: 0.9,
+          energy: 0.8,
+        ),
+      );
+      expect(likelyVocal, lessThan(withoutSection * 0.25));
+    });
+
     test('personality changes play frequency without forcing an effect', () {
       final calm = policy.playProbability(
         personality: DjSfxPersonality.calm,
