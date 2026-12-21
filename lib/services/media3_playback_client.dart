@@ -861,7 +861,8 @@ class Media3PlaybackClient {
           sfxTriggerOffset >= duration || !sfxGain.isFinite ||
           sfxGain < 0.0 || sfxGain > 1.0 || sfxFadeIn.isNegative ||
           sfxFadeOut.isNegative || sfxFadeIn > sfxDuration ||
-          sfxFadeOut > sfxDuration) {
+          sfxFadeOut > sfxDuration ||
+          sfxFadeIn + sfxFadeOut > sfxDuration) {
         throw ArgumentError('Preview SFX requires a supported URI, a trigger inside the transition, a positive duration, valid gain and non-negative fades.');
       }
     }
