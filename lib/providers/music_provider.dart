@@ -28,6 +28,7 @@ import '../services/resonate_diagnostics.dart';
 import '../services/library_visibility_store.dart';
 import '../services/audio_effects_bridge.dart';
 import '../services/dj_sfx_rack.dart';
+import '../services/dj_sfx_selection_policy.dart';
 import '../services/playback_engine_session.dart';
 import '../services/media3_provider_state_bridge.dart';
 import '../services/media3_music_provider_adapter.dart';
@@ -1392,10 +1393,14 @@ class MusicProvider extends ChangeNotifier {
     DjAnalysisService? analysis,
     DjPolicy policy = DjPolicy.balanced,
     DjAggressiveness? effectsAggressiveness,
+    DjSfxPersonality? sfxPersonality,
   }) {
     _djPolicy = policy;
     if (effectsAggressiveness != null) {
       _djHandoff.effectsAggressiveness = effectsAggressiveness;
+    }
+    if (sfxPersonality != null) {
+      _djSfxRack.personality = sfxPersonality;
     }
     final wasActive =
         _djBeatAlignActive || _djTempoMatchActive || _djSfxActive;
