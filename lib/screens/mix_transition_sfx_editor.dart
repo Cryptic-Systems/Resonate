@@ -10,6 +10,23 @@ import '../models/mix_project.dart';
 import '../providers/music_provider.dart';
 import '../services/playback_backend.dart';
 
+double mixSfxCueFadeEnvelope({
+  required int elapsedMs,
+  required int durationMs,
+  required int fadeInMs,
+  required int fadeOutMs,
+}) {
+  if (durationMs <= 0 || elapsedMs < 0 || elapsedMs >= durationMs) return 0;
+  final fadeIn = fadeInMs > 0
+      ? (elapsedMs / fadeInMs).clamp(0.0, 1.0).toDouble()
+      : 1.0;
+  final remainingMs = durationMs - elapsedMs;
+  final fadeOut = fadeOutMs > 0
+      ? (remainingMs / fadeOutMs).clamp(0.0, 1.0).toDouble()
+      : 1.0;
+  return math.min(fadeIn, fadeOut).toDouble();
+}
+
 Future<List<MixProjectSfxCue>?> showMixTransitionSfxEditor({
   required BuildContext context,
   required int transitionDurationMs,
@@ -144,14 +161,13 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
             });
             return;
           }
-          final fadeIn = cue.fadeInMs > 0
-              ? (elapsedMs / cue.fadeInMs).clamp(0.0, 1.0).toDouble()
-              : 1.0;
-          final remainingMs = asset.durationMs - elapsedMs;
-          final fadeOut = cue.fadeOutMs > 0
-              ? (remainingMs / cue.fadeOutMs).clamp(0.0, 1.0).toDouble()
-              : 1.0;
-          final volume = (cue.gain * math.min(fadeIn, fadeOut)).toDouble();
+          final envelope = mixSfxCueFadeEnvelope(
+            elapsedMs: elapsedMs,
+            durationMs: asset.durationMs,
+            fadeInMs: cue.fadeInMs,
+            fadeOutMs: cue.fadeOutMs,
+          );
+          final volume = (cue.gain * envelope).toDouble();
           unawaited(auxiliary.setAuxiliarySoundVolume(volume).catchError((_) {}));
         });
       } else {
