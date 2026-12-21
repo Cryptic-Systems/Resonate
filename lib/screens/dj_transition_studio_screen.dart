@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../dj_engine/core/dj_types.dart';
 import '../dj_engine/intelligence/dj_transition_brain.dart';
 import '../models/song.dart';
+import '../models/mix_project.dart';
 import '../models/dj_sfx_asset_catalog.dart';
 import '../providers/dj_mode_provider.dart';
 import '../providers/library_provider.dart';
@@ -14,6 +15,21 @@ import '../services/dj_cue_snapper.dart';
 import '../services/media3_playback_client.dart';
 import '../ui/resonate_glass.dart';
 
+/// A selected Transition Studio result that can be applied to a manual mix.
+class DjTransitionStudioResult {
+  const DjTransitionStudioResult({
+    required this.outgoingSongId,
+    required this.incomingSongId,
+    required this.candidate,
+    this.sfxCue,
+  });
+
+  final String outgoingSongId;
+  final String incomingSongId;
+  final DjTransitionCandidate candidate;
+  final MixProjectSfxCue? sfxCue;
+}
+
 /// Pair-based cue editor. Saved markers are consumed by the DJ profiles used
 /// by the live playback transition brain.
 class DjTransitionStudioScreen extends StatefulWidget {
@@ -21,10 +37,12 @@ class DjTransitionStudioScreen extends StatefulWidget {
     super.key,
     this.initialOutgoing,
     this.initialIncoming,
+    this.returnSelectionToMix = false,
   });
 
   final Song? initialOutgoing;
   final Song? initialIncoming;
+  final bool returnSelectionToMix;
 
   @override
   State<DjTransitionStudioScreen> createState() => _DjTransitionStudioScreenState();
@@ -223,6 +241,40 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
       _brain.choose(outgoing: a, incoming: b, outgoingPositionMs: 0,
         preferredDurationMs: _fadeMs, maxDurationMs: 15000, policy: policy);
     setState(() { _candidates = rows; _recommended = best; });
+  }
+
+  Future<void> _applyToMix() async {
+    final candidate = _recommended;
+    final outgoing = _outgoing;
+    final incoming = _incoming;
+    if (!widget.returnSelectionToMix ||
+        candidate == null ||
+        outgoing == null ||
+        incoming == null) {
+      return;
+    }
+    final selectedSfx = _selectedPreviewSfx;
+    final sfxCue = selectedSfx == null
+        ? null
+        : MixProjectSfxCue(
+            assetId: selectedSfx.id,
+            offsetMs: _previewSfxTriggerMs
+                .clamp(0, candidate.durationMs - 1)
+                .toInt(),
+            gain: _previewSfxGain,
+            fadeInMs: _previewSfxFadeInMs,
+            fadeOutMs: _previewSfxFadeOutMs,
+          );
+    await _stopAudioPreview();
+    if (!mounted) return;
+    Navigator.of(context).pop(
+      DjTransitionStudioResult(
+        outgoingSongId: outgoing.id,
+        incomingSongId: incoming.id,
+        candidate: candidate,
+        sfxCue: sfxCue,
+      ),
+    );
   }
 
   Future<void> _save() async {
@@ -484,31 +536,40 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
           : 'Compare beat, phrase, energy, harmonic and structure compatibility. Edit pair-specific cues without changing either track’s global analysis.',
           style: theme.textTheme.bodyMedium),
         const SizedBox(height: 18),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          value: _repeatSameTrack,
-          title: const Text('Configure repeat-one transition'),
-          subtitle: const Text('Design the handoff from this track back into itself.'),
-          onChanged: (enabled) {
-            unawaited(_stopAudioPreview());
-            setState(() {
-              _repeatSameTrack = enabled;
-              if (enabled && _outgoing != null) _incoming = _outgoing;
-              if (!enabled && identical(_outgoing, _incoming)) _incoming = null;
-              _profileA = null; _profileB = null; _candidates = const [];
-              _recommended = null; _preferredKind = null; _hasSavedPreset = false;
-              _status = null; _error = null;
-            });
-          },
-        ),
-        _track(_repeatSameTrack ? 'REPEATING TRACK' : 'OUTGOING',
+        if (widget.returnSelectionToMix)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'The selected Mix Editor pair is fixed for this audition. Cancel to choose a different pair.',
+              style: theme.textTheme.bodySmall,
+            ),
+          )
+        else
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: _repeatSameTrack,
+            title: const Text('Configure repeat-one transition'),
+            subtitle: const Text('Design the handoff from this track back into itself.'),
+            onChanged: (enabled) {
+              unawaited(_stopAudioPreview());
+              setState(() {
+                _repeatSameTrack = enabled;
+                if (enabled && _outgoing != null) _incoming = _outgoing;
+                if (!enabled && identical(_outgoing, _incoming)) _incoming = null;
+                _profileA = null; _profileB = null; _candidates = const [];
+                _recommended = null; _preferredKind = null; _hasSavedPreset = false;
+                _status = null; _error = null;
+              });
+            },
+          ),
+          _track(_repeatSameTrack ? 'REPEATING TRACK' : 'OUTGOING',
           _repeatSameTrack ? 'Choose the track whose next play should blend in' : 'The track being mixed out',
-          _outgoing, () => _pick(true)),
+          _outgoing, widget.returnSelectionToMix ? null : () => _pick(true)),
         if (!_repeatSameTrack) ...[
           const SizedBox(height: 10),
           Center(child: Icon(Icons.south_rounded, color: theme.colorScheme.primary)),
           const SizedBox(height: 10),
-          _track('INCOMING', 'The track being mixed in', _incoming, () => _pick(false)),
+          _track('INCOMING', 'The track being mixed in', _incoming, widget.returnSelectionToMix ? null : () => _pick(false)),
         ] else if (_outgoing != null) ...[
           const SizedBox(height: 8),
           Text('The same analyzed track supplies both decks. Mix-Out and Mix-In remain independently editable.',
@@ -657,6 +718,19 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
                 : const Icon(Icons.save_rounded),
               label: Text(_saving ? 'Saving…' : (_repeatSameTrack ? 'Save repeat preset' : 'Save pair preset')))),
           ]),
+          if (widget.returnSelectionToMix) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _recommended == null || _saving || _busy
+                    ? null
+                    : _applyToMix,
+                icon: const Icon(Icons.playlist_add_check_rounded),
+                label: const Text('Apply approved transition to mix'),
+              ),
+            ),
+          ],
           if (_hasSavedPreset) Align(alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _saving ? null : () async {
@@ -679,7 +753,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
       ]));
   }
 
-  Widget _track(String label, String hint, Song? song, VoidCallback tap) =>
+  Widget _track(String label, String hint, Song? song, VoidCallback? tap) =>
     ResonateGlassCard(margin: EdgeInsets.zero, padding: EdgeInsets.zero,
       child: ListTile(onTap: tap,
         leading: const CircleAvatar(child: Icon(Icons.album_rounded)),
