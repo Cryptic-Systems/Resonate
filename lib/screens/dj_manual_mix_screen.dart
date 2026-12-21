@@ -89,9 +89,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   void _removeTrack(String occurrenceId) {
     if (_exporting) return;
     final index = _tracks.indexWhere((track) => track.id == occurrenceId);
-    if (!ManualMixArrangementPolicy.canRemove(_tracks, index)) {
+    if (!ManualMixArrangementPolicy.canRemove(
+      _tracks,
+      index,
+      transitions: _savedProject?.transitions ?? const [],
+    )) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unlock this track before removing it.')),
+        const SnackBar(content: Text('Unlock this track or its attached transition before removing it.')),
       );
       return;
     }
@@ -449,10 +453,11 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       _tracks,
       oldIndex: oldIndex,
       newIndex: newIndex,
+      transitions: _savedProject?.transitions ?? const [],
     )) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Unlock the affected track before changing this order.'),
+          content: Text('Unlock the affected track or transition before changing this order.'),
         ),
       );
       return;
