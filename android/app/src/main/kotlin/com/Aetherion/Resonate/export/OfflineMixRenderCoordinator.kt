@@ -6,6 +6,7 @@ import com.Aetherion.Resonate.dsp.OfflineDspSession
 import java.io.ByteArrayOutputStream
 import java.io.File
 import android.util.Log
+import kotlin.math.roundToLong
 
 /**
  * Executes a validated plan without touching Media3 or live playback state.
@@ -115,7 +116,11 @@ internal class OfflineMixRenderCoordinator(
                             OfflineMixSfxCatalog.verifyAssetBytes(cue.assetId, bytes)
                             OfflineSfxWavDecoder.decode(bytes, plan.sampleRate)
                         }
-                        sfxCues += OfflineRenderSfxCue(cue.outputFrame, pcm, cue.gain)
+                        val fadeInFrames = (cue.fadeInMs.toDouble() * plan.sampleRate / 1000.0).roundToLong()
+                        val fadeOutFrames = (cue.fadeOutMs.toDouble() * plan.sampleRate / 1000.0).roundToLong()
+                        sfxCues += OfflineRenderSfxCue(
+                            cue.outputFrame, pcm, cue.gain, fadeInFrames, fadeOutFrames,
+                        )
                     } catch (error: Exception) {
                         val warning = cue.assetId + ": " + (error.message ?: "asset unavailable")
                         sfxFallbacks += warning
