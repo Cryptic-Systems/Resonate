@@ -597,8 +597,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
               Slider(
                 value: _previewSfxGain,
                 min: 0,
-                max: 1,
-                divisions: 20,
+                max: 0.12,
+                divisions: 12,
                 onChanged: (value) {
                   unawaited(_stopAudioPreview());
                   setState(() => _previewSfxGain = value);
