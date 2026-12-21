@@ -3,6 +3,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/models/mix_project.dart';
+import 'package:resonate/services/backup_change_tracker.dart';
 import 'package:resonate/services/database_helper.dart';
 import 'package:resonate/services/mix_project_repository.dart';
 
@@ -209,5 +210,26 @@ void main() {
     } finally {
       await legacyDb.close();
     }
+  });
+  test('project mutations notify the consent-gated progress backup tracker', () async {
+    var progressChanges = 0;
+    BackupChangeTracker.register(
+      () {},
+      onProgressChanged: () => progressChanges++,
+    );
+
+    final created = await repository.create(draft());
+    expect(progressChanges, 1);
+
+    final edited = await repository.save(
+      draft(name: 'Edited mix', revision: created.revision),
+    );
+    expect(progressChanges, 2);
+
+    await repository.delete(
+      edited.id,
+      expectedRevision: edited.revision,
+    );
+    expect(progressChanges, 3);
   });
 }
