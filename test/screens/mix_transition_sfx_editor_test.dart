@@ -63,6 +63,39 @@ Future<void> _openEditor(
 }
 
 void main() {
+  test('manual audition applies the same linear fade envelope as offline export', () {
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 0, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      0,
+    );
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 50, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      closeTo(0.5, 0.0001),
+    );
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 100, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      1,
+    );
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 900, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      closeTo(0.5, 0.0001),
+    );
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 1000, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      0,
+    );
+  });
+
   testWidgets('adds cues up to the four-cue transition limit', (tester) async {
     List<MixProjectSfxCue>? result;
     await _openEditor(tester, onSaved: (value) => result = value);
