@@ -161,7 +161,7 @@ class DjModeSettingsScreen extends StatelessWidget {
                 enabled: on,
                 title: 'Transition SFX',
                 subtitle:
-                    'Light transition colour (reverb and related presets, picked at random). Restored after; never touches normal play.',
+                    'Use short sound effects and transition processing when they support the handoff. Effects are restored after the transition.',
                 value: dj.transitionSfx,
                 onChanged: on ? dj.setTransitionSfx : null,
               ),
