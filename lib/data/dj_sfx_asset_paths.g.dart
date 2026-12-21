@@ -275,7 +275,6 @@ const Map<String, int> djSfxAssetDurationsMs = {
   "rewind": 836,
   "whoosh": 516,
 };
-
 const String djSfxWhooshAssetPath = "assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav";
 const String djSfxImpactAssetPath = "assets/sfx/catalog/impacts/impacts-impact-heavy-firm-c819342771.wav";
 const String djSfxRewindAssetPath = "assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav";
