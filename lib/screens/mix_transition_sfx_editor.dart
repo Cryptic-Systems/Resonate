@@ -42,6 +42,16 @@ class MixTransitionSfxEditor extends StatefulWidget {
 class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
   late List<MixProjectSfxCue> _cues;
 
+  List<String> get _categories => widget.assets
+      .map((asset) => asset.category)
+      .toSet()
+      .toList()
+    ..sort();
+
+  List<DjSfxAsset> _assetsInCategory(String category) => widget.assets
+      .where((asset) => asset.category == category)
+      .toList(growable: false);
+
   @override
   void initState() {
     super.initState();
@@ -80,13 +90,49 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                             children: [
                               Expanded(
                                 child: DropdownButtonFormField<String>(
-                                  value: selectedAsset?.id ?? widget.assets.first.id,
+                                  value: selectedAsset?.category ?? _categories.first,
                                   isExpanded: true,
                                   decoration: InputDecoration(
-                                    labelText: 'Sound ${index + 1}',
+                                    labelText: 'Category · Sound ${index + 1}',
                                     border: const OutlineInputBorder(),
                                   ),
-                                  items: widget.assets.map((asset) =>
+                                  items: _categories.map((category) =>
+                                    DropdownMenuItem<String>(
+                                      value: category,
+                                      child: Text(
+                                        category.replaceAll('-', ' '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ).toList(growable: false),
+                                  onChanged: (category) {
+                                    if (category == null) return;
+                                    final firstAsset = _assetsInCategory(category).first;
+                                    setState(() {
+                                      _cues[index] = MixProjectSfxCue(
+                                        assetId: firstAsset.id,
+                                        offsetMs: cue.offsetMs,
+                                        gain: cue.gain,
+                                        enabled: cue.enabled,
+                                      );
+                                    });
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: DropdownButtonFormField<String>(
+                                  value: selectedAsset?.id ??
+                                      _assetsInCategory(_categories.first).first.id,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Sound effect',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  items: _assetsInCategory(
+                                    selectedAsset?.category ?? _categories.first,
+                                  ).map((asset) =>
                                     DropdownMenuItem<String>(
                                       value: asset.id,
                                       child: Text(
