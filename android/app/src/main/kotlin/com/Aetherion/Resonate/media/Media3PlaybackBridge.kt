@@ -675,7 +675,8 @@ class Media3PlaybackBridge(
                         mode == "transition" && sfxDurationMs in 1L..30000L &&
                         sfxTriggerOffsetMs in 0L until (durationMs ?: 0L) &&
                         sfxGain.isFinite() && sfxGain in 0f..1f &&
-                        sfxFadeInMs in 0L..sfxDurationMs && sfxFadeOutMs in 0L..sfxDurationMs
+                        sfxFadeInMs in 0L..sfxDurationMs && sfxFadeOutMs in 0L..sfxDurationMs &&
+                        sfxFadeInMs + sfxFadeOutMs <= sfxDurationMs
                     )
                     if (outUri == null || inUri == null || outMs == null || inMs == null ||
                         durationMs == null || strategy == null || mode !in setOf("transition", "outgoing", "incoming") ||
