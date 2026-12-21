@@ -21,9 +21,10 @@ import 'mix_transition_sfx_editor.dart';
 /// Manual mix builder. It is deliberately independent of DJ auto-mix settings
 /// and never starts playback or mutates the library queue.
 class DjManualMixScreen extends StatefulWidget {
-  const DjManualMixScreen({super.key, this.project});
+  const DjManualMixScreen({super.key, this.project, this.availableSongs});
 
   final MixProject? project;
+  final List<Song>? availableSongs;
 
   @override
   State<DjManualMixScreen> createState() => _DjManualMixScreenState();
@@ -162,7 +163,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   Future<void> _replaceTrackSource(int index) async {
     if (_saving || _exporting || index < 0 || index >= _tracks.length) return;
     final track = _tracks[index];
-    final candidates = context.read<LibraryProvider>().allSongs
+    final candidates = (widget.availableSongs ?? context.read<LibraryProvider>().allSongs)
         .where((song) =>
             song.id != track.songId &&
             song.filePath.trim().isNotEmpty &&
@@ -1266,10 +1267,11 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
           ),
         ],
       ),
-      body: Consumer<LibraryProvider>(
-        builder: (context, library, _) {
+      body: Builder(
+        builder: (context) {
+          final allSongs = widget.availableSongs ?? context.watch<LibraryProvider>().allSongs;
           final query = _searchController.text.trim().toLowerCase();
-          final available = library.allSongs.where((song) {
+          final available = allSongs.where((song) {
             if (song.filePath.trim().isEmpty || song.duration.inMilliseconds <= 0) return false;
             if (query.isEmpty) return true;
             return song.title.toLowerCase().contains(query) ||
