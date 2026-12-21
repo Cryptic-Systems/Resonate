@@ -235,7 +235,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     String? validationMessage;
     List<int>? selectedCues;
     try {
-      selectedCues = await showDialog<List<int>>(
+      final route = DialogRoute<List<int>>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
@@ -309,9 +309,9 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
           ),
         ),
       );
+      selectedCues = await Navigator.of(context).push(route);
+      await route.completed;
     } finally {
-      // showDialog completes before the reverse route animation detaches fields.
-      await Future<void>.delayed(const Duration(milliseconds: 250));
       cueInController.dispose();
       cueOutController.dispose();
     }
@@ -352,7 +352,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     String? validationMessage;
     List<double>? values;
     try {
-      values = await showDialog<List<double>>(
+      final route = DialogRoute<List<double>>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
@@ -428,9 +428,9 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
           ),
         ),
       );
+      values = await Navigator.of(context).push(route);
+      await route.completed;
     } finally {
-      // showDialog completes before the reverse route animation detaches fields.
-      await Future<void>.delayed(const Duration(milliseconds: 250));
       gainController.dispose();
       rateController.dispose();
     }
@@ -716,7 +716,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     String? validationMessage;
     List<Object?>? values;
     try {
-      values = await showDialog<List<Object?>>(
+      final route = DialogRoute<List<Object?>>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
@@ -860,9 +860,9 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
           ),
         ),
       );
+      values = await Navigator.of(context).push(route);
+      await route.completed;
     } finally {
-      // showDialog completes before the reverse route animation detaches fields.
-      await Future<void>.delayed(const Duration(milliseconds: 250));
       transitionController.dispose();
       targetController.dispose();
       peakController.dispose();
@@ -939,7 +939,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     String? validationMessage;
     List<Object?>? values;
     try {
-      values = await showDialog<List<Object?>>(
+      final route = DialogRoute<List<Object?>>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
@@ -1035,9 +1035,9 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
           ),
         ),
       );
+      values = await Navigator.of(context).push(route);
+      await route.completed;
     } finally {
-      // showDialog completes before the reverse route animation detaches fields.
-      await Future<void>.delayed(const Duration(milliseconds: 250));
       durationController.dispose();
       startController.dispose();
     }
