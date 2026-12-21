@@ -6,7 +6,7 @@ import org.junit.Test
 class Media3TransitionPreviewSfxEnvelopeTest {
     @Test
     fun fadeInStartsSilentAndReachesRequestedGain() {
-        assertEquals(0.0, Media3TransitionPreviewSfxEnvelope.gain(0, 1000, 0.8, 200, 200), 0.000001)
+        assertEquals(0.0, Media3TransitionPreviewSfxEnvelope.gain(0, 1000, 0.08, 200, 200), 0.000001)
         assertEquals(0.8, Media3TransitionPreviewSfxEnvelope.gain(200, 1000, 0.8, 200, 200), 0.000001)
     }
 
