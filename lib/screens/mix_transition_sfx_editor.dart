@@ -110,6 +110,16 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
       );
       return;
     }
+    final approvedDurationMs =
+        djSfxAssetDurationsMs[asset.id] ?? asset.durationMs;
+    if (cue.fadeInMs < 0 ||
+        cue.fadeOutMs < 0 ||
+        cue.fadeInMs + cue.fadeOutMs > approvedDurationMs) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('SFX fades exceed the selected asset duration.')),
+      );
+      return;
+    }
     final session = music.media3PlaybackSession;
     if (session == null || session is! PlaybackAuxiliaryEffectsBackend) {
       ScaffoldMessenger.of(context).showSnackBar(
