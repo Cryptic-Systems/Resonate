@@ -88,6 +88,7 @@ class DjSfxSelectionPolicy {
     DjSection? section,
     required math.Random random,
     Set<String> recentAssetIds = const <String>{},
+    Set<String> recentCategories = const <String>{},
     String? previousCategory,
     bool allowSkip = true,
   }) {
@@ -117,20 +118,31 @@ class DjSfxSelectionPolicy {
       if (energetic.isNotEmpty) candidates = energetic;
     }
 
-    // Avoid immediate asset repetition whenever another verified candidate exists.
+    // Explore and Surprise prioritize category variety over asset-level
+    // repetition. Avoid the recent category window first, then fall back to
+    // any category other than the immediately previous one when the catalogue
+    // is small or every category has recently appeared.
+    if (personality == DjSfxPersonality.explore ||
+        personality == DjSfxPersonality.surprise) {
+      final freshCategories = candidates
+          .where((asset) => !recentCategories.contains(asset.category))
+          .toList();
+      if (freshCategories.isNotEmpty) {
+        candidates = freshCategories;
+      } else {
+        final otherCategories = candidates
+            .where((asset) => asset.category != previousCategory)
+            .toList();
+        if (otherCategories.isNotEmpty) candidates = otherCategories;
+      }
+    }
+
+    // Within the chosen category pool, avoid recently used assets whenever
+    // another verified asset is available.
     final unused = candidates
         .where((asset) => !recentAssetIds.contains(asset.id))
         .toList();
     if (unused.isNotEmpty) candidates = unused;
-
-    // Explore and Surprise deliberately rotate category as well as asset.
-    if (personality == DjSfxPersonality.explore ||
-        personality == DjSfxPersonality.surprise) {
-      final otherCategories = candidates
-          .where((asset) => asset.category != previousCategory)
-          .toList();
-      if (otherCategories.isNotEmpty) candidates = otherCategories;
-    }
 
     final weights = <DjSfxAsset, int>{
       for (final asset in candidates)
