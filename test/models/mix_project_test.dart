@@ -29,6 +29,8 @@ void main() {
               assetId: 'whooshes-whoosh-medium-medium-f044a68bb4',
               offsetMs: 1200,
               gain: 0.06,
+              fadeInMs: 240,
+              fadeOutMs: 360,
             ),
           ],
         ),
@@ -66,6 +68,8 @@ void main() {
         'whooshes-whoosh-medium-medium-f044a68bb4');
     expect(restored.transitions.single.sfxCues.single.offsetMs, 1200);
     expect(restored.transitions.single.sfxCues.single.gain, 0.06);
+    expect(restored.transitions.single.sfxCues.single.fadeInMs, 240);
+    expect(restored.transitions.single.sfxCues.single.fadeOutMs, 360);
     expect(restored.transitions.single.sfxCues.single.enabled, isTrue);
     expect(restored.automation.single.points.last.value, 0);
     expect(restored.settings.beatMatch, isTrue);
@@ -145,6 +149,26 @@ void main() {
     expect(restored.transitions.single.sfxCues, isEmpty);
   });
 
+  test('defaults legacy SFX cues without fade fields to an unmodified envelope', () {
+    final project = MixProject(
+      id: 'legacy-cue-fades', name: 'Legacy cue', createdAt: created,
+      tracks: [track('a', 'song-a'), track('b', 'song-b')],
+      transitions: [
+        MixProjectTransition(
+          id: 'ab', outgoingTrackId: 'a', incomingTrackId: 'b',
+          sfxCues: const [MixProjectSfxCue(assetId: 'valid-id')],
+        ),
+      ],
+    );
+    final json = Map<String, dynamic>.from(jsonDecode(project.toJson()) as Map);
+    final cue = ((json['transitions'] as List).single as Map)['sfxCues'] as List;
+    (cue.single as Map).remove('fadeInMs');
+    (cue.single as Map).remove('fadeOutMs');
+    final restored = MixProject.fromJson(jsonEncode(json));
+    expect(restored.transitions.single.sfxCues.single.fadeInMs, 0);
+    expect(restored.transitions.single.sfxCues.single.fadeOutMs, 0);
+  });
+
   test('rejects invalid transition SFX positions, gain, and excessive cue count', () {
     MixProjectTransition transition(List<MixProjectSfxCue> cues) =>
         MixProjectTransition(
@@ -162,6 +186,8 @@ void main() {
     expectInvalid(const [MixProjectSfxCue(assetId: 'invalid id')]);
     expectInvalid(const [MixProjectSfxCue(assetId: 'valid-id', offsetMs: 5000)]);
     expectInvalid(const [MixProjectSfxCue(assetId: 'valid-id', gain: 0.13)]);
+    expectInvalid(const [MixProjectSfxCue(assetId: 'valid-id', fadeInMs: -1)]);
+    expectInvalid(const [MixProjectSfxCue(assetId: 'valid-id', fadeInMs: 6000, fadeOutMs: 5000)]);
     expectInvalid(const [
       MixProjectSfxCue(assetId: 'valid-one'),
       MixProjectSfxCue(assetId: 'valid-two'),
