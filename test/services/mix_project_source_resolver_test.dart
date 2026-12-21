@@ -19,6 +19,7 @@ void main() {
     sourceFingerprint: null,
     sourceStartMs: 0,
     sourceEndMs: sourceEndMs,
+    sourceDurationMs: sourceEndMs,
     outputStartMs: 0,
     outputDurationMs: sourceEndMs,
     gainDb: 0,
