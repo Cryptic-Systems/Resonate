@@ -39,7 +39,7 @@ class OfflinePcmSfxMixerTest {
     }
 
     @Test
-    fun fadeOutReachesSilenceOnTheFinalCueFrame() {
+    fun fadeOutMatchesTheEditorEnvelopeThroughTheCueEnd() {
         val output = ShortArray(8)
         val cue = ShortArray(8) { 10_000 }
 
@@ -54,8 +54,8 @@ class OfflinePcmSfxMixerTest {
 
         assertFrame(output, 0, 1_000)
         assertFrame(output, 1, 1_000)
-        assertFrame(output, 2, 500)
-        assertFrame(output, 3, 0)
+        assertFrame(output, 2, 1_000)
+        assertFrame(output, 3, 500)
     }
 
     @Test
@@ -74,7 +74,7 @@ class OfflinePcmSfxMixerTest {
         )
 
         assertFrame(output, 0, 500)
-        assertFrame(output, 1, 500)
+        assertFrame(output, 1, 1_000)
     }
 
     @Test
