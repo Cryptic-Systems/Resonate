@@ -48,6 +48,9 @@ abstract final class ManualMixTransitionStudioPolicy {
         t.outgoingTrackId == outgoingOccurrenceId &&
         t.incomingTrackId == incomingOccurrenceId);
     final existing = existingIndex < 0 ? null : project.transitions[existingIndex];
+    if (existing?.locked == true) {
+      throw ArgumentError('Unlock the existing transition before applying a new audition.');
+    }
     final sfxCues = sfxCue == null
         ? (existing?.sfxCues ?? const <MixProjectSfxCue>[])
         : <MixProjectSfxCue>[sfxCue];
