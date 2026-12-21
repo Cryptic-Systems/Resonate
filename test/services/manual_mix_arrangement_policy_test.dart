@@ -61,5 +61,70 @@ void main() {
         isFalse,
       );
     });
+
+    test('a locked transition prevents removing either endpoint', () {
+      final tracks = [track('a'), track('b'), track('c')];
+      final transitions = [
+        MixProjectTransition(
+          id: 'locked-ab',
+          outgoingTrackId: 'a',
+          incomingTrackId: 'b',
+          locked: true,
+        ),
+      ];
+
+      expect(
+        ManualMixArrangementPolicy.canRemove(tracks, 0, transitions: transitions),
+        isFalse,
+      );
+      expect(
+        ManualMixArrangementPolicy.canRemove(tracks, 1, transitions: transitions),
+        isFalse,
+      );
+      expect(
+        ManualMixArrangementPolicy.canRemove(tracks, 2, transitions: transitions),
+        isTrue,
+      );
+    });
+
+    test('a locked transition pair cannot be separated or reversed', () {
+      final tracks = [track('a'), track('b'), track('c')];
+      final transitions = [
+        MixProjectTransition(
+          id: 'locked-ab',
+          outgoingTrackId: 'a',
+          incomingTrackId: 'b',
+          locked: true,
+        ),
+      ];
+
+      expect(
+        ManualMixArrangementPolicy.canMove(
+          tracks,
+          oldIndex: 2,
+          newIndex: 0,
+          transitions: transitions,
+        ),
+        isTrue,
+      );
+      expect(
+        ManualMixArrangementPolicy.canMove(
+          tracks,
+          oldIndex: 1,
+          newIndex: 2,
+          transitions: transitions,
+        ),
+        isFalse,
+      );
+      expect(
+        ManualMixArrangementPolicy.canMove(
+          tracks,
+          oldIndex: 0,
+          newIndex: 1,
+          transitions: transitions,
+        ),
+        isFalse,
+      );
+    });
   });
 }
