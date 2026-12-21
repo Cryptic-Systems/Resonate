@@ -833,6 +833,12 @@ class Media3PlaybackClient {
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
     required Duration duration, required String strategy, required String mode,
+    Uri? sfxUri,
+    Duration sfxDuration = Duration.zero,
+    Duration sfxTriggerOffset = Duration.zero,
+    double sfxGain = 0.65,
+    Duration sfxFadeIn = const Duration(milliseconds: 80),
+    Duration sfxFadeOut = const Duration(milliseconds: 300),
   }) async {
     bool supported(Uri uri) => uri.hasScheme &&
         const {'asset', 'file', 'content', 'http', 'https'}.contains(uri.scheme);
