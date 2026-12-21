@@ -47,6 +47,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   int _previewGeneration = 0;
   MusicProvider? _previewProvider;
   DjSfxAssetCatalog? _previewSfxCatalog;
+  bool _previewSfxCatalogFailed = false;
   String _previewSfxId = '';
   int _previewSfxTriggerMs = 0;
   double _previewSfxGain = 0.08;
@@ -74,7 +75,10 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
       setState(() => _previewSfxCatalog = catalog);
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'Transition SFX catalogue could not be loaded: $error');
+        setState(() {
+          _previewSfxCatalogFailed = true;
+          _error = 'Transition SFX catalogue could not be loaded: $error';
+        });
       }
     }
   }
@@ -545,8 +549,10 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
             label: (_fadeMs / 1000).toStringAsFixed(1) + ' s',
             onChanged: (v) { unawaited(_stopAudioPreview()); setState(() => _fadeMs = v.round()); _rebuild(); }),
           const SizedBox(height: 18), _heading('Transition preview SFX (optional)'),
-          if (_previewSfxCatalog == null)
+          if (_previewSfxCatalog == null && !_previewSfxCatalogFailed)
             const Text('Loading verified catalogue…')
+          else if (_previewSfxCatalogFailed)
+            const Text('Catalogue unavailable. Transition preview remains available without SFX.')
           else ...[
             DropdownButtonFormField<String>(
               value: _previewSfxId,
