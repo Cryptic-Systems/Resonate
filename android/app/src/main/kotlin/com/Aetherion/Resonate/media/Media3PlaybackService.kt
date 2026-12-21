@@ -1668,7 +1668,8 @@ class Media3PlaybackService : MediaSessionService() {
                 sfxTriggerOffsetMs in 0L until durationMs &&
                 sfxGain.isFinite() && sfxGain in 0f..1f &&
                 sfxFadeInMs in 0L..sfxDurationMs &&
-                sfxFadeOutMs in 0L..sfxDurationMs
+                sfxFadeOutMs in 0L..sfxDurationMs &&
+                sfxFadeInMs + sfxFadeOutMs <= sfxDurationMs
             )
         if (isDestroyed || mode !in setOf("transition", "outgoing", "incoming") ||
             strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
