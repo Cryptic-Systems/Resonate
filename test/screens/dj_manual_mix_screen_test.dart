@@ -165,13 +165,26 @@ void main() {
     expect(find.text('Transition type'), findsOneWidget);
     expect(find.text('Transition start (milliseconds)'), findsOneWidget);
     expect(find.text('Crossfade curve override'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
+    final transitionDuration = find.byWidgetPredicate(
+      (widget) => widget is TextField &&
+          widget.decoration?.labelText == 'Duration (milliseconds)',
+    );
+    await tester.enterText(transitionDuration, '7000');
+    await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
+    expect((await repository.load(saved.id))!.transitions.single.durationMs, 7000);
 
     await tester.tap(find.byTooltip('Mix settings'));
     await tester.pumpAndSettle();
     expect(find.text('Mix settings'), findsOneWidget);
     expect(find.text('Sample rate'), findsOneWidget);
     expect(find.text('MP3 bitrate'), findsOneWidget);
+    await tester.tap(find.text('44.1 kHz'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('48 kHz').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect((await repository.load(saved.id))!.settings.sampleRate, 48000);
   });
 }
