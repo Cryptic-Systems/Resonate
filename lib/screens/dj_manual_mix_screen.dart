@@ -775,6 +775,12 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
                     decoration: const InputDecoration(labelText: 'Peak ceiling (dB)', helperText: '-12 to 0 dB', border: OutlineInputBorder()),
                   ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Renderer limitation: beat match, phrase alignment, normalization, energy progression, and non-default peak ceilings are saved in the project, but current offline export will reject these processing settings until renderer support is added.',
+                    ),
+                  ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Beat match'),
@@ -878,9 +884,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save mix settings: $error')),
-        );
+        if (error is MixProjectRevisionConflict) {
+          await _handleRevisionConflict();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not save mix settings: $error')),
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -1093,6 +1103,12 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     final project = _buildProject();
     if (index >= project.transitions.length) return;
     final transition = project.transitions[index];
+    if (transition.locked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unlock this transition before editing its sound effects.')),
+      );
+      return;
+    }
     List<MixProjectSfxCue>? cues;
     try {
       cues = await showMixTransitionSfxEditor(
