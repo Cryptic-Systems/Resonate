@@ -1793,8 +1793,8 @@ class Media3PlaybackService : MediaSessionService() {
                             previewIncomingListener = null
                             DspEngineSinkHook.suspendDeck("preview_out")
                             DspEngineSinkHook.suspendDeck("preview_in")
-                            gainPolicy.setPreviewDuckGain(1f)
-                            applyDeckVolumes()
+                            // Keep canonical playback ducked until the optional
+                            // SFX tail has finished; stopTransitionPreview restores it.
                             if (!Media3TransitionPreviewSfxEnvelope.shouldKeepPreviewAlive(
                                     previewMusicComplete,
                                     previewSfxPending,
