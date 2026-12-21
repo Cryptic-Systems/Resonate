@@ -8,6 +8,7 @@ import '../dj_engine/core/dj_types.dart';
 import '../dj_engine/core/dj_policy.dart';
 import '../models/dj_sfx_asset_catalog.dart';
 import 'dj_sfx_selection_policy.dart';
+import 'dj_sfx_integrity_check_cache.dart';
 
 double djSfxAuxiliaryDuckForProgress(double t) {
   final progress = t.isFinite ? t.clamp(0.0, 1.6).toDouble() : 1.6;
@@ -51,7 +52,8 @@ enum DjSfxPreset {
 }
 
 class DjSfxRack {
-  static final Map<String, Future<void>> _sampleIntegrityChecks = {};
+  static final DjSfxIntegrityCheckCache _sampleIntegrityChecks =
+      DjSfxIntegrityCheckCache();
   static Future<DjSfxAssetCatalog>? _catalogLoad;
 
   DjSfxRack({math.Random? random, DjSfxSelectionPolicy selectionPolicy = const DjSfxSelectionPolicy()})
@@ -522,18 +524,17 @@ class DjSfxRack {
     }
   }
 
-  Future<void> _verifySampleAsset(String path) async {
-    await _sampleIntegrityChecks.putIfAbsent(path, () async {
-      final catalog = await DjSfxAssetCatalog.load();
-      final matches = catalog.assets.where(
-        (asset) => asset.path == path && asset.usage == 'dj',
-      );
-      if (matches.length != 1) {
-        throw FormatException('DJ SFX path is not uniquely approved: $path');
-      }
-      await matches.single.loadVerifiedBytes();
-    });
-  }
+  Future<void> _verifySampleAsset(String path) =>
+      _sampleIntegrityChecks.verify(path, () async {
+        final catalog = await DjSfxAssetCatalog.load();
+        final matches = catalog.assets.where(
+          (asset) => asset.path == path && asset.usage == 'dj',
+        );
+        if (matches.length != 1) {
+          throw FormatException('DJ SFX path is not uniquely approved: $path');
+        }
+        await matches.single.loadVerifiedBytes();
+      });
 
   Future<void> _playOneshot(DjSfxPreset preset, double score) async {
     final path = sampleAssets[preset];
