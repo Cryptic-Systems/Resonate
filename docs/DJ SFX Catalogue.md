@@ -36,6 +36,7 @@ Do not edit those generated files manually. Regenerate them from the manifest an
 - Maximum 4 SFX cues per transition and 32 cues per mix.
 - Cue output frames must fall inside the transition window.
 - Cue gain is bounded to '0 < gain <= 0.12'.
+- Fade-in and fade-out durations must be non-negative and their combined length cannot exceed the approved asset duration.
 - Unknown IDs, mismatched paths, and unavailable bundled files are rejected or reported; missing files use the renderer's safe transition fallback.
 - Exact duplicate audio is retained only once in the shipped catalogue.
 
