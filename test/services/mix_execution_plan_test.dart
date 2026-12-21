@@ -57,6 +57,8 @@ void main() {
               assetId: 'whooshes-whoosh-medium-medium-f044a68bb4',
               offsetMs: 2400,
               gain: 0.055,
+              fadeInMs: 120,
+              fadeOutMs: 180,
             ),
             MixProjectSfxCue(
               assetId: 'impacts-impact-heavy-firm-c819342771',
@@ -76,6 +78,8 @@ void main() {
     expect(cues.first.outputTimeMs(plan.transitions.single.startMs),
         plan.transitions.single.startMs + 2400);
     expect(cues.first.gain, 0.055);
+    expect(cues.first.fadeInMs, 120);
+    expect(cues.first.fadeOutMs, 180);
     expect(cues.first.enabled, isTrue);
     expect(cues.last.enabled, isFalse);
     final serialized = plan.toJson()['transitions'] as List;
