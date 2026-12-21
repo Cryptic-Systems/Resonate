@@ -836,7 +836,7 @@ class Media3PlaybackClient {
     Uri? sfxUri,
     Duration sfxDuration = Duration.zero,
     Duration sfxTriggerOffset = Duration.zero,
-    double sfxGain = 0.65,
+    double sfxGain = 0.08,
     Duration sfxFadeIn = const Duration(milliseconds: 80),
     Duration sfxFadeOut = const Duration(milliseconds: 300),
   }) async {
