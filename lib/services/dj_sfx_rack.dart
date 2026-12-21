@@ -9,6 +9,12 @@ import '../dj_engine/core/dj_policy.dart';
 import '../models/dj_sfx_asset_catalog.dart';
 import 'dj_sfx_selection_policy.dart';
 
+double djSfxAuxiliaryDuckForProgress(double t) {
+  final progress = t.isFinite ? t.clamp(0.0, 1.6).toDouble() : 1.6;
+  return progress <= 1.0 ? 1.0 - progress * 0.85 : 0.15;
+}
+
+
 /// Transition SFX — engine FX + optional one-shot sample packs.
 /// Conservative base gain for one-shot DJ samples, before transition ducking.
 /// Scores outside the expected range (or non-finite scores) are normalized safely.
@@ -364,10 +370,7 @@ class DjSfxRack {
       }
       // Duck the service-owned auxiliary sample under the incoming rise.
       if (_auxiliaryOneShotActive && _oneshotBaseVolume > 0) {
-        final progress = t.clamp(0.0, 1.6);
-        final duck = progress <= 1.0
-            ? (1.0 - progress * 0.85)
-            : (0.15 * (1.6 - progress) / 0.6).clamp(0.0, 0.15);
+        final duck = djSfxAuxiliaryDuckForProgress(t);
         final volume = (_oneshotBaseVolume * duck).clamp(0.0, 0.14);
         try {
           final candidate = playbackSession ?? _playbackSession;
@@ -566,7 +569,7 @@ class DjSfxRack {
         return;
       }
       _auxiliaryOneShotActive = true;
-      final boundedDuration = durationMs.clamp(150, 4000).toInt();
+      final boundedDuration = durationMs.clamp(150, 10000).toInt();
       Future<void>.delayed(Duration(milliseconds: boundedDuration), () async {
         if (gen != _oneshotGen) return;
         await _stopOneshot();
