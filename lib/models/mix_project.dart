@@ -585,7 +585,7 @@ class MixProject {
     final transitionIds = <String>{};
     final transitionPairs = <String>{};
     for (final transition in transitions) {
-      final pairKey = '${transition.outgoingTrackId}\\u0000${transition.incomingTrackId}';
+      final pairKey = jsonEncode([transition.outgoingTrackId, transition.incomingTrackId]);
       if (!transitionPairs.add(pairKey)) {
         throw FormatException(
           'Only one transition may connect each track occurrence pair '
