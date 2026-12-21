@@ -664,7 +664,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                 song.artist.toLowerCase().contains(query) ||
                 song.album.toLowerCase().contains(query);
           }).toList(growable: false);
-          final includedTracks = _tracks.where((track) => track.included).toList(growable: false);\n          final totalMs = includedTracks.fold<int>(0, (sum, track) => sum + (track.effectiveCueOutMs - track.cueInMs));
+          final includedTracks = _tracks.where((track) => track.included).toList(growable: false);
+          final totalMs = includedTracks.fold<int>(0, (sum, track) => sum + (track.effectiveCueOutMs - track.cueInMs));
           return Column(
             children: [
               Padding(
