@@ -1,18 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:resonate/models/mix_project.dart';
-import 'package:resonate/providers/library_provider.dart';
 import 'package:resonate/screens/dj_manual_mix_screen.dart';
 import 'package:resonate/services/database_helper.dart';
 import 'package:resonate/services/mix_project_repository.dart';
 
 void main() {
   late Database database;
-  late LibraryProvider library;
   late MixProjectRepository repository;
 
   setUpAll(() {
@@ -21,7 +17,6 @@ void main() {
   });
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'library_auto_scan': false});
     database = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(singleInstance: false),
@@ -32,7 +27,6 @@ void main() {
   });
 
   tearDown(() async {
-    library.dispose();
     if (database.isOpen) await database.close();
   });
 
@@ -74,14 +68,9 @@ void main() {
 
   testWidgets('manual screen exposes inclusion controls and persists the edited draft', (tester) async {
     final saved = await repository.create(project());
-    library = LibraryProvider();
-
     await tester.pumpWidget(
-      ChangeNotifierProvider<LibraryProvider>.value(
-        value: library,
-        child: MaterialApp(
-          home: DjManualMixScreen(project: saved),
-        ),
+      MaterialApp(
+        home: DjManualMixScreen(project: saved, availableSongs: const []),
       ),
     );
     await tester.pump(const Duration(milliseconds: 500));
@@ -159,14 +148,9 @@ void main() {
       automation: stale.automation,
     );
     await repository.save(newer);
-    library = LibraryProvider();
-
     await tester.pumpWidget(
-      ChangeNotifierProvider<LibraryProvider>.value(
-        value: library,
-        child: MaterialApp(
-          home: DjManualMixScreen(project: stale),
-        ),
+      MaterialApp(
+        home: DjManualMixScreen(project: stale, availableSongs: const []),
       ),
     );
     await tester.pump(const Duration(milliseconds: 500));
@@ -186,14 +170,9 @@ void main() {
 
   testWidgets('manual screen opens transition and mix settings editors', (tester) async {
     final saved = await repository.create(project());
-    library = LibraryProvider();
-
     await tester.pumpWidget(
-      ChangeNotifierProvider<LibraryProvider>.value(
-        value: library,
-        child: MaterialApp(
-          home: DjManualMixScreen(project: saved),
-        ),
+      MaterialApp(
+        home: DjManualMixScreen(project: saved, availableSongs: const []),
       ),
     );
     await tester.pump(const Duration(milliseconds: 500));
