@@ -35,6 +35,23 @@ flutter:
     - assets/branding/resonate_in_app_logo.png
     - assets/branding/resonate_app_icon.png
     - assets/sfx/
+    - assets/sfx/catalog/booms-and-bass/
+    - assets/sfx/catalog/bounce-spin-zoom/
+    - assets/sfx/catalog/celebration/
+    - assets/sfx/catalog/cinematic-hits/
+    - assets/sfx/catalog/digital/
+    - assets/sfx/catalog/impacts/
+    - assets/sfx/catalog/interface/
+    - assets/sfx/catalog/logo-stings/
+    - assets/sfx/catalog/notifications/
+    - assets/sfx/catalog/pops/
+    - assets/sfx/catalog/reverse-whooshes/
+    - assets/sfx/catalog/risers-and-fallers/
+    - assets/sfx/catalog/shape-changes/
+    - assets/sfx/catalog/shimmers/
+    - assets/sfx/catalog/swipes/
+    - assets/sfx/catalog/swishes-and-zips/
+    - assets/sfx/catalog/whooshes/
     - assets/audio/resonate_voice/ask_resonate_companion/
     - assets/audio/resonate_voice/deck_console_workspace/
     - assets/audio/resonate_voice/dj_transition_performance/
