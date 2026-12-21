@@ -739,7 +739,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                                       : () => _toggleTrackIncluded(index),
                                   icon: Icon(track.included ? Icons.visibility_rounded : Icons.visibility_off_rounded),
                                 ),
-                                IconButton(\n                                  tooltip: 'Edit gain and playback rate',
+                                IconButton(
+                                  tooltip: 'Edit gain and playback rate',
                                   onPressed: _saving || _exporting
                                       ? null
                                       : () => _editTrackAdjustments(index),
