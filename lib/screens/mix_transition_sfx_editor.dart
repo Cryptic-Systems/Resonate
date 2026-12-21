@@ -150,7 +150,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
           final fadeOut = cue.fadeOutMs > 0
               ? (remainingMs / cue.fadeOutMs).clamp(0.0, 1.0).toDouble()
               : 1.0;
-          final volume = cue.gain * math.min(fadeIn, fadeOut);
+          final volume = (cue.gain * math.min(fadeIn, fadeOut)).toDouble();
           unawaited(auxiliary.setAuxiliarySoundVolume(volume).catchError((_) {}));
         });
       } else {
