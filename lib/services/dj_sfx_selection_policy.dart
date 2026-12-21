@@ -4,8 +4,7 @@ import '../dj_engine/core/dj_types.dart';
 import '../models/dj_sfx_asset_catalog.dart';
 
 /// Controls the character and variety of Automatic DJ's catalogue sound effects.
-/// This is deliberately independent of [DjAggressiveness], which governs mix
-/// and transition decisions.
+/// This is deliberately independent of the transition aggressiveness setting.
 enum DjSfxPersonality { balanced, explore, party, calm, surprise }
 
 extension DjSfxPersonalityX on DjSfxPersonality {
@@ -148,7 +147,7 @@ class DjSfxSelectionPolicy {
     if (const {'booms-and-bass', 'cinematic-hits', 'celebration'}.contains(category)) {
       return false;
     }
-    if (RegExp(r'(^|[-_])(hard|strong|massive|big|heavy|fireworks|applause)([-_]|$)')
+    if (RegExp(r'(^|[-_])(hard|strong|massive|big|heavy|fireworks|applause|glitch|hacker|breach|corrupt|interference|static|scramble|denied|failure)([-_]|$)')
         .hasMatch(id)) {
       return false;
     }
