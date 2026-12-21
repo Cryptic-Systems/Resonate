@@ -66,6 +66,44 @@ void main() {
   });
 
   group('Media3MusicProviderAdapter', () {
+    test('forwards an optional transition SFX cue through the Media3 client', () async {
+      const channel = MethodChannel('resonate/media3_adapter_preview_test');
+      MethodCall? captured;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        captured = call;
+        return true;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+      final adapter = Media3MusicProviderAdapter(
+        client: Media3PlaybackClient(methodChannel: channel),
+      );
+      await adapter.playTransitionPreview(
+        outgoingUri: Uri.file('/music/out.mp3'),
+        incomingUri: Uri.file('/music/in.mp3'),
+        outgoingStart: const Duration(seconds: 30),
+        incomingStart: const Duration(seconds: 10),
+        duration: const Duration(seconds: 6),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+        sfxUri: Uri.parse('asset:///flutter_assets/assets/sfx/catalog/whooshes/sample.wav'),
+        sfxDurationMs: 1200,
+        sfxTriggerOffsetMs: 1500,
+        sfxGain: 0.08,
+        sfxFadeInMs: 80,
+        sfxFadeOutMs: 300,
+      );
+      expect(captured?.method, 'previewTransition');
+      expect((captured?.arguments as Map)['sfxDurationMs'], 1200);
+      expect((captured?.arguments as Map)['sfxTriggerOffsetMs'], 1500);
+      expect((captured?.arguments as Map)['sfxGain'], 0.08);
+      expect((captured?.arguments as Map)['sfxFadeInMs'], 80);
+      expect((captured?.arguments as Map)['sfxFadeOutMs'], 300);
+    });
+
     test('rejects a queue containing no playable tracks', () async {
       final adapter = Media3MusicProviderAdapter(
         client: Media3PlaybackClient(),
