@@ -137,7 +137,6 @@ const Map<String, String> djSfxAssetPaths = {
   "rewind": "assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav",
   "whoosh": "assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav",
 };
-
 const Map<String, int> djSfxAssetDurationsMs = {
   "booms-and-bass-bass-808-long-cc6dc1686b": 2553,
   "booms-and-bass-bass-808-medium-76924267e4": 1469,
