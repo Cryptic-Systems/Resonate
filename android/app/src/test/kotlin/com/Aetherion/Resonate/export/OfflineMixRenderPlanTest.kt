@@ -160,8 +160,8 @@ class OfflineMixRenderPlanTest {
     @Test
     fun rejectsNegativeSfxFadeDuration() {
         assertInvalid(validPlan().replace(
-            "\\"incomingSourceStartFrame\\":0}",
-            "\\"incomingSourceStartFrame\\":0,\\"sfxCues\\":[{\\"assetId\\":\\"reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b\\",\\"assetPath\\":\\"assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav\\",\\"outputFrame\\":9,\\"gain\\":0.10,\\"fadeInMs\\":-1}]}",
+            """"incomingSourceStartFrame":0}""",
+            """"incomingSourceStartFrame":0,"sfxCues":[{"assetId":"reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b","assetPath":"assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav","outputFrame":9,"gain":0.10,"fadeInMs":-1}]}""",
         ))
     }
 
