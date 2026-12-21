@@ -732,7 +732,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  tooltip: track.included ? 'Exclude from mix' : 'Include in mix',\n                                  onPressed: _saving || _exporting\n                                      ? null\n                                      : () => _toggleTrackIncluded(index),\n                                  icon: Icon(track.included ? Icons.visibility_rounded : Icons.visibility_off_rounded),\n                                ),\n                                IconButton(\n                                  tooltip: 'Edit gain and playback rate',
+                                  tooltip: track.included ? 'Exclude from mix' : 'Include in mix',
+                                  onPressed: _saving || _exporting
+                                      ? null
+                                      : () => _toggleTrackIncluded(index),
+                                  icon: Icon(track.included ? Icons.visibility_rounded : Icons.visibility_off_rounded),
+                                ),
+                                IconButton(\n                                  tooltip: 'Edit gain and playback rate',
                                   onPressed: _saving || _exporting
                                       ? null
                                       : () => _editTrackAdjustments(index),
