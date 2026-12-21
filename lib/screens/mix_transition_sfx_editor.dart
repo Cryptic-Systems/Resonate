@@ -100,8 +100,8 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
       return;
     }
     final auxiliary = session as PlaybackAuxiliaryEffectsBackend;
+    await _stopPreview();
     final generation = ++_previewGeneration;
-    _previewTimer?.cancel();
     try {
       // The same exact-length and SHA-256 verification used by Automatic DJ
       // must succeed before a manually selected asset reaches Media3.
