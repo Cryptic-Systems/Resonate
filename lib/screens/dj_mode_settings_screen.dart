@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/dj_mode_provider.dart';
 import '../dj_engine/core/dj_policy.dart';
+import '../services/dj_sfx_selection_policy.dart';
 import 'dj_transition_studio_screen.dart';
 import 'dj_workspace_screen.dart';
 
@@ -163,6 +164,29 @@ class DjModeSettingsScreen extends StatelessWidget {
                     'Light transition colour (reverb and related presets, picked at random). Restored after; never touches normal play.',
                 value: dj.transitionSfx,
                 onChanged: on ? dj.setTransitionSfx : null,
+              ),
+              const SizedBox(height: 10),
+              ResonateGlassCard(
+                margin: EdgeInsets.zero,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Automatic SFX personality', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    Text(dj.sfxPersonality.description, style: text.bodySmall),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<DjSfxPersonality>(
+                      value: dj.sfxPersonality,
+                      decoration: const InputDecoration(labelText: 'Sound selection style', border: OutlineInputBorder()),
+                      items: [
+                        for (final personality in DjSfxPersonality.values)
+                          DropdownMenuItem(value: personality, child: Text(personality.label)),
+                      ],
+                      onChanged: on ? (value) { if (value != null) dj.setSfxPersonality(value); } : null,
+                    ),
+                  ],
+                ),
               ),
               ResonateGlassCard(
                 margin: EdgeInsets.zero,
