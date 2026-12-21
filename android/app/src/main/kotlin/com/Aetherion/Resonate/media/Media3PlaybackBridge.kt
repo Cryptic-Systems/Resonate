@@ -667,7 +667,7 @@ class Media3PlaybackBridge(
                     val sfxUri = sfxRaw?.takeIf { it.isNotBlank() }?.let(Uri::parse)
                     val sfxDurationMs = call.argument<Number>("sfxDurationMs")?.toLong() ?: 0L
                     val sfxTriggerOffsetMs = call.argument<Number>("sfxTriggerOffsetMs")?.toLong() ?: 0L
-                    val sfxGain = call.argument<Number>("sfxGain")?.toFloat() ?: 0.65f
+                    val sfxGain = call.argument<Number>("sfxGain")?.toFloat() ?: 0.08f
                     val sfxFadeInMs = call.argument<Number>("sfxFadeInMs")?.toLong() ?: 80L
                     val sfxFadeOutMs = call.argument<Number>("sfxFadeOutMs")?.toLong() ?: 300L
                     val validSfx = sfxUri == null || (
