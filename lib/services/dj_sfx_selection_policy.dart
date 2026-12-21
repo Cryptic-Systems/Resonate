@@ -48,6 +48,7 @@ class DjSfxSelectionPolicy {
     required DjSfxPersonality personality,
     required double energyScore,
     required DjTransitionKind? transitionKind,
+    DjSection? section,
   }) {
     final energy = energyScore.isFinite
         ? energyScore.clamp(0.0, 1.0).toDouble()
@@ -69,7 +70,14 @@ class DjSfxSelectionPolicy {
       DjSfxPersonality.calm => 0.58,
       DjSfxPersonality.surprise => 0.96,
     };
-    return (context * energyFactor * personalityFactor).clamp(0.0, 0.88).toDouble();
+    final likelyVocalSection = section != null &&
+        section.confidence >= 0.5 &&
+        const {DjSectionType.verse, DjSectionType.preChorus, DjSectionType.chorus, DjSectionType.bridge}
+            .contains(section.type);
+    final sectionFactor = likelyVocalSection ? 0.2 : 1.0;
+    return (context * energyFactor * personalityFactor * sectionFactor)
+        .clamp(0.0, 0.88)
+        .toDouble();
   }
 
   DjSfxAsset? select({
@@ -77,6 +85,7 @@ class DjSfxSelectionPolicy {
     required DjSfxPersonality personality,
     required double energyScore,
     required DjTransitionKind? transitionKind,
+    DjSection? section,
     required math.Random random,
     Set<String> recentAssetIds = const <String>{},
     String? previousCategory,
@@ -88,6 +97,7 @@ class DjSfxSelectionPolicy {
               personality: personality,
               energyScore: energyScore,
               transitionKind: transitionKind,
+              section: section,
             )) {
       return null;
     }
