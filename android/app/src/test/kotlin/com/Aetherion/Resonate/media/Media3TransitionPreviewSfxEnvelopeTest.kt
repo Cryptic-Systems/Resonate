@@ -12,7 +12,7 @@ class Media3TransitionPreviewSfxEnvelopeTest {
 
     @Test
     fun fadeOutReachesSilenceAtSampleEnd() {
-        assertEquals(0.4, Media3TransitionPreviewSfxEnvelope.gain(900, 1000, 0.08, 0, 200), 0.000001)
+        assertEquals(0.04, Media3TransitionPreviewSfxEnvelope.gain(900, 1000, 0.08, 0, 200), 0.000001)
         assertEquals(0.0, Media3TransitionPreviewSfxEnvelope.gain(1000, 1000, 0.8, 0, 200), 0.000001)
     }
 
