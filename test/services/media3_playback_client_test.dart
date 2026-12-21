@@ -517,7 +517,7 @@ void main() {
         sfxUri: sfxUri,
         sfxDuration: const Duration(milliseconds: 1400),
         sfxTriggerOffset: const Duration(milliseconds: 1800),
-        sfxGain: 0.7,
+        sfxGain: 0.07,
         sfxFadeIn: const Duration(milliseconds: 80),
         sfxFadeOut: const Duration(milliseconds: 300),
       );
