@@ -7,6 +7,7 @@ import '../models/song.dart';
 import '../providers/library_provider.dart';
 import '../services/manual_mix_arrangement_policy.dart';
 import '../services/manual_mix_track_cue_policy.dart';
+import '../services/manual_mix_track_adjustment_policy.dart';
 import '../services/manual_mix_project_builder.dart';
 import '../services/mix_execution_plan.dart';
 import '../services/mix_export_naming.dart';
@@ -225,6 +226,117 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         cueOutMs: appliedCues[1] == track.durationMs ? null : appliedCues[1],
         gainDb: track.gainDb,
         playbackRate: track.playbackRate,
+        included: track.included,
+        locked: track.locked,
+      );
+    });
+  }
+
+
+  Future<void> _editTrackAdjustments(int index) async {
+    if (_saving || _exporting || index < 0 || index >= _tracks.length) return;
+    final track = _tracks[index];
+    final gainController = TextEditingController(
+      text: track.gainDb.toStringAsFixed(1),
+    );
+    final rateController = TextEditingController(
+      text: track.playbackRate.toStringAsFixed(2),
+    );
+    String? validationMessage;
+    List<double>? values;
+    try {
+      values = await showDialog<List<double>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text('Track levels • ${track.title}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Gain: -60 to +12 dB. Playback rate: 0.50× to 2.00×.'),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: gainController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Gain (dB)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: rateController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Playback rate (×)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (validationMessage != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    validationMessage!,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final gain = double.tryParse(gainController.text.trim());
+                  final rate = double.tryParse(rateController.text.trim());
+                  if (gain == null || rate == null ||
+                      !ManualMixTrackAdjustmentPolicy.isValid(
+                        gainDb: gain,
+                        playbackRate: rate,
+                      )) {
+                    setDialogState(() {
+                      validationMessage =
+                          'Enter finite values: gain -60 to +12 dB and playback rate 0.50× to 2.00×.';
+                    });
+                    return;
+                  }
+                  Navigator.of(dialogContext).pop([gain, rate]);
+                },
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      gainController.dispose();
+      rateController.dispose();
+    }
+    if (values == null || !mounted) return;
+    final appliedValues = values;
+    final currentIndex = _tracks.indexWhere((item) => item.id == track.id);
+    if (currentIndex < 0) return;
+    setState(() {
+      _tracks[currentIndex] = MixProjectTrack(
+        id: track.id,
+        songId: track.songId,
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        durationMs: track.durationMs,
+        sourceFingerprint: track.sourceFingerprint,
+        timelineStartMs: track.timelineStartMs,
+        cueInMs: track.cueInMs,
+        cueOutMs: track.cueOutMs,
+        gainDb: appliedValues[0],
+        playbackRate: appliedValues[1],
         included: track.included,
         locked: track.locked,
       );
@@ -589,6 +701,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                IconButton(
+                                  tooltip: 'Edit gain and playback rate',
+                                  onPressed: _saving || _exporting
+                                      ? null
+                                      : () => _editTrackAdjustments(index),
+                                  icon: const Icon(Icons.tune_rounded),
+                                ),
                                 IconButton(
                                   tooltip: 'Edit source cue in/out',
                                   onPressed: _saving || _exporting
