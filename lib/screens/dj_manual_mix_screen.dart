@@ -536,6 +536,219 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     }
   }
 
+  Future<void> _editMixSettings() async {
+    if (_saving || _exporting) return;
+    final saved = await _persistDraft(showMessage: false);
+    if (!mounted || saved == null) return;
+    final project = _buildProject();
+    final initial = project.settings;
+    final transitionController = TextEditingController(text: initial.transitionDurationMs.toString());
+    final targetController = TextEditingController(
+      text: initial.targetDurationMs == null ? '' : (initial.targetDurationMs! ~/ 1000).toString(),
+    );
+    final peakController = TextEditingController(text: initial.peakCeilingDb.toString());
+    var sampleRate = initial.sampleRate;
+    var bitrate = initial.bitrateKbps;
+    var curve = initial.crossfadeCurve;
+    var progression = initial.energyProgression;
+    var beatMatch = initial.beatMatch;
+    var phraseAlign = initial.phraseAlign;
+    var normalize = initial.normalize;
+    String? validationMessage;
+    List<Object?>? values;
+    try {
+      values = await showDialog<List<Object?>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Mix settings'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: transitionController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Default transition duration (ms)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: targetController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Target duration (minutes, optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: sampleRate,
+                    decoration: const InputDecoration(labelText: 'Sample rate', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: 32000, child: Text('32 kHz')),
+                      DropdownMenuItem(value: 44100, child: Text('44.1 kHz')),
+                      DropdownMenuItem(value: 48000, child: Text('48 kHz')),
+                    ],
+                    onChanged: (value) { if (value != null) setDialogState(() => sampleRate = value); },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: bitrate,
+                    decoration: const InputDecoration(labelText: 'MP3 bitrate', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: 128, child: Text('128 kbps')),
+                      DropdownMenuItem(value: 192, child: Text('192 kbps')),
+                      DropdownMenuItem(value: 256, child: Text('256 kbps')),
+                      DropdownMenuItem(value: 320, child: Text('320 kbps')),
+                    ],
+                    onChanged: (value) { if (value != null) setDialogState(() => bitrate = value); },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: curve,
+                    decoration: const InputDecoration(labelText: 'Crossfade curve', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: 'linear', child: Text('Linear')),
+                      DropdownMenuItem(value: 'equal_power', child: Text('Equal power')),
+                      DropdownMenuItem(value: 'ease_in', child: Text('Ease in')),
+                      DropdownMenuItem(value: 'ease_out', child: Text('Ease out')),
+                      DropdownMenuItem(value: 'ease_in_out', child: Text('Ease in / out')),
+                    ],
+                    onChanged: (value) { if (value != null) setDialogState(() => curve = value); },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<MixEnergyProgression>(
+                    initialValue: progression,
+                    decoration: const InputDecoration(labelText: 'Energy progression', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: MixEnergyProgression.preserve, child: Text('Preserve')),
+                      DropdownMenuItem(value: MixEnergyProgression.build, child: Text('Build')),
+                      DropdownMenuItem(value: MixEnergyProgression.calm, child: Text('Calm')),
+                    ],
+                    onChanged: (value) { if (value != null) setDialogState(() => progression = value); },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: peakController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    decoration: const InputDecoration(labelText: 'Peak ceiling (dB)', helperText: '-12 to 0 dB', border: OutlineInputBorder()),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Beat match'),
+                    value: beatMatch,
+                    onChanged: (value) => setDialogState(() => beatMatch = value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Phrase alignment'),
+                    value: phraseAlign,
+                    onChanged: (value) => setDialogState(() => phraseAlign = value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Normalize output'),
+                    value: normalize,
+                    onChanged: (value) => setDialogState(() => normalize = value),
+                  ),
+                  if (validationMessage != null)
+                    Text(validationMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: () {
+                  final transitionMs = int.tryParse(transitionController.text.trim());
+                  final targetText = targetController.text.trim();
+                  final targetMinutes = targetText.isEmpty ? null : int.tryParse(targetText);
+                  final peak = double.tryParse(peakController.text.trim());
+                  if (transitionMs == null || transitionMs < 0 || transitionMs > 120000 ||
+                      (targetText.isNotEmpty && (targetMinutes == null || targetMinutes <= 0 || targetMinutes > 1440)) ||
+                      peak == null || !peak.isFinite || peak < -12 || peak > 0) {
+                    setDialogState(() {
+                      validationMessage = 'Check transition duration (0–120000 ms), target duration (1–1440 minutes), and peak ceiling (-12–0 dB).';
+                    });
+                    return;
+                  }
+                  Navigator.of(dialogContext).pop(<Object?>[
+                    transitionMs,
+                    targetMinutes == null ? null : targetMinutes * 60000,
+                    sampleRate,
+                    bitrate,
+                    curve,
+                    progression,
+                    peak,
+                    beatMatch,
+                    phraseAlign,
+                    normalize,
+                  ]);
+                },
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      transitionController.dispose();
+      targetController.dispose();
+      peakController.dispose();
+    }
+    if (values == null || !mounted) return;
+    final settings = MixProjectSettings(
+      transitionDurationMs: values[0] as int,
+      targetDurationMs: values[1] as int?,
+      sampleRate: values[2] as int,
+      bitrateKbps: values[3] as int,
+      crossfadeCurve: values[4] as String,
+      energyProgression: values[5] as MixEnergyProgression,
+      peakCeilingDb: values[6] as double,
+      beatMatch: values[7] as bool,
+      phraseAlign: values[8] as bool,
+      normalize: values[9] as bool,
+      channels: initial.channels,
+    );
+    final updated = MixProject(
+      id: project.id,
+      name: project.name,
+      createdAt: project.createdAt,
+      modifiedAt: DateTime.now().toUtc(),
+      creationMode: project.creationMode,
+      revision: project.revision,
+      tracks: project.tracks,
+      transitions: project.transitions,
+      settings: settings,
+      automation: project.automation,
+      analysisSnapshotVersion: project.analysisSnapshotVersion,
+      rendererVersion: project.rendererVersion,
+      exportIds: project.exportIds,
+      sourcePlaylistId: project.sourcePlaylistId,
+    );
+    setState(() => _saving = true);
+    try {
+      final persisted = await _repository.save(updated, expectedRevision: project.revision);
+      if (!mounted) return;
+      setState(() => _savedProject = persisted);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Mix settings saved.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save mix settings: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _editTransition(int index) async {
     if (_saving || _exporting || index < 0 || index + 1 >= _tracks.length) return;
     final saved = await _persistDraft(showMessage: false);
@@ -789,6 +1002,11 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       appBar: AppBar(
         title: Text(_savedProject == null ? 'Manual Mix' : 'Edit Manual Mix'),
         actions: [
+          IconButton(
+            tooltip: 'Mix settings',
+            onPressed: _saving || _exporting ? null : _editMixSettings,
+            icon: const Icon(Icons.settings_rounded),
+          ),
           IconButton(
             tooltip: 'Export mix to MP3',
             onPressed: _saving || _exporting || _tracks.length < 2
