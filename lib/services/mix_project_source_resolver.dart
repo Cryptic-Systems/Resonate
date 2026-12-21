@@ -51,11 +51,11 @@ class MixProjectSourceResolver {
           'Rescan the track before exporting.',
         );
       }
-      if ((currentDurationMs - track.sourceEndMs).abs() >
+      if ((currentDurationMs - track.sourceDurationMs).abs() >
           durationToleranceMs) {
         throw FormatException(
           'The source for “${track.title}” has changed duration '
-          '(${track.sourceEndMs} ms saved, $currentDurationMs ms in the library). '
+          '(${track.sourceDurationMs} ms saved, $currentDurationMs ms in the library). '
           'Review its cue points before exporting.',
         );
       }
