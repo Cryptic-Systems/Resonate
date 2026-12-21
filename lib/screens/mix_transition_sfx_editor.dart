@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -56,6 +57,7 @@ class MixTransitionSfxEditor extends StatefulWidget {
 class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
   late List<MixProjectSfxCue> _cues;
   Timer? _previewTimer;
+  Stopwatch? _previewClock;
   String? _previewingAssetId;
   PlaybackAuxiliaryEffectsBackend? _previewBackend;
   int _previewGeneration = 0;
@@ -101,34 +103,67 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
     final generation = ++_previewGeneration;
     _previewTimer?.cancel();
     try {
-      await auxiliary.stopAuxiliarySound();
       // The same exact-length and SHA-256 verification used by Automatic DJ
       // must succeed before a manually selected asset reaches Media3.
       await asset.loadVerifiedBytes();
       if (!mounted || generation != _previewGeneration) return;
+      await auxiliary.stopAuxiliarySound();
       // Publish ownership before the platform call so dispose can still stop
       // the preview if the dialog closes while Media3 is preparing it.
       _previewBackend = auxiliary;
       await auxiliary.playAuxiliarySound(
         Uri.parse('asset:///flutter_assets/${asset.path}'),
-        volume: cue.gain,
+        volume: cue.fadeInMs > 0 ? 0 : cue.gain,
         endPosition: Duration(milliseconds: asset.durationMs),
       );
       if (!mounted || generation != _previewGeneration) {
         await auxiliary.stopAuxiliarySound();
         return;
       }
+      final clock = Stopwatch()..start();
+      _previewClock = clock;
       setState(() {
         _previewingAssetId = asset.id;
       });
-      _previewTimer = Timer(Duration(milliseconds: asset.durationMs), () {
-        if (mounted && generation == _previewGeneration) {
-          setState(() {
-            _previewingAssetId = null;
-            _previewBackend = null;
-          });
-        }
-      });
+      if (cue.fadeInMs > 0 || cue.fadeOutMs > 0) {
+        _previewTimer = Timer.periodic(const Duration(milliseconds: 20), (timer) {
+          if (!mounted || generation != _previewGeneration) {
+            timer.cancel();
+            return;
+          }
+          final elapsedMs = clock.elapsedMilliseconds;
+          if (elapsedMs >= asset.durationMs) {
+            timer.cancel();
+            clock.stop();
+            unawaited(auxiliary.stopAuxiliarySound().catchError((_) {}));
+            setState(() {
+              _previewingAssetId = null;
+              _previewBackend = null;
+              _previewClock = null;
+            });
+            return;
+          }
+          final fadeIn = cue.fadeInMs > 0
+              ? (elapsedMs / cue.fadeInMs).clamp(0.0, 1.0).toDouble()
+              : 1.0;
+          final remainingMs = asset.durationMs - elapsedMs;
+          final fadeOut = cue.fadeOutMs > 0
+              ? (remainingMs / cue.fadeOutMs).clamp(0.0, 1.0).toDouble()
+              : 1.0;
+          final volume = cue.gain * math.min(fadeIn, fadeOut);
+          unawaited(auxiliary.setAuxiliarySoundVolume(volume).catchError((_) {}));
+        });
+      } else {
+        _previewTimer = Timer(Duration(milliseconds: asset.durationMs), () {
+          if (mounted && generation == _previewGeneration) {
+            setState(() {
+              _previewingAssetId = null;
+              _previewBackend = null;
+              _previewClock = null;
+            });
+          }
+        });
+      }
     } catch (error) {
       if (!mounted || generation != _previewGeneration) return;
       setState(() {
@@ -145,6 +180,8 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
     ++_previewGeneration;
     _previewTimer?.cancel();
     _previewTimer = null;
+    _previewClock?.stop();
+    _previewClock = null;
     final backend = _previewBackend;
     _previewBackend = null;
     if (mounted) setState(() => _previewingAssetId = null);
@@ -165,6 +202,8 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
   @override
   void dispose() {
     _previewTimer?.cancel();
+    _previewClock?.stop();
+    _previewClock = null;
     final backend = _previewBackend;
     if (backend != null) unawaited(backend.stopAuxiliarySound().catchError((_) {}));
     super.dispose();
