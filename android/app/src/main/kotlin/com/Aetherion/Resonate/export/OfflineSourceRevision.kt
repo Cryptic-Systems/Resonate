@@ -13,6 +13,10 @@ import java.io.File
  * caller must decode again rather than risk reusing stale PCM.
  */
 internal object OfflineSourceRevision {
+    /** A source with a stable pre-decode revision must still expose that exact revision afterwards. */
+    fun matches(expectedRevision: String, currentRevision: String?): Boolean =
+        currentRevision != null && currentRevision == expectedRevision
+
     fun resolve(context: Context, uri: Uri): String? {
         return when (uri.scheme?.lowercase()) {
             "file" -> {
