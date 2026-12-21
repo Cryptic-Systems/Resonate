@@ -1666,7 +1666,7 @@ class Media3PlaybackService : MediaSessionService() {
             supported(sfxUri) && mode == "transition" &&
                 sfxDurationMs in 1L..30_000L &&
                 sfxTriggerOffsetMs in 0L until durationMs &&
-                sfxGain.isFinite() && sfxGain in 0f..1f &&
+                sfxGain.isFinite() && sfxGain in 0f..0.12f &&
                 sfxFadeInMs in 0L..sfxDurationMs &&
                 sfxFadeOutMs in 0L..sfxDurationMs &&
                 sfxFadeInMs + sfxFadeOutMs <= sfxDurationMs
