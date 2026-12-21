@@ -46,6 +46,7 @@ void main() {
       settings: const MixProjectSettings(
         beatMatch: true, phraseAlign: true, normalize: true,
         peakCeilingDb: -1.2,
+        crossfadeCurve: 'ease_in_out',
       ),
       rendererVersion: 'dsp-contract-1',
       exportIds: ['export-1'],
@@ -68,6 +69,7 @@ void main() {
     expect(restored.transitions.single.sfxCues.single.enabled, isTrue);
     expect(restored.automation.single.points.last.value, 0);
     expect(restored.settings.beatMatch, isTrue);
+    expect(restored.settings.crossfadeCurve, 'ease_in_out');
     expect(restored.exportIds, ['export-1']);
     expect(restored.createdAt.isUtc, isTrue);
   });
@@ -105,6 +107,28 @@ void main() {
       throwsUnsupportedError,
     );
     expect(project.toJson(), savedJson);
+  });
+
+  test('defaults older v1 settings without a crossfade curve to equal power', () {
+    final project = MixProject(
+      id: 'legacy-settings', name: 'Legacy settings', createdAt: created,
+    );
+    final json = Map<String, dynamic>.from(jsonDecode(project.toJson()) as Map);
+    (json['settings'] as Map).remove('crossfadeCurve');
+
+    final restored = MixProject.fromJson(jsonEncode(json));
+    expect(restored.schemaVersion, MixProject.currentSchemaVersion);
+    expect(restored.settings.crossfadeCurve, 'equal_power');
+  });
+
+  test('rejects unsupported global crossfade curves', () {
+    expect(
+      () => MixProject(
+        id: 'bad-curve', name: 'Bad curve', createdAt: created,
+        settings: const MixProjectSettings(crossfadeCurve: 'sine-ish'),
+      ),
+      throwsFormatException,
+    );
   });
 
   test('loads older projects that do not contain transition SFX cues', () {
