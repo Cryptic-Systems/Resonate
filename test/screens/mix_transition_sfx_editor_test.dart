@@ -94,6 +94,8 @@ void main() {
           assetId: 'whooshes-whoosh-fast-hard-0123456789',
           offsetMs: 250,
           gain: 0.06,
+          fadeInMs: 100,
+          fadeOutMs: 200,
         ),
       ],
     );
@@ -110,6 +112,8 @@ void main() {
     expect(result!.single.assetId, _assets.last.id);
     expect(result!.single.offsetMs, 250);
     expect(result!.single.gain, 0.06);
+    expect(result!.single.fadeInMs, 100);
+    expect(result!.single.fadeOutMs, 200);
     expect(result!.single.enabled, isFalse);
   });
 }
