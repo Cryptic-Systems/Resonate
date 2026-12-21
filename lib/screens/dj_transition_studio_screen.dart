@@ -295,8 +295,14 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         sfxDurationMs: previewSfx?.durationMs ?? 0,
         sfxTriggerOffsetMs: _previewSfxTriggerMs.clamp(0, candidate.durationMs).toInt(),
         sfxGain: _previewSfxGain,
-        sfxFadeInMs: previewSfx == null ? 80 : (previewSfx.durationMs < 80 ? previewSfx.durationMs : 80),
-        sfxFadeOutMs: previewSfx == null ? 300 : (previewSfx.durationMs < 300 ? previewSfx.durationMs : 300),
+        sfxFadeInMs: previewSfx == null
+            ? 80
+            : (previewSfx.durationMs ~/ 2 < 80 ? previewSfx.durationMs ~/ 2 : 80),
+        sfxFadeOutMs: previewSfx == null
+            ? 300
+            : ((previewSfx.durationMs - (previewSfx.durationMs ~/ 2 < 80 ? previewSfx.durationMs ~/ 2 : 80)) < 300
+                ? previewSfx.durationMs - (previewSfx.durationMs ~/ 2 < 80 ? previewSfx.durationMs ~/ 2 : 80)
+                : 300),
       );
       // A stop, track change, or route disposal may have happened while the
       // platform command was in flight. Issue a final stop after it completes
