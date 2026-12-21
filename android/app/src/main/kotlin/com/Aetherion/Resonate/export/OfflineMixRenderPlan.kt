@@ -292,7 +292,7 @@ internal data class OfflineMixRenderPlan(
                 outputFrame < Math.addExact(outputStart, duration) &&
                 fadeInMs >= 0 && fadeOutMs >= 0 &&
                 fadeInMs.toLong() + fadeOutMs.toLong() <= approvedAsset.durationMs.toLong()) {
-                "SFX cue timing or gain is outside the approved transition window."
+                "SFX cue timing, gain, or fade envelope is outside the approved bounds."
             }
             return SfxCue(assetId, assetPath, outputFrame, gain, fadeInMs, fadeOutMs)
         }
