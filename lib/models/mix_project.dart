@@ -584,8 +584,12 @@ class MixProject {
 
     final transitionIds = <String>{};
     for (final transition in transitions) {
-      if (transition.id.trim().isEmpty || !transitionIds.add(transition.id)) {
-        throw const FormatException('Transition IDs must be unique and non-empty.');
+      if (transition.id.trim().isEmpty ||
+          trackById.containsKey(transition.id) ||
+          !transitionIds.add(transition.id)) {
+        throw const FormatException(
+          'Transition IDs must be unique, non-empty, and distinct from track occurrence IDs.',
+        );
       }
       final outIndex = tracks.indexWhere((track) => track.id == transition.outgoingTrackId);
       final inIndex = tracks.indexWhere((track) => track.id == transition.incomingTrackId);
