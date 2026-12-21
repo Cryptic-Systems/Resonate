@@ -1320,6 +1320,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       _editTransition(index);
     } else if (action == 'studio') {
       _openTransitionStudio(index);
+    } else if (action == 'studio') {
+      _openTransitionStudio(index);
     } else if (action == 'sfx') {
       _editTransitionSfx(index);
     } else if (action == 'lock') {
@@ -1469,6 +1471,10 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                                   const PopupMenuItem(value: 'transition', child: Text('Transition settings')),
                                   const PopupMenuItem(value: 'studio', child: Text('Open Transition Studio preview')),
                                   const PopupMenuItem(value: 'sfx', child: Text('Transition sound effects')),
+                                  const PopupMenuItem(
+                                    value: 'studio',
+                                    child: Text('Open Transition Studio preview'),
+                                  ),
                                 ],
                                 PopupMenuItem(
                                   value: 'lock',
