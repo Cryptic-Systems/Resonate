@@ -115,7 +115,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
         endPosition: Duration(milliseconds: asset.durationMs),
       );
       if (!mounted || generation != _previewGeneration) {
-        await session.stopAuxiliarySound();
+        await auxiliary.stopAuxiliarySound();
         return;
       }
       setState(() {
