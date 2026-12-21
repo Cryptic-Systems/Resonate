@@ -54,7 +54,7 @@ void main() {
                 incomingTrackId: 'incoming',
                 kind: DjTransitionKind.safeCrossfade,
                 durationMs: 6000,
-                locked: true,
+                locked: false,
                 overrides: const {'crossfadeCurve': 'linear'},
                 sfxCues: const [
                   MixProjectSfxCue(
@@ -141,9 +141,45 @@ void main() {
 
     expect(updated.transitions, hasLength(1));
     expect(updated.transitions.single.id, 'existing-outgoing-incoming');
-    expect(updated.transitions.single.locked, isTrue);
+    expect(updated.transitions.single.locked, isFalse);
     expect(updated.transitions.single.overrides['crossfadeCurve'], 'linear');
     expect(updated.transitions.single.sfxCues.single.offsetMs, 500);
+  });
+
+  test('rejects changes to a locked transition', () {
+    final original = project(existingTransition: true);
+    final locked = MixProject(
+      id: original.id,
+      name: original.name,
+      createdAt: original.createdAt,
+      tracks: original.tracks,
+      transitions: [
+        MixProjectTransition(
+          id: 'locked-pair',
+          outgoingTrackId: 'outgoing',
+          incomingTrackId: 'incoming',
+          kind: DjTransitionKind.safeCrossfade,
+          durationMs: 6000,
+          locked: true,
+        ),
+      ],
+      settings: original.settings,
+    );
+    final plan = const MixExecutionPlanCompiler().compile(locked);
+    final outgoingPlan = plan.tracks.singleWhere(
+      (track) => track.occurrenceId == 'outgoing',
+    );
+    expect(
+      () => ManualMixTransitionStudioPolicy.apply(
+        project: locked,
+        outgoingOccurrenceId: 'outgoing',
+        incomingOccurrenceId: 'incoming',
+        candidate: candidate,
+        outgoingOutputStartMs: outgoingPlan.outputStartMs,
+        newTransitionId: 'unused-new-id',
+      ),
+      throwsArgumentError,
+    );
   });
 
   test('replaces existing SFX when the approved audition includes a new cue', () {
