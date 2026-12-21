@@ -88,6 +88,21 @@ void main() {
       }
     });
 
+    test('Party favours energetic catalogue families when energy is high', () {
+      for (var seed = 0; seed < 20; seed++) {
+        final selected = policy.select(
+          assets: catalogue,
+          personality: DjSfxPersonality.party,
+          energyScore: 0.9,
+          transitionKind: DjTransitionKind.breakdownDrop,
+          random: math.Random(seed),
+          allowSkip: false,
+        );
+        expect(selected, isNotNull);
+        expect({'impacts', 'celebration'}, contains(selected!.category));
+      }
+    });
+
     test('Explore rotates away from the previous category when alternatives exist', () {
       final selected = policy.select(
         assets: catalogue,
