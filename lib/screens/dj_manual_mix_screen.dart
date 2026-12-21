@@ -8,6 +8,7 @@ import '../models/song.dart';
 import '../providers/library_provider.dart';
 import '../services/manual_mix_arrangement_policy.dart';
 import '../services/manual_mix_track_cue_policy.dart';
+import '../services/manual_mix_transition_studio_policy.dart';
 import '../services/manual_mix_track_adjustment_policy.dart';
 import '../services/manual_mix_track_source_policy.dart';
 import '../services/manual_mix_project_builder.dart';
@@ -16,6 +17,7 @@ import '../services/mix_export_naming.dart';
 import '../services/mix_export_render_plan.dart';
 import '../services/mix_project_repository.dart';
 import '../services/mix_project_source_resolver.dart';
+import 'dj_transition_studio_screen.dart';
 import 'mix_transition_sfx_editor.dart';
 
 /// Manual mix builder. It is deliberately independent of DJ auto-mix settings
@@ -920,6 +922,96 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     }
   }
 
+  Future<void> _openTransitionStudio(int index) async {
+    if (_saving || _exporting || index < 0 || index + 1 >= _tracks.length) {
+      return;
+    }
+    final outgoingTrack = _tracks[index];
+    final incomingTrack = _tracks[index + 1];
+    if (!outgoingTrack.included || !incomingTrack.included) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Both adjacent tracks must be included before auditioning their transition.'),
+        ),
+      );
+      return;
+    }
+
+    final songs = context.read<LibraryProvider>().allSongs;
+    Song? outgoingSong;
+    Song? incomingSong;
+    for (final song in songs) {
+      if (song.id == outgoingTrack.songId) outgoingSong = song;
+      if (song.id == incomingTrack.songId) incomingSong = song;
+    }
+    if (outgoingSong == null || incomingSong == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Both source tracks must be available in the library before opening Transition Studio.'),
+        ),
+      );
+      return;
+    }
+
+    final saved = await _persistDraft(showMessage: false);
+    if (!mounted || saved == null) return;
+
+    final result = await Navigator.of(context).push<DjTransitionStudioResult>(
+      MaterialPageRoute(
+        builder: (_) => DjTransitionStudioScreen(
+          initialOutgoing: outgoingSong,
+          initialIncoming: incomingSong,
+          returnSelectionToMix: true,
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+
+    final currentIndex = _tracks.indexWhere((track) => track.id == outgoingTrack.id);
+    if (currentIndex < 0 ||
+        currentIndex + 1 >= _tracks.length ||
+        _tracks[currentIndex + 1].id != incomingTrack.id ||
+        result.outgoingSongId != outgoingTrack.songId ||
+        result.incomingSongId != incomingTrack.songId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('The selected pair no longer matches this adjacent mix transition. Reopen Transition Studio from the current pair.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      final currentProject = _buildProject();
+      final executionPlan = const MixExecutionPlanCompiler().compile(currentProject);
+      final outgoingPlan = executionPlan.tracks.firstWhere(
+        (track) => track.occurrenceId == outgoingTrack.id,
+      );
+      final updated = ManualMixTransitionStudioPolicy.apply(
+        project: currentProject,
+        outgoingOccurrenceId: outgoingTrack.id,
+        incomingOccurrenceId: incomingTrack.id,
+        candidate: result.candidate,
+        outgoingOutputStartMs: outgoingPlan.outputStartMs,
+        newTransitionId: _newId('transition'),
+        sfxCue: result.sfxCue,
+      );
+      setState(() {
+        _tracks = List<MixProjectTrack>.of(updated.tracks);
+        _savedProject = updated;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Approved transition applied. Save the draft to keep the changes.'),
+        ),
+      );
+    } catch (error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not apply the approved transition: $error')),
+      );
+    }
+  }
+
   Future<void> _editTransition(int index) async {
     if (_saving || _exporting || index < 0 || index + 1 >= _tracks.length) return;
     final saved = await _persistDraft(showMessage: false);
@@ -1226,6 +1318,10 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       _editTrackCues(index);
     } else if (action == 'transition') {
       _editTransition(index);
+    } else if (action == 'studio') {
+      _openTransitionStudio(index);
+    } else if (action == 'studio') {
+      _openTransitionStudio(index);
     } else if (action == 'sfx') {
       _editTransitionSfx(index);
     } else if (action == 'lock') {
@@ -1373,7 +1469,12 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                                 const PopupMenuItem(value: 'cues', child: Text('Source cue in / out')),
                                 if (index + 1 < _tracks.length) ...[
                                   const PopupMenuItem(value: 'transition', child: Text('Transition settings')),
+                                  const PopupMenuItem(value: 'studio', child: Text('Open Transition Studio preview')),
                                   const PopupMenuItem(value: 'sfx', child: Text('Transition sound effects')),
+                                  const PopupMenuItem(
+                                    value: 'studio',
+                                    child: Text('Open Transition Studio preview'),
+                                  ),
                                 ],
                                 PopupMenuItem(
                                   value: 'lock',
