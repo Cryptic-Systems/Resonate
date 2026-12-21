@@ -4,6 +4,13 @@ import kotlin.math.min
 
 /** Bounded gain envelope for an optional SFX layered over a Transition Studio preview. */
 object Media3TransitionPreviewSfxEnvelope {
+    /** Keep the isolated preview owner alive until both music and SFX tail finish. */
+    fun shouldKeepPreviewAlive(
+        musicComplete: Boolean,
+        sfxPending: Boolean,
+        sfxActive: Boolean,
+    ): Boolean = !musicComplete || sfxPending || sfxActive
+
     fun gain(
         elapsedMs: Long,
         durationMs: Long,
