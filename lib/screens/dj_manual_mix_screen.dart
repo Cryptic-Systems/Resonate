@@ -40,6 +40,9 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   bool _exporting = false;
   int _idSequence = 0;
 
+  bool get _hasTwoIncludedTracks =>
+      _tracks.where((track) => track.included).length >= 2;
+
   @override
   void initState() {
     super.initState();
@@ -585,7 +588,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
   }
 
   Future<void> _exportMixProject() async {
-    if (_saving || _exporting || _tracks.length < 2) return;
+    if (_saving || _exporting || !_hasTwoIncludedTracks) return;
     setState(() => _exporting = true);
     try {
       final project = await _persistDraft(showMessage: false);
@@ -1245,7 +1248,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
           ),
           IconButton(
             tooltip: 'Export mix to MP3',
-            onPressed: _saving || _exporting || _tracks.length < 2
+            onPressed: _saving || _exporting || !_hasTwoIncludedTracks
                 ? null
                 : _exportMixProject,
             icon: _exporting
