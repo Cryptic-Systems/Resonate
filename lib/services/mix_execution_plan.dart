@@ -32,11 +32,15 @@ class MixExecutionSfxCue {
     required this.offsetMs,
     required this.gain,
     required this.enabled,
+    this.fadeInMs = 0,
+    this.fadeOutMs = 0,
   });
 
   final String assetId;
   final int offsetMs;
   final double gain;
+  final int fadeInMs;
+  final int fadeOutMs;
   final bool enabled;
 
   int outputTimeMs(int transitionStartMs) => transitionStartMs + offsetMs;
@@ -45,6 +49,8 @@ class MixExecutionSfxCue {
     'assetId': assetId,
     'offsetMs': offsetMs,
     'gain': gain,
+    'fadeInMs': fadeInMs,
+    'fadeOutMs': fadeOutMs,
     'enabled': enabled,
   };
 }
@@ -189,6 +195,8 @@ class MixExecutionPlanCompiler {
                     offsetMs: cue.offsetMs,
                     gain: cue.gain,
                     enabled: cue.enabled,
+                    fadeInMs: cue.fadeInMs,
+                    fadeOutMs: cue.fadeOutMs,
                   ))
                   .toList(growable: false),
         ));

@@ -115,7 +115,11 @@ internal class OfflineMixRenderCoordinator(
                             OfflineMixSfxCatalog.verifyAssetBytes(cue.assetId, bytes)
                             OfflineSfxWavDecoder.decode(bytes, plan.sampleRate)
                         }
-                        sfxCues += OfflineRenderSfxCue(cue.outputFrame, pcm, cue.gain)
+                        val fadeInFrames = cue.fadeInMs.toLong() * plan.sampleRate.toLong() / 1000L
+                        val fadeOutFrames = cue.fadeOutMs.toLong() * plan.sampleRate.toLong() / 1000L
+                        sfxCues += OfflineRenderSfxCue(
+                            cue.outputFrame, pcm, cue.gain, fadeInFrames, fadeOutFrames,
+                        )
                     } catch (error: Exception) {
                         val warning = cue.assetId + ": " + (error.message ?: "asset unavailable")
                         sfxFallbacks += warning

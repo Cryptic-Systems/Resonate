@@ -10,6 +10,8 @@ internal data class OfflineRenderSfxCue(
     val outputStartFrame: Long,
     val stereoPcm16: ShortArray,
     val gain: Double,
+    val fadeInFrames: Long = 0L,
+    val fadeOutFrames: Long = 0L,
 )
 
 internal data class OfflineRenderTransition(
@@ -65,14 +67,24 @@ internal class OfflineMixPcmRenderer(
 
         require(sfxCues.size <= 500) { "Render plan contains too many SFX cues." }
         sfxCues.forEach { cue ->
+            val cueFrames = cue.stereoPcm16.size / 2
             require(cue.outputStartFrame >= 0L && cue.stereoPcm16.isNotEmpty() &&
-                cue.stereoPcm16.size % 2 == 0 && cue.gain.isFinite() &&
-                cue.gain > 0.0 && cue.gain <= 0.12) { "Invalid offline SFX cue." }
-            Math.addExact(cue.outputStartFrame, (cue.stereoPcm16.size / 2).toLong())
+                cueFrames > 0 && cue.gain.isFinite() &&
+                cue.gain > 0.0 && cue.gain <= 0.12 &&
+                cue.fadeInFrames >= 0L && cue.fadeOutFrames >= 0L &&
+                cue.fadeInFrames <= cueFrames.toLong() &&
+                cue.fadeOutFrames <= cueFrames.toLong() &&
+                cue.fadeInFrames + cue.fadeOutFrames <= cueFrames.toLong()) {
+                "Invalid offline SFX cue."
+            }
+            Math.addExact(cue.outputStartFrame, cueFrames.toLong())
         }
         fun applySfx(start: Long, samples: ShortArray) {
             sfxCues.forEach { cue ->
-                OfflinePcmSfxMixer.mixInto(samples, start, cue.outputStartFrame, cue.stereoPcm16, cue.gain)
+                OfflinePcmSfxMixer.mixInto(
+                    samples, start, cue.outputStartFrame, cue.stereoPcm16, cue.gain,
+                    cue.fadeInFrames, cue.fadeOutFrames,
+                )
             }
         }
 

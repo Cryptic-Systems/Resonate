@@ -264,16 +264,17 @@ def main() -> int:
         "        val path: String,",
         "        val sha256: String,",
         "        val sizeBytes: Int,",
+        "        val durationMs: Int,",
         "    )",
         "",
         "    val APPROVED_ASSETS: Map<String, ApprovedAsset> = mapOf(",
     ]
     kotlin_lines.extend(
-        f'        "{item["id"]}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}),'
+        f'        "{item["id"]}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}, {int(item["durationSeconds"] * 1000)}),'
         for item in unique if item["usage"] == "dj"
     )
     kotlin_lines.extend(
-        f'        "{alias}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}),'
+        f'        "{alias}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}, {int(item["durationSeconds"] * 1000)}),'
         for alias, item in sorted(alias_records.items())
     )
     kotlin_lines.extend([
@@ -312,11 +313,22 @@ def main() -> int:
     dart_aliases = "\n".join(
         f'  "{alias}": "{path}",' for alias, path in sorted(aliases.items())
     )
+    dart_duration_entries = "\n".join(
+        f'  "{item["id"]}": {int(item["durationSeconds"] * 1000)},'
+        for item in unique if item["usage"] == "dj"
+    )
+    dart_duration_aliases = "\n".join(
+        f'  "{alias}": {int(item["durationSeconds"] * 1000)},'
+        for alias, item in sorted(alias_records.items())
+    )
     DART_CATALOG_PATHS.parent.mkdir(parents=True, exist_ok=True)
     DART_CATALOG_PATHS.write_text(
         "// Generated from assets/sfx/catalog.json; do not edit by hand.\n"
         "const Map<String, String> djSfxAssetPaths = {\n"
         + dart_entries + "\n" + dart_aliases + "\n"
+        "};\n"
+        "const Map<String, int> djSfxAssetDurationsMs = {\n"
+        + dart_duration_entries + "\n" + dart_duration_aliases + "\n"
         "};\n"
         f'const String djSfxWhooshAssetPath = "{aliases["whoosh"]}";\n'
         f'const String djSfxImpactAssetPath = "{aliases["impact"]}";\n'

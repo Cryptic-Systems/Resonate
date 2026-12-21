@@ -1,12 +1,31 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/dj_sfx_asset_paths.g.dart';
 import '../models/dj_sfx_asset_catalog.dart';
 import '../models/mix_project.dart';
 import '../providers/music_provider.dart';
 import '../services/playback_backend.dart';
+
+double mixSfxCueFadeEnvelope({
+  required int elapsedMs,
+  required int durationMs,
+  required int fadeInMs,
+  required int fadeOutMs,
+}) {
+  if (durationMs <= 0 || elapsedMs < 0 || elapsedMs >= durationMs) return 0;
+  final fadeIn = fadeInMs > 0
+      ? (elapsedMs / fadeInMs).clamp(0.0, 1.0).toDouble()
+      : 1.0;
+  final remainingMs = durationMs - elapsedMs;
+  final fadeOut = fadeOutMs > 0
+      ? (remainingMs / fadeOutMs).clamp(0.0, 1.0).toDouble()
+      : 1.0;
+  return math.min(fadeIn, fadeOut).toDouble();
+}
 
 Future<List<MixProjectSfxCue>?> showMixTransitionSfxEditor({
   required BuildContext context,
@@ -56,6 +75,7 @@ class MixTransitionSfxEditor extends StatefulWidget {
 class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
   late List<MixProjectSfxCue> _cues;
   Timer? _previewTimer;
+  Stopwatch? _previewClock;
   String? _previewingAssetId;
   PlaybackAuxiliaryEffectsBackend? _previewBackend;
   int _previewGeneration = 0;
@@ -90,6 +110,16 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
       );
       return;
     }
+    final approvedDurationMs =
+        djSfxAssetDurationsMs[asset.id] ?? asset.durationMs;
+    if (cue.fadeInMs < 0 ||
+        cue.fadeOutMs < 0 ||
+        cue.fadeInMs + cue.fadeOutMs > approvedDurationMs) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('SFX fades exceed the selected asset duration.')),
+      );
+      return;
+    }
     final session = music.media3PlaybackSession;
     if (session == null || session is! PlaybackAuxiliaryEffectsBackend) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -98,38 +128,79 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
       return;
     }
     final auxiliary = session as PlaybackAuxiliaryEffectsBackend;
+    await _stopPreview();
     final generation = ++_previewGeneration;
-    _previewTimer?.cancel();
     try {
-      await auxiliary.stopAuxiliarySound();
       // The same exact-length and SHA-256 verification used by Automatic DJ
       // must succeed before a manually selected asset reaches Media3.
       await asset.loadVerifiedBytes();
       if (!mounted || generation != _previewGeneration) return;
+      await auxiliary.stopAuxiliarySound();
       // Publish ownership before the platform call so dispose can still stop
       // the preview if the dialog closes while Media3 is preparing it.
       _previewBackend = auxiliary;
       await auxiliary.playAuxiliarySound(
         Uri.parse('asset:///flutter_assets/${asset.path}'),
-        volume: cue.gain,
+        volume: cue.fadeInMs > 0 ? 0 : cue.gain,
         endPosition: Duration(milliseconds: asset.durationMs),
       );
       if (!mounted || generation != _previewGeneration) {
         await auxiliary.stopAuxiliarySound();
         return;
       }
+      final clock = Stopwatch()..start();
+      _previewClock = clock;
       setState(() {
         _previewingAssetId = asset.id;
       });
-      _previewTimer = Timer(Duration(milliseconds: asset.durationMs), () {
-        if (mounted && generation == _previewGeneration) {
-          setState(() {
-            _previewingAssetId = null;
-            _previewBackend = null;
-          });
-        }
-      });
+      if (cue.fadeInMs > 0 || cue.fadeOutMs > 0) {
+        _previewTimer = Timer.periodic(const Duration(milliseconds: 20), (timer) {
+          if (!mounted || generation != _previewGeneration) {
+            timer.cancel();
+            return;
+          }
+          final elapsedMs = clock.elapsedMilliseconds;
+          if (elapsedMs >= asset.durationMs) {
+            timer.cancel();
+            clock.stop();
+            unawaited(auxiliary.stopAuxiliarySound().catchError((_) {}));
+            setState(() {
+              _previewingAssetId = null;
+              _previewBackend = null;
+              _previewClock = null;
+            });
+            return;
+          }
+          final envelope = mixSfxCueFadeEnvelope(
+            elapsedMs: elapsedMs,
+            durationMs: asset.durationMs,
+            fadeInMs: cue.fadeInMs,
+            fadeOutMs: cue.fadeOutMs,
+          );
+          final volume = (cue.gain * envelope).toDouble();
+          unawaited(auxiliary.setAuxiliarySoundVolume(volume).catchError((_) {}));
+        });
+      } else {
+        _previewTimer = Timer(Duration(milliseconds: asset.durationMs), () {
+          if (mounted && generation == _previewGeneration) {
+            setState(() {
+              _previewingAssetId = null;
+              _previewBackend = null;
+              _previewClock = null;
+            });
+          }
+        });
+      }
     } catch (error) {
+      if (generation == _previewGeneration) {
+        _previewClock?.stop();
+        _previewClock = null;
+        final backend = _previewBackend;
+        _previewBackend = null;
+        if (backend != null) {
+          unawaited(backend.stopAuxiliarySound().catchError((_) {}));
+        }
+      }
       if (!mounted || generation != _previewGeneration) return;
       setState(() {
         _previewingAssetId = null;
@@ -145,6 +216,8 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
     ++_previewGeneration;
     _previewTimer?.cancel();
     _previewTimer = null;
+    _previewClock?.stop();
+    _previewClock = null;
     final backend = _previewBackend;
     _previewBackend = null;
     if (mounted) setState(() => _previewingAssetId = null);
@@ -165,6 +238,8 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
   @override
   void dispose() {
     _previewTimer?.cancel();
+    _previewClock?.stop();
+    _previewClock = null;
     final backend = _previewBackend;
     if (backend != null) unawaited(backend.stopAuxiliarySound().catchError((_) {}));
     super.dispose();
@@ -188,6 +263,9 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                     itemBuilder: (context, index) {
                       final cue = _cues[index];
                       final selectedAsset = _asset(cue.assetId);
+                      final assetDurationMs = djSfxAssetDurationsMs[cue.assetId] ?? selectedAsset?.durationMs ?? 0;
+                      final fadeInMaxMs = (assetDurationMs - cue.fadeOutMs).clamp(0, assetDurationMs);
+                      final fadeOutMaxMs = (assetDurationMs - cue.fadeInMs).clamp(0, assetDurationMs);
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -216,11 +294,15 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                     unawaited(_stopPreview());
                                     final firstAsset = _assetsInCategory(category).first;
                                     setState(() {
-                                      _cues[index] = MixProjectSfxCue(
+                                      final nextAssetDurationMs = djSfxAssetDurationsMs[firstAsset.id] ?? firstAsset.durationMs;
+                                      final fadeInMs = cue.fadeInMs.clamp(0, nextAssetDurationMs).toInt();
+                                      final fadeOutMs = cue.fadeOutMs
+                                          .clamp(0, nextAssetDurationMs - fadeInMs)
+                                          .toInt();
+                                      _cues[index] = cue.copyWith(
                                         assetId: firstAsset.id,
-                                        offsetMs: cue.offsetMs,
-                                        gain: cue.gain,
-                                        enabled: cue.enabled,
+                                        fadeInMs: fadeInMs,
+                                        fadeOutMs: fadeOutMs,
                                       );
                                     });
                                   },
@@ -251,12 +333,18 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                   onChanged: (id) {
                                     if (id == null) return;
                                     unawaited(_stopPreview());
+                                    final nextAsset = _asset(id);
+                                    if (nextAsset == null) return;
+                                    final nextAssetDurationMs = djSfxAssetDurationsMs[nextAsset.id] ?? nextAsset.durationMs;
+                                    final fadeInMs = cue.fadeInMs.clamp(0, nextAssetDurationMs).toInt();
+                                    final fadeOutMs = cue.fadeOutMs
+                                        .clamp(0, nextAssetDurationMs - fadeInMs)
+                                        .toInt();
                                     setState(() {
-                                      _cues[index] = MixProjectSfxCue(
+                                      _cues[index] = cue.copyWith(
                                         assetId: id,
-                                        offsetMs: cue.offsetMs,
-                                        gain: cue.gain,
-                                        enabled: cue.enabled,
+                                        fadeInMs: fadeInMs,
+                                        fadeOutMs: fadeOutMs,
                                       );
                                     });
                                   },
@@ -305,13 +393,64 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                             max: maxOffset.toDouble().clamp(1, 120000).toDouble(),
                             value: cue.offsetMs.clamp(0, maxOffset).toDouble(),
                             onChanged: (value) => setState(() {
-                              _cues[index] = MixProjectSfxCue(
-                                assetId: cue.assetId,
-                                offsetMs: value.round(),
-                                gain: cue.gain,
-                                enabled: cue.enabled,
-                              );
+                              _cues[index] = cue.copyWith(offsetMs: value.round());
                             }),
+                          ),
+                          Row(
+                            children: [
+                              const Text('Fade in'),
+                              Expanded(
+                                child: Slider(
+                                  min: 0,
+                                  max: fadeInMaxMs > 0 ? fadeInMaxMs.toDouble() : 1,
+                                  value: cue.fadeInMs.clamp(0, fadeInMaxMs).toDouble(),
+                                  onChanged: selectedAsset == null
+                                      ? null
+                                      : (value) {
+                                          unawaited(_stopPreview());
+                                          setState(() {
+                                            final fadeInMs = value.round();
+                                            final fadeOutMs = cue.fadeOutMs
+                                                .clamp(0, assetDurationMs - fadeInMs)
+                                                .toInt();
+                                            _cues[index] = cue.copyWith(
+                                              fadeInMs: fadeInMs,
+                                              fadeOutMs: fadeOutMs,
+                                            );
+                                          });
+                                        },
+                                ),
+                              ),
+                              Text('${cue.fadeInMs} ms'),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              const Text('Fade out'),
+                              Expanded(
+                                child: Slider(
+                                  min: 0,
+                                  max: fadeOutMaxMs > 0 ? fadeOutMaxMs.toDouble() : 1,
+                                  value: cue.fadeOutMs.clamp(0, fadeOutMaxMs).toDouble(),
+                                  onChanged: selectedAsset == null
+                                      ? null
+                                      : (value) {
+                                          unawaited(_stopPreview());
+                                          setState(() {
+                                            final fadeOutMs = value.round();
+                                            final fadeInMs = cue.fadeInMs
+                                                .clamp(0, assetDurationMs - fadeOutMs)
+                                                .toInt();
+                                            _cues[index] = cue.copyWith(
+                                              fadeInMs: fadeInMs,
+                                              fadeOutMs: fadeOutMs,
+                                            );
+                                          });
+                                        },
+                                ),
+                              ),
+                              Text('${cue.fadeOutMs} ms'),
+                            ],
                           ),
                           Row(
                             children: [
@@ -321,14 +460,12 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                   min: 0.001,
                                   max: 0.12,
                                   value: cue.gain.clamp(0.001, 0.12).toDouble(),
-                                  onChanged: (value) => setState(() {
-                                    _cues[index] = MixProjectSfxCue(
-                                      assetId: cue.assetId,
-                                      offsetMs: cue.offsetMs,
-                                      gain: value,
-                                      enabled: cue.enabled,
-                                    );
-                                  }),
+                                  onChanged: (value) {
+                                    unawaited(_stopPreview());
+                                    setState(() {
+                                      _cues[index] = cue.copyWith(gain: value);
+                                    });
+                                  },
                                 ),
                               ),
                               Text(cue.gain.toStringAsFixed(3)),
@@ -339,12 +476,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                             title: const Text('Enabled'),
                             value: cue.enabled,
                             onChanged: (enabled) => setState(() {
-                              _cues[index] = MixProjectSfxCue(
-                                assetId: cue.assetId,
-                                offsetMs: cue.offsetMs,
-                                gain: cue.gain,
-                                enabled: enabled,
-                              );
+                              _cues[index] = cue.copyWith(enabled: enabled);
                             }),
                           ),
                         ],
@@ -377,7 +509,10 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                       cue.offsetMs >= widget.durationMs ||
                       !cue.gain.isFinite ||
                       cue.gain <= 0 ||
-                      cue.gain > 0.12)
+                      cue.gain > 0.12 ||
+                      cue.fadeInMs < 0 ||
+                      cue.fadeOutMs < 0 ||
+                      cue.fadeInMs + cue.fadeOutMs > (djSfxAssetDurationsMs[cue.assetId] ?? _asset(cue.assetId)?.durationMs ?? 0))
               ? null
               : () => Navigator.pop(
                     context,

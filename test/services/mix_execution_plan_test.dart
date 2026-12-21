@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/models/mix_project.dart';
 import 'package:resonate/services/mix_execution_plan.dart';
+import 'package:resonate/services/mix_export_render_plan.dart';
 
 void main() {
   final created = DateTime.utc(2026, 12, 19);
@@ -57,6 +60,8 @@ void main() {
               assetId: 'whooshes-whoosh-medium-medium-f044a68bb4',
               offsetMs: 2400,
               gain: 0.055,
+              fadeInMs: 120,
+              fadeOutMs: 180,
             ),
             MixProjectSfxCue(
               assetId: 'impacts-impact-heavy-firm-c819342771',
@@ -76,10 +81,53 @@ void main() {
     expect(cues.first.outputTimeMs(plan.transitions.single.startMs),
         plan.transitions.single.startMs + 2400);
     expect(cues.first.gain, 0.055);
+    expect(cues.first.fadeInMs, 120);
+    expect(cues.first.fadeOutMs, 180);
     expect(cues.first.enabled, isTrue);
     expect(cues.last.enabled, isFalse);
     final serialized = plan.toJson()['transitions'] as List;
-    expect((serialized.single as Map)['sfxCues'], hasLength(2));
+    final serializedCues = (serialized.single as Map)['sfxCues'] as List;
+    expect(serializedCues, hasLength(2));
+    expect((serializedCues.first as Map)['fadeInMs'], 120);
+    expect((serializedCues.first as Map)['fadeOutMs'], 180);
+  });
+
+  test('exports manual SFX fade envelopes to the native render plan', () {
+    final executionPlan = compiler.compile(project(
+      transitions: [
+        MixProjectTransition(
+          id: 'ab',
+          outgoingTrackId: 'a',
+          incomingTrackId: 'b',
+          kind: DjTransitionKind.safeCrossfade,
+          durationMs: 8000,
+          sfxCues: const [
+            MixProjectSfxCue(
+              assetId: 'whooshes-whoosh-medium-medium-f044a68bb4',
+              offsetMs: 1000,
+              gain: 0.06,
+              fadeInMs: 120,
+              fadeOutMs: 180,
+            ),
+          ],
+        ),
+      ],
+    ));
+    expect(executionPlan.canRender, isTrue);
+    final renderPlan = MixExportRenderPlan.fromExecutionPlan(
+      executionPlan: executionPlan,
+      sourceUrisBySongId: const {
+        'song-a': 'content://media/external/audio/media/1',
+        'song-b': 'content://media/external/audio/media/2',
+      },
+      dspSettings: const {},
+    );
+    final renderJson = jsonDecode(renderPlan.toJson()) as Map;
+    final transitions = renderJson['transitions'] as List;
+    final cues = (transitions.single as Map)['sfxCues'] as List;
+    final cue = cues.single as Map;
+    expect(cue['fadeInMs'], 120);
+    expect(cue['fadeOutMs'], 180);
   });
 
   test('does not carry SFX from a stale transition across excluded-track adjacency', () {

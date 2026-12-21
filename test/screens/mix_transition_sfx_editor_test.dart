@@ -63,6 +63,39 @@ Future<void> _openEditor(
 }
 
 void main() {
+  test('manual audition applies the same linear fade envelope as offline export', () {
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 0, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      0,
+    );
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 50, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      closeTo(0.5, 0.0001),
+    );
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 100, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      1,
+    );
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 900, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      closeTo(0.5, 0.0001),
+    );
+    expect(
+      mixSfxCueFadeEnvelope(
+        elapsedMs: 1000, durationMs: 1000, fadeInMs: 100, fadeOutMs: 200,
+      ),
+      0,
+    );
+  });
+
   testWidgets('adds cues up to the four-cue transition limit', (tester) async {
     List<MixProjectSfxCue>? result;
     await _openEditor(tester, onSaved: (value) => result = value);
@@ -94,9 +127,13 @@ void main() {
           assetId: 'whooshes-whoosh-fast-hard-0123456789',
           offsetMs: 250,
           gain: 0.06,
+          fadeInMs: 100,
+          fadeOutMs: 200,
         ),
       ],
     );
+    expect(find.text('Fade in'), findsOneWidget);
+    expect(find.text('Fade out'), findsOneWidget);
     await tester.tap(find.text('whooshes').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('impacts').last);
@@ -110,6 +147,8 @@ void main() {
     expect(result!.single.assetId, _assets.last.id);
     expect(result!.single.offsetMs, 250);
     expect(result!.single.gain, 0.06);
+    expect(result!.single.fadeInMs, 100);
+    expect(result!.single.fadeOutMs, 200);
     expect(result!.single.enabled, isFalse);
   });
 }

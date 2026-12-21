@@ -2,9 +2,18 @@ package com.Aetherion.Resonate.export
 
 import java.security.MessageDigest
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OfflineMixSfxCatalogTest {
+    @Test
+    fun approvedAssetsCarryPositiveBoundedDurations() {
+        assertTrue(OfflineMixSfxCatalog.APPROVED_ASSETS.isNotEmpty())
+        assertTrue(OfflineMixSfxCatalog.APPROVED_ASSETS.values.all {
+            it.durationMs in 1..10_000
+        })
+    }
+
     @Test
     fun acceptsExactLengthAndSha256() {
         val bytes = byteArrayOf(1, 2, 3, 4, 5)
