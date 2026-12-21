@@ -67,6 +67,20 @@ internal class OfflineMixRenderCoordinator(
                         return OfflineMixRenderResult(status, 0L, prepared.detail)
                     }
                     val ready = prepared.preparedTrack ?: return OfflineMixRenderResult(OfflineMixRenderResult.Status.FAILED, 0L, "Track preparation completed without a spool.")
+                    if (sourceRevision != null) {
+                        val currentRevision = OfflineSourceRevision.resolve(
+                            context.applicationContext,
+                            sourceUri,
+                        )
+                        if (!OfflineSourceRevision.matches(sourceRevision, currentRevision)) {
+                            OfflinePreparedTrackCache.discard(spoolFile)
+                            return OfflineMixRenderResult(
+                                OfflineMixRenderResult.Status.FAILED,
+                                0L,
+                                "Source track ${track.songId} changed while it was being prepared. Retry the export after the library source has stabilized.",
+                            )
+                        }
+                    }
                     if (fingerprint != null) OfflinePreparedTrackCache.save(ready, fingerprint)
                     ready
                 }
