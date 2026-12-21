@@ -66,10 +66,22 @@ jobs:
           retention-days: 14
       - name: Import deduplicated catalogue and retire legacy samples
         run: python3 tools/import_dj_sfx_assets.py
-      - name: Commit generated SFX catalogue and archive relocation
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      - name: Verify generated SFX catalogue on pull requests
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          git add -A assets/sfx tools/source_archives/dj_sfx android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineMixSfxCatalog.kt lib/data/dj_sfx_asset_paths.g.dart
+          if git diff --cached --quiet; then
+            echo "SFX catalogue already matches the validated archive contents."
+            exit 0
+          fi
+          echo "::error::Generated SFX catalogue differs from the validated source archives. Regenerate and commit the catalogue files."
+          git diff --cached --stat
+          exit 1
+      - name: Commit generated SFX catalogue on branch updates
+        if: github.event_name != 'pull_request'
         env:
-          GH_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          GH_HEAD_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
