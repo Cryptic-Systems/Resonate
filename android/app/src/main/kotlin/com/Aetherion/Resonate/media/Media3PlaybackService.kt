@@ -1748,7 +1748,13 @@ class Media3PlaybackService : MediaSessionService() {
                                     runCatching { sfxPlayer.pause(); sfxPlayer.stop(); sfxPlayer.clearMediaItems() }
                                     previewSfxActive = false
                                     previewSfxRampRunnable = null
-                                    if (previewMusicComplete && generation == previewGeneration) {
+                                    if (generation == previewGeneration &&
+                                        !Media3TransitionPreviewSfxEnvelope.shouldKeepPreviewAlive(
+                                            previewMusicComplete,
+                                            previewSfxPending,
+                                            previewSfxActive,
+                                        )
+                                    ) {
                                         stopTransitionPreview()
                                     }
                                 } else {
@@ -1789,7 +1795,12 @@ class Media3PlaybackService : MediaSessionService() {
                             DspEngineSinkHook.suspendDeck("preview_in")
                             gainPolicy.setPreviewDuckGain(1f)
                             applyDeckVolumes()
-                            if (!previewSfxPending && !previewSfxActive) {
+                            if (!Media3TransitionPreviewSfxEnvelope.shouldKeepPreviewAlive(
+                                    previewMusicComplete,
+                                    previewSfxPending,
+                                    previewSfxActive,
+                                )
+                            ) {
                                 stopTransitionPreview()
                             }
                         } else {
