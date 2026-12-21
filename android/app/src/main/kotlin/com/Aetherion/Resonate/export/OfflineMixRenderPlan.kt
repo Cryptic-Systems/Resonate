@@ -283,7 +283,8 @@ internal data class OfflineMixRenderPlan(
             fadeOutMs: Int = 0,
         ): SfxCue {
             val approvedAsset = APPROVED_SFX_ASSETS[assetId]
-            require(approvedAsset?.path == assetPath) {
+                ?: throw IllegalArgumentException("SFX cue references an unapproved bundled asset.")
+            require(approvedAsset.path == assetPath) {
                 "SFX cue references an unapproved bundled asset."
             }
             require(gain.isFinite() && gain > 0.0 && gain <= 0.12 &&
