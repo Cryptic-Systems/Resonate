@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/dj_engine/core/dj_policy.dart';
 import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/services/dj_sfx_rack.dart';
+import 'package:resonate/services/dj_sfx_selection_policy.dart';
 import 'package:resonate/services/playback_engine_session.dart';
 import 'package:resonate/services/playback_backend.dart';
 
@@ -47,6 +48,31 @@ void main() {
   });
 
   group('DjSfxRack Media3 deck overlays', () {
+    test('automatic DJ plays a verified asset selected from the full catalogue', () async {
+      final rack = DjSfxRack(random: Random(17))
+        ..personality = DjSfxPersonality.explore;
+      final session = _RecordingDeckOverlaySession();
+
+      await rack.engage(
+        energyScore: 0.9,
+        transitionKind: DjTransitionKind.energyBridge,
+        aggressiveness: DjAggressiveness.balanced,
+        playbackSession: session,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(rack.lastSelectedCatalogAssetId, isNotNull);
+      expect(
+        session.auxiliaryCalls.any(
+          (call) => call.startsWith('play:asset:///flutter_assets/assets/sfx/catalog/'),
+        ),
+        isTrue,
+        reason: 'Automatic catalogue selection must reach the verified Media3 auxiliary playback path.',
+      );
+
+      await rack.restore();
+    });
+
     test('restore invalidates a delayed SFX before it can engage', () async {
       final rack = DjSfxRack(random: _SequenceRandom());
       final session = _RecordingDeckOverlaySession();
