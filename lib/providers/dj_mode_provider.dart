@@ -6,6 +6,7 @@ import '../services/dj_analysis_service.dart';
 import '../models/song.dart';
 import '../services/dj_idle_analysis_service.dart';
 import '../services/dj_mode_settings_store.dart';
+import '../services/dj_sfx_selection_policy.dart';
 import '../dj_engine/core/dj_policy.dart';
 import '../services/resonate_diagnostics.dart';
 import '../services/task_notification_service.dart';
@@ -47,6 +48,7 @@ class DjModeProvider extends ChangeNotifier {
   bool _transitionSfx = true;
   DjAggressiveness _mixingAggressiveness = DjAggressiveness.balanced;
   DjAggressiveness _effectsAggressiveness = DjAggressiveness.balanced;
+  DjSfxPersonality _sfxPersonality = DjSfxPersonality.balanced;
   double _minConfidence = 0.40;
   bool _loaded = false;
   late final Future<void> ready;
@@ -74,6 +76,7 @@ class DjModeProvider extends ChangeNotifier {
   bool get transitionSfx => _transitionSfx;
   DjAggressiveness get mixingAggressiveness => _mixingAggressiveness;
   DjAggressiveness get effectsAggressiveness => _effectsAggressiveness;
+  DjSfxPersonality get sfxPersonality => _sfxPersonality;
   /// Compatibility alias for existing consumers; transition policy only.
   DjAggressiveness get aggressiveness => _mixingAggressiveness;
   double get minConfidence => _minConfidence;
@@ -122,6 +125,7 @@ class DjModeProvider extends ChangeNotifier {
       await DjModeSettingsStore.migrateAggressivenessPreferences();
       _mixingAggressiveness = await DjModeSettingsStore.mixingAggressiveness();
       _effectsAggressiveness = await DjModeSettingsStore.effectsAggressiveness();
+      _sfxPersonality = await DjModeSettingsStore.sfxPersonality();
       _minConfidence = await DjModeSettingsStore.minConfidence();
     } catch (e) {
       debugPrint('DjModeProvider load failed: $e');
@@ -142,6 +146,7 @@ class DjModeProvider extends ChangeNotifier {
         analysis: _analysis,
         policy: policy,
         effectsAggressiveness: _effectsAggressiveness,
+        sfxPersonality: _sfxPersonality,
       );
     } catch (e) {
       debugPrint('DjMode sync to music failed: $e');
@@ -209,6 +214,13 @@ class DjModeProvider extends ChangeNotifier {
     _syncToMusic();
     notifyListeners();
     await DjModeSettingsStore.setEffectsAggressiveness(value);
+  }
+
+  Future<void> setSfxPersonality(DjSfxPersonality value) async {
+    _sfxPersonality = value;
+    _syncToMusic();
+    notifyListeners();
+    await DjModeSettingsStore.setSfxPersonality(value);
   }
 
   /// Legacy API: retain the former coupled behaviour for older callers.
