@@ -119,6 +119,36 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     });
   }
 
+  void _toggleTrackIncluded(int index) {
+    if (_saving || _exporting || index < 0 || index >= _tracks.length) return;
+    final track = _tracks[index];
+    final includedCount = _tracks.where((item) => item.included).length;
+    if (track.included && includedCount == 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Keep at least one included track in the mix.')),
+      );
+      return;
+    }
+    setState(() {
+      _tracks[index] = MixProjectTrack(
+        id: track.id,
+        songId: track.songId,
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        durationMs: track.durationMs,
+        sourceFingerprint: track.sourceFingerprint,
+        timelineStartMs: track.timelineStartMs,
+        cueInMs: track.cueInMs,
+        cueOutMs: track.cueOutMs,
+        gainDb: track.gainDb,
+        playbackRate: track.playbackRate,
+        included: !track.included,
+        locked: track.locked,
+      );
+    });
+  }
+
 
   Future<void> _editTrackCues(int index) async {
     if (_saving || _exporting || index < 0 || index >= _tracks.length) return;
@@ -634,7 +664,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                 song.artist.toLowerCase().contains(query) ||
                 song.album.toLowerCase().contains(query);
           }).toList(growable: false);
-          final totalMs = _tracks.fold<int>(0, (sum, track) => sum + track.durationMs);
+          final includedTracks = _tracks.where((track) => track.included).toList(growable: false);\n          final totalMs = includedTracks.fold<int>(0, (sum, track) => sum + (track.effectiveCueOutMs - track.cueInMs));
           return Column(
             children: [
               Padding(
@@ -657,7 +687,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Expanded(child: Text('${_tracks.length} track occurrences • ${_duration(totalMs)} total source time', style: theme.textTheme.bodySmall)),
+                        Expanded(child: Text('${_tracks.length} occurrences • ${includedTracks.length} included • ${_duration(totalMs)} active source time', style: theme.textTheme.bodySmall)),
                         if (_savedProject != null)
                           Text('Saved r${_savedProject!.revision}', style: theme.textTheme.labelSmall),
                       ],
@@ -696,13 +726,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                           return ListTile(
                             key: ValueKey(track.id),
                             leading: CircleAvatar(child: Text('${index + 1}')),
-                            title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            title: Text(track.included ? track.title : '${track.title} (excluded)', maxLines: 1, overflow: TextOverflow.ellipsis, style: track.included ? null : TextStyle(color: theme.colorScheme.onSurfaceVariant)),
                             subtitle: Text('${track.artist} • ${ManualMixTrackCuePolicy.formatTimecode(track.cueInMs)}–${ManualMixTrackCuePolicy.formatTimecode(track.effectiveCueOutMs)}', maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  tooltip: 'Edit gain and playback rate',
+                                  tooltip: track.included ? 'Exclude from mix' : 'Include in mix',\n                                  onPressed: _saving || _exporting\n                                      ? null\n                                      : () => _toggleTrackIncluded(index),\n                                  icon: Icon(track.included ? Icons.visibility_rounded : Icons.visibility_off_rounded),\n                                ),\n                                IconButton(\n                                  tooltip: 'Edit gain and playback rate',
                                   onPressed: _saving || _exporting
                                       ? null
                                       : () => _editTrackAdjustments(index),
