@@ -861,7 +861,7 @@ class Media3PlaybackClient {
           sfxDuration > const Duration(seconds: 30) ||
           sfxTriggerOffset.isNegative ||
           sfxTriggerOffset >= duration || !sfxGain.isFinite ||
-          sfxGain < 0.0 || sfxGain > 1.0 || sfxFadeIn.isNegative ||
+          sfxGain < 0.0 || sfxGain > 0.12 || sfxFadeIn.isNegative ||
           sfxFadeOut.isNegative || sfxFadeIn > sfxDuration ||
           sfxFadeOut > sfxDuration ||
           sfxFadeIn + sfxFadeOut > sfxDuration) {
