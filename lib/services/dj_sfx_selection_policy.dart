@@ -195,7 +195,7 @@ class DjSfxSelectionPolicy {
       weight += 2;
     }
     if (asset.id.contains('soft') || asset.id.contains('subtle')) weight += 2;
-    if (asset.id.contains('hard') || asset.id.contains('strong')) weight = math.max(1, weight - 2);
+    if (asset.id.contains('hard') || asset.id.contains('strong')) weight = weight > 3 ? weight - 2 : 1;
     return weight.clamp(1, 12);
   }
 }
