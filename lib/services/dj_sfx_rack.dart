@@ -64,6 +64,7 @@ class DjSfxRack {
   final DjSfxSelectionPolicy _selectionPolicy;
   DjSfxPersonality personality = DjSfxPersonality.balanced;
   final List<String> _recentCatalogAssetIds = <String>[];
+  final List<String> _recentCatalogCategories = <String>[];
   String? _lastCatalogCategory;
   String? get lastSelectedCatalogAssetId => _recentCatalogAssetIds.isEmpty ? null : _recentCatalogAssetIds.last;
   final Map<DjSfxPreset, int> _usageCounts = <DjSfxPreset, int>{};
@@ -244,6 +245,7 @@ class DjSfxRack {
           section: currentSection,
           random: _rng,
           recentAssetIds: _recentCatalogAssetIds.toSet(),
+          recentCategories: _recentCatalogCategories.toSet(),
           previousCategory: _lastCatalogCategory,
         );
         if (catalogAsset != null) {
@@ -252,6 +254,10 @@ class DjSfxRack {
             _recentCatalogAssetIds.removeAt(0);
           }
           _lastCatalogCategory = catalogAsset.category;
+          _recentCatalogCategories.add(catalogAsset.category);
+          if (_recentCatalogCategories.length > 4) {
+            _recentCatalogCategories.removeAt(0);
+          }
         }
       } catch (error) {
         _catalogLoad = null;
