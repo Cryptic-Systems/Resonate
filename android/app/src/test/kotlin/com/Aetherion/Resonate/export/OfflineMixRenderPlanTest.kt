@@ -126,6 +126,8 @@ class OfflineMixRenderPlanTest {
         assertEquals("reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b", cues[0].assetId)
         assertEquals(9L, cues[0].outputFrame)
         assertEquals(0.10, cues[0].gain, 0.0)
+        assertEquals(120, cues[0].fadeInMs)
+        assertEquals(180, cues[0].fadeOutMs)
         assertEquals("whooshes-whoosh-medium-medium-f044a68bb4", cues[1].assetId)
         assertEquals(0.08, cues[1].gain, 0.0)
     }
@@ -150,6 +152,14 @@ class OfflineMixRenderPlanTest {
         assertInvalid(validPlan().replace(
             "\"incomingSourceStartFrame\":0}",
             "\"incomingSourceStartFrame\":0,\"sfxCues\":[{\"assetId\":\"reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b\",\"assetPath\":\"assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav\",\"outputFrame\":10,\"gain\":0.10}]}",
+        ))
+    }
+
+    @Test
+    fun rejectsFadeEnvelopeLongerThanApprovedAssetDuration() {
+        assertInvalid(validPlan().replace(
+            "\\"incomingSourceStartFrame\\":0}",
+            "\\"incomingSourceStartFrame\\":0,\\"sfxCues\\":[{\\"assetId\\":\\"reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b\\",\\"assetPath\\":\\"assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav\\",\\"outputFrame\\":9,\\"gain\\":0.10,\\"fadeInMs\\":6000,\\"fadeOutMs\\":6000}]}",
         ))
     }
 
