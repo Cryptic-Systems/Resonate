@@ -165,6 +165,11 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
         });
       }
     } catch (error) {
+      _previewClock?.stop();
+      _previewClock = null;
+      if (_previewBackend != null) {
+        unawaited(_previewBackend!.stopAuxiliarySound().catchError((_) {}));
+      }
       if (!mounted || generation != _previewGeneration) return;
       setState(() {
         _previewingAssetId = null;
@@ -368,7 +373,9 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                   value: cue.fadeInMs.clamp(0, fadeInMaxMs).toDouble(),
                                   onChanged: selectedAsset == null
                                       ? null
-                                      : (value) => setState(() {
+                                      : (value) {
+                                          unawaited(_stopPreview());
+                                          setState(() {
                                             final fadeInMs = value.round();
                                             final fadeOutMs = cue.fadeOutMs
                                                 .clamp(0, assetDurationMs - fadeInMs)
@@ -377,7 +384,8 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                               fadeInMs: fadeInMs,
                                               fadeOutMs: fadeOutMs,
                                             );
-                                          }),
+                                          });
+                                        },
                                 ),
                               ),
                               Text('${cue.fadeInMs} ms'),
@@ -393,7 +401,9 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                   value: cue.fadeOutMs.clamp(0, fadeOutMaxMs).toDouble(),
                                   onChanged: selectedAsset == null
                                       ? null
-                                      : (value) => setState(() {
+                                      : (value) {
+                                          unawaited(_stopPreview());
+                                          setState(() {
                                             final fadeOutMs = value.round();
                                             final fadeInMs = cue.fadeInMs
                                                 .clamp(0, assetDurationMs - fadeOutMs)
@@ -402,7 +412,8 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                               fadeInMs: fadeInMs,
                                               fadeOutMs: fadeOutMs,
                                             );
-                                          }),
+                                          });
+                                        },
                                 ),
                               ),
                               Text('${cue.fadeOutMs} ms'),
@@ -416,9 +427,12 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                   min: 0.001,
                                   max: 0.12,
                                   value: cue.gain.clamp(0.001, 0.12).toDouble(),
-                                  onChanged: (value) => setState(() {
-                                    _cues[index] = cue.copyWith(gain: value);
-                                  }),
+                                  onChanged: (value) {
+                                    unawaited(_stopPreview());
+                                    setState(() {
+                                      _cues[index] = cue.copyWith(gain: value);
+                                    });
+                                  },
                                 ),
                               ),
                               Text(cue.gain.toStringAsFixed(3)),
