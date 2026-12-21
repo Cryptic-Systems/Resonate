@@ -99,6 +99,8 @@ void main() {
   testWidgets('adds cues up to the four-cue transition limit', (tester) async {
     List<MixProjectSfxCue>? result;
     await _openEditor(tester, onSaved: (value) => result = value);
+    expect(find.text('Fade in'), findsOneWidget);
+    expect(find.text('Fade out'), findsOneWidget);
     await tester.tap(find.text('Add sound'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add sound'));
