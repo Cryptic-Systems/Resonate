@@ -89,6 +89,10 @@ class MixExportRenderPlan {
         final assetId = parameters['assetId'];
         final assetPath = parameters['assetPath'];
         final gain = parameters['gain'];
+        final fadeInMs = parameters['fadeInMs'] ?? 0;
+        final fadeOutMs = parameters['fadeOutMs'] ?? 0;
+        final assetDurationMs =
+            assetId is String ? djSfxAssetDurationsMs[assetId] : null;
         final outputFrame =
             window.outputStartFrame + _frames(sfxStep.atMs, manifest.sampleRate);
         if (sfxStep.atMs < 0 ||
@@ -99,6 +103,10 @@ class MixExportRenderPlan {
             djSfxAssetPaths[assetId] != assetPath ||
             gain is! num || !gain.isFinite ||
             gain <= 0 || gain > 0.12 ||
+            fadeInMs is! int || fadeOutMs is! int ||
+            fadeInMs < 0 || fadeOutMs < 0 ||
+            assetDurationMs == null ||
+            fadeInMs + fadeOutMs > assetDurationMs ||
             outputFrame < window.outputStartFrame ||
             outputFrame >= window.outputEndFrame) {
           throw const FormatException('Transition has an invalid SFX instruction.');
@@ -108,6 +116,8 @@ class MixExportRenderPlan {
           'assetPath': assetPath,
           'outputFrame': outputFrame,
           'gain': gain,
+          'fadeInMs': fadeInMs,
+          'fadeOutMs': fadeOutMs,
         });
       }
       totalSfxCueCount += sfxCues.length;
@@ -285,12 +295,17 @@ class MixExportRenderPlan {
       for (final cue in transition.sfxCues.where((cue) => cue.enabled)) {
         final assetPath = djSfxAssetPaths[cue.assetId];
         final cueOutputFrame = outputStartFrame + _frames(cue.offsetMs, executionPlan.sampleRate);
+        final assetDurationMs = djSfxAssetDurationsMs[cue.assetId];
         if (assetPath == null ||
+            assetDurationMs == null ||
             cue.offsetMs < 0 ||
             cue.offsetMs >= transition.durationMs ||
             !cue.gain.isFinite ||
             cue.gain <= 0 ||
             cue.gain > 0.12 ||
+            cue.fadeInMs < 0 ||
+            cue.fadeOutMs < 0 ||
+            cue.fadeInMs + cue.fadeOutMs > assetDurationMs ||
             cueOutputFrame < outputStartFrame ||
             cueOutputFrame >= outputStartFrame + durationFrames) {
           throw FormatException('Transition "${transition.id}" contains an invalid SFX cue.');
@@ -300,6 +315,8 @@ class MixExportRenderPlan {
           'assetPath': assetPath,
           'outputFrame': cueOutputFrame,
           'gain': cue.gain,
+          'fadeInMs': cue.fadeInMs,
+          'fadeOutMs': cue.fadeOutMs,
         });
       }
       if (transition.sfxCues.length > 4) {
