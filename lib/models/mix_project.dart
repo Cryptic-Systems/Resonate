@@ -104,18 +104,24 @@ class MixProjectSfxCue {
     required this.assetId,
     this.offsetMs = 0,
     this.gain = 0.08,
+    this.fadeInMs = 0,
+    this.fadeOutMs = 0,
     this.enabled = true,
   });
 
   final String assetId;
   final int offsetMs;
   final double gain;
+  final int fadeInMs;
+  final int fadeOutMs;
   final bool enabled;
 
   Map<String, Object?> toJson() => {
     'assetId': assetId,
     'offsetMs': offsetMs,
     'gain': gain,
+    'fadeInMs': fadeInMs,
+    'fadeOutMs': fadeOutMs,
     'enabled': enabled,
   };
 
@@ -125,6 +131,8 @@ class MixProjectSfxCue {
       assetId: _string(map['assetId'], 'sfxCue.assetId'),
       offsetMs: _integer(map['offsetMs'] ?? 0, 'sfxCue.offsetMs'),
       gain: _number(map['gain'] ?? 0.08, 'sfxCue.gain'),
+      fadeInMs: _integer(map['fadeInMs'] ?? 0, 'sfxCue.fadeInMs'),
+      fadeOutMs: _integer(map['fadeOutMs'] ?? 0, 'sfxCue.fadeOutMs'),
       enabled: _boolean(map['enabled'] ?? true, 'sfxCue.enabled'),
     );
   }
@@ -135,8 +143,11 @@ class MixProjectSfxCue {
         offsetMs >= transitionDurationMs ||
         !gain.isFinite ||
         gain <= 0 ||
-        gain > 0.12) {
-      throw const FormatException('Transition SFX cue has an invalid asset ID, position, or gain.');
+        gain > 0.12 ||
+        fadeInMs < 0 ||
+        fadeOutMs < 0 ||
+        fadeInMs + fadeOutMs > 10000) {
+      throw const FormatException('Transition SFX cue has invalid asset, timing, gain, or fade values.');
     }
   }
 }
