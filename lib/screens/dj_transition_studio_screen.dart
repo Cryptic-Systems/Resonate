@@ -473,6 +473,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final da = _duration(_outgoing, _profileA), db = _duration(_incoming, _profileB);
+    final previewDurationMs = _recommended?.durationMs ?? _fadeMs;
     return ResonateGlassScaffold(title: const Text('DJ Transition Studio'),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
         Text(_repeatSameTrack ? 'Shape how a track repeats' : 'Shape how two tracks meet',
@@ -578,9 +579,10 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
               const SizedBox(height: 8),
               Text('Trigger · ${(_previewSfxTriggerMs / 1000).toStringAsFixed(2)} s'),
               Slider(
-                value: _previewSfxTriggerMs.clamp(0, _fadeMs - 1).toDouble(),
+                value: _previewSfxTriggerMs
+                    .clamp(0, previewDurationMs - 1).toDouble(),
                 min: 0,
-                max: (_fadeMs - 1).clamp(1, 15000).toDouble(),
+                max: (previewDurationMs - 1).clamp(1, 15000).toDouble(),
                 onChanged: (value) {
                   unawaited(_stopAudioPreview());
                   setState(() => _previewSfxTriggerMs = value.round());
