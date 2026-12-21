@@ -561,7 +561,7 @@ class DjSfxRack {
         return;
       }
       _auxiliaryOneShotActive = true;
-      final boundedDuration = durationMs.clamp(150, 4000);
+      final boundedDuration = durationMs.clamp(150, 4000).toInt();
       Future<void>.delayed(Duration(milliseconds: boundedDuration), () async {
         if (gen != _oneshotGen) return;
         await _stopOneshot();
