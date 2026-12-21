@@ -225,11 +225,21 @@ class DjSfxRack {
       try {
         final catalog = await (_catalogLoad ??= DjSfxAssetCatalog.load());
         if (generation != _engageGen) return;
+        final currentPositionMs = playbackSession.position.inMilliseconds;
+        DjSection? currentSection;
+        for (final section in sections) {
+          if (currentPositionMs >= section.startMs &&
+              currentPositionMs < section.endMs) {
+            currentSection = section;
+            break;
+          }
+        }
         catalogAsset = _selectionPolicy.select(
           assets: catalog.assets,
           personality: personality,
           energyScore: score,
           transitionKind: transitionKind,
+          section: currentSection,
           random: _rng,
           recentAssetIds: _recentCatalogAssetIds.toSet(),
           previousCategory: _lastCatalogCategory,
