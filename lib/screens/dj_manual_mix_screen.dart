@@ -507,11 +507,12 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       ),
     );
     if (!mounted || choice == null || choice == 'cancel') return;
-    if (choice == 'reload' && latest != null) {
+    final currentLatest = latest;
+    if (choice == 'reload' && currentLatest != null) {
       setState(() {
-        _nameController.text = latest!.name;
-        _tracks = List<MixProjectTrack>.of(latest.tracks);
-        _savedProject = latest;
+        _nameController.text = currentLatest.name;
+        _tracks = List<MixProjectTrack>.of(currentLatest.tracks);
+        _savedProject = currentLatest;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Reloaded the latest saved mix revision.')),
@@ -1156,9 +1157,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save transition cues: $error')),
-        );
+        if (error is MixProjectRevisionConflict) {
+          await _handleRevisionConflict();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not save transition cues: $error')),
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _saving = false);
