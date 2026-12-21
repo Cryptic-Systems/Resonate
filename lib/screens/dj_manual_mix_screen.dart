@@ -6,6 +6,7 @@ import '../models/mix_project.dart';
 import '../models/song.dart';
 import '../providers/library_provider.dart';
 import '../services/manual_mix_arrangement_policy.dart';
+import '../services/manual_mix_track_cue_policy.dart';
 import '../services/manual_mix_project_builder.dart';
 import '../services/mix_execution_plan.dart';
 import '../services/mix_export_naming.dart';
@@ -113,6 +114,118 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         playbackRate: track.playbackRate,
         included: track.included,
         locked: !track.locked,
+      );
+    });
+  }
+
+
+  Future<void> _editTrackCues(int index) async {
+    if (_saving || _exporting || index < 0 || index >= _tracks.length) return;
+    final track = _tracks[index];
+    final cueInController = TextEditingController(
+      text: ManualMixTrackCuePolicy.formatTimecode(track.cueInMs),
+    );
+    final cueOutController = TextEditingController(
+      text: ManualMixTrackCuePolicy.formatTimecode(track.effectiveCueOutMs),
+    );
+    String? validationMessage;
+    List<int>? selectedCues;
+    try {
+      selectedCues = await showDialog<List<int>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text('Source window • ${track.title}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Set the portion of this occurrence used in the mix. Track length: ${_duration(track.durationMs)}.'),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: cueInController,
+                  keyboardType: TextInputType.datetime,
+                  decoration: const InputDecoration(
+                    labelText: 'Cue in (M:SS)',
+                    hintText: '0:00',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: cueOutController,
+                  keyboardType: TextInputType.datetime,
+                  decoration: const InputDecoration(
+                    labelText: 'Cue out (M:SS)',
+                    hintText: '3:30',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (validationMessage != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    validationMessage!,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final cueIn = ManualMixTrackCuePolicy.parseTimecode(
+                    cueInController.text,
+                  );
+                  final cueOut = ManualMixTrackCuePolicy.parseTimecode(
+                    cueOutController.text,
+                  );
+                  if (cueIn == null || cueOut == null ||
+                      !ManualMixTrackCuePolicy.isValid(
+                        durationMs: track.durationMs,
+                        cueInMs: cueIn,
+                        cueOutMs: cueOut,
+                      )) {
+                    setDialogState(() {
+                      validationMessage =
+                          'Enter valid M:SS values with cue-in before cue-out and cue-out no later than ${_duration(track.durationMs)}.';
+                    });
+                    return;
+                  }
+                  Navigator.of(dialogContext).pop([cueIn, cueOut]);
+                },
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      cueInController.dispose();
+      cueOutController.dispose();
+    }
+    if (selectedCues == null || !mounted) return;
+    final currentIndex = _tracks.indexWhere((item) => item.id == track.id);
+    if (currentIndex < 0) return;
+    setState(() {
+      _tracks[currentIndex] = MixProjectTrack(
+        id: track.id,
+        songId: track.songId,
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        durationMs: track.durationMs,
+        sourceFingerprint: track.sourceFingerprint,
+        timelineStartMs: track.timelineStartMs,
+        cueInMs: selectedCues![0],
+        cueOutMs: selectedCues[1] == track.durationMs ? null : selectedCues[1],
+        gainDb: track.gainDb,
+        playbackRate: track.playbackRate,
+        included: track.included,
+        locked: track.locked,
       );
     });
   }
@@ -471,10 +584,17 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                             key: ValueKey(track.id),
                             leading: CircleAvatar(child: Text('${index + 1}')),
                             title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text('${track.artist} • ${_duration(track.durationMs)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text('${track.artist} • ${ManualMixTrackCuePolicy.formatTimecode(track.cueInMs)}–${ManualMixTrackCuePolicy.formatTimecode(track.effectiveCueOutMs)}', maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                IconButton(
+                                  tooltip: 'Edit source cue in/out',
+                                  onPressed: _saving || _exporting
+                                      ? null
+                                      : () => _editTrackCues(index),
+                                  icon: const Icon(Icons.content_cut_rounded),
+                                ),
                                 if (index + 1 < _tracks.length)
                                   IconButton(
                                     tooltip: 'Edit transition sound effects',
