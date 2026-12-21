@@ -857,7 +857,9 @@ class Media3PlaybackClient {
     }
     if (sfxUri != null) {
       if (!supported(sfxUri) || mode != 'transition' ||
-          sfxDuration <= Duration.zero || sfxTriggerOffset.isNegative ||
+          sfxDuration <= Duration.zero ||
+          sfxDuration > const Duration(seconds: 30) ||
+          sfxTriggerOffset.isNegative ||
           sfxTriggerOffset >= duration || !sfxGain.isFinite ||
           sfxGain < 0.0 || sfxGain > 1.0 || sfxFadeIn.isNegative ||
           sfxFadeOut.isNegative || sfxFadeIn > sfxDuration ||
