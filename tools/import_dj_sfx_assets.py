@@ -253,52 +253,58 @@ def main() -> int:
         aliases[alias] = match["path"]
         alias_records[alias] = match
 
-    kotlin_entries = "\n".join(
+    kotlin_lines = [
+        "package com.Aetherion.Resonate.export",
+        "",
+        "import java.security.MessageDigest",
+        "",
+        "/** Generated from assets/sfx/catalog.json; do not edit by hand. */",
+        "internal object OfflineMixSfxCatalog {",
+        "    internal data class ApprovedAsset(",
+        "        val path: String,",
+        "        val sha256: String,",
+        "        val sizeBytes: Int,",
+        "    )",
+        "",
+        "    val APPROVED_ASSETS: Map<String, ApprovedAsset> = mapOf(",
+    ]
+    kotlin_lines.extend(
         f'        "{item["id"]}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}),'
         for item in unique if item["usage"] == "dj"
     )
-    kotlin_aliases = "\n".join(
+    kotlin_lines.extend(
         f'        "{alias}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}),'
         for alias, item in sorted(alias_records.items())
     )
-    KOTLIN_CATALOG.write_text(
-        "package com.Aetherion.Resonate.export\n\n"
-        "import java.security.MessageDigest\n\n"
-        "/** Generated from assets/sfx/catalog.json; do not edit by hand. */\n"
-        "internal object OfflineMixSfxCatalog {\n"
-        "    internal data class ApprovedAsset(\n"
-        "        val path: String,\n"
-        "        val sha256: String,\n"
-        "        val sizeBytes: Int,\n"
-        "    )\n\n"
-        "    val APPROVED_ASSETS: Map<String, ApprovedAsset> = mapOf(\n"
-        + kotlin_entries + "\n" + kotlin_aliases + "\n"
-        "    )\n\n"
-        "    fun verifyAssetBytes(assetId: String, bytes: ByteArray) {\n"
-        "        val approved = APPROVED_ASSETS[assetId]\n"
-        "            ?: throw IllegalArgumentException(\"SFX asset is not in the approved catalogue: $assetId\")\n"
-        "        verifyBytes(bytes, approved.sha256, approved.sizeBytes, assetId)\\n"
-        "    }\\n\\n"
-        "    internal fun verifyBytes(\\n"
-        "        bytes: ByteArray,\\n"
-        "        expectedSha256: String,\\n"
-        "        expectedSizeBytes: Int,\\n"
-        "        assetId: String = \\"test asset\\",\\n"
-        "    ) {\\n"
-        "        require(bytes.size == expectedSizeBytes) {\\n"
-        "            \\"SFX asset $assetId has ${bytes.size} bytes; expected $expectedSizeBytes.\\"\\n"
-        "        }\\n"
-        "        val digest = MessageDigest.getInstance(\\"SHA-256\\").digest(bytes)\\n"
-        "        val actual = digest.joinToString(\\"\\") {\\n"
-        "            (it.toInt() and 0xff).toString(16).padStart(2, '0')\\n"
-        "        }\\n"
-        "        require(actual == expectedSha256) {\\n"
-        "            \\"SFX asset $assetId failed SHA-256 integrity verification.\\"\\n"
-        "        }\\n"
-        "    }\\n"
-        "}\n",
-        encoding="utf-8",
-    )
+    kotlin_lines.extend([
+        "    )",
+        "",
+        "    fun verifyAssetBytes(assetId: String, bytes: ByteArray) {",
+        "        val approved = APPROVED_ASSETS[assetId]",
+        '            ?: throw IllegalArgumentException("SFX asset is not in the approved catalogue: $assetId")',
+        "        verifyBytes(bytes, approved.sha256, approved.sizeBytes, assetId)",
+        "    }",
+        "",
+        "    internal fun verifyBytes(",
+        "        bytes: ByteArray,",
+        "        expectedSha256: String,",
+        "        expectedSizeBytes: Int,",
+        '        assetId: String = "test asset",',
+        "    ) {",
+        "        require(bytes.size == expectedSizeBytes) {",
+        '            "SFX asset $assetId has ${bytes.size} bytes; expected $expectedSizeBytes."',
+        "        }",
+        '        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)',
+        '        val actual = digest.joinToString("") {',
+        "            (it.toInt() and 0xff).toString(16).padStart(2, '0')",
+        "        }",
+        "        require(actual == expectedSha256) {",
+        '            "SFX asset $assetId failed SHA-256 integrity verification."',
+        "        }",
+        "    }",
+        "}",
+    ])
+    KOTLIN_CATALOG.write_text("\\n".join(kotlin_lines) + "\\n", encoding="utf-8")
 
     dart_entries = "\n".join(
         f'  "{item["id"]}": "{item["path"]}",' for item in unique if item["usage"] == "dj"
