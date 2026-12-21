@@ -50,10 +50,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(find.text('Track A'), findsOneWidget);
     expect(find.textContaining('Opening •'), findsOneWidget);
@@ -61,10 +58,7 @@ void main() {
     expect(find.byTooltip('Mix settings'), findsOneWidget);
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(find.text('Replace / relink source'), findsOneWidget);
     expect(find.text('Exclude from mix'), findsOneWidget);
     expect(find.text('Gain and playback rate'), findsOneWidget);
@@ -73,10 +67,7 @@ void main() {
     expect(find.text('Transition sound effects'), findsOneWidget);
 
     await tester.tap(find.text('Exclude from mix'));
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(find.text('Track A (excluded)'), findsOneWidget);
     expect(find.textContaining('1 included'), findsOneWidget);
     final exportButton = tester.widget<IconButton>(
@@ -94,21 +85,12 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.tap(find.text('Gain and playback rate'));
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     final gainField = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.decoration?.labelText == 'Gain (dB)',
     );
@@ -118,39 +100,21 @@ void main() {
     await tester.enterText(gainField, '-3');
     await tester.enterText(rateField, '1.25');
     await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.tap(find.text('Gain and playback rate'));
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(tester.widget<TextField>(gainField).controller!.text, '-3.0');
     expect(tester.widget<TextField>(rateField).controller!.text, '1.25');
     await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.tap(find.text('Source cue in / out'));
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     final cueInField = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.decoration?.labelText == 'Cue in (M:SS)',
     );
@@ -160,21 +124,12 @@ void main() {
     await tester.enterText(cueInField, '0:10');
     await tester.enterText(cueOutField, '2:30');
     await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     await tester.tap(find.text('Source cue in / out'));
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 50),
-      timeout: const Duration(seconds: 2),
-    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
     expect(tester.widget<TextField>(cueInField).controller!.text, '0:10');
     expect(tester.widget<TextField>(cueOutField).controller!.text, '2:30');
   });
