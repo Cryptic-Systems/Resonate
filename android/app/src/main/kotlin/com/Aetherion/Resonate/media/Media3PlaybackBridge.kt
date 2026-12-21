@@ -663,16 +663,32 @@ class Media3PlaybackBridge(
                     val durationMs = call.argument<Number>("durationMs")?.toLong()
                     val strategy = call.argument<String>("strategy")
                     val mode = call.argument<String>("mode")
+                    val sfxRaw = call.argument<String>("sfxUri")
+                    val sfxUri = sfxRaw?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+                    val sfxDurationMs = call.argument<Number>("sfxDurationMs")?.toLong() ?: 0L
+                    val sfxTriggerOffsetMs = call.argument<Number>("sfxTriggerOffsetMs")?.toLong() ?: 0L
+                    val sfxGain = call.argument<Number>("sfxGain")?.toFloat() ?: 0.08f
+                    val sfxFadeInMs = call.argument<Number>("sfxFadeInMs")?.toLong() ?: 80L
+                    val sfxFadeOutMs = call.argument<Number>("sfxFadeOutMs")?.toLong() ?: 300L
+                    val validSfx = sfxUri == null || (
+                        sfxUri.isHierarchical && sfxUri.scheme in setOf("asset", "file", "content", "http", "https") &&
+                        mode == "transition" && sfxDurationMs in 1L..30000L &&
+                        sfxTriggerOffsetMs in 0L until (durationMs ?: 0L) &&
+                        sfxGain.isFinite() && sfxGain in 0f..0.12f &&
+                        sfxFadeInMs in 0L..sfxDurationMs && sfxFadeOutMs in 0L..sfxDurationMs &&
+                        sfxFadeInMs + sfxFadeOutMs <= sfxDurationMs
+                    )
                     if (outUri == null || inUri == null || outMs == null || inMs == null ||
                         durationMs == null || strategy == null || mode !in setOf("transition", "outgoing", "incoming") ||
                         strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
-                        outMs < 0L || inMs < 0L || durationMs !in 2000L..15000L
+                        outMs < 0L || inMs < 0L || durationMs !in 2000L..15000L || !validSfx
                     ) {
-                        result.error("INVALID_TRANSITION_PREVIEW", "Supported track URIs, non-negative cues and a 2–15 second blend are required.", null)
+                        result.error("INVALID_TRANSITION_PREVIEW", "Supported track URIs, non-negative cues, a 2–15 second blend and a valid optional SFX cue are required.", null)
                         return
                     }
                     val accepted = Media3PlaybackService.instance?.playTransitionPreview(
                         outUri, inUri, outMs, inMs, durationMs, strategy, mode!!,
+                        sfxUri, sfxDurationMs, sfxTriggerOffsetMs, sfxGain, sfxFadeInMs, sfxFadeOutMs,
                     ) == true
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_PREVIEW_UNAVAILABLE", "The isolated DSP preview could not start.", null)

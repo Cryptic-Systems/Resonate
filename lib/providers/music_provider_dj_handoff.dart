@@ -705,6 +705,12 @@ extension MusicProviderDjHandoff on MusicProvider {
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
     required Duration duration, required String strategy, required String mode,
+    Uri? sfxUri,
+    int sfxDurationMs = 0,
+    int sfxTriggerOffsetMs = 0,
+    double sfxGain = 0.08,
+    int sfxFadeInMs = 80,
+    int sfxFadeOutMs = 300,
   }) async {
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive) {
@@ -716,7 +722,12 @@ extension MusicProviderDjHandoff on MusicProvider {
     await (session as PlaybackTransitionPreviewBackend).playTransitionPreview(
       outgoingUri: outgoingUri, incomingUri: incomingUri,
       outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
-      strategy: strategy, mode: mode,
+      strategy: strategy, mode: mode, sfxUri: sfxUri,
+      sfxDurationMs: sfxDurationMs,
+      sfxTriggerOffsetMs: sfxTriggerOffsetMs,
+      sfxGain: sfxGain,
+      sfxFadeInMs: sfxFadeInMs,
+      sfxFadeOutMs: sfxFadeOutMs,
     );
   }
 

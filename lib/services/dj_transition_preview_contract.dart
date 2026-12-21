@@ -17,21 +17,30 @@ abstract final class DjTransitionPreviewContract {
   static String modeLabelFor(DjTransitionKind kind) =>
       executesSelectedStrategy(kind) ? 'Breakdown-drop preview' : 'Selected-curve reference blend';
 
-  static String disclosureFor(DjTransitionKind kind) {
+  static String disclosureFor(
+    DjTransitionKind kind, {
+    bool sfxEnabled = false,
+  }) {
+    final sfx = sfxEnabled
+        ? ' The selected verified catalogue SFX is triggered inside the blend with its own fade envelope.'
+        : ' Transition SFX is not applied unless you select one.';
     if (executesSelectedStrategy(kind)) {
       return 'This audition applies the breakdown-drop gain envelope. '
           'The global crossfade curve is not applied to this dedicated envelope. '
-          'Bass swapping, transition SFX, beat/phrase alignment, and '
-          'tempo/pitch adjustments are not applied.';
+          'Bass swapping, beat/phrase alignment, and tempo/pitch adjustments '
+          'are not applied.' + sfx;
     }
     return 'The selected ' + kind.name + ' strategy is not yet rendered. '
         'This audition uses an equal-power reference blend; bass swapping, '
-        'transition SFX, beat/phrase alignment, and tempo/pitch adjustments '
-        'are not applied.';
+        'beat/phrase alignment, and tempo/pitch adjustments are not applied.' + sfx;
   }
 
-  static String startedStatusFor(DjTransitionKind kind) =>
-      executesSelectedStrategy(kind)
+  static String startedStatusFor(
+    DjTransitionKind kind, {
+    bool sfxEnabled = false,
+  }) =>
+      (executesSelectedStrategy(kind)
           ? 'Breakdown-drop preview started with its delayed incoming-deck envelope.'
-          : 'Reference blend started using your selected crossfade curve. ' + kind.name + ' is not yet implemented in preview.';
+          : 'Reference blend started using your selected crossfade curve. ' + kind.name + ' is not yet implemented in preview.') +
+      (sfxEnabled ? ' The selected SFX is synchronized to the blend and its tail is allowed to finish.' : '');
 }

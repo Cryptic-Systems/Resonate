@@ -1145,6 +1145,12 @@ class Media3PlaybackRuntime {
     required Duration duration,
     required String strategy,
     required String mode,
+    Uri? sfxUri,
+    int sfxDurationMs = 0,
+    int sfxTriggerOffsetMs = 0,
+    double sfxGain = 0.08,
+    int sfxFadeInMs = 80,
+    int sfxFadeOutMs = 300,
   }) => _run(() async {
     if (!DjTransitionPreviewContract.supportsStrategyName(strategy)) {
       throw ArgumentError.value(strategy, 'strategy', 'Unsupported transition preview strategy.');
@@ -1156,6 +1162,18 @@ class Media3PlaybackRuntime {
         duration < const Duration(seconds: 2) || duration > const Duration(seconds: 15)) {
       throw ArgumentError('Invalid transition preview cue or duration.');
     }
+    if (sfxUri != null &&
+        (!sfxUri.hasScheme ||
+            !const {'asset', 'file', 'content', 'http', 'https'}.contains(sfxUri.scheme) ||
+            mode != 'transition' ||
+            sfxDurationMs <= 0 || sfxDurationMs > 30000 ||
+            sfxTriggerOffsetMs < 0 || sfxTriggerOffsetMs >= duration.inMilliseconds ||
+            !sfxGain.isFinite || sfxGain < 0 || sfxGain > 0.12 ||
+            sfxFadeInMs < 0 || sfxFadeOutMs < 0 ||
+            sfxFadeInMs > sfxDurationMs || sfxFadeOutMs > sfxDurationMs ||
+            sfxFadeInMs + sfxFadeOutMs > sfxDurationMs)) {
+      throw ArgumentError('Invalid transition preview SFX cue or gain envelope.');
+    }
     final backend = _backend;
     if (backend is! PlaybackTransitionPreviewBackend) {
       throw UnsupportedError('The active backend has no isolated transition preview.');
@@ -1163,7 +1181,12 @@ class Media3PlaybackRuntime {
     await (backend as PlaybackTransitionPreviewBackend).playTransitionPreview(
       outgoingUri: outgoingUri, incomingUri: incomingUri,
       outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
-      strategy: strategy, mode: mode,
+      strategy: strategy, mode: mode, sfxUri: sfxUri,
+      sfxDurationMs: sfxDurationMs,
+      sfxTriggerOffsetMs: sfxTriggerOffsetMs,
+      sfxGain: sfxGain,
+      sfxFadeInMs: sfxFadeInMs,
+      sfxFadeOutMs: sfxFadeOutMs,
     );
   });
 

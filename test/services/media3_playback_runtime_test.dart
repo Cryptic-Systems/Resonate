@@ -157,6 +157,12 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     required Duration duration,
     required String strategy,
     required String mode,
+    Uri? sfxUri,
+    int sfxDurationMs = 0,
+    int sfxTriggerOffsetMs = 0,
+    double sfxGain = 0.08,
+    int sfxFadeInMs = 80,
+    int sfxFadeOutMs = 300,
   }) async {
     previewCalls.add('start:$strategy:$mode');
     await previewGate?.future;

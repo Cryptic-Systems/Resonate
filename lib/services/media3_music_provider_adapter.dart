@@ -214,10 +214,21 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
     required Uri outgoingUri, required Uri incomingUri,
     required Duration outgoingStart, required Duration incomingStart,
     required Duration duration, required String strategy, required String mode,
+    Uri? sfxUri,
+    int sfxDurationMs = 0,
+    int sfxTriggerOffsetMs = 0,
+    double sfxGain = 0.08,
+    int sfxFadeInMs = 80,
+    int sfxFadeOutMs = 300,
   }) => _client.previewTransition(
     outgoingUri: outgoingUri, incomingUri: incomingUri,
     outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
-    strategy: strategy, mode: mode,
+    strategy: strategy, mode: mode, sfxUri: sfxUri,
+    sfxDuration: Duration(milliseconds: sfxDurationMs),
+    sfxTriggerOffset: Duration(milliseconds: sfxTriggerOffsetMs),
+    sfxGain: sfxGain,
+    sfxFadeIn: Duration(milliseconds: sfxFadeInMs),
+    sfxFadeOut: Duration(milliseconds: sfxFadeOutMs),
   );
 
   @override
