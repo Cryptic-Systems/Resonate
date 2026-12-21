@@ -71,7 +71,10 @@ void main() {
     expect(find.text('Track A (excluded)'), findsOneWidget);
     expect(find.textContaining('1 included'), findsOneWidget);
     final exportButton = tester.widget<IconButton>(
-      find.byTooltip('Export mix to MP3'),
+      find.ancestor(
+        of: find.byTooltip('Export mix to MP3'),
+        matching: find.byType(IconButton),
+      ),
     );
     expect(exportButton.onPressed, isNull);
   });
