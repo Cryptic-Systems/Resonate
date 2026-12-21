@@ -225,7 +225,7 @@ class DjSfxRack {
       try {
         final catalog = await (_catalogLoad ??= DjSfxAssetCatalog.load());
         if (generation != _engageGen) return;
-        final currentPositionMs = playbackSession.position.inMilliseconds;
+        final currentPositionMs = playbackSession!.position.inMilliseconds;
         DjSection? currentSection;
         for (final section in sections) {
           if (currentPositionMs >= section.startMs &&
