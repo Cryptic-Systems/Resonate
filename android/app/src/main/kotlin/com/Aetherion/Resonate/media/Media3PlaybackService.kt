@@ -78,6 +78,13 @@ class Media3PlaybackService : MediaSessionService() {
     private var previewIncomingListener: Player.Listener? = null
     private var previewRampRunnable: Runnable? = null
     private var previewPrepareTimeout: Runnable? = null
+    private var previewSfxPlayer: ExoPlayer? = null
+    private var previewSfxListener: Player.Listener? = null
+    private var previewSfxStartRunnable: Runnable? = null
+    private var previewSfxRampRunnable: Runnable? = null
+    private var previewSfxPending = false
+    private var previewSfxActive = false
+    private var previewMusicComplete = false
     private var previewStartRequested = false
     private var previewGeneration = 0
     private var fadeRunnable: Runnable? = null
@@ -1638,13 +1645,34 @@ class Media3PlaybackService : MediaSessionService() {
     fun isVoiceCueSoundPlaying(): Boolean = voiceCuePlayer?.isPlaying == true
 
     /** Play an isolated two-track audition; canonical decks and focus remain untouched. */
-    fun playTransitionPreview(outgoingUri: Uri, incomingUri: Uri, outgoingStartMs: Long,
-        incomingStartMs: Long, durationMs: Long, strategy: String, mode: String): Boolean {
+    fun playTransitionPreview(
+        outgoingUri: Uri,
+        incomingUri: Uri,
+        outgoingStartMs: Long,
+        incomingStartMs: Long,
+        durationMs: Long,
+        strategy: String,
+        mode: String,
+        sfxUri: Uri? = null,
+        sfxDurationMs: Long = 0L,
+        sfxTriggerOffsetMs: Long = 0L,
+        sfxGain: Float = 0.65f,
+        sfxFadeInMs: Long = 80L,
+        sfxFadeOutMs: Long = 300L,
+    ): Boolean {
         fun supported(uri: Uri) = uri.isHierarchical &&
             uri.scheme in setOf("asset", "file", "content", "http", "https")
+        val validSfx = sfxUri == null || (
+            supported(sfxUri) && mode == "transition" &&
+                sfxDurationMs in 1L..30_000L &&
+                sfxTriggerOffsetMs in 0L until durationMs &&
+                sfxGain.isFinite() && sfxGain in 0f..1f &&
+                sfxFadeInMs in 0L..sfxDurationMs &&
+                sfxFadeOutMs in 0L..sfxDurationMs
+            )
         if (isDestroyed || mode !in setOf("transition", "outgoing", "incoming") ||
             strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
-            !supported(outgoingUri) || !supported(incomingUri) ||
+            !supported(outgoingUri) || !supported(incomingUri) || !validSfx ||
             outgoingStartMs < 0L || incomingStartMs < 0L || durationMs !in 2000L..15000L ||
             outgoingStartMs > Long.MAX_VALUE - durationMs ||
             incomingStartMs > Long.MAX_VALUE - durationMs || isCommunicationActive() ||
@@ -1658,11 +1686,25 @@ class Media3PlaybackService : MediaSessionService() {
                 .also { previewOutgoingPlayer = it }
             val incoming = previewIncomingPlayer ?: newPlayer(false, "preview_in")
                 .also { previewIncomingPlayer = it }
+            val sfxPlayer = if (sfxUri != null) {
+                previewSfxPlayer ?: ExoPlayer.Builder(this)
+                    .setMediaSourceFactory(DefaultMediaSourceFactory(this))
+                    .build()
+                    .also { created ->
+                        created.setAudioAttributes(audioAttributes(), false)
+                        created.volume = 0f
+                        previewSfxPlayer = created
+                    }
+            } else null
+
             DspEngineSinkHook.activateDeck("preview_out")
             DspEngineSinkHook.activateDeck("preview_in")
             outgoing.volume = if (mode == "incoming") 0f else 0.78f
             incoming.volume = if (mode == "outgoing") 0f else 0.78f
             previewStartRequested = false
+            previewSfxPending = sfxUri != null
+            previewSfxActive = false
+            previewMusicComplete = false
 
             fun maybeBeginRamp() {
                 val requiredDecksPlaying = Media3TransitionPreviewEnvelope.requiredDecksReady(
@@ -1674,6 +1716,45 @@ class Media3PlaybackService : MediaSessionService() {
                 previewPrepareTimeout?.let(mainHandler::removeCallbacks)
                 previewPrepareTimeout = null
                 val startedAt = android.os.SystemClock.elapsedRealtime()
+                if (sfxPlayer != null && sfxUri != null) {
+                    val startSfx = Runnable {
+                        if (generation != previewGeneration) return@Runnable
+                        previewSfxPending = false
+                        previewSfxActive = true
+                        sfxPlayer.volume = 0f
+                        sfxPlayer.play()
+                        val sfxStartedAt = android.os.SystemClock.elapsedRealtime()
+                        val sfxRamp = object : Runnable {
+                            override fun run() {
+                                if (generation != previewGeneration) return
+                                val elapsed = android.os.SystemClock.elapsedRealtime() - sfxStartedAt
+                                val gain = Media3TransitionPreviewSfxEnvelope.gain(
+                                    elapsed,
+                                    sfxDurationMs,
+                                    sfxGain.toDouble(),
+                                    sfxFadeInMs,
+                                    sfxFadeOutMs,
+                                )
+                                sfxPlayer.volume = gain.toFloat()
+                                if (elapsed >= sfxDurationMs) {
+                                    sfxPlayer.volume = 0f
+                                    runCatching { sfxPlayer.pause(); sfxPlayer.stop(); sfxPlayer.clearMediaItems() }
+                                    previewSfxActive = false
+                                    previewSfxRampRunnable = null
+                                    if (previewMusicComplete && generation == previewGeneration) {
+                                        stopTransitionPreview()
+                                    }
+                                } else {
+                                    mainHandler.postDelayed(this, 20L)
+                                }
+                            }
+                        }
+                        previewSfxRampRunnable = sfxRamp
+                        mainHandler.post(sfxRamp)
+                    }
+                    previewSfxStartRunnable = startSfx
+                    mainHandler.postDelayed(startSfx, sfxTriggerOffsetMs)
+                }
                 val ramp = object : Runnable {
                     override fun run() {
                         if (generation != previewGeneration) return
@@ -1682,8 +1763,31 @@ class Media3PlaybackService : MediaSessionService() {
                         val gains = Media3TransitionPreviewEnvelope.gains(strategy, progress, mode, crossfadeCurve)
                         outgoing.volume = (0.78 * gains.outgoing).toFloat()
                         incoming.volume = (0.78 * gains.incoming).toFloat()
-                        if (progress >= 1.0) stopTransitionPreview()
-                        else mainHandler.postDelayed(this, 20L)
+                        if (progress >= 1.0) {
+                            previewRampRunnable = null
+                            previewMusicComplete = true
+                            outgoing.pause()
+                            outgoing.stop()
+                            outgoing.clearMediaItems()
+                            outgoing.volume = 0f
+                            incoming.pause()
+                            incoming.stop()
+                            incoming.clearMediaItems()
+                            incoming.volume = 0f
+                            previewOutgoingListener?.let(outgoing::removeListener)
+                            previewIncomingListener?.let(incoming::removeListener)
+                            previewOutgoingListener = null
+                            previewIncomingListener = null
+                            DspEngineSinkHook.suspendDeck("preview_out")
+                            DspEngineSinkHook.suspendDeck("preview_in")
+                            gainPolicy.setPreviewDuckGain(1f)
+                            applyDeckVolumes()
+                            if (!previewSfxPending && !previewSfxActive) {
+                                stopTransitionPreview()
+                            }
+                        } else {
+                            mainHandler.postDelayed(this, 20L)
+                        }
                     }
                 }
                 previewRampRunnable = ramp
@@ -1695,8 +1799,9 @@ class Media3PlaybackService : MediaSessionService() {
                     outgoing.playbackState == Player.STATE_READY,
                     incoming.playbackState == Player.STATE_READY,
                 )
+                val sfxReady = sfxPlayer == null || sfxPlayer.playbackState == Player.STATE_READY
                 if (generation != previewGeneration || !requiredDecksReady ||
-                    previewStartRequested
+                    !sfxReady || previewStartRequested
                 ) return
                 previewStartRequested = true
                 gainPolicy.setPreviewDuckGain(0.22f)
@@ -1719,10 +1824,18 @@ class Media3PlaybackService : MediaSessionService() {
                     if (generation == previewGeneration) stopTransitionPreview()
                 }
             }
+            val sfxListener = if (sfxPlayer != null) object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) { maybeStart() }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    if (generation == previewGeneration) stopTransitionPreview()
+                }
+            } else null
             previewOutgoingListener = outListener
             previewIncomingListener = inListener
+            previewSfxListener = sfxListener
             outgoing.addListener(outListener)
             incoming.addListener(inListener)
+            sfxListener?.let { sfxPlayer?.addListener(it) }
             if (mode != "incoming") {
                 outgoing.setMediaItem(MediaItem.Builder().setUri(outgoingUri).setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder().setStartPositionMs(outgoingStartMs)
@@ -1736,6 +1849,18 @@ class Media3PlaybackService : MediaSessionService() {
                         .setEndPositionMs(incomingStartMs + durationMs).build(),
                 ).build())
                 incoming.prepare()
+            }
+            if (sfxPlayer != null && sfxUri != null) {
+                sfxPlayer.stop()
+                sfxPlayer.clearMediaItems()
+                sfxPlayer.volume = 0f
+                sfxPlayer.setMediaItem(MediaItem.Builder().setUri(sfxUri).setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(0L)
+                        .setEndPositionMs(sfxDurationMs)
+                        .build(),
+                ).build())
+                sfxPlayer.prepare()
             }
             val timeout = Runnable {
                 if (generation == previewGeneration && previewRampRunnable == null) {
@@ -1752,13 +1877,20 @@ class Media3PlaybackService : MediaSessionService() {
         }
     }
 
-    /** Stop the audition and release both preview DSP handles. */
+    /** Stop the audition and release both preview DSP handles and its SFX tail. */
     fun stopTransitionPreview(): Boolean {
         previewGeneration++
         previewRampRunnable?.let(mainHandler::removeCallbacks)
         previewRampRunnable = null
         previewPrepareTimeout?.let(mainHandler::removeCallbacks)
         previewPrepareTimeout = null
+        previewSfxStartRunnable?.let(mainHandler::removeCallbacks)
+        previewSfxStartRunnable = null
+        previewSfxRampRunnable?.let(mainHandler::removeCallbacks)
+        previewSfxRampRunnable = null
+        previewSfxPending = false
+        previewSfxActive = false
+        previewMusicComplete = false
         previewStartRequested = false
         previewOutgoingPlayer?.let { p ->
             previewOutgoingListener?.let(p::removeListener)
@@ -1768,8 +1900,13 @@ class Media3PlaybackService : MediaSessionService() {
             previewIncomingListener?.let(p::removeListener)
             runCatching { p.pause(); p.stop(); p.clearMediaItems(); p.volume = 0f }
         }
+        previewSfxPlayer?.let { p ->
+            previewSfxListener?.let(p::removeListener)
+            runCatching { p.pause(); p.stop(); p.clearMediaItems(); p.volume = 0f }
+        }
         previewOutgoingListener = null
         previewIncomingListener = null
+        previewSfxListener = null
         DspEngineSinkHook.suspendDeck("preview_out")
         DspEngineSinkHook.suspendDeck("preview_in")
         gainPolicy.setPreviewDuckGain(1f)
@@ -3240,8 +3377,10 @@ class Media3PlaybackService : MediaSessionService() {
         voiceCuePlayer = null
         previewOutgoingPlayer?.release()
         previewIncomingPlayer?.release()
+        previewSfxPlayer?.release()
         previewOutgoingPlayer = null
         previewIncomingPlayer = null
+        previewSfxPlayer = null
         DspEngineSinkHook.forgetDeck("preview_out")
         DspEngineSinkHook.forgetDeck("preview_in")
         // abortDjScratchReleaseCapture has already interrupted the worker and
