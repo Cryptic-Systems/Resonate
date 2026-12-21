@@ -484,12 +484,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       latest = null;
     }
     if (!mounted) return;
+    final latestProject = latest;
     final choice = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('This mix changed elsewhere'),
         content: Text(
-          latest == null
+          latestProject == null
               ? 'The saved project is no longer available. Your current edits are still here; save them as a new project to keep them.'
               : 'Another editor saved a newer revision. Reload it and discard these unsaved edits, or save your current edits as a separate project.',
         ),
@@ -498,7 +499,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
             onPressed: () => Navigator.of(dialogContext).pop('cancel'),
             child: const Text('Keep editing'),
           ),
-          if (latest != null)
+          if (latestProject != null)
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop('reload'),
               child: const Text('Reload latest'),
@@ -511,12 +512,11 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       ),
     );
     if (!mounted || choice == null || choice == 'cancel') return;
-    final currentLatest = latest;
-    if (choice == 'reload' && currentLatest != null) {
+    if (choice == 'reload' && latestProject != null) {
       setState(() {
-        _nameController.text = currentLatest.name;
-        _tracks = List<MixProjectTrack>.of(currentLatest.tracks);
-        _savedProject = currentLatest;
+        _nameController.text = latestProject.name;
+        _tracks = List<MixProjectTrack>.of(latestProject.tracks);
+        _savedProject = latestProject;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Reloaded the latest saved mix revision.')),
