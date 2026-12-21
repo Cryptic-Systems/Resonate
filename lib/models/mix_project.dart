@@ -287,6 +287,7 @@ class MixProjectSettings {
     this.beatMatch = false,
     this.phraseAlign = false,
     this.energyProgression = MixEnergyProgression.preserve,
+    this.crossfadeCurve = 'equal_power',
     this.normalize = false,
     this.peakCeilingDb = -1,
     this.sampleRate = 44100,
@@ -299,6 +300,9 @@ class MixProjectSettings {
   final bool beatMatch;
   final bool phraseAlign;
   final MixEnergyProgression energyProgression;
+
+  /// Global gain-envelope law used when a transition has no local override.
+  final String crossfadeCurve;
   final bool normalize;
   final double peakCeilingDb;
   final int sampleRate;
@@ -311,6 +315,7 @@ class MixProjectSettings {
     'beatMatch': beatMatch,
     'phraseAlign': phraseAlign,
     'energyProgression': energyProgression.name,
+    'crossfadeCurve': crossfadeCurve,
     'normalize': normalize,
     'peakCeilingDb': peakCeilingDb,
     'sampleRate': sampleRate,
@@ -338,6 +343,11 @@ class MixProjectSettings {
       beatMatch: _boolean(map['beatMatch'] ?? false, 'settings.beatMatch'),
       phraseAlign: _boolean(map['phraseAlign'] ?? false, 'settings.phraseAlign'),
       energyProgression: progression.first,
+      // Older v1 documents predate this optional setting.
+      crossfadeCurve: _string(
+        map['crossfadeCurve'] ?? 'equal_power',
+        'settings.crossfadeCurve',
+      ),
       normalize: _boolean(map['normalize'] ?? false, 'settings.normalize'),
       peakCeilingDb: _number(map['peakCeilingDb'] ?? -1, 'settings.peakCeilingDb'),
       sampleRate: _integer(map['sampleRate'] ?? 44100, 'settings.sampleRate'),
@@ -347,6 +357,10 @@ class MixProjectSettings {
   }
 
   void validate() {
+    if (!const {'linear', 'equal_power', 'ease_in', 'ease_out', 'ease_in_out'}
+        .contains(crossfadeCurve)) {
+      throw FormatException('Unsupported crossfade curve: $crossfadeCurve.');
+    }
     if (targetDurationMs != null && targetDurationMs! <= 0) {
       throw const FormatException('Target duration must be positive.');
     }
