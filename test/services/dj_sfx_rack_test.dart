@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/dj_engine/core/dj_policy.dart';
 import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/services/dj_sfx_rack.dart';
+import 'package:resonate/services/dj_sfx_selection_policy.dart';
 import 'package:resonate/services/playback_engine_session.dart';
 import 'package:resonate/services/playback_backend.dart';
 
@@ -47,6 +48,31 @@ void main() {
   });
 
   group('DjSfxRack Media3 deck overlays', () {
+    test('automatic DJ plays a verified asset selected from the full catalogue', () async {
+      final rack = DjSfxRack(random: _SequenceRandom())
+        ..personality = DjSfxPersonality.explore;
+      final session = _RecordingDeckOverlaySession();
+
+      await rack.engage(
+        energyScore: 0.9,
+        transitionKind: DjTransitionKind.energyBridge,
+        aggressiveness: DjAggressiveness.balanced,
+        playbackSession: session,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      expect(rack.lastSelectedCatalogAssetId, isNotNull);
+      expect(
+        session.auxiliaryCalls.any(
+          (call) => call.startsWith('play:asset:///flutter_assets/assets/sfx/catalog/'),
+        ),
+        isTrue,
+        reason: 'Automatic catalogue selection must reach the verified Media3 auxiliary playback path.',
+      );
+
+      await rack.restore();
+    });
+
     test('restore invalidates a delayed SFX before it can engage', () async {
       final rack = DjSfxRack(random: _SequenceRandom());
       final session = _RecordingDeckOverlaySession();
@@ -159,7 +185,7 @@ void main() {
       }
     });
 
-    test('does not play an SFX when its bundled bytes cannot be verified', () async {
+    test('plays an explicit legacy SFX preset only after its catalogue bytes verify', () async {
       final rack = DjSfxRack(random: _SequenceRandom());
       final session = _RecordingDeckOverlaySession();
 
@@ -168,17 +194,21 @@ void main() {
         preset: DjSfxPreset.whoosh,
         playbackSession: session,
       );
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
 
       expect(rack.activePreset, DjSfxPreset.whoosh);
       expect(
         session.auxiliaryCalls,
-        isEmpty,
-        reason: 'Unverified or unavailable sample bytes must fail closed before Media3 playback',
+        hasLength(1),
+        reason: 'A bundled legacy preset must pass catalogue SHA-256 and length verification before Media3 playback.',
+      );
+      expect(
+        session.auxiliaryCalls.single,
+        startsWith('play:asset:///flutter_assets/assets/sfx/catalog/whooshes/'),
       );
 
       await rack.restore();
-      expect(session.auxiliaryCalls, isEmpty);
+      expect(session.auxiliaryCalls.last, 'stop');
       expect(rack.engaged, isFalse);
     });
 
