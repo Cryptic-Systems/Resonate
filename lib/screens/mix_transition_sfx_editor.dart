@@ -90,15 +90,20 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
       // must succeed before a manually selected asset reaches Media3.
       await asset.loadVerifiedBytes();
       if (!mounted || generation != _previewGeneration) return;
+      // Publish ownership before the platform call so dispose can still stop
+      // the preview if the dialog closes while Media3 is preparing it.
+      _previewBackend = session;
       await session.playAuxiliarySound(
         Uri.parse('asset:///flutter_assets/${asset.path}'),
         volume: cue.gain,
         endPosition: Duration(milliseconds: asset.durationMs),
       );
-      if (!mounted || generation != _previewGeneration) return;
+      if (!mounted || generation != _previewGeneration) {
+        await session.stopAuxiliarySound();
+        return;
+      }
       setState(() {
         _previewingAssetId = asset.id;
-        _previewBackend = session;
       });
       _previewTimer = Timer(Duration(milliseconds: asset.durationMs), () {
         if (mounted && generation == _previewGeneration) {
@@ -145,7 +150,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
   void dispose() {
     _previewTimer?.cancel();
     final backend = _previewBackend;
-    if (backend != null) unawaited(backend.stopAuxiliarySound());
+    if (backend != null) unawaited(backend.stopAuxiliarySound().catchError((_) {}));
     super.dispose();
   }
 
