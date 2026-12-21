@@ -104,6 +104,46 @@ void main() {
     expect(reopened.tracks.last.included, isTrue);
   });
 
+  testWidgets('manual screen offers a safe copy when the saved revision is stale', (tester) async {
+    final stale = await repository.create(project());
+    final newer = MixProject(
+      id: stale.id,
+      name: 'Changed elsewhere',
+      createdAt: stale.createdAt,
+      modifiedAt: DateTime.utc(2026, 12, 21, 1),
+      revision: stale.revision,
+      rendererVersion: stale.rendererVersion,
+      tracks: stale.tracks,
+      transitions: stale.transitions,
+      settings: stale.settings,
+      automation: stale.automation,
+    );
+    await repository.save(newer);
+    library = LibraryProvider();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<LibraryProvider>.value(
+        value: library,
+        child: MaterialApp(
+          home: DjManualMixScreen(project: stale),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Save draft'));
+    await tester.pumpAndSettle();
+    expect(find.text('This mix changed elsewhere'), findsOneWidget);
+    await tester.tap(find.text('Save my edits as copy'));
+    await tester.pumpAndSettle();
+
+    final projects = await repository.listProjects();
+    expect(projects, hasLength(2));
+    expect(projects.any((value) => value.id == stale.id), isTrue);
+    expect(projects.any((value) => value.id != stale.id), isTrue);
+    expect((await repository.load(stale.id))!.name, 'Changed elsewhere');
+  });
+
   testWidgets('manual screen opens transition and mix settings editors', (tester) async {
     final saved = await repository.create(project());
     library = LibraryProvider();
