@@ -226,6 +226,30 @@ void main() {
     ), throwsFormatException);
   });
 
+  test('rejects transition IDs that collide with track occurrence IDs', () {
+    expect(() => MixProject(
+      id: 'cross-kind-id-collision',
+      name: 'Ambiguous IDs',
+      createdAt: created,
+      tracks: [track('shared-id', 'song-a'), track('b', 'song-b')],
+      transitions: [
+        MixProjectTransition(
+          id: 'shared-id',
+          outgoingTrackId: 'shared-id',
+          incomingTrackId: 'b',
+        ),
+      ],
+      automation: [
+        MixAutomationLane(
+          id: 'lane',
+          targetId: 'shared-id',
+          parameter: 'gain',
+          points: const [MixAutomationPoint(timeMs: 0, value: 1)],
+        ),
+      ],
+    ), throwsFormatException);
+  });
+
   test('rejects transitions that no longer connect adjacent ordered tracks', () {
     expect(() => MixProject(
       id: 'bad-order', name: 'Bad order', createdAt: created,
