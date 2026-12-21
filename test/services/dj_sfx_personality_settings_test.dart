@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:resonate/dj_engine/core/dj_policy.dart';
 import 'package:resonate/services/dj_mode_settings_store.dart';
 import 'package:resonate/services/dj_sfx_selection_policy.dart';
 
@@ -24,7 +25,7 @@ void main() {
       );
       expect(
         await DjModeSettingsStore.mixingAggressiveness(),
-        isNot(DjAggressiveness.musical),
+        DjAggressiveness.balanced,
       );
     });
 
