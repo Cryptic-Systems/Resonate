@@ -533,7 +533,7 @@ void main() {
         'sfxUri': sfxUri.toString(),
         'sfxDurationMs': 1400,
         'sfxTriggerOffsetMs': 1800,
-        'sfxGain': 0.7,
+        'sfxGain': 0.07,
         'sfxFadeInMs': 80,
         'sfxFadeOutMs': 300,
       });
