@@ -722,7 +722,12 @@ extension MusicProviderDjHandoff on MusicProvider {
     await (session as PlaybackTransitionPreviewBackend).playTransitionPreview(
       outgoingUri: outgoingUri, incomingUri: incomingUri,
       outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
-      strategy: strategy, mode: mode,
+      strategy: strategy, mode: mode, sfxUri: sfxUri,
+      sfxDurationMs: sfxDurationMs,
+      sfxTriggerOffsetMs: sfxTriggerOffsetMs,
+      sfxGain: sfxGain,
+      sfxFadeInMs: sfxFadeInMs,
+      sfxFadeOutMs: sfxFadeOutMs,
     );
   }
 
