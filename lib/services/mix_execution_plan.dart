@@ -116,6 +116,15 @@ class MixExecutionPlanCompiler {
       if (outgoing != null) {
         authored = _transitionBetween(project.transitions, outgoing.id, track.id);
         final requestedDuration = authored == null || authored.durationMs == 0 ? project.settings.transitionDurationMs : authored.durationMs;
+        if (requestedDuration <= 0) {
+          issues.add(MixPlanIssue(
+            code: 'unsupported_zero_duration_transition',
+            message: 'This renderer requires a positive transition duration. Hard-cut transitions are not supported yet.',
+            severity: MixPlanIssueSeverity.error,
+            trackId: track.id,
+            transitionId: authored?.id,
+          ));
+        }
         final previous = plannedTracks.last;
         final derivedStart = previous.outputEndMs - requestedDuration;
         if (track.timelineStartMs != null) {
