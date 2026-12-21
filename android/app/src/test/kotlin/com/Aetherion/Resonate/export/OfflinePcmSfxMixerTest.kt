@@ -6,6 +6,19 @@ import org.junit.Test
 
 class OfflinePcmSfxMixerTest {
     @Test
+    fun zeroFadeDurationsPreserveLegacyConstantGain() {
+        val output = ShortArray(8)
+        OfflinePcmSfxMixer.mixInto(
+            output = output,
+            outputStartFrame = 0L,
+            cueStartFrame = 0L,
+            cueStereoPcm16 = ShortArray(8) { 10_000 },
+            gain = 0.1,
+        )
+        repeat(4) { assertFrame(output, it, 1_000) }
+    }
+
+    @Test
     fun fadeInStartsAtSilenceAndReachesConfiguredGain() {
         val output = ShortArray(8)
         val cue = ShortArray(8) { 10_000 }
