@@ -103,6 +103,7 @@ void main() {
     await tester.enterText(gainField, '-3');
     await tester.enterText(rateField, '1.25');
     await tester.tap(find.text('Apply'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
@@ -112,6 +113,7 @@ void main() {
     expect(tester.widget<TextField>(gainField).controller!.text, '-3.0');
     expect(tester.widget<TextField>(rateField).controller!.text, '1.25');
     await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
@@ -127,6 +129,7 @@ void main() {
     await tester.enterText(cueInField, '0:10');
     await tester.enterText(cueOutField, '2:30');
     await tester.tap(find.text('Apply'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
