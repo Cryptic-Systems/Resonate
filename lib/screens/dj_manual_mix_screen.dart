@@ -686,7 +686,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     final initial = project.settings;
     final transitionController = TextEditingController(text: initial.transitionDurationMs.toString());
     final targetController = TextEditingController(
-      text: initial.targetDurationMs == null ? '' : (initial.targetDurationMs! ~/ 1000).toString(),
+      text: initial.targetDurationMs == null ? '' : (initial.targetDurationMs! ~/ 60000).toString(),
     );
     final peakController = TextEditingController(text: initial.peakCeilingDb.toString());
     var sampleRate = initial.sampleRate;
