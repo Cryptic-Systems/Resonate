@@ -708,7 +708,7 @@ extension MusicProviderDjHandoff on MusicProvider {
     Uri? sfxUri,
     int sfxDurationMs = 0,
     int sfxTriggerOffsetMs = 0,
-    double sfxGain = 0.65,
+    double sfxGain = 0.08,
     int sfxFadeInMs = 80,
     int sfxFadeOutMs = 300,
   }) async {
