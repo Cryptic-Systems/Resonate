@@ -87,6 +87,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Track A'), findsOneWidget);
+    expect(find.textContaining('Opening •'), findsOneWidget);
+    expect(find.textContaining('Closing •'), findsOneWidget);
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Exclude from mix'));
