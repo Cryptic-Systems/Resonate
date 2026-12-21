@@ -188,6 +188,9 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                     itemBuilder: (context, index) {
                       final cue = _cues[index];
                       final selectedAsset = _asset(cue.assetId);
+                      final assetDurationMs = selectedAsset?.durationMs ?? 0;
+                      final fadeInMaxMs = (assetDurationMs - cue.fadeOutMs).clamp(0, assetDurationMs);
+                      final fadeOutMaxMs = (assetDurationMs - cue.fadeInMs).clamp(0, assetDurationMs);
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -216,11 +219,14 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                     unawaited(_stopPreview());
                                     final firstAsset = _assetsInCategory(category).first;
                                     setState(() {
-                                      _cues[index] = MixProjectSfxCue(
+                                      final fadeInMs = cue.fadeInMs.clamp(0, firstAsset.durationMs).toInt();
+                                      final fadeOutMs = cue.fadeOutMs
+                                          .clamp(0, firstAsset.durationMs - fadeInMs)
+                                          .toInt();
+                                      _cues[index] = cue.copyWith(
                                         assetId: firstAsset.id,
-                                        offsetMs: cue.offsetMs,
-                                        gain: cue.gain,
-                                        enabled: cue.enabled,
+                                        fadeInMs: fadeInMs,
+                                        fadeOutMs: fadeOutMs,
                                       );
                                     });
                                   },
@@ -251,12 +257,17 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                   onChanged: (id) {
                                     if (id == null) return;
                                     unawaited(_stopPreview());
+                                    final nextAsset = _asset(id);
+                                    if (nextAsset == null) return;
+                                    final fadeInMs = cue.fadeInMs.clamp(0, nextAsset.durationMs).toInt();
+                                    final fadeOutMs = cue.fadeOutMs
+                                        .clamp(0, nextAsset.durationMs - fadeInMs)
+                                        .toInt();
                                     setState(() {
-                                      _cues[index] = MixProjectSfxCue(
+                                      _cues[index] = cue.copyWith(
                                         assetId: id,
-                                        offsetMs: cue.offsetMs,
-                                        gain: cue.gain,
-                                        enabled: cue.enabled,
+                                        fadeInMs: fadeInMs,
+                                        fadeOutMs: fadeOutMs,
                                       );
                                     });
                                   },
@@ -305,13 +316,58 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                             max: maxOffset.toDouble().clamp(1, 120000).toDouble(),
                             value: cue.offsetMs.clamp(0, maxOffset).toDouble(),
                             onChanged: (value) => setState(() {
-                              _cues[index] = MixProjectSfxCue(
-                                assetId: cue.assetId,
-                                offsetMs: value.round(),
-                                gain: cue.gain,
-                                enabled: cue.enabled,
-                              );
+                              _cues[index] = cue.copyWith(offsetMs: value.round());
                             }),
+                          ),
+                          Row(
+                            children: [
+                              const Text('Fade in'),
+                              Expanded(
+                                child: Slider(
+                                  min: 0,
+                                  max: fadeInMaxMs > 0 ? fadeInMaxMs.toDouble() : 1,
+                                  value: cue.fadeInMs.clamp(0, fadeInMaxMs).toDouble(),
+                                  onChanged: selectedAsset == null
+                                      ? null
+                                      : (value) => setState(() {
+                                            final fadeInMs = value.round();
+                                            final fadeOutMs = cue.fadeOutMs
+                                                .clamp(0, assetDurationMs - fadeInMs)
+                                                .toInt();
+                                            _cues[index] = cue.copyWith(
+                                              fadeInMs: fadeInMs,
+                                              fadeOutMs: fadeOutMs,
+                                            );
+                                          }),
+                                ),
+                              ),
+                              Text('${cue.fadeInMs} ms'),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              const Text('Fade out'),
+                              Expanded(
+                                child: Slider(
+                                  min: 0,
+                                  max: fadeOutMaxMs > 0 ? fadeOutMaxMs.toDouble() : 1,
+                                  value: cue.fadeOutMs.clamp(0, fadeOutMaxMs).toDouble(),
+                                  onChanged: selectedAsset == null
+                                      ? null
+                                      : (value) => setState(() {
+                                            final fadeOutMs = value.round();
+                                            final fadeInMs = cue.fadeInMs
+                                                .clamp(0, assetDurationMs - fadeOutMs)
+                                                .toInt();
+                                            _cues[index] = cue.copyWith(
+                                              fadeInMs: fadeInMs,
+                                              fadeOutMs: fadeOutMs,
+                                            );
+                                          }),
+                                ),
+                              ),
+                              Text('${cue.fadeOutMs} ms'),
+                            ],
                           ),
                           Row(
                             children: [
@@ -322,12 +378,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                   max: 0.12,
                                   value: cue.gain.clamp(0.001, 0.12).toDouble(),
                                   onChanged: (value) => setState(() {
-                                    _cues[index] = MixProjectSfxCue(
-                                      assetId: cue.assetId,
-                                      offsetMs: cue.offsetMs,
-                                      gain: value,
-                                      enabled: cue.enabled,
-                                    );
+                                    _cues[index] = cue.copyWith(gain: value);
                                   }),
                                 ),
                               ),
@@ -339,12 +390,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                             title: const Text('Enabled'),
                             value: cue.enabled,
                             onChanged: (enabled) => setState(() {
-                              _cues[index] = MixProjectSfxCue(
-                                assetId: cue.assetId,
-                                offsetMs: cue.offsetMs,
-                                gain: cue.gain,
-                                enabled: enabled,
-                              );
+                              _cues[index] = cue.copyWith(enabled: enabled);
                             }),
                           ),
                         ],
@@ -377,7 +423,10 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                       cue.offsetMs >= widget.durationMs ||
                       !cue.gain.isFinite ||
                       cue.gain <= 0 ||
-                      cue.gain > 0.12)
+                      cue.gain > 0.12 ||
+                      cue.fadeInMs < 0 ||
+                      cue.fadeOutMs < 0 ||
+                      cue.fadeInMs + cue.fadeOutMs > (_asset(cue.assetId)?.durationMs ?? 0))
               ? null
               : () => Navigator.pop(
                     context,
