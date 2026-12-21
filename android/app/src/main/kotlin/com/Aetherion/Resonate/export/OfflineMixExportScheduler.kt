@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit
 
 /** Creates a durable descriptor first, then enqueues WorkManager with only its stable ID. */
 internal object OfflineMixExportScheduler {
+    @Synchronized
     fun enqueue(
         context: Context,
         planJson: String,
