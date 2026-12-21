@@ -19,7 +19,7 @@ class Media3TransitionPreviewSfxEnvelopeTest {
     @Test
     fun elapsedTimeIsClampedAndZeroFadesKeepConstantGain() {
         assertEquals(0.65, Media3TransitionPreviewSfxEnvelope.gain(-50, 1000, 0.065, 0, 0), 0.000001)
-        assertEquals(0.65, Media3TransitionPreviewSfxEnvelope.gain(1500, 1000, 0.65, 0, 0), 0.000001)
+        assertEquals(0.65, Media3TransitionPreviewSfxEnvelope.gain(1500, 1000, 0.065, 0, 0), 0.000001)
     }
 
     @Test(expected = IllegalArgumentException::class)
