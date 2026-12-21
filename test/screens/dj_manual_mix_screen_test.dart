@@ -179,12 +179,19 @@ void main() {
     expect(find.text('Mix settings'), findsOneWidget);
     expect(find.text('Sample rate'), findsOneWidget);
     expect(find.text('MP3 bitrate'), findsOneWidget);
+    final targetDuration = find.byWidgetPredicate(
+      (widget) => widget is TextField &&
+          widget.decoration?.labelText == 'Target duration (minutes, optional)',
+    );
+    await tester.enterText(targetDuration, '5');
     await tester.tap(find.text('44.1 kHz'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('48 kHz').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
-    expect((await repository.load(saved.id))!.settings.sampleRate, 48000);
+    final persistedSettings = (await repository.load(saved.id))!.settings;
+    expect(persistedSettings.sampleRate, 48000);
+    expect(persistedSettings.targetDurationMs, 300000);
   });
 }
