@@ -208,6 +208,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       cueOutController.dispose();
     }
     if (selectedCues == null || !mounted) return;
+    final appliedCues = selectedCues;
     final currentIndex = _tracks.indexWhere((item) => item.id == track.id);
     if (currentIndex < 0) return;
     setState(() {
@@ -220,8 +221,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         durationMs: track.durationMs,
         sourceFingerprint: track.sourceFingerprint,
         timelineStartMs: track.timelineStartMs,
-        cueInMs: selectedCues![0],
-        cueOutMs: selectedCues[1] == track.durationMs ? null : selectedCues[1],
+        cueInMs: appliedCues[0],
+        cueOutMs: appliedCues[1] == track.durationMs ? null : appliedCues[1],
         gainDb: track.gainDb,
         playbackRate: track.playbackRate,
         included: track.included,
