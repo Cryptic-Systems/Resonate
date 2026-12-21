@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/dj_sfx_asset_catalog.dart';
 import '../models/mix_project.dart';
+import '../providers/music_provider.dart';
+import '../services/playback_backend.dart';
 
 Future<List<MixProjectSfxCue>?> showMixTransitionSfxEditor({
   required BuildContext context,
@@ -41,6 +46,10 @@ class MixTransitionSfxEditor extends StatefulWidget {
 
 class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
   late List<MixProjectSfxCue> _cues;
+  Timer? _previewTimer;
+  String? _previewingAssetId;
+  PlaybackAuxiliaryEffectsBackend? _previewBackend;
+  int _previewGeneration = 0;
 
   List<String> get _categories => widget.assets
       .map((asset) => asset.category)
@@ -58,11 +67,86 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
     _cues = List.of(widget.initialCues);
   }
 
+  Future<void> _previewAsset(DjSfxAsset asset, MixProjectSfxCue cue) async {
+    final music = context.read<MusicProvider>();
+    if (music.isPlaying || music.transitionInProgress) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pause playback before previewing a transition sound.')),
+      );
+      return;
+    }
+    final session = music.media3PlaybackSession;
+    if (session is! PlaybackAuxiliaryEffectsBackend) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('SFX preview is unavailable because the Media3 playback session is not ready.')),
+      );
+      return;
+    }
+    final generation = ++_previewGeneration;
+    _previewTimer?.cancel();
+    try {
+      await session.stopAuxiliarySound();
+      // The same exact-length and SHA-256 verification used by Automatic DJ
+      // must succeed before a manually selected asset reaches Media3.
+      await asset.loadVerifiedBytes();
+      if (!mounted || generation != _previewGeneration) return;
+      await session.playAuxiliarySound(
+        Uri.parse('asset:///flutter_assets/${asset.path}'),
+        volume: cue.gain,
+        endPosition: Duration(milliseconds: asset.durationMs),
+      );
+      if (!mounted || generation != _previewGeneration) return;
+      setState(() {
+        _previewingAssetId = asset.id;
+        _previewBackend = session;
+      });
+      _previewTimer = Timer(Duration(milliseconds: asset.durationMs), () {
+        if (mounted && generation == _previewGeneration) {
+          setState(() {
+            _previewingAssetId = null;
+            _previewBackend = null;
+          });
+        }
+      });
+    } catch (error) {
+      if (!mounted || generation != _previewGeneration) return;
+      setState(() {
+        _previewingAssetId = null;
+        _previewBackend = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not preview this sound effect: $error')),
+      );
+    }
+  }
+
+  Future<void> _stopPreview() async {
+    ++_previewGeneration;
+    _previewTimer?.cancel();
+    _previewTimer = null;
+    final backend = _previewBackend;
+    _previewBackend = null;
+    if (mounted) setState(() => _previewingAssetId = null);
+    if (backend != null) {
+      try {
+        await backend.stopAuxiliarySound();
+      } catch (_) {}
+    }
+  }
+
   DjSfxAsset? _asset(String id) {
     for (final asset in widget.assets) {
       if (asset.id == id) return asset;
     }
     return null;
+  }
+
+  @override
+  void dispose() {
+    _previewTimer?.cancel();
+    final backend = _previewBackend;
+    if (backend != null) unawaited(backend.stopAuxiliarySound());
+    super.dispose();
   }
 
   @override
@@ -108,6 +192,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                   ).toList(growable: false),
                                   onChanged: (category) {
                                     if (category == null) return;
+                                    unawaited(_stopPreview());
                                     final firstAsset = _assetsInCategory(category).first;
                                     setState(() {
                                       _cues[index] = MixProjectSfxCue(
@@ -144,6 +229,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                   ).toList(growable: false),
                                   onChanged: (id) {
                                     if (id == null) return;
+                                    unawaited(_stopPreview());
                                     setState(() {
                                       _cues[index] = MixProjectSfxCue(
                                         assetId: id,
@@ -156,8 +242,24 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                 ),
                               ),
                               IconButton(
+                                tooltip: _previewingAssetId == selectedAsset?.id
+                                    ? 'Stop preview'
+                                    : 'Preview sound effect',
+                                onPressed: selectedAsset == null
+                                    ? null
+                                    : () => _previewingAssetId == selectedAsset.id
+                                        ? _stopPreview()
+                                        : _previewAsset(selectedAsset, cue),
+                                icon: Icon(_previewingAssetId == selectedAsset?.id
+                                    ? Icons.stop_rounded
+                                    : Icons.play_arrow_rounded),
+                              ),
+                              IconButton(
                                 tooltip: 'Remove sound effect',
-                                onPressed: () => setState(() => _cues.removeAt(index)),
+                                onPressed: () {
+                                  if (_previewingAssetId == cue.assetId) unawaited(_stopPreview());
+                                  setState(() => _cues.removeAt(index));
+                                },
                                 icon: const Icon(Icons.delete_outline_rounded),
                               ),
                             ],
