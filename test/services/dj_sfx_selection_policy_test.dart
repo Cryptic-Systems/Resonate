@@ -139,6 +139,25 @@ void main() {
       expect(selected!.category, isNot('whooshes'));
     });
 
+    test('Explore prioritizes a fresh category over a recently used asset', () {
+      final selected = policy.select(
+        assets: catalogue,
+        personality: DjSfxPersonality.explore,
+        energyScore: 0.5,
+        transitionKind: DjTransitionKind.phraseBlend,
+        random: math.Random(9),
+        recentAssetIds: {'celebration-confetti'},
+        recentCategories: {'whooshes', 'shimmers', 'impacts'},
+        previousCategory: 'impacts',
+        allowSkip: false,
+      );
+
+      // Category variety wins when every fresh-category asset has appeared
+      // recently; asset repetition is preferable to getting stuck in one family.
+      expect(selected, isNotNull);
+      expect(selected!.category, 'celebration');
+    });
+
     test('selector avoids recently used assets when alternatives exist', () {
       final selected = policy.select(
         assets: catalogue,
