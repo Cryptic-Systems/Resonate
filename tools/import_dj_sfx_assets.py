@@ -304,7 +304,7 @@ def main() -> int:
         "    }",
         "}",
     ])
-    KOTLIN_CATALOG.write_text("\\n".join(kotlin_lines) + "\\n", encoding="utf-8")
+    KOTLIN_CATALOG.write_text("\n".join(kotlin_lines) + "\n", encoding="utf-8")
 
     dart_entries = "\n".join(
         f'  "{item["id"]}": "{item["path"]}",' for item in unique if item["usage"] == "dj"
