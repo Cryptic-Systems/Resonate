@@ -49,7 +49,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   DjSfxAssetCatalog? _previewSfxCatalog;
   String _previewSfxId = '';
   int _previewSfxTriggerMs = 0;
-  double _previewSfxGain = 0.65;
+  double _previewSfxGain = 0.08;
   int _previewSfxFadeInMs = 80;
   int _previewSfxFadeOutMs = 300;
   String? _status, _error;
