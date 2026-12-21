@@ -1170,6 +1170,26 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     }
   }
 
+  void _onTrackMenuAction(String action, int index) {
+    if (action == 'source') {
+      _replaceTrackSource(index);
+    } else if (action == 'include') {
+      _toggleTrackIncluded(index);
+    } else if (action == 'adjust') {
+      _editTrackAdjustments(index);
+    } else if (action == 'cues') {
+      _editTrackCues(index);
+    } else if (action == 'transition') {
+      _editTransition(index);
+    } else if (action == 'sfx') {
+      _editTransitionSfx(index);
+    } else if (action == 'lock') {
+      _toggleTrackLock(index);
+    } else if (action == 'remove') {
+      _removeTrack(_tracks[index].id);
+    }
+  }
+
   String _duration(int milliseconds) {
     final seconds = milliseconds ~/ 1000;
     return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -1282,60 +1302,30 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                             leading: CircleAvatar(child: Text('${index + 1}')),
                             title: Text(track.included ? track.title : '${track.title} (excluded)', maxLines: 1, overflow: TextOverflow.ellipsis, style: track.included ? null : TextStyle(color: theme.colorScheme.onSurfaceVariant)),
                             subtitle: Text('${track.artist} • ${ManualMixTrackCuePolicy.formatTimecode(track.cueInMs)}–${ManualMixTrackCuePolicy.formatTimecode(track.effectiveCueOutMs)}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Replace or relink source',
-                                  onPressed: _saving || _exporting ? null : () => _replaceTrackSource(index),
-                                  icon: const Icon(Icons.swap_horiz_rounded),
+                            trailing: PopupMenuButton<String>(
+                              tooltip: 'Track and transition actions',
+                              enabled: !_saving && !_exporting,
+                              onSelected: (action) => _onTrackMenuAction(action, index),
+                              itemBuilder: (context) => [
+                                const PopupMenuItem(value: 'source', child: Text('Replace / relink source')),
+                                PopupMenuItem(
+                                  value: 'include',
+                                  child: Text(track.included ? 'Exclude from mix' : 'Include in mix'),
                                 ),
-                                IconButton(
-                                  tooltip: track.included ? 'Exclude from mix' : 'Include in mix',
-                                  onPressed: _saving || _exporting
-                                      ? null
-                                      : () => _toggleTrackIncluded(index),
-                                  icon: Icon(track.included ? Icons.visibility_rounded : Icons.visibility_off_rounded),
-                                ),
-                                IconButton(
-                                  tooltip: 'Edit gain and playback rate',
-                                  onPressed: _saving || _exporting
-                                      ? null
-                                      : () => _editTrackAdjustments(index),
-                                  icon: const Icon(Icons.tune_rounded),
-                                ),
-                                IconButton(
-                                  tooltip: 'Edit source cue in/out',
-                                  onPressed: _saving || _exporting
-                                      ? null
-                                      : () => _editTrackCues(index),
-                                  icon: const Icon(Icons.content_cut_rounded),
-                                ),
+                                const PopupMenuItem(value: 'adjust', child: Text('Gain and playback rate')),
+                                const PopupMenuItem(value: 'cues', child: Text('Source cue in / out')),
                                 if (index + 1 < _tracks.length) ...[
-                                  IconButton(
-                                    tooltip: 'Edit transition settings',
-                                    onPressed: _saving || _exporting ? null : () => _editTransition(index),
-                                    icon: const Icon(Icons.tune_rounded),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Edit transition sound effects',
-                                    onPressed: _saving || _exporting ? null : () => _editTransitionSfx(index),
-                                    icon: const Icon(Icons.graphic_eq_rounded),
-                                  ),
+                                  const PopupMenuItem(value: 'transition', child: Text('Transition settings')),
+                                  const PopupMenuItem(value: 'sfx', child: Text('Transition sound effects')),
                                 ],
-                                IconButton(
-                                  tooltip: track.locked ? 'Unlock track position' : 'Lock track position',
-                                  onPressed: _exporting ? null : () => _toggleTrackLock(index),
-                                  icon: Icon(
-                                    track.locked ? Icons.lock_rounded : Icons.lock_open_rounded,
-                                  ),
+                                PopupMenuItem(
+                                  value: 'lock',
+                                  child: Text(track.locked ? 'Unlock track position' : 'Lock track position'),
                                 ),
-                                IconButton(
-                                  tooltip: track.locked ? 'Unlock before removing' : 'Remove occurrence',
-                                  onPressed: _exporting || track.locked
-                                      ? null
-                                      : () => _removeTrack(track.id),
-                                  icon: const Icon(Icons.remove_circle_outline_rounded),
+                                PopupMenuItem(
+                                  value: 'remove',
+                                  enabled: !track.locked,
+                                  child: const Text('Remove occurrence'),
                                 ),
                               ],
                             ),
