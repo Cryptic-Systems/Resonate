@@ -10,6 +10,7 @@ void main() {
     String songId = 'song-a',
     String title = 'Track A',
     int sourceEndMs = 120000,
+    int sourceDurationMs = 120000,
   }) => MixExecutionTrack(
     occurrenceId: 'occurrence-a',
     songId: songId,
@@ -19,7 +20,7 @@ void main() {
     sourceFingerprint: null,
     sourceStartMs: 0,
     sourceEndMs: sourceEndMs,
-    sourceDurationMs: sourceEndMs,
+    sourceDurationMs: sourceDurationMs,
     outputStartMs: 0,
     outputDurationMs: sourceEndMs,
     gainDb: 0,
@@ -91,6 +92,16 @@ void main() {
         ),
       ),
     );
+  });
+
+
+  test('compares full source duration rather than the saved cue-out point', () {
+    final result = resolver.resolve(
+      tracks: [track(sourceEndMs: 110000, sourceDurationMs: 120000)],
+      librarySongs: [song(durationMs: 120000)],
+    );
+
+    expect(result, {'song-a': 'content://media/audio/1'});
   });
 
   test('allows small duration metadata rounding differences', () {
