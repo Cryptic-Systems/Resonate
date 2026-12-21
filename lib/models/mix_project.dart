@@ -583,7 +583,15 @@ class MixProject {
     }
 
     final transitionIds = <String>{};
+    final transitionPairs = <String>{};
     for (final transition in transitions) {
+      final pairKey = jsonEncode([transition.outgoingTrackId, transition.incomingTrackId]);
+      if (!transitionPairs.add(pairKey)) {
+        throw FormatException(
+          'Only one transition may connect each track occurrence pair '
+          '(${transition.outgoingTrackId} -> ${transition.incomingTrackId}).',
+        );
+      }
       if (transition.id.trim().isEmpty ||
           trackById.containsKey(transition.id) ||
           !transitionIds.add(transition.id)) {

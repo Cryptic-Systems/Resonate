@@ -283,4 +283,86 @@ void main() {
     );
   });
 
+
+  test('rejects duplicate transitions for the same track occurrence pair', () {
+    expect(
+      () => project(
+        transitions: [
+          MixProjectTransition(
+            id: 'ab-primary',
+            outgoingTrackId: 'a',
+            incomingTrackId: 'b',
+            durationMs: 6000,
+          ),
+          MixProjectTransition(
+            id: 'ab-secondary',
+            outgoingTrackId: 'a',
+            incomingTrackId: 'b',
+            durationMs: 9000,
+          ),
+        ],
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('restored project compiles to identical execution-plan JSON', () {
+    final original = project(
+      tracks: [
+        MixProjectTrack(
+          id: 'a',
+          songId: 'song-a',
+          title: 'A',
+          artist: 'Artist A',
+          album: 'Album A',
+          durationMs: 120000,
+          cueInMs: 750,
+          cueOutMs: 118000,
+          gainDb: -2.5,
+          sourceFingerprint: 'fingerprint-a',
+        ),
+        MixProjectTrack(
+          id: 'b',
+          songId: 'song-b',
+          title: 'B',
+          artist: 'Artist B',
+          album: 'Album B',
+          durationMs: 100000,
+          cueInMs: 1200,
+          playbackRate: 1.05,
+        ),
+      ],
+      transitions: [
+        MixProjectTransition(
+          id: 'ab',
+          outgoingTrackId: 'a',
+          incomingTrackId: 'b',
+          kind: DjTransitionKind.phraseBlend,
+          durationMs: 7000,
+          sfxCues: const [
+            MixProjectSfxCue(
+              assetId: 'whooshes-whoosh-medium-medium-f044a68bb4',
+              offsetMs: 1800,
+              gain: 0.05,
+              fadeInMs: 100,
+              fadeOutMs: 220,
+            ),
+          ],
+        ),
+      ],
+      settings: const MixProjectSettings(
+        transitionDurationMs: 7000,
+        beatMatch: true,
+        phraseAlign: true,
+        crossfadeCurve: 'ease_in_out',
+      ),
+    );
+    final restored = MixProject.fromJson(original.toJson());
+
+    expect(
+      compiler.compile(restored).toJsonString(),
+      compiler.compile(original).toJsonString(),
+    );
+  });
+
 }
