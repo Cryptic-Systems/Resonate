@@ -100,6 +100,19 @@ class MixExecutionPlanCompiler {
       MixProjectTransition? authored;
       var outputStart = track.timelineStartMs ?? 0;
 
+      // The first included occurrence defines the output origin. A positive
+      // authored timeline offset cannot be represented by the current native
+      // renderer contract, so block it here instead of deferring failure.
+      if (index == 0 && track.timelineStartMs != null &&
+          track.timelineStartMs! > 0) {
+        issues.add(MixPlanIssue(
+          code: 'unsupported_initial_track_offset',
+          message: 'The first included track must start at timeline zero; adjust its timeline placement before rendering.',
+          severity: MixPlanIssueSeverity.error,
+          trackId: track.id,
+        ));
+      }
+
       if (outgoing != null) {
         authored = _transitionBetween(project.transitions, outgoing.id, track.id);
         final requestedDuration = authored == null || authored.durationMs == 0 ? project.settings.transitionDurationMs : authored.durationMs;
