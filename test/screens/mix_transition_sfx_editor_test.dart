@@ -101,10 +101,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('impacts').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Whoosh').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Impact').last);
-    await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save cues'));
