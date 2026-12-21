@@ -893,77 +893,103 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     final project = _buildProject();
     if (index >= project.transitions.length) return;
     final transition = project.transitions[index];
-    final durationController = TextEditingController(
-      text: transition.durationMs.toString(),
-    );
+    final durationController = TextEditingController(text: transition.durationMs.toString());
+    final startController = TextEditingController(text: transition.startMs.toString());
     var selectedKind = transition.kind;
     var selectedLocked = transition.locked;
+    var selectedCurve = transition.overrides['crossfadeCurve'] as String?;
     String? validationMessage;
-    List<Object>? values;
+    List<Object?>? values;
     try {
-      values = await showDialog<List<Object>>(
+      values = await showDialog<List<Object?>>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: Text('Transition • ${_tracks[index].title} → ${_tracks[index + 1].title}'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DropdownButtonFormField<DjTransitionKind>(
-                  initialValue: selectedKind,
-                  decoration: const InputDecoration(
-                    labelText: 'Transition type',
-                    border: OutlineInputBorder(),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<DjTransitionKind>(
+                    initialValue: selectedKind,
+                    decoration: const InputDecoration(labelText: 'Transition type', border: OutlineInputBorder()),
+                    items: [
+                      for (final kind in DjTransitionKind.values)
+                        DropdownMenuItem(value: kind, child: Text(_transitionLabel(kind))),
+                    ],
+                    onChanged: selectedLocked ? null : (value) {
+                      if (value != null) setDialogState(() => selectedKind = value);
+                    },
                   ),
-                  items: [
-                    for (final kind in DjTransitionKind.values)
-                      DropdownMenuItem(
-                        value: kind,
-                        child: Text(_transitionLabel(kind)),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() => selectedKind = value);
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: durationController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Duration (milliseconds)',
-                    helperText: '0 uses the mix default; 1–120000 sets a local duration.',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: durationController,
+                    enabled: !selectedLocked,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Duration (milliseconds)',
+                      helperText: '0 uses the mix default; 1–120000 sets a local duration.',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Lock transition settings'),
-                  value: selectedLocked,
-                  onChanged: (value) => setDialogState(() => selectedLocked = value),
-                ),
-                if (validationMessage != null)
-                  Text(validationMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: startController,
+                    enabled: !selectedLocked,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Transition start (milliseconds)',
+                      helperText: '0 derives the start from the previous track; positive values set an explicit timeline position.',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String?>(
+                    initialValue: selectedCurve,
+                    decoration: const InputDecoration(labelText: 'Crossfade curve override', border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem<String?>(value: null, child: Text('Use mix default')),
+                      DropdownMenuItem<String?>(value: 'linear', child: Text('Linear')),
+                      DropdownMenuItem<String?>(value: 'equal_power', child: Text('Equal power')),
+                      DropdownMenuItem<String?>(value: 'ease_in', child: Text('Ease in')),
+                      DropdownMenuItem<String?>(value: 'ease_out', child: Text('Ease out')),
+                      DropdownMenuItem<String?>(value: 'ease_in_out', child: Text('Ease in / out')),
+                    ],
+                    onChanged: selectedLocked ? null : (value) => setDialogState(() => selectedCurve = value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Lock transition settings'),
+                    value: selectedLocked,
+                    onChanged: (value) => setDialogState(() => selectedLocked = value),
+                  ),
+                  if (selectedKind != DjTransitionKind.safeCrossfade)
+                    Text(
+                      'This transition type can be saved, but the current offline renderer only exports safe crossfades. Export will remain blocked until renderer support is added.',
+                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    ),
+                  if (validationMessage != null)
+                    Text(validationMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ],
+              ),
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
-              ),
+              TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
               FilledButton(
                 onPressed: () {
                   final duration = int.tryParse(durationController.text.trim());
-                  if (duration == null || duration < 0 || duration > 120000) {
+                  final start = int.tryParse(startController.text.trim());
+                  if (duration == null || duration < 0 || duration > 120000 ||
+                      start == null || start < 0) {
                     setDialogState(() {
-                      validationMessage = 'Enter a whole-number duration from 0 to 120000 ms.';
+                      validationMessage = 'Enter duration from 0 to 120000 ms and a non-negative transition start.';
                     });
                     return;
                   }
-                  Navigator.of(dialogContext).pop(<Object>[selectedKind, duration, selectedLocked]);
+                  Navigator.of(dialogContext).pop(<Object?>[
+                    selectedKind, duration, start, selectedLocked, selectedCurve,
+                  ]);
                 },
                 child: const Text('Apply'),
               ),
@@ -973,17 +999,25 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       );
     } finally {
       durationController.dispose();
+      startController.dispose();
     }
     if (values == null || !mounted) return;
+    final overrides = Map<String, Object?>.of(transition.overrides);
+    final curve = values[4] as String?;
+    if (curve == null) {
+      overrides.remove('crossfadeCurve');
+    } else {
+      overrides['crossfadeCurve'] = curve;
+    }
     final replacement = MixProjectTransition(
       id: transition.id,
       outgoingTrackId: transition.outgoingTrackId,
       incomingTrackId: transition.incomingTrackId,
       kind: values[0] as DjTransitionKind,
-      startMs: transition.startMs,
       durationMs: values[1] as int,
-      locked: values[2] as bool,
-      overrides: transition.overrides,
+      startMs: values[2] as int,
+      locked: values[3] as bool,
+      overrides: overrides,
       sfxCues: transition.sfxCues,
     );
     final transitions = List<MixProjectTransition>.of(project.transitions);
@@ -1014,9 +1048,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save transition: $error')),
-        );
+        if (error is MixProjectRevisionConflict) {
+          await _handleRevisionConflict();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not save transition: $error')),
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _saving = false);
