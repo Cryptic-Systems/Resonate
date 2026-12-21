@@ -49,6 +49,8 @@ class MixExecutionSfxCue {
     'assetId': assetId,
     'offsetMs': offsetMs,
     'gain': gain,
+    'fadeInMs': fadeInMs,
+    'fadeOutMs': fadeOutMs,
     'enabled': enabled,
   };
 }
