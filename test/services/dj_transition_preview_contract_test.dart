@@ -9,6 +9,22 @@ void main() {
     expect(DjTransitionPreviewContract.disclosureFor(DjTransitionKind.breakdownDrop), contains('applies the breakdown-drop gain envelope'));
   });
 
+  test('selected preview SFX is disclosed and reported as synchronized', () {
+    final disclosure = DjTransitionPreviewContract.disclosureFor(
+      DjTransitionKind.breakdownDrop,
+      sfxEnabled: true,
+    );
+    expect(disclosure, contains('verified catalogue SFX'));
+    expect(disclosure, isNot(contains('Transition SFX is not applied')));
+    expect(
+      DjTransitionPreviewContract.startedStatusFor(
+        DjTransitionKind.breakdownDrop,
+        sfxEnabled: true,
+      ),
+      contains('tail is allowed to finish'),
+    );
+  });
+
   test('unsupported strategies disclose the selected-curve reference fallback', () {
     for (final kind in DjTransitionKind.values.where((value) => value != DjTransitionKind.breakdownDrop)) {
       expect(DjTransitionPreviewContract.executesSelectedStrategy(kind), isFalse);
