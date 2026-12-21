@@ -5,6 +5,14 @@ import org.junit.Test
 
 class Media3TransitionPreviewSfxEnvelopeTest {
     @Test
+    fun previewWaitsForPendingOrActiveSfxTailAfterMusicCompletes() {
+        assertEquals(false, Media3TransitionPreviewSfxEnvelope.shouldKeepPreviewAlive(true, false, false))
+        assertEquals(true, Media3TransitionPreviewSfxEnvelope.shouldKeepPreviewAlive(true, true, false))
+        assertEquals(true, Media3TransitionPreviewSfxEnvelope.shouldKeepPreviewAlive(true, false, true))
+        assertEquals(true, Media3TransitionPreviewSfxEnvelope.shouldKeepPreviewAlive(false, false, false))
+    }
+
+    @Test
     fun fadeInStartsSilentAndReachesRequestedGain() {
         assertEquals(0.0, Media3TransitionPreviewSfxEnvelope.gain(0, 1000, 0.08, 200, 200), 0.000001)
         assertEquals(0.08, Media3TransitionPreviewSfxEnvelope.gain(200, 1000, 0.08, 200, 200), 0.000001)
