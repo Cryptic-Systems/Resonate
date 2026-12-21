@@ -152,14 +152,23 @@ internal object OfflineMixSfxCatalog {
     fun verifyAssetBytes(assetId: String, bytes: ByteArray) {
         val approved = APPROVED_ASSETS[assetId]
             ?: throw IllegalArgumentException("SFX asset is not in the approved catalogue: $assetId")
-        require(bytes.size == approved.sizeBytes) {
-            "SFX asset $assetId has ${bytes.size} bytes; expected ${approved.sizeBytes}."
+        verifyBytes(bytes, approved.sha256, approved.sizeBytes, assetId)
+    }
+
+    internal fun verifyBytes(
+        bytes: ByteArray,
+        expectedSha256: String,
+        expectedSizeBytes: Int,
+        assetId: String = "test asset",
+    ) {
+        require(bytes.size == expectedSizeBytes) {
+            "SFX asset $assetId has ${bytes.size} bytes; expected $expectedSizeBytes."
         }
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         val actual = digest.joinToString("") {
             (it.toInt() and 0xff).toString(16).padStart(2, '0')
         }
-        require(actual == approved.sha256) {
+        require(actual == expectedSha256) {
             "SFX asset $assetId failed SHA-256 integrity verification."
         }
     }
