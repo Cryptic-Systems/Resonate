@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:resonate/models/mix_project.dart';
+import 'package:resonate/providers/library_provider.dart';
+import 'package:resonate/screens/dj_manual_mix_screen.dart';
+import 'package:resonate/services/database_helper.dart';
+import 'package:resonate/services/mix_project_repository.dart';
+
+void main() {
+  late Database database;
+  late LibraryProvider library;
+  late MixProjectRepository repository;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    database = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    DatabaseHelper.databaseForTesting = database;
+    await DatabaseHelper().createForTesting(database);
+    repository = MixProjectRepository();
+  });
+
+  tearDown(() async {
+    library.dispose();
+    if (database.isOpen) await database.close();
+  });
+
+  MixProject project() {
+    final createdAt = DateTime.utc(2026, 12, 21);
+    return MixProject(
+      id: 'manual-screen-test',
+      name: 'Manual screen test',
+      createdAt: createdAt,
+      rendererVersion: 'test-renderer',
+      tracks: [
+        MixProjectTrack(
+          id: 'occurrence-a',
+          songId: 'song-a',
+          title: 'Track A',
+          artist: 'Artist A',
+          album: 'Album',
+          durationMs: 180000,
+        ),
+        MixProjectTrack(
+          id: 'occurrence-b',
+          songId: 'song-b',
+          title: 'Track B',
+          artist: 'Artist B',
+          album: 'Album',
+          durationMs: 200000,
+        ),
+      ],
+      transitions: [
+        MixProjectTransition(
+          id: 'transition-ab',
+          outgoingTrackId: 'occurrence-a',
+          incomingTrackId: 'occurrence-b',
+          durationMs: 6000,
+        ),
+      ],
+    );
+  }
+
+  testWidgets('manual screen exposes inclusion controls and persists the edited draft', (tester) async {
+    final saved = await repository.create(project());
+    library = LibraryProvider();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<LibraryProvider>.value(
+        value: library,
+        child: MaterialApp(
+          home: DjManualMixScreen(project: saved),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Track A'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exclude from mix'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Track A (excluded)'), findsOneWidget);
+    expect(find.textContaining('1 included'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Save draft'));
+    await tester.pumpAndSettle();
+
+    final reopened = await repository.load(saved.id);
+    expect(reopened, isNotNull);
+    expect(reopened!.tracks.first.included, isFalse);
+    expect(reopened.tracks.last.included, isTrue);
+  });
+
+  testWidgets('manual screen opens transition and mix settings editors', (tester) async {
+    final saved = await repository.create(project());
+    library = LibraryProvider();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<LibraryProvider>.value(
+        value: library,
+        child: MaterialApp(
+          home: DjManualMixScreen(project: saved),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Transition settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Transition type'), findsOneWidget);
+    expect(find.text('Transition start (milliseconds)'), findsOneWidget);
+    expect(find.text('Crossfade curve override'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Mix settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mix settings'), findsOneWidget);
+    expect(find.text('Sample rate'), findsOneWidget);
+    expect(find.text('MP3 bitrate'), findsOneWidget);
+  });
+}
