@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/dj_sfx_asset_paths.g.dart';
 import '../models/dj_sfx_asset_catalog.dart';
 import '../models/mix_project.dart';
 import '../providers/music_provider.dart';
@@ -236,7 +237,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                     itemBuilder: (context, index) {
                       final cue = _cues[index];
                       final selectedAsset = _asset(cue.assetId);
-                      final assetDurationMs = selectedAsset?.durationMs ?? 0;
+                      final assetDurationMs = djSfxAssetDurationsMs[cue.assetId] ?? selectedAsset?.durationMs ?? 0;
                       final fadeInMaxMs = (assetDurationMs - cue.fadeOutMs).clamp(0, assetDurationMs);
                       final fadeOutMaxMs = (assetDurationMs - cue.fadeInMs).clamp(0, assetDurationMs);
                       return Column(
@@ -267,9 +268,10 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                     unawaited(_stopPreview());
                                     final firstAsset = _assetsInCategory(category).first;
                                     setState(() {
-                                      final fadeInMs = cue.fadeInMs.clamp(0, firstAsset.durationMs).toInt();
+                                      final nextAssetDurationMs = djSfxAssetDurationsMs[firstAsset.id] ?? firstAsset.durationMs;
+                                      final fadeInMs = cue.fadeInMs.clamp(0, nextAssetDurationMs).toInt();
                                       final fadeOutMs = cue.fadeOutMs
-                                          .clamp(0, firstAsset.durationMs - fadeInMs)
+                                          .clamp(0, nextAssetDurationMs - fadeInMs)
                                           .toInt();
                                       _cues[index] = cue.copyWith(
                                         assetId: firstAsset.id,
@@ -307,9 +309,10 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                     unawaited(_stopPreview());
                                     final nextAsset = _asset(id);
                                     if (nextAsset == null) return;
-                                    final fadeInMs = cue.fadeInMs.clamp(0, nextAsset.durationMs).toInt();
+                                    final nextAssetDurationMs = djSfxAssetDurationsMs[nextAsset.id] ?? nextAsset.durationMs;
+                                    final fadeInMs = cue.fadeInMs.clamp(0, nextAssetDurationMs).toInt();
                                     final fadeOutMs = cue.fadeOutMs
-                                        .clamp(0, nextAsset.durationMs - fadeInMs)
+                                        .clamp(0, nextAssetDurationMs - fadeInMs)
                                         .toInt();
                                     setState(() {
                                       _cues[index] = cue.copyWith(
@@ -483,7 +486,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                       cue.gain > 0.12 ||
                       cue.fadeInMs < 0 ||
                       cue.fadeOutMs < 0 ||
-                      cue.fadeInMs + cue.fadeOutMs > (_asset(cue.assetId)?.durationMs ?? 0))
+                      cue.fadeInMs + cue.fadeOutMs > (djSfxAssetDurationsMs[cue.assetId] ?? _asset(cue.assetId)?.durationMs ?? 0))
               ? null
               : () => Navigator.pop(
                     context,
