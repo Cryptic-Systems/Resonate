@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// Deduplicates per-asset integrity checks while allowing transient failures to retry.
 class DjSfxIntegrityCheckCache {
   final Map<String, Future<void>> _checks = <String, Future<void>>{};
