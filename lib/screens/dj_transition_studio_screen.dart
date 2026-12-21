@@ -593,7 +593,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
                   setState(() => _previewSfxTriggerMs = value.round());
                 },
               ),
-              Text('SFX gain · ${(_previewSfxGain * 100).round()}%'),
+              Text('SFX gain · ${(_previewSfxGain * 100).toStringAsFixed(0)}% (max 12%)'),
               Slider(
                 value: _previewSfxGain,
                 min: 0,
