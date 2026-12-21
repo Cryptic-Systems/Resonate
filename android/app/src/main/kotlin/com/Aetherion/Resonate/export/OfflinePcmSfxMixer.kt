@@ -40,7 +40,7 @@ internal object OfflinePcmSfxMixer {
             } else 1.0
             val fadeOutStart = cueFrames.toLong() - fadeOutFrames
             val fadeOut = if (fadeOutFrames > 0L && cueFrame >= fadeOutStart) {
-                (cueFrames.toLong() - 1L - cueFrame).coerceAtLeast(0L).toDouble() /
+                (cueFrames.toLong() - cueFrame).coerceAtLeast(0L).toDouble() /
                     fadeOutFrames.toDouble()
             } else 1.0
             val envelope = minOf(fadeIn, fadeOut).coerceIn(0.0, 1.0)
