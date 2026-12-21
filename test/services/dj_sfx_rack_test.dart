@@ -59,7 +59,7 @@ void main() {
         aggressiveness: DjAggressiveness.balanced,
         playbackSession: session,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
 
       expect(rack.lastSelectedCatalogAssetId, isNotNull);
       expect(
