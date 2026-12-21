@@ -219,9 +219,9 @@ class MixAutomationLane {
     required this.id,
     required this.targetId,
     required this.parameter,
-    required this.points,
+    required List<MixAutomationPoint> points,
     this.interpolation = MixAutomationInterpolation.linear,
-  });
+  }) : points = List.unmodifiable(points);
 
   final String id;
   final String targetId;
