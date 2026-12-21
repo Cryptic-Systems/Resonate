@@ -91,24 +91,25 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
       return;
     }
     final session = music.media3PlaybackSession;
-    if (session is! PlaybackAuxiliaryEffectsBackend) {
+    if (session == null || session is! PlaybackAuxiliaryEffectsBackend) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('SFX preview is unavailable because the Media3 playback session is not ready.')),
       );
       return;
     }
+    final auxiliary = session as PlaybackAuxiliaryEffectsBackend;
     final generation = ++_previewGeneration;
     _previewTimer?.cancel();
     try {
-      await session.stopAuxiliarySound();
+      await auxiliary.stopAuxiliarySound();
       // The same exact-length and SHA-256 verification used by Automatic DJ
       // must succeed before a manually selected asset reaches Media3.
       await asset.loadVerifiedBytes();
       if (!mounted || generation != _previewGeneration) return;
       // Publish ownership before the platform call so dispose can still stop
       // the preview if the dialog closes while Media3 is preparing it.
-      _previewBackend = session;
-      await session.playAuxiliarySound(
+      _previewBackend = auxiliary;
+      await auxiliary.playAuxiliarySound(
         Uri.parse('asset:///flutter_assets/${asset.path}'),
         volume: cue.gain,
         endPosition: Duration(milliseconds: asset.durationMs),
