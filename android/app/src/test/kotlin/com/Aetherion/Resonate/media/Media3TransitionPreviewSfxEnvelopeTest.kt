@@ -1,0 +1,29 @@
+package com.Aetherion.Resonate.media
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class Media3TransitionPreviewSfxEnvelopeTest {
+    @Test
+    fun fadeInStartsSilentAndReachesRequestedGain() {
+        assertEquals(0.0, Media3TransitionPreviewSfxEnvelope.gain(0, 1000, 0.8, 200, 200), 0.000001)
+        assertEquals(0.8, Media3TransitionPreviewSfxEnvelope.gain(200, 1000, 0.8, 200, 200), 0.000001)
+    }
+
+    @Test
+    fun fadeOutReachesSilenceAtSampleEnd() {
+        assertEquals(0.4, Media3TransitionPreviewSfxEnvelope.gain(900, 1000, 0.8, 0, 200), 0.000001)
+        assertEquals(0.0, Media3TransitionPreviewSfxEnvelope.gain(1000, 1000, 0.8, 0, 200), 0.000001)
+    }
+
+    @Test
+    fun elapsedTimeIsClampedAndZeroFadesKeepConstantGain() {
+        assertEquals(0.65, Media3TransitionPreviewSfxEnvelope.gain(-50, 1000, 0.65, 0, 0), 0.000001)
+        assertEquals(0.65, Media3TransitionPreviewSfxEnvelope.gain(1500, 1000, 0.65, 0, 0), 0.000001)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsFadeLongerThanTheSample() {
+        Media3TransitionPreviewSfxEnvelope.gain(0, 1000, 0.65, 1001, 0)
+    }
+}
