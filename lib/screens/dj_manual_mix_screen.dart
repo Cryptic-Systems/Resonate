@@ -5,6 +5,7 @@ import '../models/dsp_settings.dart';
 import '../models/mix_project.dart';
 import '../models/song.dart';
 import '../providers/library_provider.dart';
+import '../services/manual_mix_arrangement_policy.dart';
 import '../services/manual_mix_project_builder.dart';
 import '../services/mix_execution_plan.dart';
 import '../services/mix_export_naming.dart';
@@ -83,12 +84,55 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
 
   void _removeTrack(String occurrenceId) {
     if (_exporting) return;
-    setState(() => _tracks.removeWhere((track) => track.id == occurrenceId));
+    final index = _tracks.indexWhere((track) => track.id == occurrenceId);
+    if (!ManualMixArrangementPolicy.canRemove(_tracks, index)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unlock this track before removing it.')),
+      );
+      return;
+    }
+    setState(() => _tracks.removeAt(index));
+  }
+
+  void _toggleTrackLock(int index) {
+    if (_exporting || index < 0 || index >= _tracks.length) return;
+    final track = _tracks[index];
+    setState(() {
+      _tracks[index] = MixProjectTrack(
+        id: track.id,
+        songId: track.songId,
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        durationMs: track.durationMs,
+        sourceFingerprint: track.sourceFingerprint,
+        timelineStartMs: track.timelineStartMs,
+        cueInMs: track.cueInMs,
+        cueOutMs: track.cueOutMs,
+        gainDb: track.gainDb,
+        playbackRate: track.playbackRate,
+        included: track.included,
+        locked: !track.locked,
+      );
+    });
   }
 
   void _reorder(int oldIndex, int newIndex) {
     if (_exporting) return;
     if (newIndex > oldIndex) newIndex--;
+    if (!ManualMixArrangementPolicy.canMove(
+      _tracks,
+      oldIndex: oldIndex,
+      newIndex: newIndex,
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unlock the affected track before changing this order.'),
+        ),
+      );
+      return;
+    }
+    if (oldIndex == newIndex) return;
     setState(() {
       final track = _tracks.removeAt(oldIndex);
       _tracks.insert(newIndex, track);
@@ -438,8 +482,17 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                                     icon: const Icon(Icons.graphic_eq_rounded),
                                   ),
                                 IconButton(
-                                  tooltip: 'Remove occurrence',
-                                  onPressed: _exporting ? null : () => _removeTrack(track.id),
+                                  tooltip: track.locked ? 'Unlock track position' : 'Lock track position',
+                                  onPressed: _exporting ? null : () => _toggleTrackLock(index),
+                                  icon: Icon(
+                                    track.locked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: track.locked ? 'Unlock before removing' : 'Remove occurrence',
+                                  onPressed: _exporting || track.locked
+                                      ? null
+                                      : () => _removeTrack(track.id),
                                   icon: const Icon(Icons.remove_circle_outline_rounded),
                                 ),
                               ],
