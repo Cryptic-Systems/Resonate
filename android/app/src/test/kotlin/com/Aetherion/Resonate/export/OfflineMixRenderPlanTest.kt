@@ -141,6 +141,8 @@ class OfflineMixRenderPlanTest {
         val cue = OfflineMixRenderPlan.fromJson(raw).transitions.single().sfxCues.single()
         assertEquals(8L, cue.outputFrame)
         assertEquals(0.10, cue.gain, 0.0)
+        assertEquals(0, cue.fadeInMs)
+        assertEquals(0, cue.fadeOutMs)
     }
 
     @Test
