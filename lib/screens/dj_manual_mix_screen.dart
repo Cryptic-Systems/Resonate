@@ -240,10 +240,11 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: Text('Source window • ${track.title}'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Text('Set the portion of this occurrence used in the mix. Track length: ${_duration(track.durationMs)}.'),
                 const SizedBox(height: 16),
                 TextField(
@@ -272,7 +273,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                     style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 ],
-              ],
+                ],
+              ),
             ),
             actions: [
               TextButton(
