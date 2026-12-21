@@ -39,6 +39,25 @@ Do not edit those generated files manually. Regenerate them from the manifest an
 - Unknown IDs, mismatched paths, and unavailable bundled files are rejected or reported; missing files use the renderer's safe transition fallback.
 - Exact duplicate audio is retained only once in the shipped catalogue.
 
+## Automatic DJ selection
+
+Automatic DJ uses the catalogue independently of the existing transition-aggressiveness setting. The SFX personality defaults to **Balanced** and supports **Explore**, **Party**, **Calm**, and **Surprise**. Selection is probabilistic and context-aware; it does not force an effect on every transition. It biases candidates by energy, transition kind, recent asset usage, and (for Explore/Surprise) category variety. Confident verse, pre-chorus, chorus, and bridge section labels reduce the chance of an effect. This is section-aware restraint, not direct vocal-activity detection; the current analysis model does not expose a vocal-presence signal.
+
+Only catalogue assets with `usage: dj` can be selected automatically. Playback uses the existing Media3 auxiliary-effects session; no secondary Flutter audio player is created. Asset length, exact byte count, and SHA-256 are checked before playback.
+
+## Manual mix cues
+
+The Mix Editor's transition SFX browser exposes canonical catalogue categories and assets, with individual asset audition while the main track is paused. Manual cues persist a stable asset ID, transition-relative offset, gain, fade-in, and fade-out.
+
+- Older projects without fade fields load with both fades set to zero.
+- Fade values are bounded by the approved asset duration.
+- Manual audition applies the same linear fade envelope as offline export (the audition volume updates at a short platform-timer interval; offline export applies the envelope per PCM frame).
+- Offline render plans carry fade durations in milliseconds; native rendering converts them to sample frames and applies the envelope across output blocks without restarting it at block boundaries.
+
+## Asset integrity
+
+The generated Android allowlist records each DJ asset's path, SHA-256, exact byte length, and conservative duration bound. Live automatic playback, manual audition, and offline export verify the exact asset bytes before use. A mismatched or unavailable asset is not decoded or played.
+
 ## Rebuilding the catalogue
 
 On a Linux environment with '7z', 'ffmpeg', and 'ffprobe' installed:
