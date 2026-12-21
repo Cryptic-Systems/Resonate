@@ -9,6 +9,7 @@ import '../providers/library_provider.dart';
 import '../services/manual_mix_arrangement_policy.dart';
 import '../services/manual_mix_track_cue_policy.dart';
 import '../services/manual_mix_track_adjustment_policy.dart';
+import '../services/manual_mix_track_source_policy.dart';
 import '../services/manual_mix_project_builder.dart';
 import '../services/mix_execution_plan.dart';
 import '../services/mix_export_naming.dart';
@@ -150,6 +151,69 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     });
   }
 
+
+  Future<void> _replaceTrackSource(int index) async {
+    if (_saving || _exporting || index < 0 || index >= _tracks.length) return;
+    final track = _tracks[index];
+    final candidates = context.read<LibraryProvider>().allSongs
+        .where((song) =>
+            song.id != track.songId &&
+            song.filePath.trim().isNotEmpty &&
+            song.duration.inMilliseconds > 0)
+        .toList(growable: false);
+    if (candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No other playable library source is available to replace this track.')),
+      );
+      return;
+    }
+    final replacement = await showDialog<Song>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Replace source • ${track.title}'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 420,
+          child: ListView.builder(
+            itemCount: candidates.length,
+            itemBuilder: (context, candidateIndex) {
+              final song = candidates[candidateIndex];
+              final seconds = song.duration.inSeconds;
+              final duration = '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+              return ListTile(
+                title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${song.artist} • $duration', maxLines: 1, overflow: TextOverflow.ellipsis),
+                onTap: () => Navigator.of(dialogContext).pop(song),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (replacement == null || !mounted) return;
+    final currentIndex = _tracks.indexWhere((item) => item.id == track.id);
+    if (currentIndex < 0) return;
+    try {
+      final updated = ManualMixTrackSourcePolicy.replace(
+        current: _tracks[currentIndex],
+        source: replacement,
+      );
+      setState(() => _tracks[currentIndex] = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Source replaced with “${replacement.title}”. Review its cue points before export.')),
+      );
+    } catch (error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not replace source: $error')),
+      );
+    }
+  }
 
   Future<void> _editTrackCues(int index) async {
     if (_saving || _exporting || index < 0 || index >= _tracks.length) return;
@@ -1105,6 +1169,11 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                IconButton(
+                                  tooltip: 'Replace or relink source',
+                                  onPressed: _saving || _exporting ? null : () => _replaceTrackSource(index),
+                                  icon: const Icon(Icons.swap_horiz_rounded),
+                                ),
                                 IconButton(
                                   tooltip: track.included ? 'Exclude from mix' : 'Include in mix',
                                   onPressed: _saving || _exporting
