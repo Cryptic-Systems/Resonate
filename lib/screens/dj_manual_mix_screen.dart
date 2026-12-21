@@ -1269,7 +1269,11 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       ),
       body: Builder(
         builder: (context) {
-          final allSongs = widget.availableSongs ?? context.watch<LibraryProvider>().allSongs;
+          final library = widget.availableSongs == null
+              ? context.watch<LibraryProvider>()
+              : null;
+          final allSongs = widget.availableSongs ?? library!.allSongs;
+          final libraryInitialized = widget.availableSongs != null || library!.isInitialized;
           final query = _searchController.text.trim().toLowerCase();
           final available = allSongs.where((song) {
             if (song.filePath.trim().isEmpty || song.duration.inMilliseconds <= 0) return false;
@@ -1403,7 +1407,7 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                         ),
                       ),
                     ),
-                    if (!library.isInitialized)
+                    if (!libraryInitialized)
                       const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator()))
                     else if (available.isEmpty)
                       SliverToBoxAdapter(
