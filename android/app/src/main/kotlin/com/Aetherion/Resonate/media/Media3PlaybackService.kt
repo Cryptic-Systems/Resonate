@@ -1679,7 +1679,7 @@ class Media3PlaybackService : MediaSessionService() {
                         if (generation != previewGeneration) return
                         val progress = ((android.os.SystemClock.elapsedRealtime() - startedAt).toDouble() /
                             durationMs.toDouble()).coerceIn(0.0, 1.0)
-                        val gains = Media3TransitionPreviewEnvelope.gains(strategy, progress, mode)
+                        val gains = Media3TransitionPreviewEnvelope.gains(strategy, progress, mode, crossfadeCurve)
                         outgoing.volume = (0.78 * gains.outgoing).toFloat()
                         incoming.volume = (0.78 * gains.incoming).toFloat()
                         if (progress >= 1.0) stopTransitionPreview()

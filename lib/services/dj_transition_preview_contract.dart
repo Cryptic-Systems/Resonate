@@ -15,11 +15,12 @@ abstract final class DjTransitionPreviewContract {
       kind == DjTransitionKind.breakdownDrop;
 
   static String modeLabelFor(DjTransitionKind kind) =>
-      executesSelectedStrategy(kind) ? 'Breakdown-drop preview' : 'Equal-power reference blend';
+      executesSelectedStrategy(kind) ? 'Breakdown-drop preview' : 'Selected-curve reference blend';
 
   static String disclosureFor(DjTransitionKind kind) {
     if (executesSelectedStrategy(kind)) {
       return 'This audition applies the breakdown-drop gain envelope. '
+          'The global crossfade curve is not applied to this dedicated envelope. '
           'Bass swapping, transition SFX, beat/phrase alignment, and '
           'tempo/pitch adjustments are not applied.';
     }
@@ -32,5 +33,5 @@ abstract final class DjTransitionPreviewContract {
   static String startedStatusFor(DjTransitionKind kind) =>
       executesSelectedStrategy(kind)
           ? 'Breakdown-drop preview started with its delayed incoming-deck envelope.'
-          : 'Reference blend started. ' + kind.name + ' is not yet implemented in preview.';
+          : 'Reference blend started using your selected crossfade curve. ' + kind.name + ' is not yet implemented in preview.';
 }
