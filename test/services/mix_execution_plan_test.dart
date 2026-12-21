@@ -211,4 +211,28 @@ void main() {
     ));
     expect(plan.transitions.single.durationMs, 4000);
   });
+  test('blocks a zero-duration transition when the global duration is zero', () {
+    final plan = compiler.compile(project(
+      transitions: [
+        MixProjectTransition(
+          id: 'ab',
+          outgoingTrackId: 'a',
+          incomingTrackId: 'b',
+          durationMs: 0,
+        ),
+      ],
+      settings: const MixProjectSettings(transitionDurationMs: 0),
+    ));
+
+    expect(plan.isValid, isFalse);
+    expect(plan.canRender, isFalse);
+    expect(
+      plan.issues.any(
+        (issue) => issue.code == 'unsupported_zero_duration_transition' &&
+            issue.transitionId == 'ab',
+      ),
+      isTrue,
+    );
+  });
+
 }
