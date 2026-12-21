@@ -310,6 +310,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         ),
       );
     } finally {
+      // showDialog completes before the reverse route animation detaches fields.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
       cueInController.dispose();
       cueOutController.dispose();
     }
@@ -427,6 +429,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         ),
       );
     } finally {
+      // showDialog completes before the reverse route animation detaches fields.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
       gainController.dispose();
       rateController.dispose();
     }
@@ -857,6 +861,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         ),
       );
     } finally {
+      // showDialog completes before the reverse route animation detaches fields.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
       transitionController.dispose();
       targetController.dispose();
       peakController.dispose();
@@ -1030,6 +1036,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         ),
       );
     } finally {
+      // showDialog completes before the reverse route animation detaches fields.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
       durationController.dispose();
       startController.dispose();
     }
