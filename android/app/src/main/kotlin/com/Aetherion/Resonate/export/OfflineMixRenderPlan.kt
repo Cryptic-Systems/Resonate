@@ -275,7 +275,7 @@ internal data class OfflineMixRenderPlan(
             outputStart: Long,
             duration: Long,
         ): SfxCue {
-            require(APPROVED_SFX_ASSETS[assetId] == assetPath) {
+            require(APPROVED_SFX_ASSETS[assetId]?.path == assetPath) {
                 "SFX cue references an unapproved bundled asset."
             }
             require(gain.isFinite() && gain > 0.0 && gain <= 0.12 &&

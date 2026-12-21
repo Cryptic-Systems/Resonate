@@ -243,6 +243,7 @@ def main() -> int:
         "rewind": ("reverse-whooshes", "reverse-whoosh-medium-strong"),
     }
     aliases: dict[str, str] = {}
+    alias_records: dict[str, dict] = {}
     for alias, (category, stem) in legacy_alias_names.items():
         match = next(
             item for item in unique
@@ -250,23 +251,60 @@ def main() -> int:
             and Path(item["sourcePath"]).stem == stem
         )
         aliases[alias] = match["path"]
+        alias_records[alias] = match
 
-    kotlin_entries = "\n".join(
-        f'        "{item["id"]}" to "{item["path"]}",' for item in unique if item["usage"] == "dj"
+    kotlin_lines = [
+        "package com.Aetherion.Resonate.export",
+        "",
+        "import java.security.MessageDigest",
+        "",
+        "/** Generated from assets/sfx/catalog.json; do not edit by hand. */",
+        "internal object OfflineMixSfxCatalog {",
+        "    internal data class ApprovedAsset(",
+        "        val path: String,",
+        "        val sha256: String,",
+        "        val sizeBytes: Int,",
+        "    )",
+        "",
+        "    val APPROVED_ASSETS: Map<String, ApprovedAsset> = mapOf(",
+    ]
+    kotlin_lines.extend(
+        f'        "{item["id"]}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}),'
+        for item in unique if item["usage"] == "dj"
     )
-    kotlin_aliases = "\n".join(
-        f'        "{alias}" to "{path}",' for alias, path in sorted(aliases.items())
+    kotlin_lines.extend(
+        f'        "{alias}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}),'
+        for alias, item in sorted(alias_records.items())
     )
-    KOTLIN_CATALOG.write_text(
-        "package com.Aetherion.Resonate.export\n\n"
-        "/** Generated from assets/sfx/catalog.json; do not edit by hand. */\n"
-        "internal object OfflineMixSfxCatalog {\n"
-        "    val APPROVED_ASSETS: Map<String, String> = mapOf(\n"
-        + kotlin_entries + "\n" + kotlin_aliases + "\n"
-        "    )\n"
-        "}\n",
-        encoding="utf-8",
-    )
+    kotlin_lines.extend([
+        "    )",
+        "",
+        "    fun verifyAssetBytes(assetId: String, bytes: ByteArray) {",
+        "        val approved = APPROVED_ASSETS[assetId]",
+        '            ?: throw IllegalArgumentException("SFX asset is not in the approved catalogue: $assetId")',
+        "        verifyBytes(bytes, approved.sha256, approved.sizeBytes, assetId)",
+        "    }",
+        "",
+        "    internal fun verifyBytes(",
+        "        bytes: ByteArray,",
+        "        expectedSha256: String,",
+        "        expectedSizeBytes: Int,",
+        '        assetId: String = "test asset",',
+        "    ) {",
+        "        require(bytes.size == expectedSizeBytes) {",
+        '            "SFX asset $assetId has ${bytes.size} bytes; expected $expectedSizeBytes."',
+        "        }",
+        '        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)',
+        '        val actual = digest.joinToString("") {',
+        "            (it.toInt() and 0xff).toString(16).padStart(2, '0')",
+        "        }",
+        "        require(actual == expectedSha256) {",
+        '            "SFX asset $assetId failed SHA-256 integrity verification."',
+        "        }",
+        "    }",
+        "}",
+    ])
+    KOTLIN_CATALOG.write_text("\n".join(kotlin_lines) + "\n", encoding="utf-8")
 
     dart_entries = "\n".join(
         f'  "{item["id"]}": "{item["path"]}",' for item in unique if item["usage"] == "dj"

@@ -112,6 +112,7 @@ internal class OfflineMixRenderCoordinator(
                                 }
                                 output.toByteArray()
                             }
+                            OfflineMixSfxCatalog.verifyAssetBytes(cue.assetId, bytes)
                             OfflineSfxWavDecoder.decode(bytes, plan.sampleRate)
                         }
                         sfxCues += OfflineRenderSfxCue(cue.outputFrame, pcm, cue.gain)
