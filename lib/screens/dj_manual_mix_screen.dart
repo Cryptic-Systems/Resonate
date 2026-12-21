@@ -355,10 +355,11 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: Text('Track levels • ${track.title}'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 const Text('Gain: -60 to +12 dB. Playback rate: 0.50× to 2.00×.'),
                 const SizedBox(height: 8),
                 const Text(
@@ -394,7 +395,8 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                     style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 ],
-              ],
+                ],
+              ),
             ),
             actions: [
               TextButton(
