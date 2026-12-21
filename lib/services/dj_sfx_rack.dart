@@ -7,6 +7,7 @@ import 'playback_backend.dart';
 import '../dj_engine/core/dj_types.dart';
 import '../dj_engine/core/dj_policy.dart';
 import '../models/dj_sfx_asset_catalog.dart';
+import 'dj_sfx_selection_policy.dart';
 
 /// Transition SFX — engine FX + optional one-shot sample packs.
 /// Conservative base gain for one-shot DJ samples, before transition ducking.
@@ -45,10 +46,18 @@ enum DjSfxPreset {
 
 class DjSfxRack {
   static final Map<String, Future<void>> _sampleIntegrityChecks = {};
+  static Future<DjSfxAssetCatalog>? _catalogLoad;
 
-  DjSfxRack({math.Random? random}) : _rng = random ?? math.Random();
+  DjSfxRack({math.Random? random, DjSfxSelectionPolicy selectionPolicy = const DjSfxSelectionPolicy()})
+      : _rng = random ?? math.Random(),
+        _selectionPolicy = selectionPolicy;
 
   final math.Random _rng;
+  final DjSfxSelectionPolicy _selectionPolicy;
+  DjSfxPersonality personality = DjSfxPersonality.balanced;
+  final List<String> _recentCatalogAssetIds = <String>[];
+  String? _lastCatalogCategory;
+  String? get lastSelectedCatalogAssetId => _recentCatalogAssetIds.isEmpty ? null : _recentCatalogAssetIds.last;
   final Map<DjSfxPreset, int> _usageCounts = <DjSfxPreset, int>{};
   DjSfxPreset? activePreset;
   bool engaged = false;
@@ -201,6 +210,34 @@ class DjSfxRack {
     final generation = ++_engageGen;
     final score =
         energyScore.isFinite ? energyScore.clamp(0.0, 1.0).toDouble() : 0.5;
+    DjSfxAsset? catalogAsset;
+    // Catalogue samples are selected only for the canonical Media3 auxiliary
+    // capability. A missing catalogue or decoder capability fails closed.
+    if (preset == null && playbackSession is PlaybackAuxiliaryEffectsBackend) {
+      try {
+        final catalog = await (_catalogLoad ??= DjSfxAssetCatalog.load());
+        if (generation != _engageGen) return;
+        catalogAsset = _selectionPolicy.select(
+          assets: catalog.assets,
+          personality: personality,
+          energyScore: score,
+          transitionKind: transitionKind,
+          random: _rng,
+          recentAssetIds: _recentCatalogAssetIds.toSet(),
+          previousCategory: _lastCatalogCategory,
+        );
+        if (catalogAsset != null) {
+          _recentCatalogAssetIds.add(catalogAsset.id);
+          if (_recentCatalogAssetIds.length > 12) {
+            _recentCatalogAssetIds.removeAt(0);
+          }
+          _lastCatalogCategory = catalogAsset.category;
+        }
+      } catch (error) {
+        _catalogLoad = null;
+        debugPrint('DjSfxRack catalogue selection unavailable: $error');
+      }
+    }
     // Media3 session effects are restricted to capabilities implemented by
     // its canonical service session; track automation uses serialized seek/speed.
     final requested = preset ??
@@ -270,8 +307,13 @@ class DjSfxRack {
       }
       // Auxiliary samples and track automation are routed only through the
       // canonical Media3 session. No secondary Flutter audio player is created.
-      if (playbackSession != null && _isSample(activePreset!)) {
-        unawaited(_playOneshot(activePreset!, score));
+      if (playbackSession != null) {
+        if (catalogAsset != null) {
+          unawaited(_playCatalogOneShot(catalogAsset, score));
+        } else if (preset != null && _isSample(activePreset!)) {
+          // Explicit legacy preset requests retain their verified asset mapping.
+          unawaited(_playOneshot(activePreset!, score));
+        }
       }
       if (playbackSession != null) {
         await _applyRealtimeFxAt(
@@ -476,31 +518,56 @@ class DjSfxRack {
   }
 
   Future<void> _playOneshot(DjSfxPreset preset, double score) async {
-    final asset = sampleAssets[preset];
+    final path = sampleAssets[preset];
+    if (path == null) return;
+    await _playVerifiedAssetOneShot(
+      path: path,
+      durationMs: 900,
+      label: preset.name,
+      score: score,
+    );
+  }
+
+  Future<void> _playCatalogOneShot(DjSfxAsset asset, double score) async {
+    await _playVerifiedAssetOneShot(
+      path: asset.path,
+      durationMs: asset.durationMs,
+      label: asset.id,
+      score: score,
+    );
+  }
+
+  Future<void> _playVerifiedAssetOneShot({
+    required String path,
+    required int durationMs,
+    required String label,
+    required double score,
+  }) async {
     final candidate = _playbackSession;
-    if (asset == null || candidate is! PlaybackAuxiliaryEffectsBackend) return;
+    if (candidate is! PlaybackAuxiliaryEffectsBackend) return;
     final auxiliary = candidate as PlaybackAuxiliaryEffectsBackend;
     final gen = ++_oneshotGen;
     try {
       await _stopOneshot();
       if (gen != _oneshotGen || !engaged) return;
-      // Verify the exact packaged bytes before asking Media3 to play the asset.
-      await _verifySampleAsset(asset);
+      // Verify exact bundled bytes before Media3 receives the asset URI.
+      await _verifySampleAsset(path);
       if (gen != _oneshotGen || !engaged) return;
       _oneshotBaseVolume = djSfxOneShotVolumeForEnergy(score);
-      final assetUri = Uri.parse('asset:///flutter_assets/$asset');
+      final assetUri = Uri.parse('asset:///flutter_assets/$path');
       await auxiliary.playAuxiliarySound(assetUri, volume: _oneshotBaseVolume);
       if (gen != _oneshotGen || !engaged) {
         await auxiliary.stopAuxiliarySound();
         return;
       }
       _auxiliaryOneShotActive = true;
-      Future<void>.delayed(const Duration(milliseconds: 900), () async {
+      final boundedDuration = durationMs.clamp(150, 4000);
+      Future<void>.delayed(Duration(milliseconds: boundedDuration), () async {
         if (gen != _oneshotGen) return;
         await _stopOneshot();
       });
     } catch (e) {
-      debugPrint('DjSfxRack Media3 oneshot $preset: $e');
+      debugPrint('DjSfxRack Media3 oneshot $label: $e');
     }
   }
 
