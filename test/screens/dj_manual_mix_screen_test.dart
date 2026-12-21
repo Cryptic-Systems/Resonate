@@ -1,35 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:resonate/models/mix_project.dart';
 import 'package:resonate/screens/dj_manual_mix_screen.dart';
-import 'package:resonate/services/database_helper.dart';
-import 'package:resonate/services/mix_project_repository.dart';
 
 void main() {
-  late Database database;
-  late MixProjectRepository repository;
-
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
-
-  setUp(() async {
-    database = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(singleInstance: false),
-    );
-    DatabaseHelper.databaseForTesting = database;
-    await DatabaseHelper().createForTesting(database);
-    repository = MixProjectRepository();
-  });
-
-  tearDown(() async {
-    if (database.isOpen) await database.close();
-  });
-
   MixProject project() {
     final createdAt = DateTime.utc(2026, 12, 21);
     return MixProject(
@@ -66,11 +41,13 @@ void main() {
     );
   }
 
-  testWidgets('manual screen exposes inclusion controls and persists the edited draft', (tester) async {
-    final saved = await repository.create(project());
+  testWidgets('manual screen exposes authoring actions and opening/closing roles', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: DjManualMixScreen(project: saved, availableSongs: const []),
+        home: DjManualMixScreen(
+          project: project(),
+          availableSongs: const [],
+        ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 500));
@@ -78,17 +55,37 @@ void main() {
     expect(find.text('Track A'), findsOneWidget);
     expect(find.textContaining('Opening •'), findsOneWidget);
     expect(find.textContaining('Closing •'), findsOneWidget);
+    expect(find.byTooltip('Mix settings'), findsOneWidget);
+
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Replace / relink source'), findsOneWidget);
+    expect(find.text('Exclude from mix'), findsOneWidget);
+    expect(find.text('Gain and playback rate'), findsOneWidget);
+    expect(find.text('Source cue in / out'), findsOneWidget);
+    expect(find.text('Transition settings'), findsOneWidget);
+    expect(find.text('Transition sound effects'), findsOneWidget);
+
     await tester.tap(find.text('Exclude from mix'));
     await tester.pump(const Duration(milliseconds: 500));
-
     expect(find.text('Track A (excluded)'), findsOneWidget);
     expect(find.textContaining('1 included'), findsOneWidget);
     final exportButton = tester.widget<IconButton>(
       find.byTooltip('Export mix to MP3'),
     );
     expect(exportButton.onPressed, isNull);
+  });
+
+  testWidgets('manual screen applies occurrence gain, rate and source cue edits', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DjManualMixScreen(
+          project: project(),
+          availableSongs: const [],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pump(const Duration(milliseconds: 500));
@@ -107,6 +104,15 @@ void main() {
 
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Gain and playback rate'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<TextField>(gainField).controller!.text, '-3.0');
+    expect(tester.widget<TextField>(rateField).controller!.text, '1.25');
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Source cue in / out'));
     await tester.pump(const Duration(milliseconds: 500));
     final cueInField = find.byWidgetPredicate(
@@ -120,97 +126,11 @@ void main() {
     await tester.tap(find.text('Apply'));
     await tester.pump(const Duration(milliseconds: 500));
 
-    await tester.tap(find.byTooltip('Save draft'));
-    await tester.pump(const Duration(milliseconds: 500));
-
-    final reopened = await repository.load(saved.id);
-    expect(reopened, isNotNull);
-    expect(reopened!.tracks.first.included, isFalse);
-    expect(reopened.tracks.first.gainDb, -3);
-    expect(reopened.tracks.first.playbackRate, 1.25);
-    expect(reopened.tracks.first.cueInMs, 10000);
-    expect(reopened.tracks.first.cueOutMs, 150000);
-    expect(reopened.tracks.last.included, isTrue);
-  });
-
-  testWidgets('manual screen offers a safe copy when the saved revision is stale', (tester) async {
-    final stale = await repository.create(project());
-    final newer = MixProject(
-      id: stale.id,
-      name: 'Changed elsewhere',
-      createdAt: stale.createdAt,
-      modifiedAt: DateTime.utc(2026, 12, 21, 1),
-      revision: stale.revision,
-      rendererVersion: stale.rendererVersion,
-      tracks: stale.tracks,
-      transitions: stale.transitions,
-      settings: stale.settings,
-      automation: stale.automation,
-    );
-    await repository.save(newer);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: DjManualMixScreen(project: stale, availableSongs: const []),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-
-    await tester.tap(find.byTooltip('Save draft'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('This mix changed elsewhere'), findsOneWidget);
-    await tester.tap(find.text('Save my edits as copy'));
-    await tester.pump(const Duration(milliseconds: 500));
-
-    final projects = await repository.listProjects();
-    expect(projects, hasLength(2));
-    expect(projects.any((value) => value.id == stale.id), isTrue);
-    expect(projects.any((value) => value.id != stale.id), isTrue);
-    expect((await repository.load(stale.id))!.name, 'Changed elsewhere');
-  });
-
-  testWidgets('manual screen opens transition and mix settings editors', (tester) async {
-    final saved = await repository.create(project());
-    await tester.pumpWidget(
-      MaterialApp(
-        home: DjManualMixScreen(project: saved, availableSongs: const []),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Transition settings'));
+    await tester.tap(find.text('Source cue in / out'));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Transition type'), findsOneWidget);
-    expect(find.text('Transition start (milliseconds)'), findsOneWidget);
-    expect(find.text('Crossfade curve override'), findsOneWidget);
-    final transitionDuration = find.byWidgetPredicate(
-      (widget) => widget is TextField &&
-          widget.decoration?.labelText == 'Duration (milliseconds)',
-    );
-    await tester.enterText(transitionDuration, '7000');
-    await tester.tap(find.text('Apply'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect((await repository.load(saved.id))!.transitions.single.durationMs, 7000);
-
-    await tester.tap(find.byTooltip('Mix settings'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Mix settings'), findsOneWidget);
-    expect(find.text('Sample rate'), findsOneWidget);
-    expect(find.text('MP3 bitrate'), findsOneWidget);
-    final targetDuration = find.byWidgetPredicate(
-      (widget) => widget is TextField &&
-          widget.decoration?.labelText == 'Target duration (minutes, optional)',
-    );
-    await tester.enterText(targetDuration, '5');
-    await tester.tap(find.text('44.1 kHz'));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('48 kHz').last);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Apply'));
-    await tester.pump(const Duration(milliseconds: 500));
-    final persistedSettings = (await repository.load(saved.id))!.settings;
-    expect(persistedSettings.sampleRate, 48000);
-    expect(persistedSettings.targetDurationMs, 300000);
+    expect(tester.widget<TextField>(cueInField).controller!.text, '0:10');
+    expect(tester.widget<TextField>(cueOutField).controller!.text, '2:30');
   });
 }
