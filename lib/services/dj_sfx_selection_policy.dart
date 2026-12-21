@@ -70,7 +70,7 @@ class DjSfxSelectionPolicy {
       DjSfxPersonality.calm => 0.58,
       DjSfxPersonality.surprise => 0.96,
     };
-    return (context * energyFactor * personalityFactor).clamp(0.0, 0.88);
+    return (context * energyFactor * personalityFactor).clamp(0.0, 0.88).toDouble();
   }
 
   DjSfxAsset? select({
@@ -196,6 +196,6 @@ class DjSfxSelectionPolicy {
     }
     if (asset.id.contains('soft') || asset.id.contains('subtle')) weight += 2;
     if (asset.id.contains('hard') || asset.id.contains('strong')) weight = weight > 3 ? weight - 2 : 1;
-    return weight.clamp(1, 12);
+    return weight.clamp(1, 12).toInt();
   }
 }
