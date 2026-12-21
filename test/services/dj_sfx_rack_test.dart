@@ -16,6 +16,13 @@ const safePool = <DjSfxPreset>{
 };
 
 void main() {
+  test('auxiliary SFX ducks under the incoming rise without muting long catalogue tails', () {
+    expect(djSfxAuxiliaryDuckForProgress(0), 1.0);
+    expect(djSfxAuxiliaryDuckForProgress(1.0), closeTo(0.15, 0.0001));
+    expect(djSfxAuxiliaryDuckForProgress(1.6), closeTo(0.15, 0.0001));
+    expect(djSfxAuxiliaryDuckForProgress(4.0), closeTo(0.15, 0.0001));
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   Future<DjSfxPreset> selectPreset(DjSfxRack rack, {required DjSfxPreset preferred, required DjAggressiveness aggressiveness}) async {
     await rack.engage(energyScore: 0.5, preset: preferred, aggressiveness: aggressiveness);
