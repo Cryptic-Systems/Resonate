@@ -101,12 +101,46 @@ void main() {
     );
     expect(exportButton.onPressed, isNull);
 
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gain and playback rate'));
+    await tester.pumpAndSettle();
+    final gainField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == 'Gain (dB)',
+    );
+    final rateField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == 'Playback rate (×)',
+    );
+    await tester.enterText(gainField, '-3');
+    await tester.enterText(rateField, '1.25');
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Source cue in / out'));
+    await tester.pumpAndSettle();
+    final cueInField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == 'Cue in (M:SS)',
+    );
+    final cueOutField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == 'Cue out (M:SS)',
+    );
+    await tester.enterText(cueInField, '0:10');
+    await tester.enterText(cueOutField, '2:30');
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byTooltip('Save draft'));
     await tester.pumpAndSettle();
 
     final reopened = await repository.load(saved.id);
     expect(reopened, isNotNull);
     expect(reopened!.tracks.first.included, isFalse);
+    expect(reopened.tracks.first.gainDb, -3);
+    expect(reopened.tracks.first.playbackRate, 1.25);
+    expect(reopened.tracks.first.cueInMs, 10000);
+    expect(reopened.tracks.first.cueOutMs, 150000);
     expect(reopened.tracks.last.included, isTrue);
   });
 
