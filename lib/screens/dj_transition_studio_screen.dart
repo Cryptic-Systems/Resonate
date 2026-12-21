@@ -50,6 +50,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   String _previewSfxId = '';
   int _previewSfxTriggerMs = 0;
   double _previewSfxGain = 0.65;
+  int _previewSfxFadeInMs = 80;
+  int _previewSfxFadeOutMs = 300;
   String? _status, _error;
 
   @override
@@ -295,14 +297,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         sfxDurationMs: previewSfx?.durationMs ?? 0,
         sfxTriggerOffsetMs: _previewSfxTriggerMs.clamp(0, candidate.durationMs).toInt(),
         sfxGain: _previewSfxGain,
-        sfxFadeInMs: previewSfx == null
-            ? 80
-            : (previewSfx.durationMs ~/ 2 < 80 ? previewSfx.durationMs ~/ 2 : 80),
-        sfxFadeOutMs: previewSfx == null
-            ? 300
-            : ((previewSfx.durationMs - (previewSfx.durationMs ~/ 2 < 80 ? previewSfx.durationMs ~/ 2 : 80)) < 300
-                ? previewSfx.durationMs - (previewSfx.durationMs ~/ 2 < 80 ? previewSfx.durationMs ~/ 2 : 80)
-                : 300),
+        sfxFadeInMs: _previewSfxFadeInMs,
+        sfxFadeOutMs: _previewSfxFadeOutMs,
       );
       // A stop, track change, or route disposal may have happened while the
       // platform command was in flight. Issue a final stop after it completes
@@ -572,6 +568,15 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
                 setState(() {
                   _previewSfxId = id ?? '';
                   _previewSfxTriggerMs = 0;
+                  final asset = _selectedPreviewSfx;
+                  _previewSfxFadeInMs = asset == null
+                      ? 80
+                      : (asset.durationMs ~/ 2 < 80 ? asset.durationMs ~/ 2 : 80);
+                  _previewSfxFadeOutMs = asset == null
+                      ? 300
+                      : ((asset.durationMs - _previewSfxFadeInMs) < 300
+                          ? asset.durationMs - _previewSfxFadeInMs
+                          : 300);
                 });
               },
             ),
@@ -599,8 +604,32 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
                   setState(() => _previewSfxGain = value);
                 },
               ),
+              Text('Fade-in · ${_previewSfxFadeInMs} ms'),
+              Slider(
+                value: _previewSfxFadeInMs
+                    .clamp(0, _selectedPreviewSfx!.durationMs - _previewSfxFadeOutMs)
+                    .toDouble(),
+                min: 0,
+                max: (_selectedPreviewSfx!.durationMs - _previewSfxFadeOutMs).toDouble(),
+                onChanged: (value) {
+                  unawaited(_stopAudioPreview());
+                  setState(() => _previewSfxFadeInMs = value.round());
+                },
+              ),
+              Text('Fade-out · ${_previewSfxFadeOutMs} ms'),
+              Slider(
+                value: _previewSfxFadeOutMs
+                    .clamp(0, _selectedPreviewSfx!.durationMs - _previewSfxFadeInMs)
+                    .toDouble(),
+                min: 0,
+                max: (_selectedPreviewSfx!.durationMs - _previewSfxFadeInMs).toDouble(),
+                onChanged: (value) {
+                  unawaited(_stopAudioPreview());
+                  setState(() => _previewSfxFadeOutMs = value.round());
+                },
+              ),
               Text(
-                'Verified ${_selectedPreviewSfx!.category} sound · ${(_selectedPreviewSfx!.durationMs / 1000).toStringAsFixed(2)} s · fade-in/out bounded to sample length.',
+                'Verified ${_selectedPreviewSfx!.category} sound · ${(_selectedPreviewSfx!.durationMs / 1000).toStringAsFixed(2)} s. Fade lengths are bounded so the sample always reaches its full selected gain.',
                 style: theme.textTheme.bodySmall,
               ),
             ],
