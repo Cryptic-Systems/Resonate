@@ -24,6 +24,8 @@ Song song({
     );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('Media3QueueItem.fromSong', () {
     test('maps song metadata and absolute paths to file URIs', () {
       final item = Media3QueueItem.fromSong(song());
