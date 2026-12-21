@@ -73,6 +73,40 @@ void main() {
   });
 
 
+  test('automation lane points are immutable project snapshot data', () {
+    final sourcePoints = <MixAutomationPoint>[
+      const MixAutomationPoint(timeMs: 0, value: 1),
+      const MixAutomationPoint(timeMs: 8000, value: 0),
+    ];
+    final lane = MixAutomationLane(
+      id: 'immutable-lane',
+      targetId: 'global',
+      parameter: 'masterGain',
+      points: sourcePoints,
+    );
+    final project = MixProject(
+      id: 'immutable-project',
+      name: 'Immutable automation',
+      createdAt: created,
+      automation: [lane],
+    );
+    final savedJson = project.toJson();
+
+    // Mutating the caller-owned list must not mutate the lane snapshot.
+    sourcePoints.clear();
+    expect(lane.points, hasLength(2));
+    expect(project.toJson(), savedJson);
+
+    // Consumers cannot mutate a validated project through a nested list.
+    expect(
+      () => lane.points.add(
+        const MixAutomationPoint(timeMs: 9000, value: 0.5),
+      ),
+      throwsUnsupportedError,
+    );
+    expect(project.toJson(), savedJson);
+  });
+
   test('loads older projects that do not contain transition SFX cues', () {
     final project = MixProject(
       id: 'legacy-no-sfx', name: 'Legacy', createdAt: created,
