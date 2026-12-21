@@ -275,6 +275,7 @@ class DjSfxRack {
         ? preferred
         : (_usesEq(preferred) || _isSample(preferred) ||
                 _usesTrackManipulation(preferred) ||
+                preferred == DjSfxPreset.tightGlue ||
                 preferred == DjSfxPreset.echo || preferred == DjSfxPreset.dryEcho ||
                 preferred == DjSfxPreset.flanger || preferred == DjSfxPreset.phaser
             ? preferred
