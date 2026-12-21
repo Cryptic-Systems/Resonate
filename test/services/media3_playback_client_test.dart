@@ -499,6 +499,91 @@ void main() {
       );
     });
 
+    test('sends a verified transition SFX cue with its timing and fade envelope', () async {
+      MethodCall? captured;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        captured = call;
+        return true;
+      });
+      final sfxUri = Uri.parse('asset:///flutter_assets/assets/sfx/catalog/whooshes/whoosh-001.wav');
+      await client.previewTransition(
+        outgoingUri: Uri.file('/music/out.mp3'),
+        incomingUri: Uri.file('/music/in.mp3'),
+        outgoingStart: const Duration(seconds: 40),
+        incomingStart: const Duration(seconds: 12),
+        duration: const Duration(seconds: 6),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+        sfxUri: sfxUri,
+        sfxDuration: const Duration(milliseconds: 1400),
+        sfxTriggerOffset: const Duration(milliseconds: 1800),
+        sfxGain: 0.7,
+        sfxFadeIn: const Duration(milliseconds: 80),
+        sfxFadeOut: const Duration(milliseconds: 300),
+      );
+      expect(captured?.method, 'previewTransition');
+      expect(captured?.arguments, {
+        'outgoingUri': Uri.file('/music/out.mp3').toString(),
+        'incomingUri': Uri.file('/music/in.mp3').toString(),
+        'outgoingStartMs': 40000,
+        'incomingStartMs': 12000,
+        'durationMs': 6000,
+        'strategy': 'safeCrossfade',
+        'mode': 'transition',
+        'sfxUri': sfxUri.toString(),
+        'sfxDurationMs': 1400,
+        'sfxTriggerOffsetMs': 1800,
+        'sfxGain': 0.7,
+        'sfxFadeInMs': 80,
+        'sfxFadeOutMs': 300,
+      });
+    });
+
+    test('rejects invalid transition SFX timing and gain before native dispatch', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => true);
+      final args = {
+        'outgoingUri': Uri.file('/music/out.mp3'),
+        'incomingUri': Uri.file('/music/in.mp3'),
+        'outgoingStart': const Duration(seconds: 40),
+        'incomingStart': const Duration(seconds: 12),
+        'duration': const Duration(seconds: 6),
+        'strategy': 'safeCrossfade',
+        'mode': 'transition',
+        'sfxUri': Uri.parse('asset:///flutter_assets/assets/sfx/catalog/whooshes/whoosh-001.wav'),
+        'sfxDuration': const Duration(milliseconds: 1000),
+      };
+      await expectLater(
+        client.previewTransition(
+          outgoingUri: args['outgoingUri'] as Uri,
+          incomingUri: args['incomingUri'] as Uri,
+          outgoingStart: args['outgoingStart'] as Duration,
+          incomingStart: args['incomingStart'] as Duration,
+          duration: args['duration'] as Duration,
+          strategy: args['strategy'] as String,
+          mode: args['mode'] as String,
+          sfxUri: args['sfxUri'] as Uri,
+          sfxDuration: args['sfxDuration'] as Duration,
+          sfxTriggerOffset: const Duration(seconds: 6),
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        client.previewTransition(
+          outgoingUri: args['outgoingUri'] as Uri,
+          incomingUri: args['incomingUri'] as Uri,
+          outgoingStart: args['outgoingStart'] as Duration,
+          incomingStart: args['incomingStart'] as Duration,
+          duration: args['duration'] as Duration,
+          strategy: args['strategy'] as String,
+          mode: args['mode'] as String,
+          sfxUri: args['sfxUri'] as Uri,
+          sfxDuration: args['sfxDuration'] as Duration,
+          sfxGain: 1.1,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('sends validated auxiliary sample playback and gain commands', () async {
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
