@@ -15,6 +15,12 @@ Future<List<MixProjectSfxCue>?> showMixTransitionSfxEditor({
 }) async {
   final catalog = await DjSfxAssetCatalog.load();
   final assets = catalog.mixEffects;
+  MusicProvider? musicProvider;
+  try {
+    musicProvider = context.read<MusicProvider>();
+  } catch (_) {
+    // The editor can still edit and save cues when playback is unavailable.
+  }
   if (assets.isEmpty) {
     throw const FormatException('The DJ SFX catalogue contains no mix effects.');
   }
@@ -23,6 +29,7 @@ Future<List<MixProjectSfxCue>?> showMixTransitionSfxEditor({
     context: context,
     builder: (_) => MixTransitionSfxEditor(
       assets: assets,
+      musicProvider: musicProvider,
       durationMs: transitionDurationMs,
       initialCues: initialCues,
     ),
@@ -32,11 +39,13 @@ Future<List<MixProjectSfxCue>?> showMixTransitionSfxEditor({
 class MixTransitionSfxEditor extends StatefulWidget {
   const MixTransitionSfxEditor({
     required this.assets,
+    this.musicProvider,
     required this.durationMs,
     required this.initialCues,
   });
 
   final List<DjSfxAsset> assets;
+  final MusicProvider? musicProvider;
   final int durationMs;
   final List<MixProjectSfxCue> initialCues;
 
@@ -68,7 +77,13 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
   }
 
   Future<void> _previewAsset(DjSfxAsset asset, MixProjectSfxCue cue) async {
-    final music = context.read<MusicProvider>();
+    final music = widget.musicProvider;
+    if (music == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('SFX preview is unavailable in this editor context.')),
+      );
+      return;
+    }
     if (music.isPlaying || music.transitionInProgress) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Pause playback before previewing a transition sound.')),
@@ -250,7 +265,7 @@ class _MixTransitionSfxEditorState extends State<MixTransitionSfxEditor> {
                                 tooltip: _previewingAssetId == selectedAsset?.id
                                     ? 'Stop preview'
                                     : 'Preview sound effect',
-                                onPressed: selectedAsset == null
+                                onPressed: selectedAsset == null || widget.musicProvider == null
                                     ? null
                                     : () => _previewingAssetId == selectedAsset.id
                                         ? _stopPreview()
