@@ -28,6 +28,8 @@ internal data class OfflineMixRenderPlan(
         val assetPath: String,
         val outputFrame: Long,
         val gain: Double,
+        val fadeInMs: Int = 0,
+        val fadeOutMs: Int = 0,
     )
 
     data class Transition(
@@ -262,8 +264,11 @@ internal data class OfflineMixRenderPlan(
             }
             val rawGain = cue.opt("gain")
             require(rawGain is Number) { "SFX cue gain must be numeric." }
+            val fadeInMs = optionalNonNegativeInt(cue.opt("fadeInMs"), "fadeInMs")
+            val fadeOutMs = optionalNonNegativeInt(cue.opt("fadeOutMs"), "fadeOutMs")
             return validateSfxCue(
                 assetId, assetPath, outputFrame, rawGain.toDouble(), outputStart, duration,
+                fadeInMs, fadeOutMs,
             )
         }
 
@@ -274,16 +279,32 @@ internal data class OfflineMixRenderPlan(
             gain: Double,
             outputStart: Long,
             duration: Long,
+            fadeInMs: Int = 0,
+            fadeOutMs: Int = 0,
         ): SfxCue {
-            require(APPROVED_SFX_ASSETS[assetId]?.path == assetPath) {
+            val approvedAsset = APPROVED_SFX_ASSETS[assetId]
+            require(approvedAsset?.path == assetPath) {
                 "SFX cue references an unapproved bundled asset."
             }
             require(gain.isFinite() && gain > 0.0 && gain <= 0.12 &&
                 outputFrame >= outputStart &&
-                outputFrame < Math.addExact(outputStart, duration)) {
+                outputFrame < Math.addExact(outputStart, duration) &&
+                fadeInMs >= 0 && fadeOutMs >= 0 &&
+                fadeInMs.toLong() + fadeOutMs.toLong() <= approvedAsset.durationMs.toLong()) {
                 "SFX cue timing or gain is outside the approved transition window."
             }
-            return SfxCue(assetId, assetPath, outputFrame, gain)
+            return SfxCue(assetId, assetPath, outputFrame, gain, fadeInMs, fadeOutMs)
+        }
+
+        private fun optionalNonNegativeInt(raw: Any?, key: String): Int {
+            if (raw == null) return 0
+            require(raw is Number) { "SFX cue $key must be an integer." }
+            val number = (raw as Number).toDouble()
+            require(number.isFinite() && number >= 0.0 &&
+                number == number.toLong().toDouble() && number <= Int.MAX_VALUE.toDouble()) {
+                "SFX cue $key must be a non-negative integer."
+            }
+            return number.toInt()
         }
 
         private fun JSONObject.requiredString(key: String): String {
