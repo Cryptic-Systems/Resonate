@@ -855,11 +855,27 @@ class Media3PlaybackClient {
         duration < const Duration(seconds: 2) || duration > const Duration(seconds: 15)) {
       throw ArgumentError('Preview cues must be non-negative and blend duration must be 2–15 seconds.');
     }
+    if (sfxUri != null) {
+      if (!supported(sfxUri) || mode != 'transition' ||
+          sfxDuration <= Duration.zero || sfxTriggerOffset.isNegative ||
+          sfxTriggerOffset >= duration || !sfxGain.isFinite ||
+          sfxGain < 0.0 || sfxGain > 1.0 || sfxFadeIn.isNegative ||
+          sfxFadeOut.isNegative || sfxFadeIn > sfxDuration ||
+          sfxFadeOut > sfxDuration) {
+        throw ArgumentError('Preview SFX requires a supported URI, a trigger inside the transition, a positive duration, valid gain and non-negative fades.');
+      }
+    }
     await _invokeAccepted('previewTransition', <String, Object>{
       'outgoingUri': outgoingUri.toString(), 'incomingUri': incomingUri.toString(),
       'outgoingStartMs': outgoingStart.inMilliseconds,
       'incomingStartMs': incomingStart.inMilliseconds, 'durationMs': duration.inMilliseconds,
       'strategy': strategy, 'mode': mode,
+      if (sfxUri != null) 'sfxUri': sfxUri.toString(),
+      if (sfxUri != null) 'sfxDurationMs': sfxDuration.inMilliseconds,
+      if (sfxUri != null) 'sfxTriggerOffsetMs': sfxTriggerOffset.inMilliseconds,
+      if (sfxUri != null) 'sfxGain': sfxGain,
+      if (sfxUri != null) 'sfxFadeInMs': sfxFadeIn.inMilliseconds,
+      if (sfxUri != null) 'sfxFadeOutMs': sfxFadeOut.inMilliseconds,
     });
   }
 
