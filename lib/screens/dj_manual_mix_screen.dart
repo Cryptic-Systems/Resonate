@@ -470,6 +470,75 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     newTransitionId: () => _newId('transition'),
   );
 
+  Future<void> _handleRevisionConflict() async {
+    final staleProject = _savedProject;
+    if (staleProject == null || !mounted) return;
+    MixProject? latest;
+    try {
+      latest = await _repository.load(staleProject.id);
+    } catch (_) {
+      latest = null;
+    }
+    if (!mounted) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('This mix changed elsewhere'),
+        content: Text(
+          latest == null
+              ? 'The saved project is no longer available. Your current edits are still here; save them as a new project to keep them.'
+              : 'Another editor saved a newer revision. Reload it and discard these unsaved edits, or save your current edits as a separate project.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('cancel'),
+            child: const Text('Keep editing'),
+          ),
+          if (latest != null)
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('reload'),
+              child: const Text('Reload latest'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('copy'),
+            child: const Text('Save my edits as copy'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || choice == 'cancel') return;
+    if (choice == 'reload' && latest != null) {
+      setState(() {
+        _nameController.text = latest!.name;
+        _tracks = List<MixProjectTrack>.of(latest.tracks);
+        _savedProject = latest;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reloaded the latest saved mix revision.')),
+      );
+      return;
+    }
+    if (choice == 'copy') {
+      final previous = _savedProject;
+      setState(() => _savedProject = null);
+      try {
+        final copy = await _repository.create(_buildProject());
+        if (!mounted) return;
+        setState(() => _savedProject = copy);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Your edits were saved as a separate mix (“${copy.name}”).')),
+        );
+      } catch (error) {
+        if (mounted) {
+          setState(() => _savedProject = previous);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not save a separate copy: $error')),
+          );
+        }
+      }
+    }
+  }
+
   Future<MixProject?> _persistDraft({bool showMessage = true}) async {
     if (_saving) return null;
     setState(() => _saving = true);
@@ -488,9 +557,13 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
       return saved;
     } catch (error) {
       if (!mounted) return null;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save this mix: $error')),
-      );
+      if (error is MixProjectRevisionConflict) {
+        await _handleRevisionConflict();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save this mix: $error')),
+        );
+      }
       return null;
     } finally {
       if (mounted) setState(() => _saving = false);
