@@ -116,6 +116,22 @@ class MixProjectSfxCue {
   final int fadeOutMs;
   final bool enabled;
 
+  MixProjectSfxCue copyWith({
+    String? assetId,
+    int? offsetMs,
+    double? gain,
+    int? fadeInMs,
+    int? fadeOutMs,
+    bool? enabled,
+  }) => MixProjectSfxCue(
+    assetId: assetId ?? this.assetId,
+    offsetMs: offsetMs ?? this.offsetMs,
+    gain: gain ?? this.gain,
+    fadeInMs: fadeInMs ?? this.fadeInMs,
+    fadeOutMs: fadeOutMs ?? this.fadeOutMs,
+    enabled: enabled ?? this.enabled,
+  );
+
   Map<String, Object?> toJson() => {
     'assetId': assetId,
     'offsetMs': offsetMs,
