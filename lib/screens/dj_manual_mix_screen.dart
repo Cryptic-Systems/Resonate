@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/dsp_settings.dart';
 import '../models/mix_project.dart';
+import '../models/song.dart';
 import '../providers/library_provider.dart';
 import '../services/manual_mix_project_builder.dart';
 import '../services/mix_execution_plan.dart';
