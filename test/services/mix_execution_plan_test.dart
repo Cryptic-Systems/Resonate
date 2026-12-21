@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/models/mix_project.dart';
@@ -120,7 +122,8 @@ void main() {
       },
       dspSettings: const {},
     );
-    final transitions = renderPlan.toJson()['transitions'] as List;
+    final renderJson = jsonDecode(renderPlan.toJson()) as Map;
+    final transitions = renderJson['transitions'] as List;
     final cues = (transitions.single as Map)['sfxCues'] as List;
     final cue = cues.single as Map;
     expect(cue['fadeInMs'], 120);
