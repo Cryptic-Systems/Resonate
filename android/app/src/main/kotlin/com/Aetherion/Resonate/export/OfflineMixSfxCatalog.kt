@@ -144,9 +144,9 @@ internal object OfflineMixSfxCatalog {
         "whooshes-whoosh-slow-hard-0d3cebb7be" to ApprovedAsset("assets/sfx/catalog/whooshes/whooshes-whoosh-slow-hard-0d3cebb7be.wav", "0d3cebb7be782173af0f48f5a7222e6aadcab25cfd22133edd043febbb4bb4eb", 292806),
         "whooshes-whoosh-slow-medium-abf3f8250b" to ApprovedAsset("assets/sfx/catalog/whooshes/whooshes-whoosh-slow-medium-abf3f8250b.wav", "abf3f8250bee145041d0d6786f34a5cbbfe14d4e9526e3395fc5a162a39808a9", 288776),
         "whooshes-whoosh-slow-soft-9eadf61f74" to ApprovedAsset("assets/sfx/catalog/whooshes/whooshes-whoosh-slow-soft-9eadf61f74.wav", "9eadf61f7476f2ca0a6d6acd95a7be26a2ac57ed6c0ea7e76473051a926a2baa", 302166),
-        "whoosh" to ApprovedAsset("assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav", "f044a68bb41007a7c926b4d09c8755700c4770ac737a62a88f87af896c69a534", 148954),
         "impact" to ApprovedAsset("assets/sfx/catalog/impacts/impacts-impact-heavy-firm-c819342771.wav", "c819342771d35a29d67e525daaee4029f78c4fc39271f3fa6018db6b4547e563", 43398),
         "rewind" to ApprovedAsset("assets/sfx/catalog/reverse-whooshes/reverse-whooshes-reverse-whoosh-medium-strong-334a35c64b.wav", "334a35c64b5943029ab7bca0047e9f3a87d54a2fae961512ff24ccea86203d6e", 240986),
+        "whoosh" to ApprovedAsset("assets/sfx/catalog/whooshes/whooshes-whoosh-medium-medium-f044a68bb4.wav", "f044a68bb41007a7c926b4d09c8755700c4770ac737a62a88f87af896c69a534", 148954),
     )
 
     fun verifyAssetBytes(assetId: String, bytes: ByteArray) {
