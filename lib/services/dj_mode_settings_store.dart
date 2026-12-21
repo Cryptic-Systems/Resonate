@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../dj_engine/core/dj_policy.dart';
 import 'backup_change_tracker.dart';
+import 'dj_sfx_selection_policy.dart';
 
 /// Persistence for optional DJ Mode preferences (defaults keep normal player).
 class DjModeSettingsStore {
@@ -15,6 +16,7 @@ class DjModeSettingsStore {
   static const _aggressivenessKey = 'dj_mode_aggressiveness';
   static const _mixingAggressivenessKey = 'dj_mode_mixing_aggressiveness';
   static const _effectsAggressivenessKey = 'dj_mode_effects_aggressiveness';
+  static const _sfxPersonalityKey = 'dj_mode_sfx_personality';
   static const _minConfidenceKey = 'dj_mode_min_confidence';
 
   static Future<bool> enabled() async {
@@ -139,6 +141,17 @@ class DjModeSettingsStore {
   static Future<void> setEffectsAggressiveness(DjAggressiveness value) async {
     final p = await SharedPreferences.getInstance();
     await p.setString(_effectsAggressivenessKey, value.id);
+    BackupChangeTracker.changed();
+  }
+
+  static Future<DjSfxPersonality> sfxPersonality() async {
+    final p = await SharedPreferences.getInstance();
+    return DjSfxPersonalityX.fromId(p.getString(_sfxPersonalityKey));
+  }
+
+  static Future<void> setSfxPersonality(DjSfxPersonality value) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_sfxPersonalityKey, value.id);
     BackupChangeTracker.changed();
   }
 
