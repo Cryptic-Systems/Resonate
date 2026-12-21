@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../dj_engine/core/dj_types.dart';
 import '../dj_engine/intelligence/dj_transition_brain.dart';
 import '../models/song.dart';
+import '../models/dj_sfx_asset_catalog.dart';
 import '../providers/dj_mode_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
@@ -45,6 +46,10 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   bool _audioPreviewStarting = false;
   int _previewGeneration = 0;
   MusicProvider? _previewProvider;
+  DjSfxAssetCatalog? _previewSfxCatalog;
+  String _previewSfxId = '';
+  int _previewSfxTriggerMs = 0;
+  double _previewSfxGain = 0.65;
   String? _status, _error;
 
   @override
@@ -52,11 +57,29 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     super.initState();
     _outgoing = widget.initialOutgoing;
     _incoming = widget.initialIncoming;
+    unawaited(_loadPreviewSfxCatalog());
     if (_outgoing != null && _incoming != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _analyze();
       });
     }
+  }
+
+  Future<void> _loadPreviewSfxCatalog() async {
+    try {
+      final catalog = await DjSfxAssetCatalog.load();
+      if (!mounted) return;
+      setState(() => _previewSfxCatalog = catalog);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Transition SFX catalogue could not be loaded: $error');
+      }
+    }
+  }
+
+  DjSfxAsset? get _selectedPreviewSfx {
+    if (_previewSfxId.isEmpty) return null;
+    return _previewSfxCatalog?.byId(_previewSfxId);
   }
 
   int _duration(Song? song, DjTrackProfile? profile) {
@@ -254,6 +277,10 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
       });
     }
     try {
+      final previewSfx = mode == 'transition' ? _selectedPreviewSfx : null;
+      if (previewSfx != null) {
+        await previewSfx.loadVerifiedBytes();
+      }
       await provider.previewDjTransition(
         outgoingUri: Media3QueueItem.fromSong(outgoing).uri,
         incomingUri: Media3QueueItem.fromSong(incoming).uri,
@@ -262,6 +289,14 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         duration: Duration(milliseconds: candidate.durationMs),
         strategy: candidate.kind.name,
         mode: mode,
+        sfxUri: previewSfx == null
+            ? null
+            : Uri.parse('asset:///flutter_assets/${previewSfx.path}'),
+        sfxDurationMs: previewSfx?.durationMs ?? 0,
+        sfxTriggerOffsetMs: _previewSfxTriggerMs.clamp(0, candidate.durationMs).toInt(),
+        sfxGain: _previewSfxGain,
+        sfxFadeInMs: previewSfx == null ? 80 : (previewSfx.durationMs < 80 ? previewSfx.durationMs : 80),
+        sfxFadeOutMs: previewSfx == null ? 300 : (previewSfx.durationMs < 300 ? previewSfx.durationMs : 300),
       );
       // A stop, track change, or route disposal may have happened while the
       // platform command was in flight. Issue a final stop after it completes
@@ -271,9 +306,9 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         return;
       }
       setState(() => _status = mode == 'transition'
-        ? DjTransitionPreviewContract.startedStatusFor(candidate.kind)
+        ? DjTransitionPreviewContract.startedStatusFor(candidate.kind, sfxEnabled: previewSfx != null)
         : (mode == 'outgoing' ? 'Outgoing track audition started.' : 'Incoming track audition started.') +
-            ' No transition envelope is applied in single-track mode.');
+            ' No transition envelope or SFX is applied in single-track mode.');
     } catch (e) {
       if (generation == _previewGeneration) {
         _audioPreviewActive = false;
@@ -327,7 +362,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
               Text(DjTransitionPreviewContract.modeLabelFor(candidate.kind),
                 style: Theme.of(dialogContext).textTheme.labelLarge),
               const SizedBox(height: 6),
-              Text(DjTransitionPreviewContract.disclosureFor(candidate.kind),
+              Text(DjTransitionPreviewContract.disclosureFor(
+                candidate.kind, sfxEnabled: _selectedPreviewSfx != null),
                 style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
                   color: Theme.of(dialogContext).colorScheme.error)),
               const SizedBox(height: 10),
@@ -505,6 +541,62 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
           Slider(value: _fadeMs.toDouble(), min: 2000, max: 15000, divisions: 26,
             label: (_fadeMs / 1000).toStringAsFixed(1) + ' s',
             onChanged: (v) { unawaited(_stopAudioPreview()); setState(() => _fadeMs = v.round()); _rebuild(); }),
+          const SizedBox(height: 18), _heading('Transition preview SFX (optional)'),
+          if (_previewSfxCatalog == null)
+            const Text('Loading verified catalogue…')
+          else ...[
+            DropdownButtonFormField<String>(
+              value: _previewSfxId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Catalogue sound',
+                border: OutlineInputBorder(),
+              ),
+              items: <DropdownMenuItem<String>>[
+                const DropdownMenuItem<String>(value: '', child: Text('No SFX')),
+                for (final asset in _previewSfxCatalog!.mixEffects)
+                  DropdownMenuItem<String>(
+                    value: asset.id,
+                    child: Text(asset.name, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (id) {
+                unawaited(_stopAudioPreview());
+                setState(() {
+                  _previewSfxId = id ?? '';
+                  _previewSfxTriggerMs = 0;
+                });
+              },
+            ),
+            if (_selectedPreviewSfx != null) ...[
+              const SizedBox(height: 8),
+              Text('Trigger · ${(_previewSfxTriggerMs / 1000).toStringAsFixed(2)} s'),
+              Slider(
+                value: _previewSfxTriggerMs.clamp(0, _fadeMs - 1).toDouble(),
+                min: 0,
+                max: (_fadeMs - 1).clamp(1, 15000).toDouble(),
+                onChanged: (value) {
+                  unawaited(_stopAudioPreview());
+                  setState(() => _previewSfxTriggerMs = value.round());
+                },
+              ),
+              Text('SFX gain · ${(_previewSfxGain * 100).round()}%'),
+              Slider(
+                value: _previewSfxGain,
+                min: 0,
+                max: 1,
+                divisions: 20,
+                onChanged: (value) {
+                  unawaited(_stopAudioPreview());
+                  setState(() => _previewSfxGain = value);
+                },
+              ),
+              Text(
+                'Verified ${_selectedPreviewSfx!.category} sound · ${(_selectedPreviewSfx!.durationMs / 1000).toStringAsFixed(2)} s · fade-in/out bounded to sample length.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
           const SizedBox(height: 12), _heading('Transition analysis'),
           if (_recommended != null) _recommendation(_recommended!),
           const SizedBox(height: 10),
