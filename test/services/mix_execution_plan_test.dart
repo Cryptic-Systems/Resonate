@@ -79,7 +79,10 @@ void main() {
     expect(cues.first.enabled, isTrue);
     expect(cues.last.enabled, isFalse);
     final serialized = plan.toJson()['transitions'] as List;
-    expect((serialized.single as Map)['sfxCues'], hasLength(2));
+    final serializedCues = (serialized.single as Map)['sfxCues'] as List;
+    expect(serializedCues, hasLength(2));
+    expect((serializedCues.first as Map)['fadeInMs'], 120);
+    expect((serializedCues.first as Map)['fadeOutMs'], 180);
   });
 
   test('does not carry SFX from a stale transition across excluded-track adjacency', () {
