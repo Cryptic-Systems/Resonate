@@ -185,7 +185,7 @@ void main() {
       }
     });
 
-    test('does not play an SFX when its bundled bytes cannot be verified', () async {
+    test('plays an explicit legacy SFX preset only after its catalogue bytes verify', () async {
       final rack = DjSfxRack(random: _SequenceRandom());
       final session = _RecordingDeckOverlaySession();
 
@@ -194,17 +194,21 @@ void main() {
         preset: DjSfxPreset.whoosh,
         playbackSession: session,
       );
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
 
       expect(rack.activePreset, DjSfxPreset.whoosh);
       expect(
         session.auxiliaryCalls,
-        isEmpty,
-        reason: 'Unverified or unavailable sample bytes must fail closed before Media3 playback',
+        hasLength(1),
+        reason: 'A bundled legacy preset must pass catalogue SHA-256 and length verification before Media3 playback.',
+      );
+      expect(
+        session.auxiliaryCalls.single,
+        startsWith('play:asset:///flutter_assets/assets/sfx/catalog/whooshes/'),
       );
 
       await rack.restore();
-      expect(session.auxiliaryCalls, isEmpty);
+      expect(session.auxiliaryCalls.last, 'stop');
       expect(rack.engaged, isFalse);
     });
 
