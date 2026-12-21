@@ -1719,7 +1719,13 @@ class Media3PlaybackService : MediaSessionService() {
                 val startedAt = android.os.SystemClock.elapsedRealtime()
                 if (sfxPlayer != null && sfxUri != null) {
                     val startSfx = Runnable {
+                        previewSfxStartRunnable = null
                         if (generation != previewGeneration) return@Runnable
+                        if (previewMusicComplete) {
+                            previewSfxPending = false
+                            stopTransitionPreview()
+                            return@Runnable
+                        }
                         previewSfxPending = false
                         previewSfxActive = true
                         sfxPlayer.volume = 0f
