@@ -34,4 +34,9 @@ class Media3TransitionPreviewSfxEnvelopeTest {
     fun rejectsFadeLongerThanTheSample() {
         Media3TransitionPreviewSfxEnvelope.gain(0, 1000, 0.08, 1001, 0)
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsOverlappingFadesThatConsumeMoreThanTheSample() {
+        Media3TransitionPreviewSfxEnvelope.gain(0, 1000, 0.08, 600, 500)
+    }
 }
