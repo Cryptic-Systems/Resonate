@@ -10,6 +10,7 @@ void main() {
   MixProject project({
     List<MixProjectTrack>? tracks,
     List<MixProjectTransition>? transitions,
+    MixProjectSettings settings = const MixProjectSettings(),
   }) => MixProject(
     id: 'project-export',
     name: 'Export bridge test',
@@ -33,6 +34,7 @@ void main() {
         durationMs: 100000,
       ),
     ],
+    settings: settings,
     transitions: transitions ?? [
       MixProjectTransition(
         id: 'transition-ab',
@@ -91,6 +93,23 @@ void main() {
     expect(cue['gain'], 0.055);
     expect(json['dspSettings'], dspSettings);
     expect(renderPlan.totalFrames, greaterThan(0));
+  });
+
+  test('uses the persisted global crossfade curve in native transition plans', () {
+    final execution = compiler.compile(project(
+      settings: const MixProjectSettings(crossfadeCurve: 'ease_out'),
+    ));
+    final renderPlan = MixExportRenderPlan.fromExecutionPlan(
+      executionPlan: execution,
+      sourceUrisBySongId: const {
+        'song-a': 'content://media/song-a',
+        'song-b': 'content://media/song-b',
+      },
+      dspSettings: dspSettings,
+    );
+
+    final transition = (renderPlan.toMap()['transitions'] as List).single as Map;
+    expect(transition['crossfadeCurve'], 'ease_out');
   });
 
   test('supports repeated library songs through unique occurrence IDs', () {
@@ -292,6 +311,11 @@ void main() {
         ),
       ],
     ));
+    expect(execution.isValid, isFalse);
+    expect(execution.canRender, isFalse);
+    expect(execution.issues.any(
+      (issue) => issue.code == 'unsupported_initial_track_offset',
+    ), isTrue);
     expect(
       () => MixExportRenderPlan.fromExecutionPlan(
         executionPlan: execution,
