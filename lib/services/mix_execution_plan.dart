@@ -16,14 +16,14 @@ class MixPlanIssue {
 }
 
 class MixExecutionTrack {
-  const MixExecutionTrack({required this.occurrenceId, required this.songId, required this.title, required this.artist, required this.album, required this.sourceFingerprint, required this.sourceStartMs, required this.sourceEndMs, required this.outputStartMs, required this.outputDurationMs, required this.gainDb, required this.playbackRate, required this.locked});
+  const MixExecutionTrack({required this.occurrenceId, required this.songId, required this.title, required this.artist, required this.album, required this.sourceFingerprint, required this.sourceStartMs, required this.sourceEndMs, required this.sourceDurationMs, required this.outputStartMs, required this.outputDurationMs, required this.gainDb, required this.playbackRate, required this.locked});
   final String occurrenceId, songId, title, artist, album;
   final String? sourceFingerprint;
-  final int sourceStartMs, sourceEndMs, outputStartMs, outputDurationMs;
+  final int sourceStartMs, sourceEndMs, sourceDurationMs, outputStartMs, outputDurationMs;
   final double gainDb, playbackRate;
   final bool locked;
   int get outputEndMs => outputStartMs + outputDurationMs;
-  Map<String, Object?> toJson() => {'occurrenceId': occurrenceId, 'songId': songId, 'title': title, 'artist': artist, 'album': album, 'sourceFingerprint': sourceFingerprint, 'sourceStartMs': sourceStartMs, 'sourceEndMs': sourceEndMs, 'outputStartMs': outputStartMs, 'outputDurationMs': outputDurationMs, 'gainDb': gainDb, 'playbackRate': playbackRate, 'locked': locked};
+  Map<String, Object?> toJson() => {'occurrenceId': occurrenceId, 'songId': songId, 'title': title, 'artist': artist, 'album': album, 'sourceFingerprint': sourceFingerprint, 'sourceStartMs': sourceStartMs, 'sourceEndMs': sourceEndMs, 'sourceDurationMs': sourceDurationMs, 'outputStartMs': outputStartMs, 'outputDurationMs': outputDurationMs, 'gainDb': gainDb, 'playbackRate': playbackRate, 'locked': locked};
 }
 
 class MixExecutionSfxCue {
@@ -205,7 +205,7 @@ class MixExecutionPlanCompiler {
       plannedTracks.add(MixExecutionTrack(
         occurrenceId: track.id, songId: track.songId, title: track.title, artist: track.artist, album: track.album,
         sourceFingerprint: track.sourceFingerprint, sourceStartMs: sourceStart, sourceEndMs: sourceEnd,
-        outputStartMs: outputStart, outputDurationMs: outputDuration, gainDb: track.gainDb, playbackRate: track.playbackRate, locked: track.locked,
+        sourceDurationMs: track.durationMs, outputStartMs: outputStart, outputDurationMs: outputDuration, gainDb: track.gainDb, playbackRate: track.playbackRate, locked: track.locked,
       ));
     }
 
