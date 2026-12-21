@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../dj_engine/core/dj_types.dart';
 import '../models/dsp_settings.dart';
 import '../models/mix_project.dart';
 import '../models/song.dart';
@@ -535,6 +536,160 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     }
   }
 
+  Future<void> _editTransition(int index) async {
+    if (_saving || _exporting || index < 0 || index + 1 >= _tracks.length) return;
+    final saved = await _persistDraft(showMessage: false);
+    if (!mounted || saved == null) return;
+    final project = _buildProject();
+    if (index >= project.transitions.length) return;
+    final transition = project.transitions[index];
+    final durationController = TextEditingController(
+      text: transition.durationMs.toString(),
+    );
+    var selectedKind = transition.kind;
+    var selectedLocked = transition.locked;
+    String? validationMessage;
+    List<Object>? values;
+    try {
+      values = await showDialog<List<Object>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text('Transition • ${_tracks[index].title} → ${_tracks[index + 1].title}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DropdownButtonFormField<DjTransitionKind>(
+                  initialValue: selectedKind,
+                  decoration: const InputDecoration(
+                    labelText: 'Transition type',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final kind in DjTransitionKind.values)
+                      DropdownMenuItem(
+                        value: kind,
+                        child: Text(_transitionLabel(kind)),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedKind = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: durationController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Duration (milliseconds)',
+                    helperText: '0 uses the mix default; 1–120000 sets a local duration.',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Lock transition settings'),
+                  value: selectedLocked,
+                  onChanged: (value) => setDialogState(() => selectedLocked = value),
+                ),
+                if (validationMessage != null)
+                  Text(validationMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final duration = int.tryParse(durationController.text.trim());
+                  if (duration == null || duration < 0 || duration > 120000) {
+                    setDialogState(() {
+                      validationMessage = 'Enter a whole-number duration from 0 to 120000 ms.';
+                    });
+                    return;
+                  }
+                  Navigator.of(dialogContext).pop(<Object>[selectedKind, duration, selectedLocked]);
+                },
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      durationController.dispose();
+    }
+    if (values == null || !mounted) return;
+    final replacement = MixProjectTransition(
+      id: transition.id,
+      outgoingTrackId: transition.outgoingTrackId,
+      incomingTrackId: transition.incomingTrackId,
+      kind: values[0] as DjTransitionKind,
+      startMs: transition.startMs,
+      durationMs: values[1] as int,
+      locked: values[2] as bool,
+      overrides: transition.overrides,
+      sfxCues: transition.sfxCues,
+    );
+    final transitions = List<MixProjectTransition>.of(project.transitions);
+    transitions[index] = replacement;
+    final updated = MixProject(
+      id: project.id,
+      name: project.name,
+      createdAt: project.createdAt,
+      modifiedAt: DateTime.now().toUtc(),
+      creationMode: project.creationMode,
+      revision: project.revision,
+      tracks: project.tracks,
+      transitions: transitions,
+      settings: project.settings,
+      automation: project.automation,
+      analysisSnapshotVersion: project.analysisSnapshotVersion,
+      rendererVersion: project.rendererVersion,
+      exportIds: project.exportIds,
+      sourcePlaylistId: project.sourcePlaylistId,
+    );
+    setState(() => _saving = true);
+    try {
+      final persisted = await _repository.save(updated, expectedRevision: project.revision);
+      if (!mounted) return;
+      setState(() => _savedProject = persisted);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved ${_transitionLabel(replacement.kind)} • ${replacement.durationMs} ms transition.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save transition: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _transitionLabel(DjTransitionKind kind) {
+    switch (kind) {
+      case DjTransitionKind.outroIntro:
+        return 'Outro → intro';
+      case DjTransitionKind.phraseBlend:
+        return 'Phrase blend';
+      case DjTransitionKind.breakdownDrop:
+        return 'Breakdown drop';
+      case DjTransitionKind.beatBlend:
+        return 'Beat blend';
+      case DjTransitionKind.energyBridge:
+        return 'Energy bridge';
+      case DjTransitionKind.safeCrossfade:
+        return 'Safe crossfade';
+    }
+  }
+
   Future<void> _editTransitionSfx(int index) async {
     if (_saving || _exporting || index < 0 || index + 1 >= _tracks.length) return;
     // Persist the current arrangement first so cue edits always attach to a
@@ -753,12 +908,18 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
                                       : () => _editTrackCues(index),
                                   icon: const Icon(Icons.content_cut_rounded),
                                 ),
-                                if (index + 1 < _tracks.length)
+                                if (index + 1 < _tracks.length) ...[
+                                  IconButton(
+                                    tooltip: 'Edit transition settings',
+                                    onPressed: _saving || _exporting ? null : () => _editTransition(index),
+                                    icon: const Icon(Icons.tune_rounded),
+                                  ),
                                   IconButton(
                                     tooltip: 'Edit transition sound effects',
                                     onPressed: _saving || _exporting ? null : () => _editTransitionSfx(index),
                                     icon: const Icon(Icons.graphic_eq_rounded),
                                   ),
+                                ],
                                 IconButton(
                                   tooltip: track.locked ? 'Unlock track position' : 'Lock track position',
                                   onPressed: _exporting ? null : () => _toggleTrackLock(index),
