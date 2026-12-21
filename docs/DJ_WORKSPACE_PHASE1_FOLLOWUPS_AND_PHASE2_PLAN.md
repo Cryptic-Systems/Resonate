@@ -1,7 +1,7 @@
-# Resonate DJ Workspace — Phase 1 Follow-ups and Phase 2 Plan
+# Resonate DJ Workspace — Phase 1 Follow-ups and Phase 2 Completion
 
-**Status:** Phase 1 foundation exit criteria met; follow-up hardening and renderer parity remain tracked work.  
-**Baseline:** `Resonate-True-Apk` at `d676e369bd396b3b4d8acfc5a9eff040a258ea0e`
+**Status:** Phase 2 manual authoring workflow implemented and CI-verified; Phase 1 hardening follow-ups and renderer parity remain tracked work.  
+**Verification:** GitHub Actions run `50826413759` succeeded on `Resonate-True-Apk` at `6e5298dbe275f954f6272af0a7432c2361dbd8a5` (Flutter analysis/tests, native DSP compile and smoke tests, Android DSP tests, release APK and debug APK builds).
 
 ## 1. Phase 1 closure boundary
 
@@ -61,66 +61,40 @@ These are explicit follow-ups to the foundation, not blockers for beginning manu
 
 **Exit evidence:** Recorded stress-test results and deterministic cleanup tests.
 
-## 3. Phase 2 — Manual mix creation
+## 3. Phase 2 — Manual mix creation: completed
 
-### Existing baseline
+### Delivered workflow
 
-The current `DjManualMixScreen` supports naming a mix, searching playable library tracks, adding repeated song occurrences with distinct IDs, removing and drag-reordering occurrences, saving incomplete drafts, reopening projects, preserving transition decisions for unchanged adjacent occurrence pairs, editing transition SFX cues, and exporting through the saved-project execution plan with explicit unsupported-feature checks.
+The manual mix screen now supports:
 
-The canonical model already has cue-in/out, gain, playback rate, included/locked state, transition kind/duration/lock/overrides, global settings and automation. Several of these fields are not yet exposed as manual editing controls.
+1. **Occurrence-level track editing:** cue-in/out, gain, playback rate, include/exclude, source replacement from playable library tracks, and track lock/unlock. Repeated instances remain separate occurrences with stable IDs. Replacing a source resets source-specific cue bounds when they are no longer valid and preserves occurrence-level settings.
+2. **Arrangement invariants:** locked tracks cannot be removed or moved across; locked transitions protect their endpoint pair from removal or reordering that would separate or reverse the pair.
+3. **Transition editing:** transition kind, duration, explicit start, lock/unlock and crossfade-curve override, while retaining the Transition SFX editor.
+4. **Project settings:** sample rate, MP3 bitrate, default transition duration, target duration, crossfade curve, energy progression, normalization, peak ceiling, beat matching and phrase alignment.
+5. **Opening/closing workflow:** first and last occurrences are identified in the arrangement, and both expose the same validated source-window editor as middle tracks.
+6. **Conflict recovery:** stale project revisions offer reload of the latest saved revision or saving the user's edits as a separate project copy.
+7. **Draft-first behaviour:** incomplete projects remain saveable; export readiness is validated separately.
 
-### Phase 2 gaps confirmed by code audit
+### Verification coverage
 
-1. **Track editing is incomplete.** The screen exposes add/remove/reorder, but not per-occurrence cue-in/out, gain, playback-rate, include/exclude or source replacement/relink controls.
-2. **Lock semantics are not enforced in the screen.** `MixProjectTrack.locked` exists, but current remove and reorder handlers do not prevent changing locked occurrences.
-3. **Transition editing is narrow.** The visible action edits SFX only; transition kind, duration, start, lock and supported overrides lack a complete manual workflow.
-4. **Project settings are not configurable in the screen.** Sample rate, bitrate, default transition duration, target duration and other global settings are modelled but not surfaced as a coherent settings panel.
-5. **Opening/closing track workflow is implicit.** First and last positions follow list order, but there is no explicit affordance for configuring opening/closing source cues.
-6. **Conflict handling needs a user-facing recovery path.** Repository optimistic revision checks exist, but stale-write conflicts should offer reload/reconcile rather than only a raw save error.
-7. **Screen-level regression coverage needs expansion.** Builder and repository tests exist; widget/integration coverage should verify create-edit-save-reopen, reorder/remove semantics, locked tracks and concurrent edits.
+- Widget tests cover opening/closing roles, authoring actions, include/exclude state, export gating, gain/rate editing and cue-window editing.
+- Service tests cover arrangement lock invariants, cue and adjustment bounds, source replacement validation, manual project build/round-trip and execution-plan compilation.
+- Repository revision checks remain in place for stale writes; the manual screen now presents explicit recovery choices rather than reducing a conflict to a generic save failure.
+- CI run `50826413759` passed Flutter analysis and tests, native DSP compile/unit/integration smoke tests, Android DSP unit tests, release APK build/verification and debug APK build.
 
-### Recommended implementation order
+### Deliberate renderer boundary
 
-**P2-1 — Protect arrangement invariants**
-- Enforce locked-track behaviour in remove and reorder operations.
-- Add clear lock/unlock affordances and tests.
-- Ensure reordering preserves transition decisions and automation ownership exactly as intended.
-
-**P2-2 — Complete per-track manual controls**
-- Add cue-in/out editing with duration-bound validation.
-- Add gain and playback-rate controls with supported ranges.
-- Add include/exclude and source replacement/relink flow.
-- Keep controls attached to the track occurrence, not merely the library song ID.
-
-**P2-3 — Complete transition controls**
-- Expose transition kind, duration, lock and supported overrides.
-- Preserve the existing SFX editor.
-- Distinguish configured strategy from preview/export execution capability.
-
-**P2-4 — Project settings and opening/closing workflow**
-- Add settings UI for supported project settings and render format.
-- Make first/last track source cue configuration clear.
-- Validate target duration and show warnings without silently trimming or stretching.
-
-**P2-5 — Save/reopen and conflict resilience**
-- Add widget/integration tests for create, save incomplete, close/reopen, edit and save.
-- Add stale-revision conflict recovery UI.
-- Verify unsaved edits are not lost during navigation or transient failures.
-
-**P2-6 — Manual workflow acceptance**
-- Verify duplicate occurrences, changed ordering, removed tracks, saved transition SFX and incomplete drafts.
-- Verify manual mode does not start Automatic DJ or mutate the playback queue.
-- Keep export capability failures actionable and non-destructive.
+Phase 2 completes manual authoring; it does not claim full offline renderer parity. The current renderer still rejects saved settings it cannot execute, including non-default per-track gain/rate, transition kinds other than safe crossfade, and selected project-wide processing options. These are retained as explicit, actionable export capability failures and remain part of the later renderer-parity work. A target duration is stored and validated; tracks are not silently trimmed or stretched to meet it.
 
 ## 4. Phase 2 acceptance criteria
 
-A user can create, edit, save, close and reopen a manual project; configure track order, source windows and supported per-track settings; configure transitions and project settings; and recover from stale-save conflicts without losing the saved project.
+**Phase 2 is complete.** The manual workflow can create, edit, save, close and reopen projects; configure occurrence order, source windows, supported track settings, transitions and project settings; and recover from stale-save conflicts without overwriting the latest saved project.
 
 A project may be saved while incomplete. Export readiness is separate validation and must not prevent draft persistence.
 
 ## 5. Scope separation
 
-- Phase 2 delivers the manual authoring workflow.
-- Transition Studio preview and full transition research remain later roadmap phases.
-- Advanced renderer parity remains a separately tracked implementation effort.
-- The P1 follow-ups above remain open until their exit evidence is recorded; Phase 2 progress does not silently close them.
+- Phase 2 manual authoring is complete and CI-verified.
+- Phase 3 is the Transition Studio preview phase; its preview execution scope and parity requirements should be audited against the reference roadmap before implementation.
+- Full transition research and advanced renderer parity remain later roadmap phases.
+- The P1 follow-ups above remain open until their exit evidence is recorded; Phase 2 completion does not silently close them.
