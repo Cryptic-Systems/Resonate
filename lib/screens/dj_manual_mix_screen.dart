@@ -350,6 +350,10 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('Gain: -60 to +12 dB. Playback rate: 0.50× to 2.00×.'),
+                const SizedBox(height: 8),
+                const Text(
+                  'These adjustments are saved with the project, but the current offline renderer does not yet apply per-track gain or playback rate. Export will be blocked while either value differs from its default.',
+                ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: gainController,
@@ -908,7 +912,11 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
     final startController = TextEditingController(text: transition.startMs.toString());
     var selectedKind = transition.kind;
     var selectedLocked = transition.locked;
-    var selectedCurve = transition.overrides['crossfadeCurve'] as String?;
+    var selectedCurve = transition.overrides['crossfadeCurve'] is String &&
+        const {'linear', 'equal_power', 'ease_in', 'ease_out', 'ease_in_out'}
+            .contains(transition.overrides['crossfadeCurve'])
+        ? transition.overrides['crossfadeCurve'] as String
+        : null;
     String? validationMessage;
     List<Object?>? values;
     try {
