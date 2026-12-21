@@ -102,6 +102,28 @@ void main() {
     expect(plan.transitions.single.sfxCues, isEmpty);
   });
 
+  test('blocks a positive timeline offset on the first included track', () {
+    final plan = compiler.compile(project(
+      tracks: [
+        MixProjectTrack(
+          id: 'a', songId: 'song-a', title: 'A', artist: '', album: '',
+          durationMs: 120000, timelineStartMs: 1000,
+        ),
+        MixProjectTrack(
+          id: 'b', songId: 'song-b', title: 'B', artist: '', album: '',
+          durationMs: 100000,
+        ),
+      ],
+    ));
+
+    expect(plan.isValid, isFalse);
+    expect(plan.canRender, isFalse);
+    expect(plan.issues.any(
+      (issue) => issue.code == 'unsupported_initial_track_offset' &&
+          issue.trackId == 'a',
+    ), isTrue);
+  });
+
   test('preserves explicit incoming timeline placement', () {
     final plan = compiler.compile(project(
       tracks: [
