@@ -270,11 +270,11 @@ def main() -> int:
         "    val APPROVED_ASSETS: Map<String, ApprovedAsset> = mapOf(",
     ]
     kotlin_lines.extend(
-        f'        "{item["id"]}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}, {round(item["durationSeconds"] * 1000)}),'
+        f'        "{item["id"]}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}, {int(item["durationSeconds"] * 1000 + 0.5)}),'
         for item in unique if item["usage"] == "dj"
     )
     kotlin_lines.extend(
-        f'        "{alias}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}, {round(item["durationSeconds"] * 1000)}),'
+        f'        "{alias}" to ApprovedAsset("{item["path"]}", "{item["sha256"]}", {item["sizeBytes"]}, {int(item["durationSeconds"] * 1000 + 0.5)}),'
         for alias, item in sorted(alias_records.items())
     )
     kotlin_lines.extend([
@@ -314,11 +314,11 @@ def main() -> int:
         f'  "{alias}": "{path}",' for alias, path in sorted(aliases.items())
     )
     dart_duration_entries = "\n".join(
-        f'  "{item["id"]}": {round(item["durationSeconds"] * 1000)},'
+        f'  "{item["id"]}": {int(item["durationSeconds"] * 1000 + 0.5)},'
         for item in unique if item["usage"] == "dj"
     )
     dart_duration_aliases = "\n".join(
-        f'  "{alias}": {round(item["durationSeconds"] * 1000)},'
+        f'  "{alias}": {int(item["durationSeconds"] * 1000 + 0.5)},'
         for alias, item in sorted(alias_records.items())
     )
     DART_CATALOG_PATHS.parent.mkdir(parents=True, exist_ok=True)
