@@ -310,10 +310,21 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
     required Duration duration,
     required String strategy,
     required String mode,
+    Uri? sfxUri,
+    int sfxDurationMs = 0,
+    int sfxTriggerOffsetMs = 0,
+    double sfxGain = 0.08,
+    int sfxFadeInMs = 80,
+    int sfxFadeOutMs = 300,
   }) => _runtime.playTransitionPreview(
     outgoingUri: outgoingUri, incomingUri: incomingUri,
     outgoingStart: outgoingStart, incomingStart: incomingStart, duration: duration,
-    strategy: strategy, mode: mode,
+    strategy: strategy, mode: mode, sfxUri: sfxUri,
+    sfxDurationMs: sfxDurationMs,
+    sfxTriggerOffsetMs: sfxTriggerOffsetMs,
+    sfxGain: sfxGain,
+    sfxFadeInMs: sfxFadeInMs,
+    sfxFadeOutMs: sfxFadeOutMs,
   );
 
   @override
