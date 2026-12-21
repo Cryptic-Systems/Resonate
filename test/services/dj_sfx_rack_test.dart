@@ -49,7 +49,7 @@ void main() {
 
   group('DjSfxRack Media3 deck overlays', () {
     test('automatic DJ plays a verified asset selected from the full catalogue', () async {
-      final rack = DjSfxRack(random: Random(17))
+      final rack = DjSfxRack(random: _SequenceRandom())
         ..personality = DjSfxPersonality.explore;
       final session = _RecordingDeckOverlaySession();
 
