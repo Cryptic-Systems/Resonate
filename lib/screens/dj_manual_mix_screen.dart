@@ -3,13 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../models/dsp_settings.dart';
 import '../models/mix_project.dart';
-import '../models/song.dart';
 import '../providers/library_provider.dart';
 import '../services/manual_mix_project_builder.dart';
 import '../services/mix_execution_plan.dart';
 import '../services/mix_export_naming.dart';
 import '../services/mix_export_render_plan.dart';
 import '../services/mix_project_repository.dart';
+import '../services/mix_project_source_resolver.dart';
 import 'mix_transition_sfx_editor.dart';
 
 /// Manual mix builder. It is deliberately independent of DJ auto-mix settings
@@ -154,20 +154,10 @@ class _DjManualMixScreenState extends State<DjManualMixScreen> {
             : errors);
       }
 
-      final songsById = <String, Song>{
-        for (final song in context.read<LibraryProvider>().allSongs)
-          song.id: song,
-      };
-      final sourceUris = <String, String>{};
-      for (final track in execution.tracks) {
-        final song = songsById[track.songId];
-        if (song == null || song.filePath.trim().isEmpty) {
-          throw FormatException(
-            '“${track.title}” is no longer available in the library. Locate or replace it before exporting.',
-          );
-        }
-        sourceUris[track.songId] = song.filePath;
-      }
+      final sourceUris = const MixProjectSourceResolver().resolve(
+        tracks: execution.tracks,
+        librarySongs: context.read<LibraryProvider>().allSongs,
+      );
 
       final dspSnapshot = await DspSettings.load();
       final renderPlan = MixExportRenderPlan.fromExecutionPlan(
