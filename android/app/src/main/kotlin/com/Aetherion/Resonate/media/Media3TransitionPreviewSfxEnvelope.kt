@@ -12,7 +12,7 @@ object Media3TransitionPreviewSfxEnvelope {
         fadeOutMs: Long,
     ): Double {
         require(durationMs > 0L)
-        require(baseGain.isFinite() && baseGain in 0.0..1.0)
+        require(baseGain.isFinite() && baseGain in 0.0..0.12)
         require(fadeInMs in 0L..durationMs)
         require(fadeOutMs in 0L..durationMs)
         val elapsed = elapsedMs.coerceIn(0L, durationMs)
