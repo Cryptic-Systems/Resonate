@@ -1656,7 +1656,7 @@ class Media3PlaybackService : MediaSessionService() {
         sfxUri: Uri? = null,
         sfxDurationMs: Long = 0L,
         sfxTriggerOffsetMs: Long = 0L,
-        sfxGain: Float = 0.65f,
+        sfxGain: Float = 0.08f,
         sfxFadeInMs: Long = 80L,
         sfxFadeOutMs: Long = 300L,
     ): Boolean {
