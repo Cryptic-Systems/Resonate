@@ -23,7 +23,7 @@ The current implementation is a useful native preview foundation, not a complete
 
 1. **Source-position seeking during audition:** no preview-deck seek command is exposed through the Dart backend contract or native service. Cue editing before starting is not equivalent to seeking an active audition.
 2. **Transport controls:** Phase 3.2 adds native pause/resume/stop and shared clip-relative seeking, plus live outgoing/incoming source positions and blend progress from the isolated preview decks.
-3. **A/B comparison workflow:** candidates are individually selectable, but there is no explicit A/B audition state, comparison switching, or controlled replay workflow that preserves the same pair and makes the alternatives easy to compare.
+3. **A/B comparison workflow:** A/B slots now retain two distinct accepted candidate configurations for the same selected pair. Each slot exposes its exact cues, duration, processing/fallback disclosure, direct audition, and selection into the active pair settings. Auditioning one slot stops the prior isolated preview before starting the next. Device-level listening comparison remains outstanding.
 4. **Transition processing parity:** only `breakdownDrop` has a dedicated strategy-specific preview envelope. Other strategies use a disclosed reference crossfade fallback. The disclosure is correct and must remain; do not label fallback processing as the selected strategy.
 5. **Mix Editor handoff:** the current Save action writes a DJ pair preset for playback preference. It does not create/update a canonical `MixProjectTransition` and transfer the approved result into `DjManualMixScreen`.
 6. **Source and failure verification:** add explicit tests for unavailable/permission-revoked sources, native prepare timeout/error, cancellation during preparation, rapid pair switching, and service teardown while an audition is active.
@@ -53,10 +53,11 @@ The current implementation is a useful native preview foundation, not a complete
 
 ### 3.3 — A/B transition comparisons
 
-- Preserve the selected track pair and compare two candidate transition configurations against the same sources.
-- Make the active candidate and its exact processing mode visible.
-- Ensure switching alternatives stops and retires the previous preview before starting the next one.
-- Keep fallback disclosures attached to each candidate.
+- [x] Preserve the selected track pair and assign two distinct accepted candidate configurations to A/B slots.
+- [x] Show each candidate's source cues, duration, and exact processing/fallback disclosure.
+- [x] Audition either slot through the isolated preview decks; switching candidates stops the previous preview before preparing the next.
+- [x] Select either candidate to apply its kind, cues, and duration to the active pair settings.
+- [ ] Verify audible A/B switching and repeated audition behavior on device.
 
 ### 3.4 — Mix Editor transfer
 
