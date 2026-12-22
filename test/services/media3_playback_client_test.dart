@@ -106,6 +106,24 @@ void main() {
       expect(state.transitionPreview['isPaused'], isFalse);
     });
 
+    test('parses asynchronous Transition Studio preview failure telemetry', () {
+      final state = Media3PlaybackState.fromMap(<Object?, Object?>{
+        'transitionPreview': <Object?, Object?>{
+          'active': false,
+          'sessionId': null,
+          'lastFailureSessionId': 42,
+          'lastFailureKind': 'prepare_timeout',
+          'lastFailure': 'Timed out while preparing preview audio.',
+        },
+      });
+
+      expect(state.transitionPreview['active'], isFalse);
+      expect(state.transitionPreview['lastFailureSessionId'], 42);
+      expect(state.transitionPreview['lastFailureKind'], 'prepare_timeout');
+      expect(state.transitionPreview['lastFailure'],
+          'Timed out while preparing preview audio.');
+    });
+
     test('parses persistent DJ physical deck telemetry and crossfader', () {
       final state = Media3PlaybackState.fromMap(<Object?, Object?>{
         'djDualDeckMode': true,
