@@ -225,11 +225,16 @@ class Media3PlaybackService : MediaSessionService() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
             abortDjScratchReleaseCapture()
+            // A route topology change can invalidate the preview's output path.
+            // End only the isolated audition; canonical queue playback is untouched.
+            if (previewSessionId != null) stopTransitionPreview(previewSessionId)
         }
 
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
             scratchOutputRouteGeneration.onOutputDevicesChanged()
             abortDjScratchReleaseCapture()
+            // Do not leave two preview decks alive against a disappearing route.
+            if (previewSessionId != null) stopTransitionPreview(previewSessionId)
         }
     }
     private fun <T> runOnMainBlocking(action: () -> T): T {
