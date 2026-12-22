@@ -47,6 +47,22 @@ void main() {
     expect(completed, isTrue);
   });
 
+  test('successful database restore notification advances the refresh generation', () async {
+    final generation = DatabaseHelper.restoreGeneration.value;
+    var notifications = 0;
+    void listener() => notifications++;
+    DatabaseHelper.restoreGeneration.addListener(listener);
+
+    try {
+      DatabaseHelper.signalDatabaseRestored();
+
+      expect(DatabaseHelper.restoreGeneration.value, generation + 1);
+      expect(notifications, 1);
+    } finally {
+      DatabaseHelper.restoreGeneration.removeListener(listener);
+    }
+  });
+
   test('database remains fail-closed after an unsuccessful restore rollback', () async {
     DatabaseHelper.databaseForTesting = _FakeDatabase();
     await DatabaseHelper.closeForRestore();

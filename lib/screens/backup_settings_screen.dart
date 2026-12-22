@@ -547,13 +547,21 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     });
     var restoreCommitted = false;
     try {
-      await ResonateBackupService.restoreSnapshot(
+      final restoreVerification = await ResonateBackupService.restoreSnapshot(
         name,
         includeProgress: choice == 'full',
         onProgress: (stage) {
           if (mounted) setState(() => _restoreStatus = stage);
         },
       );
+      if (choice == 'full' &&
+          (restoreVerification?['verified'] != true ||
+              restoreVerification?['schemaVersion'] != 11 ||
+              restoreVerification?['rowCounts'] is! Map)) {
+        throw StateError(
+          'The database was activated, but Resonate did not receive a complete schema-11 verification report.',
+        );
+      }
       restoreCommitted = true;
       if (mounted) {
         setState(() => _restoreStatus = 'Refreshing live library, playback, settings and progress…');
@@ -600,10 +608,41 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         );
       }
       await _refreshSnapshots();
-      if (mounted) {
-        _message(choice == 'full'
-            ? 'Settings, playback queue and library progress restored and refreshed. No app restart is needed. Music files remain on this device; if files were moved or removed, scan the library to find their new locations.'
-            : 'Settings restored and audio settings applied immediately.');
+      if (mounted && choice == 'full') {
+        final rowCounts = (restoreVerification!['rowCounts'] as Map).map(
+          (key, value) => MapEntry(key.toString(), (value as num).toInt()),
+        );
+        final summary = [
+          'Tracks: ${rowCounts['songs'] ?? 0}',
+          'Playlists: ${rowCounts['playlists'] ?? 0}',
+          'Playlist entries: ${rowCounts['playlist_songs'] ?? 0}',
+          'Favourites: ${rowCounts['favorites'] ?? 0}',
+          'Listening events: ${rowCounts['listening_events'] ?? 0}',
+          'DJ analyses: ${rowCounts['song_dj_analysis'] ?? 0}',
+          'DJ profiles: ${rowCounts['song_dj_profiles'] ?? 0}',
+          'Waveform chunks: ${rowCounts['dj_waveform_chunks'] ?? 0}',
+          'Saved DJ mix projects: ${rowCounts['dj_mix_projects'] ?? 0}',
+        ].join('\n');
+        final comparisonSummary = restoreVerification?['rowCountsCompared'] == true
+            ? 'The schema-11 database was activated and its row counts match the backup manifest.'
+            : 'The schema-11 database was activated and its row counts were measured. This older backup did not contain saved row-count metadata for comparison.';
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Full recovery verified'),
+            content: Text(
+              '$comparisonSummary\n\n$summary\n\nMusic files are not included in backups. If files were moved or removed, scan the library to reconnect them.',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Done'),
+              ),
+            ],
+          ),
+        );
+      } else if (mounted) {
+        _message('Settings restored and audio settings applied immediately.');
       }
     } catch (error) {
       if (error is RestoreCommittedException) {
