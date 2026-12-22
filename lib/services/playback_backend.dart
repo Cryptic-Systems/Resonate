@@ -85,6 +85,10 @@ abstract interface class PlaybackDeckEqOverlayBackend {
 /// Auxiliary audio is mixed by the Media3 service and never replaces the
 /// canonical queue item or creates a second MediaSession/transport authority.
 /// Isolated audition capability; never takes ownership of canonical playback.
+abstract interface class PlaybackTransitionPreviewTelemetryBackend {
+  Stream<Map<String, Object?>> get transitionPreviewStates;
+}
+
 abstract interface class PlaybackTransitionPreviewBackend {
   Future<void> playTransitionPreview({
     required Uri outgoingUri, required Uri incomingUri,
