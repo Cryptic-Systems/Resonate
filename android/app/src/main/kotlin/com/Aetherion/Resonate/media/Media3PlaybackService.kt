@@ -3384,6 +3384,7 @@ class Media3PlaybackService : MediaSessionService() {
     }
 
     fun crossfadeState(): Map<String, Any?> = mapOf(
+        "transitionPreview" to transitionPreviewState(),
         "status" to crossfadeStatus,
         "generation" to fadeGeneration,
         "lastInterruptionReason" to lastCrossfadeInterruptionReason,
@@ -3431,6 +3432,27 @@ class Media3PlaybackService : MediaSessionService() {
         "lastPreloadInvalidationElapsedRealtimeMs" to lastPreloadInvalidationElapsedRealtimeMs,
         "preloadInvalidationCount" to preloadInvalidationCount,
     )
+
+    private fun transitionPreviewState(): Map<String, Any?> {
+        val clock = previewClock
+        val mode = previewMode
+        val now = android.os.SystemClock.elapsedRealtime()
+        val positionMs = clock?.position(now) ?: 0L
+        val durationMs = clock?.duration() ?: 0L
+        return mapOf(
+            "active" to (clock != null && mode != null && previewSessionId != null),
+            "sessionId" to previewSessionId,
+            "mode" to mode,
+            "strategy" to previewStrategy,
+            "positionMs" to positionMs,
+            "durationMs" to durationMs,
+            "outgoingPositionMs" to (previewOutgoingPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L),
+            "incomingPositionMs" to (previewIncomingPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L),
+            "isPlaying" to (previewOutgoingPlayer?.isPlaying == true || previewIncomingPlayer?.isPlaying == true),
+            "isPaused" to (clock != null && !clock.isRunning()),
+            "progress" to if (durationMs > 0L) (positionMs.toDouble() / durationMs.toDouble()).coerceIn(0.0, 1.0) else 0.0,
+        )
+    }
 
     private fun physicalDeckState(deckId: String): Map<String, Any?>? {
         val player = when {
