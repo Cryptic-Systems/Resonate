@@ -45,7 +45,7 @@ abstract final class DjTransitionMixProjectHandoff {
     final strategySpecificPreview = candidate.kind == DjTransitionKind.breakdownDrop;
     return MixProject(
       id: projectId,
-      name: ' ${outgoing.title} → ${incoming.title} ',
+      name: '${outgoing.title} → ${incoming.title}',
       createdAt: createdAt,
       modifiedAt: createdAt,
       creationMode: MixCreationMode.manual,
