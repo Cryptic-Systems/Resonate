@@ -53,6 +53,8 @@ internal class Media3TransitionPreviewClock(
     fun progress(nowElapsedRealtimeMs: Long): Double =
         (position(nowElapsedRealtimeMs).toDouble() / durationMs.toDouble()).coerceIn(0.0, 1.0)
 
+    fun duration(): Long = durationMs
+
     fun isRunning(): Boolean = running
 
     fun isComplete(nowElapsedRealtimeMs: Long): Boolean =
