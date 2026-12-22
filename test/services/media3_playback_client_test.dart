@@ -1278,6 +1278,7 @@ void main() {
       );
       expect(captured?.method, 'previewTransition');
       expect(captured?.arguments, {
+        'sessionId': 1,
         'outgoingUri': outUri.toString(), 'incomingUri': inUri.toString(),
         'outgoingStartMs': 92000, 'incomingStartMs': 14000, 'durationMs': 6500,
         'strategy': 'breakdownDrop', 'mode': 'transition',
@@ -1302,7 +1303,11 @@ void main() {
         'resumeTransitionPreview',
         'seekTransitionPreview',
       ]);
-      expect(calls.last.arguments, {'positionMs': 2750});
+      expect(calls.map((call) => call.arguments), [
+        {'sessionId': 0},
+        {'sessionId': 0},
+        {'sessionId': 0, 'positionMs': 2750},
+      ]);
     });
 
     test('rejects negative isolated preview seek before platform dispatch', () async {
