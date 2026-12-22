@@ -885,18 +885,25 @@ class Media3PlaybackClient {
     });
   }
 
+  int _requirePreviewSessionId() {
+    if (_previewSessionId <= 0) {
+      throw StateError('No isolated transition preview session is active.');
+    }
+    return _previewSessionId;
+  }
+
   Future<void> pauseTransitionPreview() => _invokeAccepted(
-        'pauseTransitionPreview', <String, Object>{'sessionId': _previewSessionId});
+        'pauseTransitionPreview', <String, Object>{'sessionId': _requirePreviewSessionId()});
 
   Future<void> resumeTransitionPreview() => _invokeAccepted(
-        'resumeTransitionPreview', <String, Object>{'sessionId': _previewSessionId});
+        'resumeTransitionPreview', <String, Object>{'sessionId': _requirePreviewSessionId()});
 
   Future<void> seekTransitionPreview(Duration position) async {
     if (position.isNegative) {
       throw ArgumentError.value(position, 'position', 'Preview position must be non-negative.');
     }
     await _invokeAccepted('seekTransitionPreview', <String, Object>{
-      'sessionId': _previewSessionId,
+      'sessionId': _requirePreviewSessionId(),
       'positionMs': position.inMilliseconds,
     });
   }
