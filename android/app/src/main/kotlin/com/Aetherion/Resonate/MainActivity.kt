@@ -1111,14 +1111,17 @@ class MainActivity : FlutterActivity() {
                 contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { org.json.JSONObject(it.readText()) }
             } ?: throw IllegalStateException("The backup manifest is missing.")
             val encrypted = snapshotManifest.optString("encryption") == "AES-256-GCM"
+            // New snapshots carry authenticated row-count metadata. Earlier schema-11
+            // snapshots remain restorable; their actual counts are still measured
+            // and returned, but cannot be compared with a manifest that predates it.
             val expectedDatabase = snapshotManifest.optJSONObject("progressDatabase")
-                ?: throw IllegalStateException("The backup is missing schema-11 database verification metadata.")
-            val expectedSchemaVersion = expectedDatabase.optInt("schemaVersion", -1)
-            require(expectedSchemaVersion == CURRENT_RESTORE_DATABASE_VERSION) {
-                "The saved library schema version $expectedSchemaVersion is not supported; schema 11 is required."
+            val expectedSchemaVersion = expectedDatabase?.optInt("schemaVersion", -1) ?: -1
+            if (expectedSchemaVersion != -1) {
+                require(expectedSchemaVersion == CURRENT_RESTORE_DATABASE_VERSION) {
+                    "The saved library schema version $expectedSchemaVersion is not supported; schema 11 is required."
+                }
             }
-            val expectedRowCounts = expectedDatabase.optJSONObject("rowCounts")
-                ?: throw IllegalStateException("The backup is missing database row-count verification metadata.")
+            val expectedRowCounts = expectedDatabase?.optJSONObject("rowCounts")
             if (encrypted) {
                 val passphrase = BackupPassphraseVault.load(applicationContext)
                     ?: throw IllegalStateException("Set the recovery passphrase before restoring this progress backup.")
@@ -1183,17 +1186,20 @@ class MainActivity : FlutterActivity() {
                     )
                 }
                 for (table in requiredTables) {
-                    val expected = expectedRowCounts.optLong(table, -1L)
-                    require(expected >= 0L) { "The backup is missing a valid row count for $table." }
                     check.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->
                         require(cursor.moveToFirst()) { "Could not verify saved $table data." }
                         val actual = cursor.getLong(0)
-                        require(actual == expected) {
-                            "Saved $table data failed verification: expected $expected rows, found $actual."
+                        if (expectedRowCounts != null) {
+                            val expected = expectedRowCounts.optLong(table, -1L)
+                            require(expected >= 0L && actual == expected) {
+                                "Saved $table data failed verification: expected $expected rows, found $actual."
+                            }
                         }
                     }
                 }
-                require(check.version == expectedSchemaVersion) { "The saved database schema changed during verification." }
+                require(check.version == CURRENT_RESTORE_DATABASE_VERSION) {
+                    "The saved database schema is not version 11."
+                }
             } finally {
                 check.close()
             }
@@ -1228,9 +1234,11 @@ class MainActivity : FlutterActivity() {
                     activated.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->
                         require(cursor.moveToFirst()) { "Could not verify activated $table data." }
                         val actual = cursor.getLong(0)
-                        val expected = expectedRowCounts.optLong(table, -1L)
-                        require(expected >= 0L && actual == expected) {
-                            "Activated $table data failed verification: expected $expected rows, found $actual."
+                        if (expectedRowCounts != null) {
+                            val expected = expectedRowCounts.optLong(table, -1L)
+                            require(expected >= 0L && actual == expected) {
+                                "Activated $table data failed verification: expected $expected rows, found $actual."
+                            }
                         }
                         activatedCounts[table] = actual
                     }
