@@ -42,7 +42,7 @@ The current implementation is a useful native preview foundation, not a complete
 - [x] Publish live native preview clock, deck positions, mode, strategy, and running/paused state through the Media3 state event stream.
 - [x] Show outgoing and incoming source positions by combining native clipped-deck positions with each track's source cue offset.
 - [x] Keep the shared seek clip-relative so both decks remain phase-aligned; native transport rejects invalid or stale sessions.
-- [x] Stop the isolated audition when the Transition Studio app lifecycle becomes inactive, paused, or detached; generation fencing also stops a late native prepare after lifecycle cancellation.
+- [x] Stop the isolated audition when the Transition Studio app lifecycle becomes inactive, paused, or detached; generation fencing prevents a pending SFX load from starting native preparation after lifecycle cancellation and stops any native prepare already in flight.
 - [ ] Verify cleanup on close, navigation, track replacement, route interruption, and app lifecycle changes on device.
 
 - Add play/pause/resume/stop and a source-position control to the preview surface.
