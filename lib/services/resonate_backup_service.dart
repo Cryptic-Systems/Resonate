@@ -1311,6 +1311,7 @@ class ResonateBackupService {
         'The library database is unavailable, so a complete progress backup cannot be created.',
       );
     }
+    Map<String, dynamic> databaseMetadata;
     {
       // VACUUM INTO materializes a consistent SQLite snapshot while SQLite
       // coordinates concurrent readers/writers. Copying the live DB after a
@@ -1361,7 +1362,7 @@ class ResonateBackupService {
         if (written != true) {
           throw StateError('Android did not confirm writing the library progress snapshot.');
         }
-        return {'schemaVersion': schemaVersion, 'rowCounts': rowCounts};
+        databaseMetadata = {'schemaVersion': schemaVersion, 'rowCounts': rowCounts};
       } finally {
         final snapshotFile = File(snapshotPath);
         if (await snapshotFile.exists()) await snapshotFile.delete();
@@ -1381,6 +1382,7 @@ class ResonateBackupService {
     };
     await _writeJson(treeUri, '$base/Progress/intelligence_memory.json', memoryDocument, passphrase: passphrase);
     await _writeJson(treeUri, 'Intelligence/intelligence_memory.json', memoryDocument, passphrase: passphrase);
+    return databaseMetadata;
   }
 
   /// Reapplies the exact SharedPreferences state captured before restore.
