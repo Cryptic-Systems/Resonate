@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/dj_engine/core/dj_types.dart';
 import 'package:resonate/models/song.dart';
 import 'package:resonate/services/dj_transition_mix_project_handoff.dart';
+import 'package:resonate/services/mix_execution_plan.dart';
 
 void main() {
   Song song(String id, String title, int durationMs) => Song(
@@ -53,6 +54,11 @@ void main() {
     expect(transition.overrides['previewFallback'], false);
     expect(transition.overrides['candidateRisks'], ['harmonicConflict']);
     expect(project.toJson(), isNotEmpty);
+    final execution = const MixExecutionPlanCompiler().compile(project);
+    expect(execution.canRender, isTrue, reason: execution.issues.map((issue) => issue.message).join('; '));
+    expect(execution.transitions.single.startMs, 42000);
+    expect(execution.transitions.single.durationMs, 8000);
+    expect(execution.tracks[1].sourceStartMs, 12000);
   });
 
   test('records fallback disclosure for non-breakdown strategies', () {
