@@ -1,0 +1,81 @@
+# DJ Workspace Phase 3 — Transition Studio Audio Preview Audit
+
+Base: `Resonate-True-Apk`
+Working branch: `phase3/transition-studio-audio-preview`
+Reference: Resonate DJ Workspace — Full Product and Technical Map, Phase 3 and acceptance criteria.
+
+## Baseline findings
+
+The current implementation is a useful native preview foundation, not a completed Phase 3.
+
+### Already present
+
+- Transition Studio selects two real library `Song` records and resolves each to a Media3-supported source URI.
+- The native playback service owns isolated outgoing and incoming ExoPlayer preview decks with separate DSP sink identities. The canonical queue remains separate.
+- Preview supports three modes: outgoing-only, incoming-only, and combined transition.
+- Both decks are prepared before the shared blend ramp starts. The preview uses a monotonic elapsed-realtime clock for its gain envelope.
+- Preview SFX can be loaded from the verified catalogue and scheduled against the transition.
+- Preview cancellation uses generation fencing; the screen stops an owned preview on route disposal and on cue/track/setting changes.
+- Candidate rows can be selected and re-run as alternative auditions.
+- Cue positions can be adjusted before preview using source timelines and cue sliders.
+
+### Remaining Phase 3 gaps
+
+1. **Source-position seeking during audition:** no preview-deck seek command is exposed through the Dart backend contract or native service. Cue editing before starting is not equivalent to seeking an active audition.
+2. **Transport controls:** the UI exposes start and stop only. There is no pause/resume or live seek position for the isolated preview.
+3. **A/B comparison workflow:** candidates are individually selectable, but there is no explicit A/B audition state, comparison switching, or controlled replay workflow that preserves the same pair and makes the alternatives easy to compare.
+4. **Transition processing parity:** only `breakdownDrop` has a dedicated strategy-specific preview envelope. Other strategies use a disclosed reference crossfade fallback. The disclosure is correct and must remain; do not label fallback processing as the selected strategy.
+5. **Mix Editor handoff:** the current Save action writes a DJ pair preset for playback preference. It does not create/update a canonical `MixProjectTransition` and transfer the approved result into `DjManualMixScreen`.
+6. **Source and failure verification:** add explicit tests for unavailable/permission-revoked sources, native prepare timeout/error, cancellation during preparation, rapid pair switching, and service teardown while an audition is active.
+
+## Implementation order
+
+### 3.1 — Preview session contract and transport
+
+- Extend `PlaybackTransitionPreviewBackend` with explicit pause, resume, and source-position seek operations.
+- Implement native operations against the isolated preview players only; never seek or pause the canonical MediaSession decks.
+- Fence every command by preview generation and deck identity, reject invalid positions, and report when a deck is no longer prepared.
+- Keep SFX timing deterministic on pause/resume/seek; either rebase the SFX and blend clocks correctly or explicitly stop/restart the audition. Do not leave a partially active SFX tail.
+- Add native policy tests and Dart backend contract tests before UI wiring.
+
+### 3.2 — User-facing audition controls
+
+- Add play/pause/resume/stop and a source-position control to the preview surface.
+- Show the two source positions and shared transition progress from native preview state, not a fabricated waveform or UI timer.
+- Disable controls when the native session is not prepared and report source/decoder errors explicitly.
+- Verify cleanup on close, navigation, track replacement, route interruption, and app lifecycle changes.
+
+### 3.3 — A/B transition comparisons
+
+- Preserve the selected track pair and compare two candidate transition configurations against the same sources.
+- Make the active candidate and its exact processing mode visible.
+- Ensure switching alternatives stops and retires the previous preview before starting the next one.
+- Keep fallback disclosures attached to each candidate.
+
+### 3.4 — Mix Editor transfer
+
+- Transfer an approved candidate into the canonical editable project model, not merely the DJ pair-preset store.
+- Resolve exact outgoing/incoming track occurrences and preserve the chosen source cues, duration, transition kind, and supported overrides.
+- Reject a transfer if the pair is not adjacent in the target project or if the source occurrence identity cannot be resolved.
+- Open the Mix Editor with the project saved through `MixProjectRepository`; retain revision-conflict handling and existing project content.
+
+## Acceptance and regression gates
+
+Phase 3 is not complete until:
+
+- Two actual local library tracks can be loaded and heard together through isolated preview decks.
+- The user can seek source positions and operate preview transport without changing canonical playback.
+- Outgoing-only, incoming-only, and combined modes behave correctly.
+- The actual processing mode is disclosed accurately; unsupported strategy instructions are never implied to have executed.
+- Two alternatives can be auditioned and compared on the same pair.
+- An approved transition can be transferred into a saved Mix Editor project with the exact pair and timing preserved.
+- Missing sources, invalid cues, prepare failures, rapid pair changes, route changes, backgrounding, and screen disposal leave no orphaned preview players or DSP handles.
+- Tests cover the actual command and state contracts, not only UI labels or source-string presence.
+
+## Guardrails
+
+- Keep `Resonate-True-Apk` as the only source-of-truth base.
+- Do not replace the isolated Media3 preview decks with canonical queue playback.
+- Do not silently downgrade a requested transition technique; expose a named fallback.
+- Do not claim preview/export parity until the same supported instructions are demonstrably executed by both.
+- Keep DJ Console and DJ Library separate from DJ Workspace responsibilities.
