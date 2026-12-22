@@ -746,12 +746,23 @@ class ResonateBackupService {
         // attempt before crossing the channel so the catch path always asks
         // native code to roll back an ambiguous outcome.
         databaseRestoreAttempted = true;
-        final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
-          'treeUri': treeUri,
-          'snapshotName': snapshotName,
-        });
-        if (activated != true) {
-          throw StateError('Android did not confirm activation of the restored library database.');
+        try {
+          final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
+            'treeUri': treeUri,
+            'snapshotName': snapshotName,
+          });
+          if (activated != true) {
+            throw StateError('Android did not confirm activation of the restored library database.');
+          }
+        } on PlatformException catch (error) {
+          // Ordinary native failures leave the old database in place (or have
+          // already reactivated it). Only recovery-required failures should
+          // enter Dart's rollback path; validation failures have no old-copy
+          // file to roll back to.
+          if (error.code == 'BACKUP_DATABASE_RESTORE_FAILED') {
+            databaseRestoreAttempted = false;
+          }
+          rethrow;
         }
       }
 
