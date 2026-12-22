@@ -41,6 +41,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   DjTrackProfile? _profileA, _profileB;
   List<DjTransitionCandidate> _candidates = const [];
   DjTransitionCandidate? _recommended;
+  DjTransitionCandidate? _approvedCandidate;
   DjTransitionCandidate? _comparisonA;
   DjTransitionCandidate? _comparisonB;
   DjTransitionKind? _preferredKind;
@@ -153,7 +154,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         _outgoing = song; _incoming = song; _profileA = null; _profileB = null;
       } else if (outgoing) { _outgoing = song; _profileA = null; }
       else { _incoming = song; _profileB = null; }
-      _candidates = const []; _recommended = null; _comparisonA = null; _comparisonB = null;
+      _candidates = const []; _recommended = null; _approvedCandidate = null; _comparisonA = null; _comparisonB = null;
       _preferredKind = null; _hasSavedPreset = false; _status = null; _error = null;
     });
   }
@@ -175,6 +176,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
       _busy = true;
       _comparisonA = null;
       _comparisonB = null;
+      _approvedCandidate = null;
       _status = 'Analyzing outgoing track…';
       _error = null;
     });
@@ -282,7 +284,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   Future<void> _openInMixEditor() async {
     final outgoing = _outgoing;
     final incoming = _incoming;
-    final candidate = _recommended;
+    final candidate = _approvedCandidate;
     if (outgoing == null || incoming == null || candidate == null ||
         _handoffInProgress) return;
     await _stopAudioPreview();
@@ -677,7 +679,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
               if (!enabled && identical(_outgoing, _incoming)) _incoming = null;
               _profileA = null; _profileB = null; _candidates = const [];
               _recommended = null; _comparisonA = null; _comparisonB = null;
-              _preferredKind = null; _hasSavedPreset = false;
+              _preferredKind = null; _approvedCandidate = null; _hasSavedPreset = false;
               _status = null; _error = null;
             });
           },
@@ -728,7 +730,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
           Text((_fadeMs / 1000).toStringAsFixed(1) + ' seconds'),
           Slider(value: _fadeMs.toDouble(), min: 2000, max: 15000, divisions: 26,
             label: (_fadeMs / 1000).toStringAsFixed(1) + ' s',
-            onChanged: (v) { unawaited(_stopAudioPreview()); setState(() => _fadeMs = v.round()); _rebuild(); }),
+            onChanged: (v) { unawaited(_stopAudioPreview()); setState(() { _fadeMs = v.round(); _approvedCandidate = null; }); _rebuild(); }),
           const SizedBox(height: 18), _heading('Transition preview SFX (optional)'),
           if (_previewSfxCatalog == null && !_previewSfxCatalogFailed)
             const Text('Loading verified catalogue…')
@@ -842,7 +844,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
           ]),
           const SizedBox(height: 10),
           OutlinedButton.icon(
-            onPressed: _recommended == null || _handoffInProgress
+            onPressed: _approvedCandidate == null || _handoffInProgress
                 ? null
                 : _openInMixEditor,
             icon: _handoffInProgress
@@ -1130,6 +1132,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         onTap: accepted ? () {
           unawaited(_stopAudioPreview());
           setState(() {
+            _approvedCandidate = c;
             _preferredKind = c.kind;
             _outCue = c.outgoingStartMs;
             _inCue = c.incomingStartMs;
@@ -1199,6 +1202,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     await _stopAudioPreview();
     if (!mounted) return;
     setState(() {
+      _approvedCandidate = candidate;
       _preferredKind = candidate.kind;
       _outCue = candidate.outgoingStartMs;
       _inCue = candidate.incomingStartMs;
