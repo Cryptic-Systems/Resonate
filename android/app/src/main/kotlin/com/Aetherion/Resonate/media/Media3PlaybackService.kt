@@ -1915,6 +1915,8 @@ class Media3PlaybackService : MediaSessionService() {
      */
     fun pauseTransitionPreview(sessionId: Long): Boolean {
         if (previewSessionId != sessionId) return false
+        val mode = previewMode ?: return false
+        if (!previewDecksAvailable(mode)) return false
         val clock = previewClock ?: return false
         if (!clock.pause(android.os.SystemClock.elapsedRealtime())) return false
         cancelTransitionPreviewSfxForTransport()
@@ -1926,6 +1928,8 @@ class Media3PlaybackService : MediaSessionService() {
     /** Resume the isolated preview from its frozen clip-relative position. */
     fun resumeTransitionPreview(sessionId: Long): Boolean {
         if (previewSessionId != sessionId) return false
+        val mode = previewMode ?: return false
+        if (!previewDecksAvailable(mode)) return false
         val clock = previewClock ?: return false
         if (!clock.resume(android.os.SystemClock.elapsedRealtime())) return false
         if (previewMode != "incoming") previewOutgoingPlayer?.play()
@@ -1986,6 +1990,10 @@ class Media3PlaybackService : MediaSessionService() {
             false
         }
     }
+
+    private fun previewDecksAvailable(mode: String): Boolean =
+        (mode == "incoming" || (previewOutgoingPlayer?.mediaItemCount ?: 0) > 0) &&
+            (mode == "outgoing" || (previewIncomingPlayer?.mediaItemCount ?: 0) > 0)
 
     private fun maybeResumeTransitionPreviewAfterSeek() {
         if (!previewSeekResumePending) return
