@@ -557,12 +557,13 @@ class ResonateBackupService {
   /// current database before atomically activating the restored copy.
   /// Serializes restore with all backup writes so no snapshot can capture
   /// a partially applied configuration or database transition.
-  static Future<void> restoreSnapshot(
+  static Future<Map<String, dynamic>?> restoreSnapshot(
     String snapshotName, {
     required bool includeProgress,
     void Function(String stage)? onProgress,
   }) async {
     _changeDebounce?.cancel();
+    Map<String, dynamic>? verification;
     _writeQueue = _writeQueue.catchError((_) {}).then((_) async {
       _restoreInProgress = true;
       await TaskNotificationService.update(
@@ -573,7 +574,7 @@ class ResonateBackupService {
         ongoing: true,
       );
       try {
-        await _restoreSnapshotInternal(
+        verification = await _restoreSnapshotInternal(
           snapshotName,
           includeProgress: includeProgress,
           onProgress: (stage) {
@@ -611,9 +612,10 @@ class ResonateBackupService {
       }
     });
     await _writeQueue;
+    return verification;
   }
 
-  static Future<void> _restoreSnapshotInternal(
+  static Future<Map<String, dynamic>?> _restoreSnapshotInternal(
     String snapshotName, {
     required bool includeProgress,
     void Function(String stage)? onProgress,
@@ -727,6 +729,7 @@ class ResonateBackupService {
       if (value != null) previousPreferences[key] = value;
     }
     var databaseRestoreAttempted = false;
+    Map<String, dynamic>? databaseVerification;
     var restoreCommitted = false;
     var databaseGateHeld = false;
     Object? databaseGateFailure;
@@ -747,12 +750,14 @@ class ResonateBackupService {
         // native code to roll back an ambiguous outcome.
         databaseRestoreAttempted = true;
         try {
-          final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
-            'treeUri': treeUri,
-            'snapshotName': snapshotName,
-          });
-          if (activated != true) {
-            throw StateError('Android did not confirm activation of the restored library database.');
+          databaseVerification = await _channel.invokeMapMethod<String, dynamic>(
+            'restoreBackupDatabase',
+            {'treeUri': treeUri, 'snapshotName': snapshotName},
+          );
+          if (databaseVerification?['verified'] != true ||
+              databaseVerification?['schemaVersion'] != 11 ||
+              databaseVerification?['rowCounts'] is! Map) {
+            throw StateError('Android did not verify the activated schema-11 library database and its row counts.');
           }
         } on PlatformException catch (error) {
           // Ordinary native failures leave the old database in place (or have
@@ -886,6 +891,7 @@ class ResonateBackupService {
       onProgress?.call('Finalizing restored settings…');
       await prefs.remove(_restoreJournalKey);
       BackupChangeTracker.changed();
+      return includeProgress ? databaseVerification : null;
     } catch (error, stackTrace) {
       // The committed journal is the point of no return. A failed or lost
       // finalization response is ambiguous; leave the journal intact so
@@ -1219,7 +1225,9 @@ class ResonateBackupService {
     await _writeJson(treeUri, '$base/Intelligence/intelligence_settings.json', intelligence, passphrase: recoveryPassphrase);
 
     if (includeProgress) {
-      await _writeProgressData(treeUri, base, prefs, now, recoveryPassphrase);
+      manifest['progressDatabase'] = await _writeProgressData(
+        treeUri, base, prefs, now, recoveryPassphrase,
+      );
     }
     await _writePlainJson(treeUri, '$base/manifest.json', manifest);
     await _writeJson(treeUri, '$base/manifest.auth.json', manifest, passphrase: recoveryPassphrase);
@@ -1288,7 +1296,7 @@ class ResonateBackupService {
     }
   }
 
-  static Future<void> _writeProgressData(
+  static Future<Map<String, dynamic>> _writeProgressData(
     String treeUri,
     String base,
     SharedPreferences prefs,
@@ -1319,10 +1327,26 @@ class ResonateBackupService {
           throw StateError('SQLite did not produce a complete progress snapshot.');
         }
         final validationDb = await openDatabase(snapshotPath, readOnly: true);
+        late final Map<String, int> rowCounts;
+        late final int schemaVersion;
         try {
           final integrity = await validationDb.rawQuery('PRAGMA integrity_check');
           if (integrity.isEmpty || integrity.first.values.first != 'ok') {
             throw StateError('The generated library snapshot failed integrity validation.');
+          }
+          schemaVersion = (await validationDb.rawQuery('PRAGMA user_version')).single.values.single as int;
+          const tables = <String>[
+            'songs', 'playlists', 'playlist_songs', 'favorites', 'listening_events',
+            'song_dj_analysis', 'song_dj_profiles', 'dj_waveform_chunks',
+            'dj_waveform_manifests', 'dj_mix_projects',
+          ];
+          rowCounts = <String, int>{};
+          for (final table in tables) {
+            final rows = await validationDb.rawQuery('SELECT COUNT(*) AS count FROM $table');
+            rowCounts[table] = (rows.single['count'] as num).toInt();
+          }
+          if (schemaVersion != 11) {
+            throw StateError('The library snapshot uses schema $schemaVersion; Resonate requires schema 11.');
           }
         } finally {
           await validationDb.close();
@@ -1337,6 +1361,7 @@ class ResonateBackupService {
         if (written != true) {
           throw StateError('Android did not confirm writing the library progress snapshot.');
         }
+        return {'schemaVersion': schemaVersion, 'rowCounts': rowCounts};
       } finally {
         final snapshotFile = File(snapshotPath);
         if (await snapshotFile.exists()) await snapshotFile.delete();
