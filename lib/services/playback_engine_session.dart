@@ -191,6 +191,14 @@ abstract interface class PlaybackNativeQueueSnapshotSession {
   bool get hasNativeQueue;
 }
 
+/// Optional native telemetry and transport for an isolated Transition Studio audition.
+abstract interface class PlaybackTransitionPreviewTelemetrySession {
+  Stream<Map<String, Object?>> get transitionPreviewStates;
+  Future<void> pauseTransitionPreview();
+  Future<void> resumeTransitionPreview();
+  Future<void> seekTransitionPreview(Duration position);
+}
+
 /// Optional explicit snapshot refresh for lifecycle/focus reconciliation.
 abstract interface class PlaybackStateRefreshSession {
   Future<void> refreshState();
