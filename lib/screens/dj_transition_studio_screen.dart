@@ -12,6 +12,7 @@ import '../services/dj_transition_preset_store.dart';
 import '../services/dj_transition_preview_contract.dart';
 import '../services/dj_cue_snapper.dart';
 import '../services/media3_playback_client.dart';
+import '../services/playback_engine_session.dart';
 import '../ui/resonate_glass.dart';
 
 /// Pair-based cue editor. Saved markers are consumed by the DJ profiles used
@@ -46,6 +47,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   bool _audioPreviewStarting = false;
   int _previewGeneration = 0;
   MusicProvider? _previewProvider;
+  PlaybackTransitionPreviewTelemetrySession? _previewSession;
   DjSfxAssetCatalog? _previewSfxCatalog;
   bool _previewSfxCatalogFailed = false;
   String _previewSfxId = '';
@@ -274,6 +276,10 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     // Register ownership before awaiting the native command. If the screen is
     // popped while Media3 is preparing, dispose can now still stop this session.
     _previewProvider = provider;
+    final playbackSession = provider.media3PlaybackSession;
+    _previewSession = playbackSession is PlaybackTransitionPreviewTelemetrySession
+        ? playbackSession
+        : null;
     _audioPreviewActive = true;
     _audioPreviewStarting = true;
     if (mounted) {
@@ -341,11 +347,42 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     final provider = _previewProvider;
     _audioPreviewActive = false;
     _previewProvider = null;
+    _previewSession = null;
     if (provider == null) return;
     try {
       await provider.stopDjTransitionPreview();
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not stop audible preview: $e');
+    }
+  }
+
+  Future<void> _pauseAudioPreview() async {
+    final session = _previewSession;
+    if (session == null || !_audioPreviewActive) return;
+    try {
+      await session.pauseTransitionPreview();
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not pause audible preview: $e');
+    }
+  }
+
+  Future<void> _resumeAudioPreview() async {
+    final session = _previewSession;
+    if (session == null || !_audioPreviewActive) return;
+    try {
+      await session.resumeTransitionPreview();
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not resume audible preview: $e');
+    }
+  }
+
+  Future<void> _seekAudioPreview(int positionMs) async {
+    final session = _previewSession;
+    if (session == null || !_audioPreviewActive) return;
+    try {
+      await session.seekTransitionPreview(Duration(milliseconds: positionMs));
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not seek audible preview: $e');
     }
   }
 
@@ -392,6 +429,81 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
               const SizedBox(height: 14),
               Text('Mix-Out ' + _clock(candidate.outgoingStartMs) + ' · Mix-In ' +
                 _clock(candidate.incomingStartMs)),
+              StreamBuilder<Map<String, Object?>>(
+                stream: (context.read<MusicProvider>().media3PlaybackSession
+                        is PlaybackTransitionPreviewTelemetrySession)
+                    ? (context.read<MusicProvider>().media3PlaybackSession
+                        as PlaybackTransitionPreviewTelemetrySession).transitionPreviewStates
+                    : null,
+                builder: (context, snapshot) {
+                  final state = snapshot.data ?? const <String, Object?>{};
+                  final active = state['active'] == true;
+                  if (!active) {
+                    return const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Text('Start an audition to see live native deck positions and transport controls.'),
+                    );
+                  }
+                  final mode = state['mode'] as String? ?? 'transition';
+                  final durationMs = (state['durationMs'] as num?)?.toInt() ?? candidate.durationMs;
+                  final positionMs = ((state['positionMs'] as num?)?.toInt() ?? 0)
+                      .clamp(0, durationMs);
+                  final outClipMs = (state['outgoingPositionMs'] as num?)?.toInt() ?? 0;
+                  final inClipMs = (state['incomingPositionMs'] as num?)?.toInt() ?? 0;
+                  final playing = state['isPlaying'] == true;
+                  final paused = state['isPaused'] == true;
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('LIVE NATIVE PREVIEW',
+                          style: Theme.of(dialogContext).textTheme.labelLarge),
+                        const SizedBox(height: 6),
+                        if (mode != 'incoming')
+                          Text('Outgoing source · ' + _clock(candidate.outgoingStartMs + outClipMs)),
+                        if (mode != 'outgoing')
+                          Text('Incoming source · ' + _clock(candidate.incomingStartMs + inClipMs)),
+                        const SizedBox(height: 4),
+                        Text(_clock(positionMs) + ' / ' + _clock(durationMs) +
+                            ' · ' + (playing ? 'Playing' : (paused ? 'Paused' : 'Preparing')),
+                          style: Theme.of(dialogContext).textTheme.bodySmall),
+                        Slider(
+                          value: positionMs.toDouble(),
+                          min: 0,
+                          max: durationMs > 0 ? durationMs.toDouble() : 1,
+                          onChanged: durationMs > 0
+                              ? (value) => _seekAudioPreview(value.round())
+                              : null,
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              tooltip: 'Pause preview',
+                              onPressed: playing ? _pauseAudioPreview : null,
+                              icon: const Icon(Icons.pause_rounded),
+                            ),
+                            IconButton(
+                              tooltip: 'Resume preview',
+                              onPressed: paused ? _resumeAudioPreview : null,
+                              icon: const Icon(Icons.play_arrow_rounded),
+                            ),
+                            IconButton(
+                              tooltip: 'Stop preview',
+                              onPressed: _stopAudioPreview,
+                              icon: const Icon(Icons.stop_rounded),
+                            ),
+                          ],
+                        ),
+                        if (mode == 'transition')
+                          Text('Shared clip-relative seek keeps both preview decks aligned. Source positions include each track’s cue offset.',
+                            style: Theme.of(dialogContext).textTheme.bodySmall),
+                      ],
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: 6),
               Text('Overall score ' + (candidate.score * 100).round().toString() +
                 '% · Analysis confidence ' + (candidate.confidence * 100).round().toString() + '%'),
