@@ -173,6 +173,18 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     previewCalls.add('stop');
   }
   @override
+  Future<void> pauseTransitionPreview() async {
+    previewCalls.add('pause');
+  }
+  @override
+  Future<void> resumeTransitionPreview() async {
+    previewCalls.add('resume');
+  }
+  @override
+  Future<void> seekTransitionPreview(Duration position) async {
+    previewCalls.add('seek:${position.inMilliseconds}');
+  }
+  @override
   Future<void> setAudioFocusHandling(bool enabled) async {
     lastAudioFocusHandling = enabled;
     commandOrder.add('audioFocus:$enabled');
@@ -432,6 +444,21 @@ void main() {
       await Future.wait<void>([start, stop]);
 
       expect(backend.previewCalls, ['start:breakdownDrop:transition', 'started', 'stop']);
+    });
+
+    test('serializes preview pause resume and clip-relative seek commands', () async {
+      await runtime.pauseTransitionPreview();
+      await runtime.resumeTransitionPreview();
+      await runtime.seekTransitionPreview(const Duration(milliseconds: 2400));
+      expect(backend.previewCalls, ['pause', 'resume', 'seek:2400']);
+    });
+
+    test('rejects negative preview seek before reaching backend', () async {
+      await expectLater(
+        runtime.seekTransitionPreview(const Duration(milliseconds: -1)),
+        throwsArgumentError,
+      );
+      expect(backend.previewCalls, isEmpty);
     });
 
     test('rejects unsupported transition preview mode before reaching backend', () async {
