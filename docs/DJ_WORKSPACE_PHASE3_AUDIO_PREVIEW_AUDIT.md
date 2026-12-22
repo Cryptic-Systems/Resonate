@@ -22,7 +22,7 @@ The current implementation is a useful native preview foundation, not a complete
 ### Remaining Phase 3 gaps
 
 1. **Source-position seeking during audition:** no preview-deck seek command is exposed through the Dart backend contract or native service. Cue editing before starting is not equivalent to seeking an active audition.
-2. **Transport controls:** the UI exposes start and stop only. There is no pause/resume or live seek position for the isolated preview.
+2. **Transport controls:** Phase 3.2 adds native pause/resume/stop and shared clip-relative seeking, plus live outgoing/incoming source positions and blend progress from the isolated preview decks.
 3. **A/B comparison workflow:** candidates are individually selectable, but there is no explicit A/B audition state, comparison switching, or controlled replay workflow that preserves the same pair and makes the alternatives easy to compare.
 4. **Transition processing parity:** only `breakdownDrop` has a dedicated strategy-specific preview envelope. Other strategies use a disclosed reference crossfade fallback. The disclosure is correct and must remain; do not label fallback processing as the selected strategy.
 5. **Mix Editor handoff:** the current Save action writes a DJ pair preset for playback preference. It does not create/update a canonical `MixProjectTransition` and transfer the approved result into `DjManualMixScreen`.
@@ -39,6 +39,12 @@ The current implementation is a useful native preview foundation, not a complete
 - Add native policy tests and Dart backend contract tests before UI wiring.
 
 ### 3.2 — User-facing audition controls
+
+- [x] Add play/pause/resume/stop and a source-position control to the preview surface.
+- [x] Publish live native preview clock, deck positions, mode, strategy, and running/paused state through the Media3 state event stream.
+- [x] Show outgoing and incoming source positions by combining native clipped-deck positions with each track's source cue offset.
+- [x] Keep the shared seek clip-relative so both decks remain phase-aligned; native transport rejects invalid or stale sessions.
+- [ ] Verify cleanup on close, navigation, track replacement, route interruption, and app lifecycle changes on device.
 
 - Add play/pause/resume/stop and a source-position control to the preview surface.
 - Show the two source positions and shared transition progress from native preview state, not a fabricated waveform or UI timer.
