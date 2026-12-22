@@ -235,6 +235,16 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
   Future<void> stopTransitionPreview() => _client.stopTransitionPreview();
 
   @override
+  Future<void> pauseTransitionPreview() => _client.pauseTransitionPreview();
+
+  @override
+  Future<void> resumeTransitionPreview() => _client.resumeTransitionPreview();
+
+  @override
+  Future<void> seekTransitionPreview(Duration position) =>
+      _client.seekTransitionPreview(position);
+
+  @override
   Future<void> playAuxiliarySound(
     Uri uri, {
     required double volume,
