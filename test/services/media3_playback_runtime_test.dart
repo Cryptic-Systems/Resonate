@@ -482,6 +482,33 @@ void main() {
       ]);
     });
 
+    test('runtime disposal waits for an in-flight preview start then stops its decks', () async {
+      backend.previewGate = Completer<void>();
+      final start = runtime.playTransitionPreview(
+        outgoingUri: Uri.parse('content://media/outgoing-pending'),
+        incomingUri: Uri.parse('content://media/incoming-pending'),
+        outgoingStart: const Duration(seconds: 8),
+        incomingStart: const Duration(seconds: 14),
+        duration: const Duration(seconds: 6),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final disposal = runtime.dispose();
+      await Future<void>.delayed(Duration.zero);
+      expect(backend.previewCalls, ['start:safeCrossfade:transition']);
+
+      backend.previewGate!.complete();
+      await Future.wait<void>([start, disposal]);
+
+      expect(backend.previewCalls, [
+        'start:safeCrossfade:transition',
+        'started',
+        'stop',
+      ]);
+    });
+
     test('runtime disposal stops an active isolated transition preview', () async {
       await runtime.playTransitionPreview(
         outgoingUri: Uri.parse('content://media/outgoing'),
