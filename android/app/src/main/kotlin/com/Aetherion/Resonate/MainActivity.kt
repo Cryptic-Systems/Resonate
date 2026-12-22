@@ -1227,7 +1227,12 @@ class MainActivity : FlutterActivity() {
                 for (table in tables) {
                     activated.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->
                         require(cursor.moveToFirst()) { "Could not verify activated $table data." }
-                        activatedCounts[table] = cursor.getLong(0)
+                        val actual = cursor.getLong(0)
+                        val expected = expectedRowCounts.optLong(table, -1L)
+                        require(expected >= 0L && actual == expected) {
+                            "Activated $table data failed verification: expected $expected rows, found $actual."
+                        }
+                        activatedCounts[table] = actual
                     }
                 }
             } finally {
