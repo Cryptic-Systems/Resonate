@@ -661,6 +661,7 @@ class Media3PlaybackBridge(
                     val outMs = call.argument<Number>("outgoingStartMs")?.toLong()
                     val inMs = call.argument<Number>("incomingStartMs")?.toLong()
                     val durationMs = call.argument<Number>("durationMs")?.toLong()
+                    val sessionId = call.argument<Number>("sessionId")?.toLong()
                     val strategy = call.argument<String>("strategy")
                     val mode = call.argument<String>("mode")
                     val sfxRaw = call.argument<String>("sfxUri")
@@ -679,7 +680,7 @@ class Media3PlaybackBridge(
                         sfxFadeInMs + sfxFadeOutMs <= sfxDurationMs
                     )
                     if (outUri == null || inUri == null || outMs == null || inMs == null ||
-                        durationMs == null || strategy == null || mode !in setOf("transition", "outgoing", "incoming") ||
+                        durationMs == null || sessionId == null || sessionId <= 0L || strategy == null || mode !in setOf("transition", "outgoing", "incoming") ||
                         strategy !in setOf("outroIntro", "phraseBlend", "breakdownDrop", "beatBlend", "energyBridge", "safeCrossfade") ||
                         outMs < 0L || inMs < 0L || durationMs !in 2000L..15000L || !validSfx
                     ) {
@@ -687,19 +688,23 @@ class Media3PlaybackBridge(
                         return
                     }
                     val accepted = Media3PlaybackService.instance?.playTransitionPreview(
-                        outUri, inUri, outMs, inMs, durationMs, strategy, mode!!,
+                        outUri, inUri, outMs, inMs, durationMs, sessionId, strategy, mode!!,
                         sfxUri, sfxDurationMs, sfxTriggerOffsetMs, sfxGain, sfxFadeInMs, sfxFadeOutMs,
                     ) == true
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_PREVIEW_UNAVAILABLE", "The isolated DSP preview could not start.", null)
                 }
                 "pauseTransitionPreview" -> {
-                    val accepted = Media3PlaybackService.instance?.pauseTransitionPreview() == true
+                    val sessionId = call.argument<Number>("sessionId")?.toLong()
+                    val accepted = sessionId != null && sessionId > 0L &&
+                        Media3PlaybackService.instance?.pauseTransitionPreview(sessionId) == true
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_PREVIEW_TRANSPORT_REJECTED", "No active preview could be paused.", null)
                 }
                 "resumeTransitionPreview" -> {
-                    val accepted = Media3PlaybackService.instance?.resumeTransitionPreview() == true
+                    val sessionId = call.argument<Number>("sessionId")?.toLong()
+                    val accepted = sessionId != null && sessionId > 0L &&
+                        Media3PlaybackService.instance?.resumeTransitionPreview(sessionId) == true
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_PREVIEW_TRANSPORT_REJECTED", "The preview is not paused or cannot be resumed.", null)
                 }
@@ -709,12 +714,19 @@ class Media3PlaybackBridge(
                         result.error("INVALID_PREVIEW_POSITION", "positionMs must be non-negative.", null)
                         return
                     }
-                    val accepted = Media3PlaybackService.instance?.seekTransitionPreview(positionMs) == true
+                    val sessionId = call.argument<Number>("sessionId")?.toLong()
+                    val accepted = sessionId != null && sessionId > 0L &&
+                        Media3PlaybackService.instance?.seekTransitionPreview(sessionId, positionMs) == true
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_PREVIEW_TRANSPORT_REJECTED", "The active preview rejected the seek.", null)
                 }
                 "stopTransitionPreview" -> {
-                    val accepted = Media3PlaybackService.instance?.stopTransitionPreview() == true
+                    val sessionId = call.argument<Number>("sessionId")?.toLong()
+                    val accepted = if (sessionId == null || sessionId <= 0L) {
+                        Media3PlaybackService.instance?.stopTransitionPreview() == true
+                    } else {
+                        Media3PlaybackService.instance?.stopTransitionPreview(sessionId) == true
+                    }
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_PREVIEW_UNAVAILABLE", "The preview could not be stopped.", null)
                 }
