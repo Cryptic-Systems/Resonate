@@ -523,6 +523,7 @@ void main() {
       );
       expect(captured?.method, 'previewTransition');
       expect(captured?.arguments, {
+        'sessionId': 1,
         'outgoingUri': Uri.file('/music/out.mp3').toString(),
         'incomingUri': Uri.file('/music/in.mp3').toString(),
         'outgoingStartMs': 40000,
