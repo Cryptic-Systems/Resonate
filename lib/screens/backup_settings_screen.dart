@@ -628,7 +628,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           builder: (dialogContext) => AlertDialog(
             title: const Text('Full recovery verified'),
             content: Text(
-              'The schema-11 database was activated and its saved row counts were verified against the backup.\\n\\n$summary\\n\\nMusic files are not included in backups. If files were moved or removed, scan the library to reconnect them.',
+              '${restoreVerification?['rowCountsCompared'] == true ? 'The schema-11 database was activated and its row counts match the backup manifest.' : 'The schema-11 database was activated and its row counts were measured. This older backup did not contain saved row-count metadata for comparison.'}\\n\\n$summary\\n\\nMusic files are not included in backups. If files were moved or removed, scan the library to reconnect them.',
             ),
             actions: [
               FilledButton(
