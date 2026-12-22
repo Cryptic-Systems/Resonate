@@ -4,16 +4,20 @@ import 'package:provider/provider.dart';
 import '../dj_engine/core/dj_types.dart';
 import '../dj_engine/intelligence/dj_transition_brain.dart';
 import '../models/song.dart';
+import '../models/mix_project.dart';
 import '../models/dj_sfx_asset_catalog.dart';
 import '../providers/dj_mode_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
 import '../services/dj_transition_preset_store.dart';
+import '../services/dj_transition_mix_project_handoff.dart';
+import '../services/mix_project_repository.dart';
 import '../services/dj_transition_preview_contract.dart';
 import '../services/dj_cue_snapper.dart';
 import '../services/media3_playback_client.dart';
 import '../services/playback_engine_session.dart';
 import '../ui/resonate_glass.dart';
+import 'dj_manual_mix_screen.dart';
 
 /// Pair-based cue editor. Saved markers are consumed by the DJ profiles used
 /// by the live playback transition brain.
@@ -44,7 +48,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   bool _repeatSameTrack = false;
   bool _snapCues = true;
   int _outCue = 0, _inCue = 0, _fadeMs = 6500;
-  bool _busy = false, _saving = false;
+  bool _busy = false, _saving = false, _handoffInProgress = false;
   bool _audioPreviewActive = false;
   bool _audioPreviewStarting = false;
   int _previewGeneration = 0;
@@ -272,6 +276,55 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
       if (mounted) setState(() => _error = 'Could not save cue points: ' + e.toString());
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _openInMixEditor() async {
+    final outgoing = _outgoing;
+    final incoming = _incoming;
+    final candidate = _recommended;
+    if (outgoing == null || incoming == null || candidate == null ||
+        _handoffInProgress) return;
+    await _stopAudioPreview();
+    if (!mounted) return;
+    setState(() {
+      _handoffInProgress = true;
+      _error = null;
+      _status = 'Creating an editable Mix Editor project…';
+    });
+    try {
+      final idSeed = DateTime.now().microsecondsSinceEpoch;
+      final project = DjTransitionMixProjectHandoff.create(
+        outgoing: outgoing,
+        incoming: incoming,
+        candidate: candidate,
+        projectId: 'transition-mix-$idSeed',
+        outgoingOccurrenceId: 'track-out-$idSeed',
+        incomingOccurrenceId: 'track-in-$idSeed',
+        transitionId: 'transition-$idSeed',
+      );
+      // Persist first so the editor receives a real revision-1 project and
+      // its normal optimistic-revision save path remains intact.
+      final saved = await MixProjectRepository().create(project);
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => DjManualMixScreen(
+            project: saved,
+            availableSongs: [outgoing, incoming],
+          ),
+        ),
+      );
+      if (mounted) {
+        setState(() => _status =
+            'The approved transition is saved in Mix Editor. Continue editing the project there.');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not transfer this transition to Mix Editor: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _handoffInProgress = false);
     }
   }
 
@@ -787,6 +840,19 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
                 : const Icon(Icons.save_rounded),
               label: Text(_saving ? 'Saving…' : (_repeatSameTrack ? 'Save repeat preset' : 'Save pair preset')))),
           ]),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _recommended == null || _handoffInProgress
+                ? null
+                : _openInMixEditor,
+            icon: _handoffInProgress
+                ? const SizedBox(width: 18, height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.tune_rounded),
+            label: Text(_handoffInProgress
+                ? 'Opening Mix Editor…'
+                : 'Open approved transition in Mix Editor'),
+          ),
           if (_hasSavedPreset) Align(alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _saving ? null : () async {
