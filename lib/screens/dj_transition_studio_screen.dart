@@ -509,9 +509,27 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
                   final state = snapshot.data ?? const <String, Object?>{};
                   final active = state['active'] == true;
                   if (!active) {
-                    return const Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: Text('Start an audition to see live native deck positions and transport controls.'),
+                    final failureKind = state['lastFailureKind'] as String?;
+                    final failureMessage = switch (failureKind) {
+                      'source_error' =>
+                        'A selected audio source could not be opened. Check that both tracks are still accessible and that Resonate retains permission.',
+                      'prepare_timeout' =>
+                        'Audio preparation timed out. Check the selected tracks and try the audition again.',
+                      'sfx_error' =>
+                        'The selected SFX could not be decoded. Try the transition without that SFX.',
+                      'prepare_error' =>
+                        'The native audio preview could not be prepared. Check source access and try again.',
+                      _ => null,
+                    };
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        failureMessage ??
+                            'Start an audition to see live native deck positions and transport controls.',
+                        style: failureMessage == null
+                            ? null
+                            : TextStyle(color: Theme.of(context).colorScheme.error),
+                      ),
                     );
                   }
                   final mode = state['mode'] as String? ?? 'transition';
