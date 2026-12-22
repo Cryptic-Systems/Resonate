@@ -693,6 +693,26 @@ class Media3PlaybackBridge(
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_PREVIEW_UNAVAILABLE", "The isolated DSP preview could not start.", null)
                 }
+                "pauseTransitionPreview" -> {
+                    val accepted = Media3PlaybackService.instance?.pauseTransitionPreview() == true
+                    if (accepted) result.success(true)
+                    else result.error("MEDIA3_PREVIEW_TRANSPORT_REJECTED", "No active preview could be paused.", null)
+                }
+                "resumeTransitionPreview" -> {
+                    val accepted = Media3PlaybackService.instance?.resumeTransitionPreview() == true
+                    if (accepted) result.success(true)
+                    else result.error("MEDIA3_PREVIEW_TRANSPORT_REJECTED", "The preview is not paused or cannot be resumed.", null)
+                }
+                "seekTransitionPreview" -> {
+                    val positionMs = call.argument<Number>("positionMs")?.toLong()
+                    if (positionMs == null || positionMs < 0L) {
+                        result.error("INVALID_PREVIEW_POSITION", "positionMs must be non-negative.", null)
+                        return
+                    }
+                    val accepted = Media3PlaybackService.instance?.seekTransitionPreview(positionMs) == true
+                    if (accepted) result.success(true)
+                    else result.error("MEDIA3_PREVIEW_TRANSPORT_REJECTED", "The active preview rejected the seek.", null)
+                }
                 "stopTransitionPreview" -> {
                     val accepted = Media3PlaybackService.instance?.stopTransitionPreview() == true
                     if (accepted) result.success(true)
