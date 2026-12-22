@@ -91,6 +91,10 @@ class Media3PlaybackService : MediaSessionService() {
     private var previewSeekResumePending = false
     private var previewStrategy: String? = null
     private var previewMode: String? = null
+    // Retained after deck teardown so Flutter can explain asynchronous prepare failures.
+    private var previewLastFailureSessionId: Long? = null
+    private var previewLastFailureKind: String? = null
+    private var previewLastFailure: String? = null
     private var previewGeneration = 0
     private var fadeRunnable: Runnable? = null
     private var fadeGeneration = 0
@@ -1714,6 +1718,9 @@ class Media3PlaybackService : MediaSessionService() {
             previewSeekResumePending = false
             previewStrategy = strategy
             previewMode = mode
+            previewLastFailureSessionId = null
+            previewLastFailureKind = null
+            previewLastFailure = null
             previewSfxPending = sfxUri != null
             previewSfxActive = false
             previewMusicComplete = false
@@ -1846,20 +1853,26 @@ class Media3PlaybackService : MediaSessionService() {
                 override fun onPlaybackStateChanged(playbackState: Int) { maybeStart() }
                 override fun onIsPlayingChanged(isPlaying: Boolean) { maybeBeginRamp(); maybeResumeTransitionPreviewAfterSeek() }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    if (generation == previewGeneration) stopTransitionPreview()
+                    if (generation == previewGeneration) {
+                        failTransitionPreview(sessionId, "source_error", error.message ?: error.errorCodeName)
+                    }
                 }
             }
             val inListener = object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) { maybeStart() }
                 override fun onIsPlayingChanged(isPlaying: Boolean) { maybeBeginRamp(); maybeResumeTransitionPreviewAfterSeek() }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    if (generation == previewGeneration) stopTransitionPreview()
+                    if (generation == previewGeneration) {
+                        failTransitionPreview(sessionId, "source_error", error.message ?: error.errorCodeName)
+                    }
                 }
             }
             val sfxListener = if (sfxPlayer != null) object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) { maybeStart() }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    if (generation == previewGeneration) stopTransitionPreview()
+                    if (generation == previewGeneration) {
+                        failTransitionPreview(sessionId, "sfx_error", error.message ?: error.errorCodeName)
+                    }
                 }
             } else null
             previewOutgoingListener = outListener
@@ -1896,17 +1909,25 @@ class Media3PlaybackService : MediaSessionService() {
             }
             val timeout = Runnable {
                 if (generation == previewGeneration && previewRampRunnable == null) {
-                    stopTransitionPreview()
+                    failTransitionPreview(sessionId, "prepare_timeout", "Timed out while preparing preview audio.")
                 }
             }
             previewPrepareTimeout = timeout
             mainHandler.postDelayed(timeout, 12000L)
             maybeStart()
             true
-        } catch (_: Exception) {
-            stopTransitionPreview()
+        } catch (error: Exception) {
+            failTransitionPreview(sessionId, "prepare_error", error.message ?: "Preview preparation failed.")
             false
         }
+    }
+
+    private fun failTransitionPreview(sessionId: Long, kind: String, message: String) {
+        if (previewSessionId != sessionId) return
+        previewLastFailureSessionId = sessionId
+        previewLastFailureKind = kind
+        previewLastFailure = message.take(240)
+        stopTransitionPreview(sessionId)
     }
 
     /**
@@ -3451,6 +3472,9 @@ class Media3PlaybackService : MediaSessionService() {
             "isPlaying" to (previewOutgoingPlayer?.isPlaying == true || previewIncomingPlayer?.isPlaying == true),
             "isPaused" to (clock != null && !clock.isRunning()),
             "progress" to if (durationMs > 0L) (positionMs.toDouble() / durationMs.toDouble()).coerceIn(0.0, 1.0) else 0.0,
+            "lastFailureSessionId" to previewLastFailureSessionId,
+            "lastFailureKind" to previewLastFailureKind,
+            "lastFailure" to previewLastFailure,
         )
     }
 
