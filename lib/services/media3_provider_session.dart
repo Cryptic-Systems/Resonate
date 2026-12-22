@@ -331,6 +331,16 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
   Future<void> stopTransitionPreview() => _runtime.stopTransitionPreview();
 
   @override
+  Future<void> pauseTransitionPreview() => _runtime.pauseTransitionPreview();
+
+  @override
+  Future<void> resumeTransitionPreview() => _runtime.resumeTransitionPreview();
+
+  @override
+  Future<void> seekTransitionPreview(Duration position) =>
+      _runtime.seekTransitionPreview(position);
+
+  @override
   Future<void> playAuxiliarySound(
     Uri uri, {
     required double volume,
