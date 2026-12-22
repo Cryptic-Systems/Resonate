@@ -77,6 +77,35 @@ void main() {
       expect(state.hasError, isFalse);
     });
 
+    test('parses native isolated transition preview telemetry', () {
+      final state = Media3PlaybackState.fromMap(<Object?, Object?>{
+        'transitionPreview': <Object?, Object?>{
+          'active': true,
+          'sessionId': 7,
+          'mode': 'transition',
+          'strategy': 'safeCrossfade',
+          'positionMs': 2350,
+          'durationMs': 6500,
+          'outgoingPositionMs': 2350,
+          'incomingPositionMs': 2350,
+          'isPlaying': true,
+          'isPaused': false,
+          'progress': 0.3615,
+        },
+      });
+
+      expect(state.transitionPreview['active'], isTrue);
+      expect(state.transitionPreview['sessionId'], 7);
+      expect(state.transitionPreview['mode'], 'transition');
+      expect(state.transitionPreview['strategy'], 'safeCrossfade');
+      expect(state.transitionPreview['positionMs'], 2350);
+      expect(state.transitionPreview['durationMs'], 6500);
+      expect(state.transitionPreview['outgoingPositionMs'], 2350);
+      expect(state.transitionPreview['incomingPositionMs'], 2350);
+      expect(state.transitionPreview['isPlaying'], isTrue);
+      expect(state.transitionPreview['isPaused'], isFalse);
+    });
+
     test('parses persistent DJ physical deck telemetry and crossfader', () {
       final state = Media3PlaybackState.fromMap(<Object?, Object?>{
         'djDualDeckMode': true,
