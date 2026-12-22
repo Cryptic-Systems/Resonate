@@ -1159,7 +1159,7 @@ class MainActivity : FlutterActivity() {
                 }
 
                 // Keep this upper bound in sync with DatabaseHelper._databaseVersion.
-                // Older supported schemas are accepted so SQLiteOpenHelper can migrate them.
+                // This pre-release recovery path intentionally accepts schema 11 only.
                 val schemaVersion = check.version
                 if (schemaVersion !in MIN_SUPPORTED_RESTORE_DATABASE_VERSION..CURRENT_RESTORE_DATABASE_VERSION) {
                     throw IllegalStateException(
