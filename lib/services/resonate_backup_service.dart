@@ -870,6 +870,14 @@ class ResonateBackupService {
         if (finalized != true) {
           throw StateError('Android did not confirm finalization of the restored library database.');
         }
+        // The native replacement is now finalized and the committed journal
+        // guarantees startup recovery can finish if the following refresh fails.
+        // Release the restore gate before using DatabaseHelper.database: that
+        // getter deliberately waits while the gate is held, so resetting scan
+        // checkpoints here without releasing it would deadlock forever at stage 11.
+        DatabaseHelper.finishRestore();
+        databaseGateHeld = false;
+
         // The restored database's scan cursor may not describe the current
         // MediaStore contents or this device's SAF permissions. Start fresh.
         onProgress?.call('Refreshing restored library scan state…');
