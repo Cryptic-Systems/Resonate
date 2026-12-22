@@ -37,6 +37,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   DjTrackProfile? _profileA, _profileB;
   List<DjTransitionCandidate> _candidates = const [];
   DjTransitionCandidate? _recommended;
+  DjTransitionCandidate? _comparisonA;
+  DjTransitionCandidate? _comparisonB;
   DjTransitionKind? _preferredKind;
   bool _hasSavedPreset = false;
   bool _repeatSameTrack = false;
@@ -266,11 +268,17 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     }
   }
 
-  Future<void> _playAudioPreview({String mode = 'transition'}) async {
-    final candidate = _recommended;
+  Future<void> _playAudioPreview({
+    String mode = 'transition',
+    DjTransitionCandidate? candidateOverride,
+  }) async {
+    final candidate = candidateOverride ?? _recommended;
     final outgoing = _outgoing, incoming = _incoming;
     if (candidate == null || outgoing == null || incoming == null ||
-        _audioPreviewStarting || _audioPreviewActive) return;
+        _audioPreviewStarting) return;
+    // Replace the previous audition only after its native decks are stopped.
+    if (_audioPreviewActive) await _stopAudioPreview();
+    if (!mounted || _audioPreviewStarting) return;
     final provider = context.read<MusicProvider>();
     final generation = ++_previewGeneration;
     // Register ownership before awaiting the native command. If the screen is
@@ -386,8 +394,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     }
   }
 
-  void _showPreview() {
-    final candidate = _recommended;
+  void _showPreview([DjTransitionCandidate? candidateOverride]) {
+    final candidate = candidateOverride ?? _recommended;
     final outgoing = _outgoing, incoming = _incoming;
     if (candidate == null || outgoing == null || incoming == null) return;
     final outDuration = _duration(outgoing, _profileA);
@@ -525,7 +533,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         actions: [
           TextButton.icon(onPressed: () => _playAudioPreview(mode: 'outgoing'), icon: const Icon(Icons.skip_previous_rounded), label: const Text('Outgoing')),
           TextButton.icon(onPressed: () => _playAudioPreview(mode: 'incoming'), icon: const Icon(Icons.skip_next_rounded), label: const Text('Incoming')),
-          TextButton.icon(onPressed: _playAudioPreview, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play transition')),
+          TextButton.icon(onPressed: () => _playAudioPreview(candidateOverride: candidate), icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play this transition')),
           TextButton.icon(onPressed: _stopAudioPreview, icon: const Icon(Icons.stop_rounded), label: const Text('Stop')),
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
         ],
@@ -757,9 +765,11 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
           const SizedBox(height: 10),
           for (final candidate in _candidates) _candidate(candidate),
           const SizedBox(height: 12),
+          _comparisonPanel(),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(child: OutlinedButton.icon(
-              onPressed: _recommended == null ? null : _showPreview,
+              onPressed: _recommended == null ? null : () => _showPreview(),
               icon: const Icon(Icons.visibility_rounded),
               label: const Text('Preview transition'),
             )),
@@ -1062,8 +1072,137 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         title: Text(_kind(c.kind)),
         subtitle: Text(accepted ? details :
           '$details · Unavailable under the current DJ safety policy'),
-        trailing: Text((c.durationMs / 1000).toStringAsFixed(1) + 's'),
+        trailing: Wrap(
+          spacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text((c.durationMs / 1000).toStringAsFixed(1) + 's'),
+            IconButton(
+              tooltip: 'Assign ${_kind(c.kind)} to comparison A',
+              visualDensity: VisualDensity.compact,
+              onPressed: accepted ? () => _assignComparison('A', c) : null,
+              icon: Icon(_sameCandidate(_comparisonA, c)
+                  ? Icons.looks_one_rounded : Icons.add_circle_outline_rounded),
+            ),
+            IconButton(
+              tooltip: 'Assign ${_kind(c.kind)} to comparison B',
+              visualDensity: VisualDensity.compact,
+              onPressed: accepted ? () => _assignComparison('B', c) : null,
+              icon: Icon(_sameCandidate(_comparisonB, c)
+                  ? Icons.looks_two_rounded : Icons.add_circle_outline_rounded),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  bool _sameCandidate(DjTransitionCandidate? a, DjTransitionCandidate b) =>
+      a != null && a.kind == b.kind &&
+      a.outgoingStartMs == b.outgoingStartMs &&
+      a.incomingStartMs == b.incomingStartMs &&
+      a.durationMs == b.durationMs;
+
+  Future<void> _assignComparison(String slot, DjTransitionCandidate candidate) async {
+    await _stopAudioPreview();
+    if (!mounted) return;
+    setState(() {
+      if (slot == 'A') _comparisonA = candidate;
+      else _comparisonB = candidate;
+      _status = 'Comparison $slot set to ${_kind(candidate.kind)}.';
+      _error = null;
+    });
+  }
+
+  Future<void> _selectComparison(String slot, DjTransitionCandidate candidate) async {
+    await _stopAudioPreview();
+    if (!mounted) return;
+    setState(() {
+      _preferredKind = candidate.kind;
+      _outCue = candidate.outgoingStartMs;
+      _inCue = candidate.incomingStartMs;
+      _fadeMs = candidate.durationMs.clamp(2000, 15000);
+      _status = 'Comparison $slot selected. Its cues and blend duration are now the active pair settings.';
+      _error = null;
+    });
+    _rebuild();
+  }
+
+  Widget _comparisonPanel() {
+    final a = _comparisonA;
+    final b = _comparisonB;
+    final colors = Theme.of(context).colorScheme;
+    Widget slot(String label, DjTransitionCandidate? candidate) {
+      return Expanded(
+        child: ResonateGlassCard(
+          margin: EdgeInsets.zero,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('COMPARISON $label',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+              const SizedBox(height: 6),
+              Text(candidate == null ? 'No candidate assigned' : _kind(candidate.kind),
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 4),
+              Text(candidate == null
+                  ? 'Use the A or B control on an accepted candidate.'
+                  : '${_clock(candidate.outgoingStartMs)} out · ${_clock(candidate.incomingStartMs)} in · ${(candidate.durationMs / 1000).toStringAsFixed(1)} s',
+                style: Theme.of(context).textTheme.bodySmall),
+              if (candidate != null) ...[
+                const SizedBox(height: 4),
+                Text(DjTransitionPreviewContract.disclosureFor(
+                  candidate.kind, sfxEnabled: _selectedPreviewSfx != null),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  OutlinedButton.icon(
+                    onPressed: _audioPreviewStarting
+                        ? null
+                        : () => _playAudioPreview(candidateOverride: candidate),
+                    icon: const Icon(Icons.headphones_rounded, size: 16),
+                    label: Text('Audition $label'),
+                  ),
+                  TextButton(
+                    onPressed: () => _selectComparison(label, candidate),
+                    child: Text('Select $label'),
+                  ),
+                  IconButton(
+                    tooltip: 'Clear comparison $label',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      unawaited(_stopAudioPreview());
+                      setState(() {
+                        if (label == 'A') _comparisonA = null;
+                        else _comparisonB = null;
+                      });
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ]),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _heading('A/B audition comparison'),
+        Text('Assign two accepted candidates from this same track pair. Auditioning either one stops the previous preview before loading the alternative.',
+          style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          slot('A', a),
+          const SizedBox(width: 10),
+          slot('B', b),
+        ]),
+      ],
     );
   }
 
