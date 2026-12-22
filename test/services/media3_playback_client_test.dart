@@ -1295,6 +1295,16 @@ void main() {
           return true;
         },
       );
+      final uri = Uri.file('/music/preview.mp3');
+      await client.previewTransition(
+        outgoingUri: uri,
+        incomingUri: uri,
+        outgoingStart: Duration.zero,
+        incomingStart: Duration.zero,
+        duration: const Duration(seconds: 5),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+      );
       await client.pauseTransitionPreview();
       await client.resumeTransitionPreview();
       await client.seekTransitionPreview(const Duration(milliseconds: 2750));
@@ -1304,9 +1314,19 @@ void main() {
         'seekTransitionPreview',
       ]);
       expect(calls.map((call) => call.arguments), [
-        {'sessionId': 0},
-        {'sessionId': 0},
-        {'sessionId': 0, 'positionMs': 2750},
+        {
+          'sessionId': 1,
+          'outgoingUri': uri.toString(),
+          'incomingUri': uri.toString(),
+          'outgoingStartMs': 0,
+          'incomingStartMs': 0,
+          'durationMs': 5000,
+          'strategy': 'safeCrossfade',
+          'mode': 'transition',
+        },
+        {'sessionId': 1},
+        {'sessionId': 1},
+        {'sessionId': 1, 'positionMs': 2750},
       ]);
     });
 
