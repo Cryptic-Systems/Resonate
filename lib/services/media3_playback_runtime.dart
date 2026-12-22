@@ -1197,6 +1197,33 @@ class Media3PlaybackRuntime {
     }
   });
 
+  Future<void> pauseTransitionPreview() => _run(() async {
+    final backend = _backend;
+    if (backend is! PlaybackTransitionPreviewBackend) {
+      throw UnsupportedError('The active backend has no isolated transition preview.');
+    }
+    await (backend as PlaybackTransitionPreviewBackend).pauseTransitionPreview();
+  });
+
+  Future<void> resumeTransitionPreview() => _run(() async {
+    final backend = _backend;
+    if (backend is! PlaybackTransitionPreviewBackend) {
+      throw UnsupportedError('The active backend has no isolated transition preview.');
+    }
+    await (backend as PlaybackTransitionPreviewBackend).resumeTransitionPreview();
+  });
+
+  Future<void> seekTransitionPreview(Duration position) => _run(() async {
+    if (position.isNegative) {
+      throw ArgumentError.value(position, 'position', 'Preview position must be non-negative.');
+    }
+    final backend = _backend;
+    if (backend is! PlaybackTransitionPreviewBackend) {
+      throw UnsupportedError('The active backend has no isolated transition preview.');
+    }
+    await (backend as PlaybackTransitionPreviewBackend).seekTransitionPreview(position);
+  });
+
   /// Dispatches auxiliary sample playback on the same serialized native
   /// command lane as transport and deck effects.
   Future<void> playAuxiliarySound(
