@@ -1101,6 +1101,7 @@ class MainActivity : FlutterActivity() {
         val databaseFile = getDatabasePath("resonate.db")
         val staging = File(databaseFile.parentFile, "resonate.db.restore")
         val previous = File(databaseFile.parentFile, "resonate.db.pre_restore")
+        var previousDatabaseStaged = false
         try {
             val snapshot = backupSnapshotDirectory(treeUriValue, snapshotName)
             val source = snapshot.findFile("Progress")
@@ -1176,8 +1177,11 @@ class MainActivity : FlutterActivity() {
             File(databaseFile.path + "-wal").delete()
             File(databaseFile.path + "-shm").delete()
             previous.delete()
-            if (databaseFile.exists() && !databaseFile.renameTo(previous)) {
-                throw IllegalStateException("Could not preserve the current library before restore.")
+            if (databaseFile.exists()) {
+                if (!databaseFile.renameTo(previous)) {
+                    throw IllegalStateException("Could not preserve the current library before restore.")
+                }
+                previousDatabaseStaged = true
             }
             if (!staging.renameTo(databaseFile)) {
                 if (previous.exists()) previous.renameTo(databaseFile)
@@ -1190,7 +1194,7 @@ class MainActivity : FlutterActivity() {
             // Validation failures happen before the live database is touched.
             // If the old database could not be reactivated after staging, keep
             // the pre-restore copy and ask Dart to run the explicit recovery path.
-            val errorCode = if (previous.isFile) {
+            val errorCode = if (previousDatabaseStaged && previous.isFile) {
                 "BACKUP_DATABASE_RESTORE_RECOVERY_REQUIRED"
             } else {
                 "BACKUP_DATABASE_RESTORE_FAILED"
