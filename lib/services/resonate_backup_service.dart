@@ -921,13 +921,6 @@ class ResonateBackupService {
       Error.throwWithStackTrace(error, stackTrace);
     } finally {
       if (databaseGateHeld) {
-        // The committed journal means the restored database is now the
-        // authoritative library even if native safety-copy cleanup failed.
-        // Notify providers before releasing the gate; their reloads will wait
-        // until finishRestore makes the new database available.
-        if (includeProgress && restoreCommitted) {
-          DatabaseHelper.signalDatabaseRestored();
-        }
         DatabaseHelper.finishRestore(failure: databaseGateFailure);
       }
     }
