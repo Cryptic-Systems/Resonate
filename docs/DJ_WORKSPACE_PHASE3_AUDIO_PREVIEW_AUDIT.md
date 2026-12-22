@@ -22,7 +22,7 @@ The current implementation is a useful native preview foundation, not a complete
 ### Remaining Phase 3 gaps
 
 1. **Transition processing parity:** only `breakdownDrop` has a dedicated strategy-specific preview envelope. Other strategies use a disclosed reference crossfade fallback. The disclosure is correct and must remain; do not label fallback processing as the selected strategy.
-2. **Mix Editor handoff:** the current Save action writes a DJ pair preset for playback preference. It does not create/update a canonical `MixProjectTransition` and transfer the approved result into `DjManualMixScreen`.
+2. **Mix Editor handoff:** an approved candidate now creates and persists a canonical two-occurrence `MixProject` with a `MixProjectTransition`, then opens `DjManualMixScreen`. Exact outgoing/incoming source cues, duration, kind, score/confidence, risk evidence, and preview fallback disclosure are retained. Existing project revisions are not overwritten because this handoff creates a new editable project. Device verification of the saved project and its rendered result remains outstanding.
 3. **Source and failure verification:** add explicit tests for unavailable/permission-revoked sources, native prepare timeout/error, cancellation during preparation, rapid pair switching, and service teardown while an audition is active. Device-level lifecycle and A/B listening checks remain outstanding.
 4. **Phase 3.2 device verification:** verify cleanup on close, navigation, track replacement, route interruption, and app lifecycle changes on device.
 
@@ -59,10 +59,12 @@ The current implementation is a useful native preview foundation, not a complete
 
 ### 3.4 — Mix Editor transfer
 
-- Transfer an approved candidate into the canonical editable project model, not merely the DJ pair-preset store.
-- Resolve exact outgoing/incoming track occurrences and preserve the chosen source cues, duration, transition kind, and supported overrides.
-- Reject a transfer if the pair is not adjacent in the target project or if the source occurrence identity cannot be resolved.
-- Open the Mix Editor with the project saved through `MixProjectRepository`; retain revision-conflict handling and existing project content.
+- [x] Transfer the approved candidate into a canonical editable project, not merely the DJ pair-preset store.
+- [x] Create distinct outgoing/incoming track occurrence identities and preserve their exact source cue windows.
+- [x] Persist the transition kind, duration, candidate score/confidence, risk evidence, and preview fallback disclosure in transition metadata.
+- [x] Validate that both source windows contain the complete transition before creating the project.
+- [x] Persist through `MixProjectRepository` before opening `DjManualMixScreen`, so the editor uses its normal revision-safe save path.
+- [ ] Verify the saved project and rendered transition on device; renderer strategy parity remains a later-phase requirement.
 
 ## Acceptance and regression gates
 
@@ -73,7 +75,7 @@ Phase 3 is not complete until:
 - Outgoing-only, incoming-only, and combined modes behave correctly.
 - The actual processing mode is disclosed accurately; unsupported strategy instructions are never implied to have executed.
 - Two alternatives can be auditioned and compared on the same pair.
-- An approved transition can be transferred into a saved Mix Editor project with the exact pair and timing preserved.
+- An approved transition can be transferred into a saved Mix Editor project with the exact pair and timing preserved. (Implementation and unit coverage added; device/render verification remains outstanding.)
 - Missing sources, invalid cues, prepare failures, rapid pair changes, route changes, backgrounding, and screen disposal leave no orphaned preview players or DSP handles.
 - Tests cover the actual command and state contracts, not only UI labels or source-string presence.
 
