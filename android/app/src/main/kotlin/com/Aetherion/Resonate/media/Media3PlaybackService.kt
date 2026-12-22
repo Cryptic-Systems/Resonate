@@ -1851,7 +1851,7 @@ class Media3PlaybackService : MediaSessionService() {
             }
             val inListener = object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) { maybeStart() }
-                override fun onIsPlayingChanged(isPlaying: Boolean) { maybeBeginRamp() }
+                override fun onIsPlayingChanged(isPlaying: Boolean) { maybeBeginRamp(); maybeResumeTransitionPreviewAfterSeek() }
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     if (generation == previewGeneration) stopTransitionPreview()
                 }
@@ -2011,7 +2011,7 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** Stop the audition and release both preview DSP handles and its SFX tail. */
     fun stopTransitionPreview(expectedSessionId: Long? = null): Boolean {
-        if (expectedSessionId != null && previewSessionId != expectedSessionId) return false
+        if (expectedSessionId != null && previewSessionId != expectedSessionId) return previewSessionId == null
         previewGeneration++
         previewRampRunnable?.let(mainHandler::removeCallbacks)
         previewRampRunnable = null
