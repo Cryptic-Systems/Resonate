@@ -42,10 +42,11 @@ abstract final class DjTransitionMixProjectHandoff {
     }
 
     final createdAt = (now ?? DateTime.now()).toUtc();
+    final projectName = '${outgoing.title} → ${incoming.title}'.trim();
     final strategySpecificPreview = candidate.kind == DjTransitionKind.breakdownDrop;
     return MixProject(
       id: projectId,
-      name: '${outgoing.title} → ${incoming.title}',
+      name: projectName.length > 160 ? projectName.substring(0, 160) : projectName,
       createdAt: createdAt,
       modifiedAt: createdAt,
       creationMode: MixCreationMode.manual,
