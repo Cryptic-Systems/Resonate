@@ -35,7 +35,8 @@ class DjTransitionStudioScreen extends StatefulWidget {
   State<DjTransitionStudioScreen> createState() => _DjTransitionStudioScreenState();
 }
 
-class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
+class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen>
+    with WidgetsBindingObserver {
   static const _brain = DjTransitionBrain();
   Song? _outgoing, _incoming;
   DjTrackProfile? _profileA, _profileB;
@@ -67,6 +68,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _outgoing = widget.initialOutgoing;
     _incoming = widget.initialIncoming;
     unawaited(_loadPreviewSfxCatalog());
@@ -661,7 +663,19 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      // Transition previews are foreground audition sessions, not background
+      // playback. Stop even when native preparation is still in flight.
+      unawaited(_stopAudioPreview());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final provider = _previewProvider;
     if (_audioPreviewActive && provider != null) {
       unawaited(provider.stopDjTransitionPreview());
