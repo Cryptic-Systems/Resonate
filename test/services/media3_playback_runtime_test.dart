@@ -500,10 +500,7 @@ void main() {
         'started',
         'stop',
       ]);
-      expect(
-        () => runtime.stopTransitionPreview(),
-        throwsStateError,
-      );
+      await expectLater(runtime.stopTransitionPreview(), throwsStateError);
     });
 
     test('serializes preview pause resume and clip-relative seek commands', () async {
