@@ -482,6 +482,30 @@ void main() {
       ]);
     });
 
+    test('runtime disposal stops an active isolated transition preview', () async {
+      await runtime.playTransitionPreview(
+        outgoingUri: Uri.parse('content://media/outgoing'),
+        incomingUri: Uri.parse('content://media/incoming'),
+        outgoingStart: const Duration(seconds: 8),
+        incomingStart: const Duration(seconds: 14),
+        duration: const Duration(seconds: 6),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+      );
+
+      await runtime.dispose();
+
+      expect(backend.previewCalls, [
+        'start:safeCrossfade:transition',
+        'started',
+        'stop',
+      ]);
+      expect(
+        () => runtime.stopTransitionPreview(),
+        throwsStateError,
+      );
+    });
+
     test('serializes preview pause resume and clip-relative seek commands', () async {
       await runtime.pauseTransitionPreview();
       await runtime.resumeTransitionPreview();
