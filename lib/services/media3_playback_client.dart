@@ -432,6 +432,7 @@ class Media3PlaybackClient {
   final EventChannel _eventChannel;
   final bool _recordDiagnosticsEnabled;
   Media3PlaybackState? _lastObservedState;
+  int _previewSessionId = 0;
 
   Stream<Media3PlaybackState> get states =>
       (identical(_eventChannel, _defaultEventChannel)
@@ -868,7 +869,9 @@ class Media3PlaybackClient {
         throw ArgumentError('Preview SFX requires a supported URI, a trigger inside the transition, a positive duration, valid gain and non-negative fades.');
       }
     }
+    final sessionId = ++_previewSessionId;
     await _invokeAccepted('previewTransition', <String, Object>{
+      'sessionId': sessionId,
       'outgoingUri': outgoingUri.toString(), 'incomingUri': incomingUri.toString(),
       'outgoingStartMs': outgoingStart.inMilliseconds,
       'incomingStartMs': incomingStart.inMilliseconds, 'durationMs': duration.inMilliseconds,
@@ -882,20 +885,29 @@ class Media3PlaybackClient {
     });
   }
 
-  Future<void> pauseTransitionPreview() => _command('pauseTransitionPreview');
+  Future<void> pauseTransitionPreview() => _invokeAccepted(
+        'pauseTransitionPreview', <String, Object>{'sessionId': _previewSessionId});
 
-  Future<void> resumeTransitionPreview() => _command('resumeTransitionPreview');
+  Future<void> resumeTransitionPreview() => _invokeAccepted(
+        'resumeTransitionPreview', <String, Object>{'sessionId': _previewSessionId});
 
   Future<void> seekTransitionPreview(Duration position) async {
     if (position.isNegative) {
       throw ArgumentError.value(position, 'position', 'Preview position must be non-negative.');
     }
     await _invokeAccepted('seekTransitionPreview', <String, Object>{
+      'sessionId': _previewSessionId,
       'positionMs': position.inMilliseconds,
     });
   }
 
-  Future<void> stopTransitionPreview() => _command('stopTransitionPreview');
+  Future<void> stopTransitionPreview() async {
+    final sessionId = _previewSessionId;
+    _previewSessionId++;
+    await _invokeAccepted('stopTransitionPreview', <String, Object>{
+      'sessionId': sessionId,
+    });
+  }
 
   /// Plays a short sample through the service-owned auxiliary Media3 player.
   /// The main queue, MediaSession and audio-focus owner remain unchanged.
