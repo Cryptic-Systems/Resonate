@@ -3090,9 +3090,23 @@ class MusicProvider extends ChangeNotifier {
     Duration delay = Duration.zero,
     DjTrackProfile? outgoingProfile,
   }) async {
-    if (!_djSfxActive) return;
+    if (!_djSfxActive) {
+      await ResonateDiagnostics.record('dj_transition_sfx', {
+        'action': 'skipped',
+        'reason': 'feature_disabled',
+      });
+      return;
+    }
     // The injected session remains authoritative during the prepared handoff.
     final media3Session = _media3ProviderSession ?? _djSfxMedia3OverlaySession;
+    if (media3Session != null &&
+        media3Session is! PlaybackAuxiliaryEffectsBackend) {
+      await ResonateDiagnostics.record('dj_transition_sfx', {
+        'action': 'skipped',
+        'reason': 'auxiliary_backend_unavailable',
+      });
+      return;
+    }
     final requestPcmScratch = media3Session != null &&
         _djHandoff.effectsAggressiveness == DjAggressiveness.musical &&
         transitionKind == DjTransitionKind.energyBridge &&
@@ -3131,6 +3145,9 @@ class MusicProvider extends ChangeNotifier {
                 'delayMs': effectiveDelay.inMilliseconds,
                 'energyScore': energyScore,
                 'preset': _djSfxRack.presetName,
+                'sfxOutcome': _djSfxRack.lastSfxOutcome,
+                'catalogAssetId': _djSfxRack.lastSelectedCatalogAssetId,
+                'sfxError': _djSfxRack.lastSfxError,
               });
             }
           } catch (e) {
@@ -3160,6 +3177,9 @@ class MusicProvider extends ChangeNotifier {
           'delayMs': 0,
           'energyScore': energyScore,
           'preset': _djSfxRack.presetName,
+          'sfxOutcome': _djSfxRack.lastSfxOutcome,
+          'catalogAssetId': _djSfxRack.lastSelectedCatalogAssetId,
+          'sfxError': _djSfxRack.lastSfxError,
         });
       }
     } catch (e) {
