@@ -1335,6 +1335,17 @@ class Media3PlaybackRuntime {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    // Wait for any native preview start already in flight, then stop the
+    // isolated decks before releasing the runtime's state subscription.
+    await _commandTail;
+    final backend = _backend;
+    if (backend is PlaybackTransitionPreviewBackend) {
+      try {
+        await (backend as PlaybackTransitionPreviewBackend).stopTransitionPreview();
+      } catch (_) {
+        // Runtime disposal must still release its subscription and state stream.
+      }
+    }
     await _subscription?.cancel();
     await _states.close();
   }
