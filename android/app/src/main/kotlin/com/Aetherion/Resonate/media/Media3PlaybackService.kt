@@ -1947,6 +1947,7 @@ class Media3PlaybackService : MediaSessionService() {
         val clock = previewClock ?: return false
         val mode = previewMode ?: return false
         val strategy = previewStrategy ?: return false
+        if (!previewDecksAvailable(mode)) return false
         if (positionMs < 0L || positionMs > clock.duration()) return false
         if (positionMs == clock.duration()) {
             stopTransitionPreview()
