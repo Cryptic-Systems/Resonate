@@ -365,6 +365,9 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen>
       if (previewSfx != null) {
         await previewSfx.loadVerifiedBytes();
       }
+      // Lifecycle/track cancellation may occur while verified SFX bytes load.
+      // Do not begin native preparation for an audition whose owner is gone.
+      if (!mounted || generation != _previewGeneration) return;
       await provider.previewDjTransition(
         outgoingUri: Media3QueueItem.fromSong(outgoing).uri,
         incomingUri: Media3QueueItem.fromSong(incoming).uri,
