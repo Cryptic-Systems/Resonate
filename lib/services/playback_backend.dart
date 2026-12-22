@@ -100,6 +100,9 @@ abstract interface class PlaybackTransitionPreviewBackend {
     int sfxFadeOutMs = 300,
   });
   Future<void> stopTransitionPreview();
+  Future<void> pauseTransitionPreview();
+  Future<void> resumeTransitionPreview();
+  Future<void> seekTransitionPreview(Duration position);
 }
 
 abstract interface class PlaybackVoiceCueBackend {
