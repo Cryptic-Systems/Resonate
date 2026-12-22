@@ -1206,7 +1206,9 @@ class MainActivity : FlutterActivity() {
 
             File(databaseFile.path + "-wal").delete()
             File(databaseFile.path + "-shm").delete()
-            previous.delete()
+            require(!previous.exists()) {
+                "A previous restore recovery copy still exists. Restart Resonate to finish recovery before starting another restore."
+            }
             if (databaseFile.exists()) {
                 if (!databaseFile.renameTo(previous)) {
                     throw IllegalStateException("Could not preserve the current library before restore.")
