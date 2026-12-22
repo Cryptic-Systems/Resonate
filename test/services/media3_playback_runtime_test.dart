@@ -446,6 +446,42 @@ void main() {
       expect(backend.previewCalls, ['start:breakdownDrop:transition', 'started', 'stop']);
     });
 
+    test('serializes rapid preview replacement without overlapping native decks', () async {
+      backend.previewGate = Completer<void>();
+      final firstStart = runtime.playTransitionPreview(
+        outgoingUri: Uri.parse('content://media/first-out'),
+        incomingUri: Uri.parse('content://media/first-in'),
+        outgoingStart: const Duration(seconds: 10),
+        incomingStart: const Duration(seconds: 20),
+        duration: const Duration(seconds: 5),
+        strategy: 'breakdownDrop',
+        mode: 'transition',
+      );
+      final stopFirst = runtime.stopTransitionPreview();
+      final secondStart = runtime.playTransitionPreview(
+        outgoingUri: Uri.parse('content://media/second-out'),
+        incomingUri: Uri.parse('content://media/second-in'),
+        outgoingStart: const Duration(seconds: 30),
+        incomingStart: const Duration(seconds: 40),
+        duration: const Duration(seconds: 7),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+      );
+
+      await Future<void>.delayed(Duration.zero);
+      expect(backend.previewCalls, ['start:breakdownDrop:transition']);
+      backend.previewGate!.complete();
+      await Future.wait<void>([firstStart, stopFirst, secondStart]);
+
+      expect(backend.previewCalls, [
+        'start:breakdownDrop:transition',
+        'started',
+        'stop',
+        'start:safeCrossfade:transition',
+        'started',
+      ]);
+    });
+
     test('serializes preview pause resume and clip-relative seek commands', () async {
       await runtime.pauseTransitionPreview();
       await runtime.resumeTransitionPreview();
