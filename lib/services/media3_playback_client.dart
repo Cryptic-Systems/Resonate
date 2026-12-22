@@ -156,6 +156,7 @@ class Media3PlaybackState {
     this.djCrossfaderPosition = 0.5,
     this.deckA,
     this.deckB,
+    this.transitionPreview = const <String, Object?>{},
     required this.hasError,
     required this.error,
   });
@@ -223,6 +224,8 @@ class Media3PlaybackState {
   final double djCrossfaderPosition;
   final Media3DjDeckSnapshot? deckA;
   final Media3DjDeckSnapshot? deckB;
+  /// Native telemetry for the isolated Transition Studio preview decks.
+  final Map<String, Object?> transitionPreview;
   final bool hasError;
   final String? error;
 
@@ -241,6 +244,7 @@ class Media3PlaybackState {
     final rawDeckA = map['deckA'];
     final rawActiveOutputRoute = map['activeOutputRoute'];
     final rawDeckB = map['deckB'];
+    final rawTransitionPreview = map['transitionPreview'];
     final audioDiagnostics = rawAudioDiagnostics is Map
         ? Map<Object?, Object?>.from(rawAudioDiagnostics)
         : const <Object?, Object?>{};
@@ -334,6 +338,7 @@ class Media3PlaybackState {
       deckB: rawDeckB is Map
           ? Media3DjDeckSnapshot.fromMap('B', Map<Object?, Object?>.from(rawDeckB))
           : null,
+      transitionPreview: diagnosticMap(rawTransitionPreview),
       hasError: boolValue(map['hasError']),
       error: stringValue(map['error']),
     );
