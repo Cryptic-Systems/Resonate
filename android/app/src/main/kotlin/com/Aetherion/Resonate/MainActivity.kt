@@ -46,7 +46,7 @@ class MainActivity : FlutterActivity() {
     private companion object {
         // Must match DatabaseHelper._databaseVersion in lib/services/database_helper.dart.
         const val MIN_SUPPORTED_RESTORE_DATABASE_VERSION = 1
-        const val CURRENT_RESTORE_DATABASE_VERSION = 10
+        const val CURRENT_RESTORE_DATABASE_VERSION = 11
 
         // FlutterEngine and MethodChannel.Result survive Activity configuration
         // recreation. Keep outstanding external-picker callbacks with the
@@ -1187,7 +1187,16 @@ class MainActivity : FlutterActivity() {
         } catch (error: Throwable) {
             staging.delete()
             if (!databaseFile.exists() && previous.exists()) previous.renameTo(databaseFile)
-            result.error("BACKUP_DATABASE_RESTORE_FAILED", error.message, null)
+            // If the old database could not be reactivated, leave the staged
+            // pre-restore copy in place and tell Dart to perform the explicit
+            // rollback path. All other failures either happened before the
+            // live database was touched or were already rolled back here.
+            val errorCode = if (previous.isFile) {
+                "BACKUP_DATABASE_RESTORE_RECOVERY_REQUIRED"
+            } else {
+                "BACKUP_DATABASE_RESTORE_FAILED"
+            }
+            result.error(errorCode, error.message, null)
         }
     }
 
