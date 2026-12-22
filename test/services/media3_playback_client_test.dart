@@ -1285,6 +1285,33 @@ void main() {
       await client.stopTransitionPreview();
       expect(captured?.method, 'stopTransitionPreview');
     });
+    test('sends isolated preview pause resume and seek commands', () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async {
+          calls.add(call);
+          return true;
+        },
+      );
+      await client.pauseTransitionPreview();
+      await client.resumeTransitionPreview();
+      await client.seekTransitionPreview(const Duration(milliseconds: 2750));
+      expect(calls.map((call) => call.method), [
+        'pauseTransitionPreview',
+        'resumeTransitionPreview',
+        'seekTransitionPreview',
+      ]);
+      expect(calls.last.arguments, {'positionMs': 2750});
+    });
+
+    test('rejects negative isolated preview seek before platform dispatch', () async {
+      await expectLater(
+        client.seekTransitionPreview(const Duration(milliseconds: -1)),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects unknown strategies before invoking the platform channel', () async {
       final uri = Uri.file('/music/track.flac');
       await expectLater(client.previewTransition(
