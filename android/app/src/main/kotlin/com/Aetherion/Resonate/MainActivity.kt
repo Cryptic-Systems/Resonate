@@ -45,7 +45,7 @@ import java.util.concurrent.TimeUnit
 class MainActivity : FlutterActivity() {
     private companion object {
         // Must match DatabaseHelper._databaseVersion in lib/services/database_helper.dart.
-        const val MIN_SUPPORTED_RESTORE_DATABASE_VERSION = 1
+        const val MIN_SUPPORTED_RESTORE_DATABASE_VERSION = 11
         const val CURRENT_RESTORE_DATABASE_VERSION = 11
 
         // FlutterEngine and MethodChannel.Result survive Activity configuration
@@ -1111,6 +1111,14 @@ class MainActivity : FlutterActivity() {
                 contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { org.json.JSONObject(it.readText()) }
             } ?: throw IllegalStateException("The backup manifest is missing.")
             val encrypted = snapshotManifest.optString("encryption") == "AES-256-GCM"
+            val expectedDatabase = snapshotManifest.optJSONObject("progressDatabase")
+                ?: throw IllegalStateException("The backup is missing schema-11 database verification metadata.")
+            val expectedSchemaVersion = expectedDatabase.optInt("schemaVersion", -1)
+            require(expectedSchemaVersion == CURRENT_RESTORE_DATABASE_VERSION) {
+                "The saved library schema version $expectedSchemaVersion is not supported; schema 11 is required."
+            }
+            val expectedRowCounts = expectedDatabase.optJSONObject("rowCounts")
+                ?: throw IllegalStateException("The backup is missing database row-count verification metadata.")
             if (encrypted) {
                 val passphrase = BackupPassphraseVault.load(applicationContext)
                     ?: throw IllegalStateException("Set the recovery passphrase before restoring this progress backup.")
@@ -1156,10 +1164,14 @@ class MainActivity : FlutterActivity() {
                     )
                 }
 
-                val requiredTables = setOf("songs", "playlists", "playlist_songs", "favorites")
+                val requiredTables = setOf(
+                    "songs", "playlists", "playlist_songs", "favorites", "listening_events",
+                    "song_dj_analysis", "song_dj_profiles", "dj_waveform_chunks",
+                    "dj_waveform_manifests", "dj_mix_projects",
+                )
                 val presentTables = mutableSetOf<String>()
                 check.rawQuery(
-                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?)",
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     requiredTables.toTypedArray(),
                 ).use { cursor ->
                     while (cursor.moveToNext()) presentTables.add(cursor.getString(0))
@@ -1167,9 +1179,21 @@ class MainActivity : FlutterActivity() {
                 val missingTables = requiredTables - presentTables
                 if (missingTables.isNotEmpty()) {
                     throw IllegalStateException(
-                        "The saved library database is missing required Resonate tables: ${missingTables.sorted().joinToString()}."
+                        "The saved library database is missing required Resonate tables: $missingTables."
                     )
                 }
+                for (table in requiredTables) {
+                    val expected = expectedRowCounts.optLong(table, -1L)
+                    require(expected >= 0L) { "The backup is missing a valid row count for $table." }
+                    check.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->
+                        require(cursor.moveToFirst()) { "Could not verify saved $table data." }
+                        val actual = cursor.getLong(0)
+                        require(actual == expected) {
+                            "Saved $table data failed verification: expected $expected rows, found $actual."
+                        }
+                    }
+                }
+                require(check.version == expectedSchemaVersion) { "The saved database schema changed during verification." }
             } finally {
                 check.close()
             }
@@ -1187,7 +1211,33 @@ class MainActivity : FlutterActivity() {
                 if (previous.exists()) previous.renameTo(databaseFile)
                 throw IllegalStateException("Could not activate the restored library database.")
             }
-            result.success(true)
+            val activatedCounts = linkedMapOf<String, Long>()
+            val activated = android.database.sqlite.SQLiteDatabase.openDatabase(
+                databaseFile.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY,
+            )
+            try {
+                require(activated.version == CURRENT_RESTORE_DATABASE_VERSION) {
+                    "The activated library database is not schema 11."
+                }
+                val tables = listOf(
+                    "songs", "playlists", "playlist_songs", "favorites", "listening_events",
+                    "song_dj_analysis", "song_dj_profiles", "dj_waveform_chunks",
+                    "dj_waveform_manifests", "dj_mix_projects",
+                )
+                for (table in tables) {
+                    activated.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->
+                        require(cursor.moveToFirst()) { "Could not verify activated $table data." }
+                        activatedCounts[table] = cursor.getLong(0)
+                    }
+                }
+            } finally {
+                activated.close()
+            }
+            result.success(mapOf(
+                "verified" to true,
+                "schemaVersion" to CURRENT_RESTORE_DATABASE_VERSION,
+                "rowCounts" to activatedCounts,
+            ))
         } catch (error: Throwable) {
             staging.delete()
             if (!databaseFile.exists() && previous.exists()) previous.renameTo(databaseFile)
