@@ -1250,6 +1250,7 @@ class MainActivity : FlutterActivity() {
                 "verified" to true,
                 "schemaVersion" to CURRENT_RESTORE_DATABASE_VERSION,
                 "rowCounts" to activatedCounts,
+                "rowCountsCompared" to (expectedRowCounts != null),
             ))
         } catch (error: Throwable) {
             staging.delete()
