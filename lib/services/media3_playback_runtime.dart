@@ -29,6 +29,14 @@ class Media3PlaybackRuntime {
   Future<void> _commandTail = Future<void>.value();
 
   Stream<Media3RuntimeState> get states => _states.stream;
+
+  Stream<Map<String, Object?>> get transitionPreviewStates {
+    final backend = _backend;
+    if (backend is PlaybackTransitionPreviewTelemetryBackend) {
+      return (backend as PlaybackTransitionPreviewTelemetryBackend).transitionPreviewStates;
+    }
+    return Stream<Map<String, Object?>>.value(const <String, Object?>{});
+  }
   Media3RuntimeState get current => _current;
   List<Song> get queue => List<Song>.unmodifiable(_queue);
 
