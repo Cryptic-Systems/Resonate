@@ -278,7 +278,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     _previewProvider = provider;
     final playbackSession = provider.media3PlaybackSession;
     _previewSession = playbackSession is PlaybackTransitionPreviewTelemetrySession
-        ? playbackSession
+        ? playbackSession as PlaybackTransitionPreviewTelemetrySession
         : null;
     _audioPreviewActive = true;
     _audioPreviewStarting = true;
