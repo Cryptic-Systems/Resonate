@@ -86,6 +86,9 @@ class Media3PlaybackService : MediaSessionService() {
     private var previewSfxActive = false
     private var previewMusicComplete = false
     private var previewStartRequested = false
+    private var previewClock: Media3TransitionPreviewClock? = null
+    private var previewStrategy: String? = null
+    private var previewMode: String? = null
     private var previewGeneration = 0
     private var fadeRunnable: Runnable? = null
     private var fadeGeneration = 0
@@ -1703,6 +1706,10 @@ class Media3PlaybackService : MediaSessionService() {
             outgoing.volume = if (mode == "incoming") 0f else 0.78f
             incoming.volume = if (mode == "outgoing") 0f else 0.78f
             previewStartRequested = false
+            previewClock = null
+            previewDurationMs = durationMs
+            previewStrategy = strategy
+            previewMode = mode
             previewSfxPending = sfxUri != null
             previewSfxActive = false
             previewMusicComplete = false
@@ -1717,6 +1724,10 @@ class Media3PlaybackService : MediaSessionService() {
                 previewPrepareTimeout?.let(mainHandler::removeCallbacks)
                 previewPrepareTimeout = null
                 val startedAt = android.os.SystemClock.elapsedRealtime()
+                val clock = Media3TransitionPreviewClock(durationMs).also {
+                    it.start(startedAt)
+                }
+                previewClock = clock
                 if (sfxPlayer != null && sfxUri != null) {
                     val startSfx = Runnable {
                         previewSfxStartRunnable = null
@@ -1771,8 +1782,7 @@ class Media3PlaybackService : MediaSessionService() {
                 val ramp = object : Runnable {
                     override fun run() {
                         if (generation != previewGeneration) return
-                        val progress = ((android.os.SystemClock.elapsedRealtime() - startedAt).toDouble() /
-                            durationMs.toDouble()).coerceIn(0.0, 1.0)
+                        val progress = clock.progress(android.os.SystemClock.elapsedRealtime())
                         val gains = Media3TransitionPreviewEnvelope.gains(strategy, progress, mode, crossfadeCurve)
                         outgoing.volume = (0.78 * gains.outgoing).toFloat()
                         incoming.volume = (0.78 * gains.incoming).toFloat()
@@ -1895,6 +1905,88 @@ class Media3PlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * Pause only the isolated audition decks. Any scheduled/active SFX is
+     * cancelled on manual transport intervention so it cannot drift out of sync.
+     */
+    fun pauseTransitionPreview(): Boolean {
+        val clock = previewClock ?: return false
+        if (!clock.pause(android.os.SystemClock.elapsedRealtime())) return false
+        cancelTransitionPreviewSfxForTransport()
+        if (previewMode != "incoming") previewOutgoingPlayer?.pause()
+        if (previewMode != "outgoing") previewIncomingPlayer?.pause()
+        return true
+    }
+
+    /** Resume the isolated preview from its frozen clip-relative position. */
+    fun resumeTransitionPreview(): Boolean {
+        val clock = previewClock ?: return false
+        if (!clock.resume(android.os.SystemClock.elapsedRealtime())) return false
+        if (previewMode != "incoming") previewOutgoingPlayer?.play()
+        if (previewMode != "outgoing") previewIncomingPlayer?.play()
+        return true
+    }
+
+    /**
+     * Seek both selected clipped decks by one shared clip-relative offset.
+     * Source cue offsets are already represented by each MediaItem's clipping
+     * configuration; adding them here would double-apply the source offset.
+     */
+    fun seekTransitionPreview(positionMs: Long): Boolean {
+        val clock = previewClock ?: return false
+        val mode = previewMode ?: return false
+        val strategy = previewStrategy ?: return false
+        if (positionMs < 0L || positionMs > clockDurationMs(clock)) return false
+        if (positionMs == clockDurationMs(clock)) {
+            stopTransitionPreview()
+            return true
+        }
+        return try {
+            cancelTransitionPreviewSfxForTransport()
+            if (mode != "incoming") {
+                val player = previewOutgoingPlayer ?: return false
+                if (player.mediaItemCount == 0) return false
+                player.seekTo(positionMs)
+            }
+            if (mode != "outgoing") {
+                val player = previewIncomingPlayer ?: return false
+                if (player.mediaItemCount == 0) return false
+                player.seekTo(positionMs)
+            }
+            clock.seek(positionMs, android.os.SystemClock.elapsedRealtime())
+            val gains = Media3TransitionPreviewEnvelope.gains(
+                strategy,
+                clock.progress(android.os.SystemClock.elapsedRealtime()),
+                mode,
+                crossfadeCurve,
+            )
+            previewOutgoingPlayer?.let { if (mode != "incoming") it.volume = (0.78 * gains.outgoing).toFloat() }
+            previewIncomingPlayer?.let { if (mode != "outgoing") it.volume = (0.78 * gains.incoming).toFloat() }
+            true
+        } catch (_: Exception) {
+            // A partial two-deck seek is not a valid audition state.
+            stopTransitionPreview()
+            false
+        }
+    }
+
+    private fun clockDurationMs(clock: Media3TransitionPreviewClock): Long =
+        previewDurationMs ?: 0L
+
+    private var previewDurationMs: Long? = null
+
+    private fun cancelTransitionPreviewSfxForTransport() {
+        previewSfxStartRunnable?.let(mainHandler::removeCallbacks)
+        previewSfxStartRunnable = null
+        previewSfxRampRunnable?.let(mainHandler::removeCallbacks)
+        previewSfxRampRunnable = null
+        previewSfxPending = false
+        previewSfxActive = false
+        previewSfxPlayer?.let { player ->
+            runCatching { player.pause(); player.stop(); player.clearMediaItems(); player.volume = 0f }
+        }
+    }
+
     /** Stop the audition and release both preview DSP handles and its SFX tail. */
     fun stopTransitionPreview(): Boolean {
         previewGeneration++
@@ -1910,6 +2002,10 @@ class Media3PlaybackService : MediaSessionService() {
         previewSfxActive = false
         previewMusicComplete = false
         previewStartRequested = false
+        previewClock = null
+        previewDurationMs = null
+        previewStrategy = null
+        previewMode = null
         previewOutgoingPlayer?.let { p ->
             previewOutgoingListener?.let(p::removeListener)
             runCatching { p.pause(); p.stop(); p.clearMediaItems(); p.volume = 0f }
