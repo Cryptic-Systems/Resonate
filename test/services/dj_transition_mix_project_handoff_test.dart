@@ -88,7 +88,7 @@ void main() {
   test('rejects a candidate whose source window exceeds either track', () {
     expect(
       () => DjTransitionMixProjectHandoff.create(
-        outgoing: song('out', 'Outgoing', 50000),
+        outgoing: song('out', 'Outgoing', 49000),
         incoming: song('in', 'Incoming', 200000),
         candidate: candidate,
         projectId: 'project-3',
