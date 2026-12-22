@@ -149,7 +149,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         _outgoing = song; _incoming = song; _profileA = null; _profileB = null;
       } else if (outgoing) { _outgoing = song; _profileA = null; }
       else { _incoming = song; _profileB = null; }
-      _candidates = const []; _recommended = null; _preferredKind = null; _hasSavedPreset = false; _status = null; _error = null;
+      _candidates = const []; _recommended = null; _comparisonA = null; _comparisonB = null;
+      _preferredKind = null; _hasSavedPreset = false; _status = null; _error = null;
     });
   }
 
@@ -166,7 +167,13 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     if (!mounted) return;
     final a = _outgoing, b = _incoming;
     if (a == null || b == null || _busy) return;
-    setState(() { _busy = true; _status = 'Analyzing outgoing track…'; _error = null; });
+    setState(() {
+      _busy = true;
+      _comparisonA = null;
+      _comparisonB = null;
+      _status = 'Analyzing outgoing track…';
+      _error = null;
+    });
     try {
       final pa = await _loadProfile(a);
       if (!mounted) return;
@@ -616,7 +623,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
               if (enabled && _outgoing != null) _incoming = _outgoing;
               if (!enabled && identical(_outgoing, _incoming)) _incoming = null;
               _profileA = null; _profileB = null; _candidates = const [];
-              _recommended = null; _preferredKind = null; _hasSavedPreset = false;
+              _recommended = null; _comparisonA = null; _comparisonB = null;
+              _preferredKind = null; _hasSavedPreset = false;
               _status = null; _error = null;
             });
           },
@@ -1104,6 +1112,13 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
       a.durationMs == b.durationMs;
 
   Future<void> _assignComparison(String slot, DjTransitionCandidate candidate) async {
+    final other = slot == 'A' ? _comparisonB : _comparisonA;
+    if (_sameCandidate(other, candidate)) {
+      if (mounted) {
+        setState(() => _error = 'A and B must contain different transition configurations.');
+      }
+      return;
+    }
     await _stopAudioPreview();
     if (!mounted) return;
     setState(() {
