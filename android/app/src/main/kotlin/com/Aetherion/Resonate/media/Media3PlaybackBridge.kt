@@ -1518,6 +1518,7 @@ class Media3PlaybackBridge(
         "djCrossfaderPosition" to (crossfade["djCrossfaderPosition"] ?: 0.5f),
         "deckA" to crossfade["deckA"],
         "deckB" to crossfade["deckB"],
+        "transitionPreview" to crossfade["transitionPreview"],
         "crossfadeStatus" to (crossfade["status"] ?: "idle"),
         "crossfadeProgress" to (crossfade["progress"] ?: 0f),
         "activeDeckVolume" to (crossfade["activeVolume"] ?: player.volume),
