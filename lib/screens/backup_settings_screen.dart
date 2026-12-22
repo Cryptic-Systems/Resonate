@@ -622,7 +622,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           'DJ profiles: ${rowCounts['song_dj_profiles'] ?? 0}',
           'Waveform chunks: ${rowCounts['dj_waveform_chunks'] ?? 0}',
           'Saved DJ mix projects: ${rowCounts['dj_mix_projects'] ?? 0}',
-        ].join('\\n');
+        ].join('\n');
         final comparisonSummary = restoreVerification?['rowCountsCompared'] == true
             ? 'The schema-11 database was activated and its row counts match the backup manifest.'
             : 'The schema-11 database was activated and its row counts were measured. This older backup did not contain saved row-count metadata for comparison.';
@@ -631,7 +631,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           builder: (dialogContext) => AlertDialog(
             title: const Text('Full recovery verified'),
             content: Text(
-              '$comparisonSummary\\n\\n$summary\\n\\nMusic files are not included in backups. If files were moved or removed, scan the library to reconnect them.',
+              '$comparisonSummary\n\n$summary\n\nMusic files are not included in backups. If files were moved or removed, scan the library to reconnect them.',
             ),
             actions: [
               FilledButton(
