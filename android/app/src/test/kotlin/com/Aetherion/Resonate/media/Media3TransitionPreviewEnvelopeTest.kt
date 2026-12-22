@@ -96,4 +96,43 @@ class Media3TransitionPreviewEnvelopeTest {
     fun rejectsUnknownPreviewMode() {
         Media3TransitionPreviewEnvelope.gains("safeCrossfade", 0.5, "both")
     }
+
+    @Test
+    fun previewClockFreezesWhilePausedAndResumesFromTheSameOffset() {
+        val clock = Media3TransitionPreviewClock(10_000L)
+        clock.start(1_000L)
+        assertEquals(2_500L, clock.position(3_500L))
+        assertTrue(clock.pause(3_500L))
+        assertEquals(2_500L, clock.position(8_000L))
+        assertTrue(clock.resume(8_000L))
+        assertEquals(4_000L, clock.position(9_500L))
+    }
+
+    @Test
+    fun previewClockSeekUsesClipRelativeOffsetAndPreservesPauseState() {
+        val clock = Media3TransitionPreviewClock(10_000L)
+        clock.start(100L)
+        clock.seek(6_000L, 1_000L)
+        assertEquals(6_500L, clock.position(1_500L))
+        assertTrue(clock.pause(1_500L))
+        clock.seek(2_000L, 2_000L)
+        assertEquals(2_000L, clock.position(20_000L))
+        assertTrue(clock.resume(20_000L))
+        assertEquals(2_500L, clock.position(20_500L))
+    }
+
+    @Test
+    fun previewClockClampsSeekAndElapsedTimeToDuration() {
+        val clock = Media3TransitionPreviewClock(5_000L)
+        clock.start(0L)
+        assertEquals(5_000L, clock.seek(9_000L, 1_000L))
+        assertTrue(clock.isComplete(1_000L))
+        assertEquals(1.0, clock.progress(1_000L), 0.000001)
+        assertFalse(clock.resume(2_000L))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun previewClockRejectsNegativeSeek() {
+        Media3TransitionPreviewClock(5_000L).seek(-1L, 0L)
+    }
 }
