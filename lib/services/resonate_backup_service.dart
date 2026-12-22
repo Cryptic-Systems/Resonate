@@ -746,12 +746,23 @@ class ResonateBackupService {
         // attempt before crossing the channel so the catch path always asks
         // native code to roll back an ambiguous outcome.
         databaseRestoreAttempted = true;
-        final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
-          'treeUri': treeUri,
-          'snapshotName': snapshotName,
-        });
-        if (activated != true) {
-          throw StateError('Android did not confirm activation of the restored library database.');
+        try {
+          final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
+            'treeUri': treeUri,
+            'snapshotName': snapshotName,
+          });
+          if (activated != true) {
+            throw StateError('Android did not confirm activation of the restored library database.');
+          }
+        } on PlatformException catch (error) {
+          // Native reports ordinary failures only after confirming the prior
+          // database is still in place (or has already been reactivated). A
+          // recovery-required error deliberately keeps this flag set so Dart
+          // can restore the retained pre-restore copy.
+          if (error.code == 'BACKUP_DATABASE_RESTORE_FAILED') {
+            databaseRestoreAttempted = false;
+          }
+          rethrow;
         }
       }
 
@@ -910,6 +921,13 @@ class ResonateBackupService {
       Error.throwWithStackTrace(error, stackTrace);
     } finally {
       if (databaseGateHeld) {
+        // The committed journal means the restored database is now the
+        // authoritative library even if native safety-copy cleanup failed.
+        // Notify providers before releasing the gate; their reloads will wait
+        // until finishRestore makes the new database available.
+        if (includeProgress && restoreCommitted) {
+          DatabaseHelper.signalDatabaseRestored();
+        }
         DatabaseHelper.finishRestore(failure: databaseGateFailure);
       }
     }
