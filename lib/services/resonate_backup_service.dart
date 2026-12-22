@@ -692,12 +692,22 @@ class ResonateBackupService {
         // attempt before crossing the channel so the catch path always asks
         // native code to roll back an ambiguous outcome.
         databaseRestoreAttempted = true;
-        final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
-          'treeUri': treeUri,
-          'snapshotName': snapshotName,
-        });
-        if (activated != true) {
-          throw StateError('Android did not confirm activation of the restored library database.');
+        try {
+          final activated = await _channel.invokeMethod<bool>('restoreBackupDatabase', {
+            'treeUri': treeUri,
+            'snapshotName': snapshotName,
+          });
+          if (activated != true) {
+            throw StateError('Android did not confirm activation of the restored library database.');
+          }
+        } on PlatformException catch (error) {
+          // Native validation errors are returned before the live database is
+          // staged or replaced. Do not ask rollback to restore a safety copy
+          // that was never created (for example, an unsupported schema).
+          if (error.code == 'BACKUP_DATABASE_RESTORE_FAILED') {
+            databaseRestoreAttempted = false;
+          }
+          rethrow;
         }
       }
 
@@ -790,6 +800,10 @@ class ResonateBackupService {
           throw StateError('Android did not confirm finalization of the restored library database.');
         }
         databaseFinalized = true;
+        // Long-lived library providers retain in-memory song/favourite/
+        // statistics projections. Notify them after native commit; their
+        // refreshes wait on the database restore gate until finally releases it.
+        DatabaseHelper.signalDatabaseRestored();
       }
       onProgress?.call('Finalizing restored settings…');
       await prefs.remove(_restoreJournalKey);
