@@ -1309,6 +1309,7 @@ void main() {
       await client.resumeTransitionPreview();
       await client.seekTransitionPreview(const Duration(milliseconds: 2750));
       expect(calls.map((call) => call.method), [
+        'previewTransition',
         'pauseTransitionPreview',
         'resumeTransitionPreview',
         'seekTransitionPreview',
