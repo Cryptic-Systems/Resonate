@@ -701,9 +701,10 @@ class ResonateBackupService {
             throw StateError('Android did not confirm activation of the restored library database.');
           }
         } on PlatformException catch (error) {
-          // Native validation errors are returned before the live database is
-          // staged or replaced. Do not ask rollback to restore a safety copy
-          // that was never created (for example, an unsupported schema).
+          // Native reports ordinary failures only after confirming the prior
+          // database is still in place (or has already been reactivated). A
+          // recovery-required error deliberately keeps this flag set so Dart
+          // can restore the retained pre-restore copy.
           if (error.code == 'BACKUP_DATABASE_RESTORE_FAILED') {
             databaseRestoreAttempted = false;
           }
