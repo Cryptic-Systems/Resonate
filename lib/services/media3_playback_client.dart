@@ -882,6 +882,19 @@ class Media3PlaybackClient {
     });
   }
 
+  Future<void> pauseTransitionPreview() => _command('pauseTransitionPreview');
+
+  Future<void> resumeTransitionPreview() => _command('resumeTransitionPreview');
+
+  Future<void> seekTransitionPreview(Duration position) async {
+    if (position.isNegative) {
+      throw ArgumentError.value(position, 'position', 'Preview position must be non-negative.');
+    }
+    await _invokeAccepted('seekTransitionPreview', <String, Object>{
+      'positionMs': position.inMilliseconds,
+    });
+  }
+
   Future<void> stopTransitionPreview() => _command('stopTransitionPreview');
 
   /// Plays a short sample through the service-owned auxiliary Media3 player.
