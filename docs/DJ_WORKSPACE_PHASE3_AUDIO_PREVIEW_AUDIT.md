@@ -21,12 +21,10 @@ The current implementation is a useful native preview foundation, not a complete
 
 ### Remaining Phase 3 gaps
 
-1. **Source-position seeking during audition:** no preview-deck seek command is exposed through the Dart backend contract or native service. Cue editing before starting is not equivalent to seeking an active audition.
-2. **Transport controls:** Phase 3.2 adds native pause/resume/stop and shared clip-relative seeking, plus live outgoing/incoming source positions and blend progress from the isolated preview decks.
-3. **A/B comparison workflow:** A/B slots now retain two distinct accepted candidate configurations for the same selected pair. Each slot exposes its exact cues, duration, processing/fallback disclosure, direct audition, and selection into the active pair settings. Auditioning one slot stops the prior isolated preview before starting the next. Device-level listening comparison remains outstanding.
-4. **Transition processing parity:** only `breakdownDrop` has a dedicated strategy-specific preview envelope. Other strategies use a disclosed reference crossfade fallback. The disclosure is correct and must remain; do not label fallback processing as the selected strategy.
-5. **Mix Editor handoff:** the current Save action writes a DJ pair preset for playback preference. It does not create/update a canonical `MixProjectTransition` and transfer the approved result into `DjManualMixScreen`.
-6. **Source and failure verification:** add explicit tests for unavailable/permission-revoked sources, native prepare timeout/error, cancellation during preparation, rapid pair switching, and service teardown while an audition is active.
+1. **Transition processing parity:** only `breakdownDrop` has a dedicated strategy-specific preview envelope. Other strategies use a disclosed reference crossfade fallback. The disclosure is correct and must remain; do not label fallback processing as the selected strategy.
+2. **Mix Editor handoff:** the current Save action writes a DJ pair preset for playback preference. It does not create/update a canonical `MixProjectTransition` and transfer the approved result into `DjManualMixScreen`.
+3. **Source and failure verification:** add explicit tests for unavailable/permission-revoked sources, native prepare timeout/error, cancellation during preparation, rapid pair switching, and service teardown while an audition is active. Device-level lifecycle and A/B listening checks remain outstanding.
+4. **Phase 3.2 device verification:** verify cleanup on close, navigation, track replacement, route interruption, and app lifecycle changes on device.
 
 ## Implementation order
 
