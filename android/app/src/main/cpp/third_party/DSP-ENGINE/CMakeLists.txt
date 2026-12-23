@@ -72,6 +72,7 @@ add_compile_options(${DSP_OPT_FLAGS})
 set(DSP_LIB_SOURCES
     src/core/processor.cpp
     src/core/track_scan_c_api.cpp
+    src/core/output_device_intelligence_c_api.cpp
     src/core/dvc.cpp
     src/core/resampler.cpp
     src/utils/math_utils.cpp
