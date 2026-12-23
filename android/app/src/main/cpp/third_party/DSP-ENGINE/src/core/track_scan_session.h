@@ -9,6 +9,7 @@
 
 #include "track_analyzer.h"
 #include "track_intelligence.h"
+#include "track_section_transition_detector.h"
 
 #include <algorithm>
 #include <array>
@@ -57,6 +58,7 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         if (state_ == TrackScanState::Scanning) return false;
         analyzer_.reset();
+        section_detector_.reset();
         bass_filter_state_.fill(0.0);
         for (auto& history : true_peak_history_) history.fill(0.0);
         true_peak_history_count_.fill(0);
@@ -215,9 +217,20 @@ public:
             band_rms_db[band] = to_db(band_sum_squares[band] /
                                       static_cast<double>(sample_count));
 
+        const TrackSectionCue section_cue =
+            section_detector_.update(rms_db, band_rms_db, duration);
+        uint32_t selected_transition = transition;
+        float selected_transition_confidence = transition_confidence;
+        if (section_cue.valid && section_cue.confidence >
+            (std::isfinite(selected_transition_confidence)
+                ? selected_transition_confidence : 0.f)) {
+            selected_transition = section_cue.transition;
+            selected_transition_confidence = section_cue.confidence;
+        }
         analyzer_.add_spectral_block(rms_db, peak_db, bass_rms_db,
                                      band_rms_db, duration,
-                                     transition, transition_confidence);
+                                     selected_transition,
+                                     selected_transition_confidence);
         analyzer_.add_true_peak_linear(true_peak);
         processed_duration_seconds_ += duration;
         return true;
@@ -262,6 +275,7 @@ public:
 private:
     mutable std::mutex mutex_;
     AdaptiveTrackAnalyzer analyzer_{};
+    TrackSectionTransitionDetector section_detector_{};
     TrackIntelligenceReport intelligence_{};
     std::array<double, 8> bass_filter_state_{};
     std::array<std::array<double, 3>, 8> true_peak_history_{};
