@@ -788,6 +788,16 @@ class EqualizerProvider extends ChangeNotifier {
     return candidate;
   }
 
+  /// Sound profiles may tune limiter parameters, but the on/off decision is
+  /// a user-owned control. Applying a profile must never silently re-enable it.
+  @visibleForTesting
+  static DspSettings preserveManualLimiterPreference({
+    required DspSettings profileSettings,
+    required DspSettings currentSettings,
+  }) => profileSettings.copyWith(
+        limiterEnabled: currentSettings.limiterEnabled,
+      );
+
   @visibleForTesting
   static bool shouldUsePresetFallback({required bool hasSavedStudioCurve}) =>
       !hasSavedStudioCurve;
@@ -1520,6 +1530,13 @@ class EqualizerProvider extends ChangeNotifier {
   /// takes precedence over profile preferences for safe device operation.
   Future<void> applySoundProfile(ResonateSoundProfile profile) async {
     final source = profile.settings;
+    // The profile may supply limiter character/threshold values, but the
+    // enable switch remains the listener's explicit choice across profiles.
+    final currentSettings = await DspSettings.load();
+    final profileWithManualLimiter = preserveManualLimiterPreference(
+      profileSettings: source,
+      currentSettings: currentSettings,
+    );
     final filters = source.parametricEqBands.length == studioBands.length
         ? source.parametricEqBands.map((band) => band.copyWith()).toList(growable: true)
         : <ParametricEqBand>[
@@ -1532,7 +1549,7 @@ class EqualizerProvider extends ChangeNotifier {
               ),
           ];
     final gains = filters.map((band) => band.gainDb).toList(growable: false);
-    final snapshot = source.copyWith(
+    final snapshot = profileWithManualLimiter.copyWith(
       masterEnabled: true,
       eqEnabled: true,
       preset: profile.name,
