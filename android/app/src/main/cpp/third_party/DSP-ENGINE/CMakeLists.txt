@@ -89,10 +89,10 @@ set(DSP_LIB_SOURCES
 # Keep host-facing scan validation precise even when the DSP hot path uses
 # fast-math flags.
 if(MSVC)
-    set_source_files_properties(src/core/track_scan_c_api.cpp
+    set_source_files_properties(src/core/track_scan_c_api.cpp src/core/output_device_intelligence_c_api.cpp
         PROPERTIES COMPILE_OPTIONS "/fp:precise")
 else()
-    set_source_files_properties(src/core/track_scan_c_api.cpp
+    set_source_files_properties(src/core/track_scan_c_api.cpp src/core/output_device_intelligence_c_api.cpp
         PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
 endif()
 
