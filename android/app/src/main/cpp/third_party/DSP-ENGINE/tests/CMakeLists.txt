@@ -78,3 +78,19 @@ endif()
 add_test(NAME track_section_transition_detector_tests
     COMMAND track_section_transition_detector_tests
 )
+
+# Psychic output-route policy is independent of Resonate's legacy policy header.
+add_executable(psychic_output_device_intelligence_tests
+    psychic_output_device_intelligence_tests.cpp
+)
+target_include_directories(psychic_output_device_intelligence_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+)
+if(NOT MSVC)
+    target_compile_options(psychic_output_device_intelligence_tests PRIVATE
+        -fexceptions -frtti -fno-fast-math
+    )
+endif()
+add_test(NAME psychic_output_device_intelligence_tests
+    COMMAND psychic_output_device_intelligence_tests
+)
