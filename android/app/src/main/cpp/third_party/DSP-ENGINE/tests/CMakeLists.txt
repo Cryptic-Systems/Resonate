@@ -61,3 +61,20 @@ if(WIN32 AND TARGET dsp_engine)
         COMMENT "Copy dsp_engine.dll next to benchmarks"
     )
 endif()
+
+# Updated Psychic section-transition detector regression test. The detector is
+# consumed only by AdaptiveTrackScanSession on host/background analysis paths.
+add_executable(track_section_transition_detector_tests
+    track_section_transition_detector_tests.cpp
+)
+target_include_directories(track_section_transition_detector_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+)
+if(NOT MSVC)
+    target_compile_options(track_section_transition_detector_tests PRIVATE
+        -fexceptions -frtti -fno-fast-math
+    )
+endif()
+add_test(NAME track_section_transition_detector_tests
+    COMMAND track_section_transition_detector_tests
+)

@@ -9,6 +9,7 @@
 
 #include "track_analyzer.h"
 #include "track_intelligence.h"
+#include "track_section_transition_detector.h"
 
 #include <algorithm>
 #include <array>
@@ -57,6 +58,7 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         if (state_ == TrackScanState::Scanning) return false;
         analyzer_.reset();
+        section_detector_.reset();
         bass_filter_state_.fill(0.0);
         for (auto& history : true_peak_history_) history.fill(0.0);
         true_peak_history_count_.fill(0);
@@ -93,8 +95,12 @@ public:
             return false;
         std::lock_guard<std::mutex> lock(mutex_);
         if (state_ != TrackScanState::Scanning) return false;
-        analyzer_.add_spectral_block(rms_db, peak_db, bass_rms_db,
-                                     band_rms_db, duration_seconds);
+        const TrackSectionCue cue =
+            section_detector_.update(rms_db, band_rms_db, duration_seconds);
+        analyzer_.add_spectral_block(
+            rms_db, peak_db, bass_rms_db, band_rms_db, duration_seconds,
+            cue.valid ? cue.transition : 0u,
+            cue.valid ? cue.confidence : 0.f);
         processed_duration_seconds_ += duration_seconds;
         return true;
     }
@@ -215,9 +221,19 @@ public:
             band_rms_db[band] = to_db(band_sum_squares[band] /
                                       static_cast<double>(sample_count));
 
+        uint32_t detected_transition = transition;
+        float detected_confidence = transition_confidence;
+        if (detected_transition == 0u && detected_confidence <= 0.f) {
+            const TrackSectionCue cue =
+                section_detector_.update(rms_db, band_rms_db, duration);
+            if (cue.valid) {
+                detected_transition = cue.transition;
+                detected_confidence = cue.confidence;
+            }
+        }
         analyzer_.add_spectral_block(rms_db, peak_db, bass_rms_db,
                                      band_rms_db, duration,
-                                     transition, transition_confidence);
+                                     detected_transition, detected_confidence);
         analyzer_.add_true_peak_linear(true_peak);
         processed_duration_seconds_ += duration;
         return true;
@@ -262,6 +278,7 @@ public:
 private:
     mutable std::mutex mutex_;
     AdaptiveTrackAnalyzer analyzer_{};
+    TrackSectionTransitionDetector section_detector_{};
     TrackIntelligenceReport intelligence_{};
     std::array<double, 8> bass_filter_state_{};
     std::array<std::array<double, 3>, 8> true_peak_history_{};
