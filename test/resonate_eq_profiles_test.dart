@@ -1,8 +1,32 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonate/models/dsp_settings.dart';
 import 'package:resonate/providers/equalizer_provider.dart';
 
 void main() {
   group('Resonate first-party EQ profiles', () {
+    test('sound profiles preserve the listener manual limiter switch', () {
+      final profile = DspSettings(
+        limiterEnabled: true,
+        limiterMode: 3,
+        limiterThresholdDb: -4,
+      );
+      final manuallyDisabled = DspSettings(limiterEnabled: false);
+      final disabledResult = EqualizerProvider.preserveManualLimiterPreference(
+        profileSettings: profile,
+        currentSettings: manuallyDisabled,
+      );
+      expect(disabledResult.limiterEnabled, isFalse);
+      expect(disabledResult.limiterMode, 3);
+      expect(disabledResult.limiterThresholdDb, -4);
+
+      final manuallyEnabled = DspSettings(limiterEnabled: true);
+      final enabledResult = EqualizerProvider.preserveManualLimiterPreference(
+        profileSettings: profile.copyWith(limiterEnabled: false),
+        currentSettings: manuallyEnabled,
+      );
+      expect(enabledResult.limiterEnabled, isTrue);
+    });
+
     test('are available alongside every classic built-in preset', () {
       final classicNames =
           EqualizerProvider.builtInPresets.map((preset) => preset.name).toSet();
