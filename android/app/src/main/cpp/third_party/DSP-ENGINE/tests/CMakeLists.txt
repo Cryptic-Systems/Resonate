@@ -61,3 +61,15 @@ if(WIN32 AND TARGET dsp_engine)
         COMMENT "Copy dsp_engine.dll next to benchmarks"
     )
 endif()
+
+# Psychic's fixed-memory section cue detector is header-only and has no DSP
+# engine dependency. Keep its validation independently runnable on host CI.
+add_executable(track_section_transition_detector_tests
+    track_section_transition_detector_tests.cpp
+)
+target_include_directories(track_section_transition_detector_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+)
+add_test(NAME track_section_transition_detector_tests
+    COMMAND track_section_transition_detector_tests
+)
