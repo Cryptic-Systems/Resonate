@@ -36,6 +36,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   bool _meterPollInFlight = false;
   bool _psychicApplyInFlight = false;
   bool _psychicAutonomyEnabled = false;
+  bool _psychicExperimentalOverride = false;
   DspSettings? _psychicDspSettings;
   String? _lastAutonomousSongId;
   final ValueNotifier<bool> _psychicPlanActive = ValueNotifier<bool>(false);
@@ -210,6 +211,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     if (!mounted) return;
     setState(() {
       _psychicAutonomyEnabled = prefs.getBool('psychic_autonomous_current_track') ?? false;
+      _psychicExperimentalOverride = prefs.getBool('psychic_experimental_abstention_override') ?? false;
       _psychicDspSettings = settings;
     });
   }
@@ -225,6 +227,13 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     if (enabled) {
       await _applyPsychicPlan(context);
     }
+  }
+
+  Future<void> _setPsychicExperimentalOverride(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('psychic_experimental_abstention_override', enabled);
+    if (!mounted) return;
+    setState(() => _psychicExperimentalOverride = enabled);
   }
 
   Future<void> _updatePsychicControls(
@@ -295,7 +304,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       await analysisService.analyzeSong(song, force: true);
       final report = await analysisService.getPsychicAnalysis(song.id);
       final rawPlan = report?['adaptiveEqPlan'];
-      if (rawPlan is! Map || rawPlan['valid'] != true) {
+      if (rawPlan is! Map || (rawPlan['valid'] != true && !_psychicExperimentalOverride)) {
         throw StateError('No valid Psychic adaptive-EQ plan is available for this track yet. Run track analysis first.');
       }
       final plan = Map<String, dynamic>.from(rawPlan);
@@ -357,6 +366,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         routeIdentity: routeIdentity,
         deviceKind: deviceKind,
         transitionMs: transitionMs,
+        allowExperimentalStatus: _psychicExperimentalOverride,
       );
       if (result['ok'] != true) {
         throw StateError('Psychic plan was rejected: ${result['reason'] ?? 'native validation failed'}.');
@@ -588,6 +598,14 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                             _disablePsychicAdaptiveEq(context);
                                           }
                                         },
+                                ),
+                                SwitchListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: const Text('Apply abstaining plans (experimental)'),
+                                  subtitle: const Text('Allows finite low-confidence or planner-abstained EQ plans to reach playback. Engine range and track/route identity checks remain active.'),
+                                  value: _psychicExperimentalOverride,
+                                  onChanged: _setPsychicExperimentalOverride,
                                 ),
                                 ExpansionTile(
                                   tilePadding: EdgeInsets.zero,
