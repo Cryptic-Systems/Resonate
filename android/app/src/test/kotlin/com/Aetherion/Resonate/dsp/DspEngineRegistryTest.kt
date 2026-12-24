@@ -378,6 +378,41 @@ class DspEngineRegistryTest {
 
 
     @Test
+    fun adaptive_settings_update_both_live_decks_and_survive_track_replacement() {
+        assertTrue(DspEngineRegistry.register(91, 91091L, "A"))
+        assertTrue(DspEngineRegistry.register(92, 92092L, "B"))
+        assertTrue(DspEngineRegistry.setDeckTrack("A", "track-old"))
+        assertTrue(DspEngineRegistry.setDeckTrack("B", "track-next"))
+        fake.calls.clear()
+
+        DspEngineRegistry.applyIntelligenceConfigAll(
+            0.4f, 0.3f, 0.3f,
+            true, -2f, true, 0.62f, true, -74f, 800f,
+        )
+        assertTrue(DspEngineRegistry.applyAutoDynamicsConfigAll(
+            true, 4.5f, 1.25f, 88f,
+            true, -16f, 0.5f, 4f, 9f, 700f,
+        ))
+
+        assertTrue(fake.calls.any { it.startsWith("intelligence:91091:") })
+        assertTrue(fake.calls.any { it.startsWith("intelligence:92092:") })
+        assertTrue(fake.calls.any { it.startsWith("auto-dynamics:91091:true:4.5") })
+        assertTrue(fake.calls.any { it.startsWith("auto-dynamics:92092:true:4.5") })
+
+        // Replacing the media identity clears only track-scoped evidence;
+        // profile-level adaptive controls remain sticky for both decks.
+        assertTrue(DspEngineRegistry.setDeckTrack("A", "track-replacement"))
+        assertTrue(DspEngineRegistry.setDeckTrack("B", "track-next-2"))
+        fake.calls.clear()
+        DspEngineRegistry.unregister(91)
+        assertTrue(DspEngineRegistry.register(93, 93093L, "A"))
+        assertTrue(fake.calls.any { it.startsWith("intelligence:93093:") })
+        assertTrue(fake.calls.any { it.startsWith("auto-dynamics:93093:true:4.5") })
+        assertEquals(true, DspEngineRegistry.statusMap()["autoBassEnabled"])
+        assertEquals(true, DspEngineRegistry.statusMap()["autoGainEnabled"])
+    }
+
+    @Test
     fun adaptive_profile_updates_never_override_manual_limiter_off() {
         DspEngineRegistry.applyLimiterConfigAll(false, 2, -3f, 100f, 0.5f, 4f, 1f)
         assertTrue(DspEngineRegistry.applyAutoDynamicsConfigAll(
