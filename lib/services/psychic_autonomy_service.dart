@@ -34,6 +34,7 @@ class PsychicAutonomyService extends ChangeNotifier {
   bool _preferencesLoaded = false;
   bool _disposed = false;
   bool _applying = false;
+  bool _manualRun = false;
   String? _lastRequestedSongId;
   String? _pendingSongId;
   String? _lastError;
@@ -88,7 +89,13 @@ class PsychicAutonomyService extends ChangeNotifier {
     if (_enabled) _onPlaybackChanged();
   }
 
-  void applyCurrentTrack() => _onPlaybackChanged();
+  void applyCurrentTrack() {
+    final song = _music.currentSong;
+    if (song == null || _disposed) return;
+    _manualRun = true;
+    _pendingSongId = song.id;
+    if (!_applying) unawaited(_drainRequests());
+  }
 
   void _onPlaybackChanged() {
     if (_disposed || !_preferencesLoaded || !_enabled) return;
@@ -104,7 +111,7 @@ class PsychicAutonomyService extends ChangeNotifier {
     _applying = true;
     notifyListeners();
     try {
-      while (!_disposed && _enabled && _pendingSongId != null) {
+      while (!_disposed && (_enabled || _manualRun) && _pendingSongId != null) {
         final requestedId = _pendingSongId!;
         _pendingSongId = null;
         final song = _music.currentSong;
@@ -115,7 +122,7 @@ class PsychicAutonomyService extends ChangeNotifier {
         } catch (error) {
           _lastError = error.toString().replaceFirst('Bad state: ', '');
         }
-        if (_music.currentSong?.id != requestedId && _enabled) {
+        if (_music.currentSong?.id != requestedId && (_enabled || _manualRun)) {
           final latest = _music.currentSong;
           if (latest != null) _pendingSongId = latest.id;
         }
@@ -125,7 +132,7 @@ class PsychicAutonomyService extends ChangeNotifier {
       _applying = false;
       if (!_disposed) {
         notifyListeners();
-        if (_enabled && _pendingSongId != null) unawaited(_drainRequests());
+        if ((_enabled || _manualRun) && _pendingSongId != null) unawaited(_drainRequests());
       }
     }
   }
@@ -218,10 +225,11 @@ class PsychicAutonomyService extends ChangeNotifier {
       );
     }
     _lastAppliedSongId = song.id;
+    _manualRun = false;
   }
 
   bool _stillCurrent(String songId) =>
-      !_disposed && _enabled && _music.currentSong?.id == songId;
+      !_disposed && (_enabled || _manualRun) && _music.currentSong?.id == songId;
 
   @override
   void dispose() {
