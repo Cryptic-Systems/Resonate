@@ -174,6 +174,14 @@ object DspEngineJni {
         calibrationValid: Boolean,
     ): FloatArray?
 
+    /** One centered Tonal frame per sampled PCM window; background-only. */
+    external fun nativeAnalyzeTonalPcmWindows(
+        pcmWindows: Array<ByteArray>,
+        sampleRates: FloatArray,
+        channelCounts: IntArray,
+        startsMs: LongArray,
+    ): FloatArray?
+
     external fun nativeGetTrackCacheStats(): LongArray?
 
     /** Route-bound acoustic calibration accumulator; host owns capture and target response. */

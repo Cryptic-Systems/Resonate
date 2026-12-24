@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -27,6 +28,7 @@ class DjAnalysisService {
   final Map<String, DjTrackProfile> _profileMemory = {};
   final Map<String, DjAnalysis> _memory = {};
   final Set<String> _inFlight = {};
+  final Map<String, Completer<void>> _inFlightDone = {};
   int _analysisGeneration = 0;
 
   /// Best-effort cancellation for native PCM decode currently used by DJ analysis.
@@ -88,6 +90,16 @@ class DjAnalysisService {
     final profile = await getProfile(songId);
     final report = profile?.psychicAnalysis;
     return report == null ? null : Map<String, dynamic>.from(report);
+  }
+
+  /// Remove only the Psychic report while retaining the DJ profile. A forced
+  /// refresh must fail closed rather than reusing an older report if the new
+  /// PCM scan cannot produce a replacement.
+  Future<void> clearPsychicAnalysis(String songId) async {
+    final profile = await getProfile(songId);
+    if (profile == null || profile.psychicAnalysis == null) return;
+    final cleared = profile.copyWith(clearPsychicAnalysis: true);
+    await saveProfile(cleared);
   }
 
   /// Feature-by-feature assessment; sampled PCM windows are not full-track coverage.
@@ -241,6 +253,14 @@ class DjAnalysisService {
     }
 
     if (_inFlight.contains(song.id)) {
+      if (force) {
+        // A forced Psychic refresh must not fall through to a previous
+        // persisted report merely because DJ/background analysis is already
+        // running for this song. Wait for that scan, then perform this
+        // explicitly requested fresh pass.
+        await _inFlightDone[song.id]?.future;
+        return analyzeSong(song, force: true, shouldContinue: shouldContinue);
+      }
       final existing = await getAnalysis(song.id);
       return existing ??
           DjAnalysis(
@@ -249,8 +269,21 @@ class DjAnalysisService {
             analysisVersion: DjAnalysis.currentVersion,
           );
     }
+    // Reserve this song before the first await. Otherwise a background
+    // preload can enter while stale-report invalidation is reading/writing
+    // the profile, producing two concurrent scans for the same track.
     _inFlight.add(song.id);
+    final completion = Completer<void>();
+    _inFlightDone[song.id] = completion;
     try {
+      if (force) await clearPsychicAnalysis(song.id);
+      if (cancelled()) {
+        return DjAnalysis(
+          songId: song.id,
+          bpmConfidence: 0.0,
+          analysisVersion: DjAnalysis.currentVersion,
+        );
+      }
       final size = await _fileSize(song.filePath);
       var estimate = await _estimateWithV2Profile(song, null, isCancelled: cancelled);
       if (estimate == null && !cancelled()) {
@@ -322,6 +355,10 @@ class DjAnalysisService {
       );
     } finally {
       _inFlight.remove(song.id);
+      if (identical(_inFlightDone[song.id], completion)) {
+        _inFlightDone.remove(song.id);
+      }
+      if (!completion.isCompleted) completion.complete();
     }
   }
 

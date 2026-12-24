@@ -185,8 +185,10 @@ internal class LiveDspChannelHandler {
                 val routeIdentity = call.argument<Number>("routeIdentity")?.toLong() ?: 0L
                 val deviceKind = call.argument<Number>("deviceKind")?.toInt() ?: 0
                 val transitionMs = (call.argument<Number>("transitionMs") ?: 25.0).toFloat()
+                val allowExperimentalStatus = call.argument<Boolean>("allowExperimentalStatus") ?: false
                 val (ok, reason) = DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-                    deckId, songId, gains, confidence, status, routeIdentity, deviceKind, transitionMs,
+                    deckId, songId, gains, confidence, status, routeIdentity, deviceKind,
+                    transitionMs, allowExperimentalStatus,
                 )
                 result.success(mapOf("ok" to ok, "reason" to reason, "deckId" to deckId, "songId" to songId))
             }

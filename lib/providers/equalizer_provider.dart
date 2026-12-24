@@ -788,6 +788,16 @@ class EqualizerProvider extends ChangeNotifier {
     return candidate;
   }
 
+  /// Sound profiles may tune limiter parameters, but the on/off decision is
+  /// a user-owned control. Applying a profile must never silently re-enable it.
+  @visibleForTesting
+  static DspSettings preserveManualLimiterPreference({
+    required DspSettings profileSettings,
+    required DspSettings currentSettings,
+  }) => profileSettings.copyWith(
+        limiterEnabled: currentSettings.limiterEnabled,
+      );
+
   @visibleForTesting
   static bool shouldUsePresetFallback({required bool hasSavedStudioCurve}) =>
       !hasSavedStudioCurve;
@@ -1146,6 +1156,31 @@ class EqualizerProvider extends ChangeNotifier {
   }
 
 
+  /// Updates Psychic-owned adaptive DSP controls in the canonical settings
+  /// snapshot, then pushes the same snapshot to every registered A/B engine.
+  /// This does not change the manual limiter enable preference.
+  Future<void> updatePsychicAdaptiveControls({
+    bool? autoPreampEnabled,
+    bool? autoVirtualBassEnabled,
+    bool? silenceHygieneEnabled,
+    bool? autoBassEnabled,
+    bool? autoGainEnabled,
+  }) async {
+    await DspSettings.update((current) => current.copyWith(
+      autoPreampEnabled: autoPreampEnabled,
+      autoVirtualBassEnabled: autoVirtualBassEnabled,
+      silenceHygieneEnabled: silenceHygieneEnabled,
+      autoBassEnabled: autoBassEnabled,
+      autoGainEnabled: autoGainEnabled,
+    ));
+    final updated = await DspSettings.load();
+    await _pushLiveDspCurve(
+      settings: updated,
+      priority: PlaybackControlPriority.interactive,
+    );
+    notifyListeners();
+  }
+
   Future<void> _pushLiveDspCurve({
     DspSettings? settings,
     PlaybackControlPriority priority = PlaybackControlPriority.background,
@@ -1195,6 +1230,32 @@ class EqualizerProvider extends ChangeNotifier {
           await AudioEffectsBridge.setLiveDspDither(
             enabled: canonical.ditherEnabled,
             mode: canonical.ditherMode,
+          );
+          if (!_authorizeDspWrite(lease, 'intelligence_config')) return;
+          await AudioEffectsBridge.setLiveDspIntelligenceConfig(
+            bassWeight: canonical.headroomBassWeight,
+            preampWeight: canonical.headroomPreampWeight,
+            gainWeight: canonical.headroomGainWeight,
+            autoPreampEnabled: canonical.autoPreampEnabled,
+            autoPreampTargetDb: canonical.autoPreampTargetDb,
+            autoVirtualBassEnabled: canonical.autoVirtualBassEnabled,
+            autoVirtualBassTarget: canonical.autoVirtualBassTarget,
+            silenceHygieneEnabled: canonical.silenceHygieneEnabled,
+            silenceThresholdDb: canonical.silenceThresholdDb,
+            silenceHoldMs: canonical.silenceHoldMs,
+          );
+          if (!_authorizeDspWrite(lease, 'auto_dynamics_config')) return;
+          await AudioEffectsBridge.setLiveDspAutoDynamicsConfig(
+            autoBassEnabled: canonical.autoBassEnabled,
+            autoBassTargetDb: canonical.autoBassTargetDb,
+            autoBassMarginDb: canonical.autoBassMarginDb,
+            autoBassFreqHz: canonical.autoBassFreqHz,
+            autoGainEnabled: canonical.autoGainEnabled,
+            autoGainTargetRmsDb: canonical.autoGainTargetRmsDb,
+            autoGainBiasDb: canonical.autoGainBiasDb,
+            autoGainMaxBoostDb: canonical.autoGainMaxBoostDb,
+            autoGainMaxCutDb: canonical.autoGainMaxCutDb,
+            autoGainWindowMs: canonical.autoGainWindowMs,
           );
 
           // _applyPreamp() owns the effective gain, including automatic headroom.
@@ -1520,6 +1581,13 @@ class EqualizerProvider extends ChangeNotifier {
   /// takes precedence over profile preferences for safe device operation.
   Future<void> applySoundProfile(ResonateSoundProfile profile) async {
     final source = profile.settings;
+    // The profile may supply limiter character/threshold values, but the
+    // enable switch remains the listener's explicit choice across profiles.
+    final currentSettings = await DspSettings.load();
+    final profileWithManualLimiter = preserveManualLimiterPreference(
+      profileSettings: source,
+      currentSettings: currentSettings,
+    );
     final filters = source.parametricEqBands.length == studioBands.length
         ? source.parametricEqBands.map((band) => band.copyWith()).toList(growable: true)
         : <ParametricEqBand>[
@@ -1532,7 +1600,7 @@ class EqualizerProvider extends ChangeNotifier {
               ),
           ];
     final gains = filters.map((band) => band.gainDb).toList(growable: false);
-    final snapshot = source.copyWith(
+    final snapshot = profileWithManualLimiter.copyWith(
       masterEnabled: true,
       eqEnabled: true,
       preset: profile.name,

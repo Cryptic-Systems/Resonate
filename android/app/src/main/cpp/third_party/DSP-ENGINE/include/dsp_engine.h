@@ -173,6 +173,33 @@ typedef struct {
     double transition_seconds;
 } DspTrackAnalysisSummary;
 
+typedef enum {
+    DSP_BASS_CHARACTER_INDETERMINATE = 0,
+    DSP_BASS_CHARACTER_DEEP_SUB_DOMINANT = 1,
+    DSP_BASS_CHARACTER_UPPER_BASS_DOMINANT = 2,
+    DSP_BASS_CHARACTER_TRANSIENT_WEIGHTED = 3,
+    DSP_BASS_CHARACTER_BROAD_OR_BALANCED = 4
+} DspBassCharacter;
+
+typedef struct {
+    uint32_t character;
+    float confidence;
+    float deep_band_prominence_db;
+    float upper_bass_prominence_db;
+    float spectral_separation_db;
+    float crest_p90_db;
+    float high_crest_seconds_ratio;
+    uint32_t evidence;
+    int sufficient_data;
+} DspBassCharacterReport;
+
+/* Host/background-only classification from a completed track summary.
+ * This reports spectral/dynamic bass character, not instrument identity.
+ * Insufficient or invalid measurements return an indeterminate report.
+ */
+DSP_API DspError dsp_bass_character_classify(
+    const DspTrackAnalysisSummary* analysis, DspBassCharacterReport* out);
+
 typedef struct {
     uint32_t trait;
     float confidence;
@@ -549,6 +576,35 @@ typedef enum {
     DSP_OUTPUT_DEVICE_HOME_STEREO = 9,
     DSP_OUTPUT_DEVICE_CUSTOM = 10
 } DspOutputDeviceKind;
+/** Platform route evidence used by Psychic's conservative route classifier. */
+typedef enum {
+    DSP_HOST_FORM_FACTOR_UNKNOWN = 0, DSP_HOST_FORM_FACTOR_PHONE = 1,
+    DSP_HOST_FORM_FACTOR_TABLET = 2, DSP_HOST_FORM_FACTOR_LAPTOP = 3,
+    DSP_HOST_FORM_FACTOR_DESKTOP = 4
+} DspHostFormFactor;
+typedef enum {
+    DSP_ROUTE_TRANSPORT_UNKNOWN = 0, DSP_ROUTE_TRANSPORT_BUILT_IN = 1,
+    DSP_ROUTE_TRANSPORT_WIRED = 2, DSP_ROUTE_TRANSPORT_BLUETOOTH = 3,
+    DSP_ROUTE_TRANSPORT_USB = 4, DSP_ROUTE_TRANSPORT_NETWORK = 5
+} DspRouteTransport;
+typedef enum {
+    DSP_ROUTE_USAGE_MEDIA = 0, DSP_ROUTE_USAGE_COMMUNICATIONS = 1,
+    DSP_ROUTE_USAGE_EXPLICIT_CAR_AUDIO = 2
+} DspRouteUsage;
+typedef struct {
+    uint32_t host_form_factor, transport, usage;
+    int output_is_sink, has_media_capability;
+    uint64_t route_identity;
+} DspOutputRouteEvidence;
+typedef struct {
+    uint32_t kind;
+    float classification_confidence, max_bass_enhancement_db;
+    float max_total_adaptive_boost_db, bass_protection_start_hz;
+    uint64_t route_identity;
+} DspOutputRouteProfile;
+DSP_API DspError dsp_classify_output_route(
+    const DspOutputRouteEvidence* evidence, DspOutputRouteProfile* out);
+
 
 typedef enum {
     DSP_ADAPTIVE_EQ_BALANCED = 0,

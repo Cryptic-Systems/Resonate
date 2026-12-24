@@ -7,17 +7,16 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/audio_effects_provider.dart';
 import '../providers/equalizer_provider.dart';
 import '../models/resonate_sound_profile.dart';
 import '../models/dsp_settings.dart';
-import '../services/audio_effects_bridge.dart';
 import '../services/audio_output_route.dart';
-import '../providers/dj_mode_provider.dart';
+import '../services/audio_effects_bridge.dart';
 import '../providers/music_provider.dart';
 import '../services/resonate_backup_service.dart';
+import '../services/psychic_autonomy_service.dart';
 import 'dsp_live_meter_policy.dart';
 import 'dsp_settings_screen.dart';
 
@@ -34,7 +33,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       ValueNotifier<DspLiveMeterSnapshot?>(null);
   Timer? _meterTimer;
   bool _meterPollInFlight = false;
-  bool _psychicApplyInFlight = false;
+  DspSettings? _psychicDspSettings;
   final ValueNotifier<bool> _psychicPlanActive = ValueNotifier<bool>(false);
 
   // Resonate brand accents (logo: blue / violet / pink / orange)
@@ -201,6 +200,39 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     );
   }
 
+  Future<void> _loadPsychicDspSettings() async {
+    final settings = await DspSettings.load();
+    if (!mounted) return;
+    setState(() => _psychicDspSettings = settings);
+  }
+
+  Future<void> _updatePsychicControls(
+    BuildContext context, {
+    bool? autoPreampEnabled,
+    bool? autoVirtualBassEnabled,
+    bool? silenceHygieneEnabled,
+    bool? autoBassEnabled,
+    bool? autoGainEnabled,
+  }) async {
+    try {
+      await context.read<EqualizerProvider>().updatePsychicAdaptiveControls(
+        autoPreampEnabled: autoPreampEnabled,
+        autoVirtualBassEnabled: autoVirtualBassEnabled,
+        silenceHygieneEnabled: silenceHygieneEnabled,
+        autoBassEnabled: autoBassEnabled,
+        autoGainEnabled: autoGainEnabled,
+      );
+      final updated = await DspSettings.load();
+      if (mounted) setState(() => _psychicDspSettings = updated);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Psychic control update failed: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _pollLiveMeters() async {
     if (_meterPollInFlight || !mounted) return;
     _meterPollInFlight = true;
@@ -222,167 +254,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     }
   }
 
-  /// Shows a review summary, then applies only after an explicit user approval.
-  /// The native registry revalidates the deck, track, route and device context.
-  Future<void> _reviewAndApplyPsychicPlan(BuildContext context) async {
-    if (_psychicApplyInFlight) return;
-    final song = context.read<MusicProvider>().currentSong;
-    if (song == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Start a track before applying a Psychic plan.')),
-      );
-      return;
-    }
-    setState(() => _psychicApplyInFlight = true);
-    try {
-      final analysisService = context.read<DjModeProvider>().analysis;
-      // Force a fresh PCM scan so a replaced file cannot reuse a plan cached
-      // under the same library song ID.
-      await analysisService.analyzeSong(song, force: true);
-      final report = await analysisService.getPsychicAnalysis(song.id);
-      final rawPlan = report?['adaptiveEqPlan'];
-      if (rawPlan is! Map || rawPlan['valid'] != true) {
-        throw StateError('No valid Psychic adaptive-EQ plan is available for this track yet. Run track analysis first.');
-      }
-      final plan = Map<String, dynamic>.from(rawPlan);
-      final rawGains = plan['gainsDb'];
-      if (rawGains is! List || rawGains.length != 31 ||
-          rawGains.any((value) => value is! num || !value.isFinite)) {
-        throw StateError('The saved Psychic plan is incomplete or invalid.');
-      }
-      final gains = rawGains.map((value) => (value as num).toDouble()).toList();
-      final confidence = (plan['confidence'] as num?)?.toDouble() ?? 0;
-      final boostBudget = (plan['availableBoostBudgetDb'] as num?)?.toDouble() ?? 0;
-      final planStatus = (plan['status'] as num?)?.toInt() ?? -1;
-      final analysisFingerprint = plan['analysisFingerprint'];
-      if (analysisFingerprint is! String || analysisFingerprint.isEmpty) {
-        throw StateError('This Psychic plan has no verified audio-content revision. Re-analyze the track.');
-      }
-      final route = AudioOutputRouteService.instance;
-      await route.start();
-      final routeIdentity = route.psychicRouteIdentity;
-      final deviceKind = route.psychicEffectiveDeviceKind;
-      if (plan['songId'] != song.id ||
-          plan['routeIdentity'] != routeIdentity ||
-          plan['deviceKind'] != deviceKind) {
-        throw StateError('This plan was made for a different track or output route. Re-analyze the track on the current output.');
-      }
-      await AudioEffectsBridge.setLiveDspOutputDeviceContext(routeIdentity, deviceKind);
-      final liveStatus = await AudioEffectsBridge.getLiveDspStatus();
-      final deckId = liveStatus?['activeDeckId'] as String?;
-      final decks = liveStatus?['liveMetersByDeck'];
-      final activeDeck = decks is Map && deckId != null ? decks[deckId] : null;
-      if (!const {'A', 'B'}.contains(deckId) ||
-          activeDeck is! Map || activeDeck['songId'] != song.id) {
-        throw StateError('The active DSP deck is not playing the analyzed track. The plan was not applied.');
-      }
-      if (!mounted) return;
-      final approved = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Review Psychic adaptive EQ'),
-          content: Text(
-            'A 31-band plan is ready for this track and output. '
-            'Confidence: ${(confidence * 100).round()}%. '
-            'Available boost budget: ${boostBudget.toStringAsFixed(1)} dB. '
-            'It will affect only deck $deckId and will not change your manual DJ EQ. '
-            'The plan will crossfade into playback.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Apply plan'),
-            ),
-          ],
-        ),
-      );
-      if (approved != true || !mounted) return;
-
-      // Decode and fingerprint again after the review dialog. This catches an
-      // in-place file replacement even if the stable library ID is unchanged.
-      await analysisService.analyzeSong(song, force: true);
-      final refreshedReport = await analysisService.getPsychicAnalysis(song.id);
-      final refreshedPlan = refreshedReport?['adaptiveEqPlan'];
-      if (refreshedPlan is! Map ||
-          refreshedPlan['analysisFingerprint'] != analysisFingerprint) {
-        throw StateError('The track audio changed during review. Review the refreshed Psychic plan before applying it.');
-      }
-      final refreshedGains = refreshedPlan['gainsDb'];
-      final refreshedBudget =
-          (refreshedPlan['availableBoostBudgetDb'] as num?)?.toDouble();
-      final refreshedConfidence =
-          (refreshedPlan['confidence'] as num?)?.toDouble();
-      final refreshedStatus = (refreshedPlan['status'] as num?)?.toInt();
-      const planToleranceDb = 0.05;
-      if (refreshedPlan['valid'] != true ||
-          refreshedGains is! List ||
-          refreshedGains.length != gains.length ||
-          refreshedGains.any((value) => value is! num || !value.isFinite) ||
-          refreshedBudget == null ||
-          refreshedConfidence == null ||
-          refreshedStatus == null ||
-          refreshedStatus != planStatus ||
-          (refreshedBudget - boostBudget).abs() > planToleranceDb ||
-          (refreshedConfidence - confidence).abs() > 0.001 ||
-          List<int>.generate(gains.length, (i) => i).any((i) =>
-              ((refreshedGains[i] as num).toDouble() - gains[i]).abs() >
-              planToleranceDb)) {
-        throw StateError(
-          'Live headroom or the adaptive EQ plan changed during review. Review the updated plan before applying it.',
-        );
-      }
-
-      // Re-check all mutable identities after the dialog, immediately before
-      // the native write. The registry performs the same checks atomically.
-      final currentSong = context.read<MusicProvider>().currentSong;
-      final latestStatus = await AudioEffectsBridge.getLiveDspStatus();
-      final latestDecks = latestStatus?['liveMetersByDeck'];
-      final latestDeck = latestDecks is Map ? latestDecks[deckId] : null;
-      if (currentSong?.id != song.id ||
-          route.psychicRouteIdentity != routeIdentity ||
-          route.psychicEffectiveDeviceKind != deviceKind ||
-          latestStatus?['activeDeckId'] != deckId ||
-          latestDeck is! Map || latestDeck['songId'] != song.id) {
-        throw StateError('Playback or output changed during review. Re-analyze before applying.');
-      }
-      final psychicPreferences = await SharedPreferences.getInstance();
-      final transitionMs = (psychicPreferences.getDouble('psychic_adaptive_eq_transition_ms') ?? 25.0)
-          .clamp(5.0, 250.0)
-          .toDouble();
-      final result = await AudioEffectsBridge.setLiveDspDeckAdaptiveEqPlan(
-        deckId: deckId!,
-        songId: song.id,
-        gainsDb: gains,
-        confidence: confidence,
-        status: planStatus,
-        routeIdentity: routeIdentity,
-        deviceKind: deviceKind,
-        transitionMs: transitionMs,
-      );
-      if (result['ok'] != true) {
-        throw StateError('Psychic plan was rejected: ${result['reason'] ?? 'native validation failed'}.');
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Psychic adaptive EQ applied to deck $deckId.')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString().replaceFirst('Bad state: ', ''))),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _psychicApplyInFlight = false);
-    }
-  }
-
-  Future<void> _disablePsychicAdaptiveEq(BuildContext context) async {
+  Future<void> _confirmDisablePsychicAutonomy(BuildContext context) async {
     final approved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -403,25 +275,15 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         ],
       ),
     );
-    if (approved != true || !mounted) return;
-    final cleared = await AudioEffectsBridge.clearLiveDspAdaptiveEqPlans();
-    if (!mounted) return;
-    if (!cleared) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Psychic could not confirm that adaptive EQ was cleared.')),
-      );
-      return;
+    if (approved == true && context.mounted) {
+      await context.read<PsychicAutonomyService>().setEnabled(false);
     }
-    await _pollLiveMeters();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Psychic adaptive EQ cleared from both decks.')),
-    );
   }
 
   @override
   void initState() {
     super.initState();
+    unawaited(_loadPsychicDspSettings());
     unawaited(AudioOutputRouteService.instance.start());
     _pollLiveMeters();
     _meterTimer = Timer.periodic(
@@ -540,8 +402,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     const SizedBox(height: 12),
                     _outputDeviceCard(),
                     const SizedBox(height: 12),
-                    Consumer<MusicProvider>(
-                      builder: (context, music, _) {
+                    Consumer2<MusicProvider, PsychicAutonomyService>(
+                      builder: (context, music, autonomy, _) {
                         final song = music.currentSong;
                         return _GlassCard(
                           child: Padding(
@@ -561,45 +423,109 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                 Text(
                                   song == null
                                       ? 'Start a track to review its measured adaptive-EQ plan.'
-                                      : 'Review a track- and output-specific 31-band plan. It remains separate from your manual DJ EQ.',
+                                      : 'Autonomous mode lets Psychic generate and apply each current-track 31-band plan without a confirmation dialog. Manual DJ EQ remains separate.',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 const SizedBox(height: 8),
-                                ValueListenableBuilder<bool>(
-                                  valueListenable: _psychicPlanActive,
-                                  builder: (context, active, _) => SwitchListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    title: const Text('Adaptive EQ on active deck'),
-                                    subtitle: Text(active
-                                        ? 'A reviewed Psychic plan is active. Turning this off clears plans on both decks.'
-                                        : 'Off until you review and approve a track-specific plan.'),
-                                    value: active,
-                                    onChanged: _psychicApplyInFlight
-                                        ? null
-                                        : (enabled) {
-                                            if (enabled) {
-                                              _reviewAndApplyPsychicPlan(context);
-                                            } else {
-                                              _disablePsychicAdaptiveEq(context);
-                                            }
-                                          },
-                                  ),
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: const Text('Autonomous current-track plan'),
+                                  subtitle: Text(autonomy.enabled
+                                      ? 'Enabled: playback-owned Psychic service follows track changes, even outside this screen.'
+                                      : 'Off. Enable to let Psychic analyze and apply plans automatically.'),
+                                  value: autonomy.enabled,
+                                  onChanged: autonomy.isApplying
+                                      ? null
+                                      : (enabled) {
+                                          if (enabled) {
+                                            autonomy.setEnabled(true);
+                                          } else {
+                                            _confirmDisablePsychicAutonomy(context);
+                                          }
+                                        },
                                 ),
+                                SwitchListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: const Text('Apply abstaining plans (experimental)'),
+                                  subtitle: const Text('Allows finite low-confidence or planner-abstained EQ plans to reach playback. Engine range and track/route identity checks remain active.'),
+                                  value: autonomy.experimentalOverride,
+                                  onChanged: autonomy.setExperimentalOverride,
+                                ),
+                                ExpansionTile(
+                                  tilePadding: EdgeInsets.zero,
+                                  childrenPadding: const EdgeInsets.only(left: 8, right: 8, bottom: 8),
+                                  title: const Text('Autonomous DSP controls'),
+                                  subtitle: const Text('Live engine controls · independently switchable'),
+                                  children: [
+                                    if (_psychicDspSettings case final settings?) ...[
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Automatic bass dynamics'),
+                                        subtitle: const Text('Native bass shelf adaptation; bounded by engine headroom.'),
+                                        value: settings.autoBassEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, autoBassEnabled: v),
+                                      ),
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Automatic loudness dynamics'),
+                                        subtitle: const Text('Native short-term RMS gain adaptation.'),
+                                        value: settings.autoGainEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, autoGainEnabled: v),
+                                      ),
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Adaptive preamp'),
+                                        subtitle: const Text('Native track/headroom-aware preamp control.'),
+                                        value: settings.autoPreampEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, autoPreampEnabled: v),
+                                      ),
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Adaptive virtual bass'),
+                                        subtitle: const Text('Native virtual-bass target adaptation.'),
+                                        value: settings.autoVirtualBassEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, autoVirtualBassEnabled: v),
+                                      ),
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Silence hygiene'),
+                                        subtitle: const Text('Suppresses shaped-dither residue during digital silence.'),
+                                        value: settings.silenceHygieneEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, silenceHygieneEnabled: v),
+                                      ),
+                                    ] else
+                                      const Padding(
+                                        padding: EdgeInsets.all(12),
+                                        child: CircularProgressIndicator(),
+                                      ),
+                                  ],
+                                ),
+                                if (autonomy.lastError != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Text(autonomy.lastError!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
+                                  ),
                                 const SizedBox(height: 4),
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: FilledButton.tonalIcon(
-                                    onPressed: song == null || _psychicApplyInFlight
+                                    onPressed: song == null || autonomy.isApplying
                                         ? null
-                                        : () => _reviewAndApplyPsychicPlan(context),
-                                    icon: _psychicApplyInFlight
+                                        : autonomy.applyCurrentTrack,
+                                    icon: autonomy.isApplying
                                         ? const SizedBox(
                                             width: 16, height: 16,
                                             child: CircularProgressIndicator(strokeWidth: 2))
-                                        : const Icon(Icons.fact_check_outlined),
-                                    label: Text(_psychicApplyInFlight
-                                        ? 'Checking plan…'
-                                        : 'Review & apply plan'),
+                                        : const Icon(Icons.auto_awesome_rounded),
+                                    label: Text(autonomy.isApplying
+                                        ? 'Psychic is analyzing…'
+                                        : 'Run Psychic now'),
                                   ),
                                 ),
                               ],

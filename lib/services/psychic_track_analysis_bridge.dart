@@ -10,6 +10,7 @@ import '../dj_engine/analysis/dj_pcm_profile_analyzer.dart';
 import '../models/song.dart';
 import 'audio_effects_bridge.dart';
 import 'audio_output_route.dart';
+import 'psychic_rhythm_window_analyzer.dart';
 
 /// Background-only bridge to Psychic's native sampled-window track analyzer/cache.
 /// It consumes the same distributed PCM windows already decoded for DJ
@@ -17,6 +18,55 @@ import 'audio_output_route.dart';
 class PsychicTrackAnalysisBridge {
   static const MethodChannel _channel =
       MethodChannel('com.aetherion.resonate/media_store');
+
+  /// Shareable, path-free recording identity. Local library IDs and sampled
+  /// PCM fingerprints are explicitly not external catalog identifiers.
+  static Map<String, dynamic> buildTrackIdentity(
+    Song song, {
+    required String analysisFingerprint,
+  }) {
+    final title = song.title.trim();
+    final artist = song.artist.trim();
+    final album = song.album.trim();
+    final hasTitle = title.isNotEmpty && title.toLowerCase() != 'unknown title';
+    final hasArtist = artist.isNotEmpty && artist.toLowerCase() != 'unknown artist';
+    final hasAlbum = album.isNotEmpty && album.toLowerCase() != 'unknown album';
+    final queryParts = <String>[
+      if (hasArtist) artist,
+      if (hasTitle) title,
+      if (hasAlbum) album,
+    ];
+    return <String, dynamic>{
+      'title': hasTitle ? title : null,
+      'artist': hasArtist ? artist : null,
+      'album': hasAlbum ? album : null,
+      'durationMs': song.duration.inMilliseconds > 0
+          ? song.duration.inMilliseconds
+          : null,
+      'localLibraryId': song.id,
+      'catalogIdentifiers': <String, dynamic>{
+        'isrc': null,
+        'musicBrainzRecordingId': null,
+        'musicBrainzReleaseId': null,
+        'status': 'not_available_in_local_metadata',
+      },
+      'externalLookupQuery': queryParts.join(' '),
+      'metadataCompleteness': {
+        'hasTitle': hasTitle,
+        'hasArtist': hasArtist,
+        'hasAlbum': hasAlbum,
+        'hasDuration': song.duration.inMilliseconds > 0,
+      },
+      'audioRevision': {
+        'sampledPcmFingerprint': analysisFingerprint,
+        'fingerprintScope': 'internal_sampled_window_revision_not_catalog_match',
+      },
+      'privacy': {
+        'filePathIncluded': false,
+        'albumArtUrlIncluded': false,
+      },
+    };
+  }
 
   static Future<Map<String, dynamic>?> analyze(
     Song song,
@@ -37,6 +87,13 @@ class PsychicTrackAnalysisBridge {
     final bandRmsValues = measured['bandRmsValues'] as List<double>;
     final durations = measured['durations'] as List<double>;
     final analysisFingerprint = measured['fingerprint'] as String;
+    final trackIdentity = buildTrackIdentity(
+      song,
+      analysisFingerprint: analysisFingerprint,
+    );
+    // Tonal diagnostics are an independent, fail-open sampled-frame report.
+    // They do not affect the existing track scan, adaptive EQ plan or controls.
+    final tonalDiagnostics = await _analyzeTonalWindows(windows);
 
     final preferences = await SharedPreferences.getInstance();
     final selectedMode = (mode ?? preferences.getInt('psychic_adaptive_eq_mode') ?? 0)
@@ -113,7 +170,7 @@ class PsychicTrackAnalysisBridge {
           'customTreblePriority': customTreblePriority,
         },
       );
-      if (raw == null || raw.length < 62) return null;
+      if (raw == null || raw.length < 71) return null;
       final values = raw.map((value) => (value as num).toDouble()).toList();
       final findings = <Map<String, dynamic>>[];
       final findingCount = values[13].round().clamp(0, 6);
@@ -128,6 +185,59 @@ class PsychicTrackAnalysisBridge {
         200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
         2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
       ];
+      final bassCharacter = <String, dynamic>{
+        'specialistId': 'bass_character',
+        'version': 'bass-character-derived-v1',
+        'character': values[62].round(),
+        'confidence': values[63],
+        'deepBandProminenceDb': values[64],
+        'upperBassProminenceDb': values[65],
+        'spectralSeparationDb': values[66],
+        'crestP90Db': values[67],
+        'highCrestSecondsRatio': values[68],
+        'evidence': values[69].round(),
+        'sufficientData': values[70] >= 0.5,
+        'status': values[70] >= 0.5 ? 'derived_measurement' : 'insufficient_support',
+        'provenance': 'derived_dsp_proxy',
+      };
+      final rhythmDiagnostics = PsychicRhythmWindowAnalyzer.analyze(windows);
+      final tonalMeasuredWindows = tonalDiagnostics
+          ?.where((window) => window['status'] == 'measured')
+          .length ?? 0;
+      // Shared envelope only reports lifecycle and availability. The original
+      // specialist payloads remain separate; no scores or labels are blended.
+      final specialistDiagnostics = <String, dynamic>{
+        'schemaVersion': 'psychic-specialist-report-0.2.0',
+        'trackIdentity': trackIdentity,
+        'bass_character': {
+          'specialistId': 'bass_character',
+          'status': bassCharacter['status'],
+          'provenance': bassCharacter['provenance'],
+          'report': bassCharacter,
+        },
+        'rhythm_percussion': {
+          'specialistId': 'rhythm_percussion',
+          'status': rhythmDiagnostics['status'],
+          'provenance': 'signal_proxy',
+          'report': rhythmDiagnostics,
+        },
+        'tonal_harmonic': {
+          'specialistId': 'tonal_harmonic',
+          'status': tonalDiagnostics == null
+              ? 'unavailable'
+              : tonalMeasuredWindows > 0 ? 'measured' : 'insufficient_support',
+          'provenance': 'dsp_proxy',
+          'measuredWindowCount': tonalMeasuredWindows,
+          'windowCount': tonalDiagnostics?.length ?? 0,
+          'report': tonalDiagnostics,
+        },
+        'spatial_production': {
+          'specialistId': 'spatial_production',
+          'status': 'research_only',
+          'provenance': 'not_integrated',
+          'reason': 'Spatial movement remains research-only because stationary panning and combined confounds can mimic movement cues; no human-validated model is available.',
+        },
+      };
       final adaptiveEqPlan = <String, dynamic>{
         'valid': values[61] >= 0.5,
         'gainsDb': values.sublist(26, 57),
@@ -147,6 +257,7 @@ class PsychicTrackAnalysisBridge {
       return {
         'engine': 'Psychic',
         'version': '0.6.1',
+        'trackIdentity': trackIdentity,
         'cacheHit': values[0] >= 0.5,
         'sampledDurationSeconds': values[1],
         'activeSeconds': values[2],
@@ -162,7 +273,11 @@ class PsychicTrackAnalysisBridge {
         'sufficientData': values[12] >= 0.5,
         'findings': findings,
         'adaptiveEqPlan': adaptiveEqPlan,
+        'bassCharacter': bassCharacter,
         'windowCount': rms.length,
+        'rhythmDiagnostics': rhythmDiagnostics,
+        'tonalDiagnostics': tonalDiagnostics,
+        'specialistDiagnostics': specialistDiagnostics,
         'analysisFingerprint': analysisFingerprint,
         'fileSizeBytes': fileSizeBytes,
         'modifiedTimeNs': modifiedTimeNs,
@@ -172,6 +287,111 @@ class PsychicTrackAnalysisBridge {
       return null;
     } catch (error) {
       debugPrint('Psychic background analysis bridge failed: $error');
+      return null;
+    }
+  }
+
+
+  static Future<List<Map<String, dynamic>>?> _analyzeTonalWindows(
+    List<DjDecodedPcmWindow> windows,
+  ) async {
+    if (!Platform.isAndroid || windows.isEmpty) return null;
+    final selected = windows.take(8).toList(growable: false);
+    try {
+      final raw = await _channel.invokeMethod<List<dynamic>>(
+        'psychicAnalyzeTonalWindows',
+        {
+          'pcmWindows': selected.map((window) => window.pcm).toList(),
+          'sampleRates': selected.map((window) => window.sampleRate).toList(),
+          'channels': selected.map((window) => window.channels).toList(),
+          'startsMs': selected.map((window) => window.startMs).toList(),
+        },
+      );
+      const recordSize = 158;
+      if (raw == null || raw.length != selected.length * recordSize) {
+        return null;
+      }
+      double number(int index) => (raw[index] as num).toDouble();
+      String tonalityStatus(int status) {
+        switch (status) {
+          case 0: return 'valid';
+          case 1: return 'insufficient_resolution';
+          case 2: return 'insufficient_bins';
+          case 3: return 'silence_or_below_floor';
+          case 4: return 'invalid_input';
+          case 5: return 'numerical_failure';
+          case 6: return 'not_observable';
+          default: return 'invalid_status';
+        }
+      }
+      String harmonicityStatus(int status) {
+        switch (status) {
+          case 0: return 'valid';
+          case 1: return 'insufficient_bins';
+          case 2: return 'insufficient_peaks';
+          case 3: return 'insufficient_harmonics';
+          case 4: return 'silence_or_below_floor';
+          case 5: return 'invalid_input';
+          case 6: return 'numerical_failure';
+          case 7: return 'not_observable';
+          case 8: return 'insufficient_support';
+          default: return 'invalid_status';
+        }
+      }
+
+      return List<Map<String, dynamic>>.generate(selected.length, (windowIndex) {
+        final base = windowIndex * recordSize;
+        final valid = number(base) >= 0.5;
+        final harmonicStatus = number(base + 8).round();
+        final bands = List<Map<String, dynamic>>.generate(24, (bandIndex) {
+          final offset = base + 14 + bandIndex * 6;
+          final status = number(offset).round();
+          final supported = status == 0;
+          return {
+            'bandIndex': bandIndex,
+            'status': tonalityStatus(status),
+            'validBinCount': number(offset + 1).round(),
+            'partialSpectralFlatness': supported ? number(offset + 2) : null,
+            'peakProminenceDb': supported ? number(offset + 3) : null,
+            'peakEnergyConcentration': supported ? number(offset + 4) : null,
+            'peakFrequencyHz': supported ? number(offset + 5) : null,
+          };
+        });
+        return {
+          'specialistId': 'tonal_harmonic',
+          'version': 'tonal-pcm-window-v1',
+          'scope': 'sampled_frame',
+          'provenance': 'dsp_proxy',
+          'windowIndex': number(base + 1).round(),
+          'status': valid
+              ? 'measured'
+              : harmonicStatus == 8
+                  ? 'insufficient_support'
+                  : 'not_observable',
+          'frameStartSeconds': number(base + 2),
+          'frameEndSeconds': number(base + 3),
+          'sampleRateHz': number(base + 4),
+          'fftSize': number(base + 5).round(),
+          'hopSize': number(base + 6).round(),
+          'channelCount': number(base + 7).round(),
+          'windowFunction': 'hann_symmetric_n_minus_one',
+          'psdNormalization': 'one_sided_power_per_hz_window_energy',
+          'channelPowerAveraged': true,
+          'harmonicity': {
+            'status': harmonicityStatus(harmonicStatus),
+            'candidateFundamentalHz':
+                harmonicStatus == 0 ? number(base + 9) : null,
+            'harmonicPeakPowerFraction':
+                harmonicStatus == 0 ? number(base + 10) : null,
+            'detectedPeakCount': number(base + 11).round(),
+            'matchedHarmonicCount': number(base + 12).round(),
+            'maximumHarmonicIndex': number(base + 13).round(),
+          },
+          'barkBands': bands,
+        };
+      }, growable: false);
+    } catch (error) {
+      debugPrint('Psychic Tonal diagnostics unavailable: $error');
       return null;
     }
   }

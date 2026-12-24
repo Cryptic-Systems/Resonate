@@ -2,7 +2,7 @@ name: Resonate CI
 
 on:
   push:
-    branches: [Resonate-True-Apk, resonate-voice-audit, analyzer-scanner-hardening, dj-workspace-development, resonate-reliability-hardening, 'feature/**', 'refactor/**', 'fix/**']
+    branches: [Resonate-True-Apk, resonate-voice-audit, analyzer-scanner-hardening, dj-workspace-development, resonate-reliability-hardening, 'feature/**', 'refactor/**', 'fix/**', 'integration/**']
   pull_request:
     branches: [Resonate-True-Apk, resonate-voice-audit, media3-remove-just-audio-resonate-voice-audit, dj-workspace-development, feature/resonate-phase6-discovery-playlist-mixes, resonate-phase1-integration]
   workflow_dispatch:
