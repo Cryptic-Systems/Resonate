@@ -544,7 +544,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                   contentPadding: EdgeInsets.zero,
                                   title: const Text('Autonomous current-track plan'),
                                   subtitle: Text(_psychicAutonomyEnabled
-                                      ? 'Enabled: Psychic will analyze and apply plans as tracks change. Active DSP plan: ${_psychicPlanActive.value ? 'yes' : 'not yet'}'
+                                      ? 'Enabled: Psychic will analyze and apply plans as tracks change.'
                                       : 'Off. Enable to let Psychic analyze and apply plans automatically.'),
                                   value: _psychicAutonomyEnabled,
                                   onChanged: _psychicApplyInFlight
