@@ -633,8 +633,8 @@ class MainActivity : FlutterActivity() {
                                     calibration != null,
                                 )
                                 runOnUiThread {
-                                    if (values == null || values.size < 62) {
-                                        result.error("PSYCHIC_ANALYSIS_FAILED", "Psychic could not produce a complete track report and adaptive EQ plan.", null)
+                                    if (values == null || values.size < 71) {
+                                        result.error("PSYCHIC_ANALYSIS_FAILED", "Psychic could not produce the complete track report, adaptive EQ plan, and Bass specialist evidence.", null)
                                     } else {
                                         result.success(values.toList())
                                     }
