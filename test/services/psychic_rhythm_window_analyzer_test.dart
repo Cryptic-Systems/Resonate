@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/dj_engine/analysis/dj_pcm_profile_analyzer.dart';
+import 'package:resonate/models/song.dart';
 import 'package:resonate/services/psychic_rhythm_window_analyzer.dart';
+import 'package:resonate/services/psychic_track_analysis_bridge.dart';
 
 Uint8List _pulseTrain({
   required int sampleRate,
@@ -32,6 +34,56 @@ Uint8List _pulseTrain({
 }
 
 void main() {
+  group('PsychicTrackAnalysisBridge track identity', () {
+    test('includes searchable recording metadata without leaking file paths', () {
+      final identity = PsychicTrackAnalysisBridge.buildTrackIdentity(
+        Song(
+          id: 'local-opaque-id',
+          title: 'Example Track',
+          artist: 'Example Artist',
+          album: 'Example Album',
+          filePath: '/private/music/example.flac',
+          duration: const Duration(minutes: 3, seconds: 42),
+          dateAdded: DateTime.utc(2026, 1, 1),
+        ),
+        analysisFingerprint: '0123456789abcdef',
+      );
+      expect(identity['title'], 'Example Track');
+      expect(identity['artist'], 'Example Artist');
+      expect(identity['album'], 'Example Album');
+      expect(identity['externalLookupQuery'],
+          'Example Artist Example Track Example Album');
+      expect(identity['localLibraryId'], 'local-opaque-id');
+      expect((identity['catalogIdentifiers'] as Map)['isrc'], isNull);
+      expect(
+        (identity['audioRevision'] as Map)['fingerprintScope'],
+        'internal_sampled_window_revision_not_catalog_match',
+      );
+      expect((identity['privacy'] as Map)['filePathIncluded'], isFalse);
+      expect(identity.values.toString(), isNot(contains('/private/music')));
+    });
+
+    test('marks missing catalog metadata instead of inventing identifiers', () {
+      final identity = PsychicTrackAnalysisBridge.buildTrackIdentity(
+        Song(
+          id: 'id-2',
+          title: 'Unknown Title',
+          artist: 'Unknown Artist',
+          album: 'Unknown Album',
+          filePath: 'content://private/provider/item',
+          duration: Duration.zero,
+          dateAdded: DateTime.utc(2026, 1, 1),
+        ),
+        analysisFingerprint: 'abc',
+      );
+      expect(identity['externalLookupQuery'], '');
+      expect(identity['title'], isNull);
+      expect(identity['artist'], isNull);
+      expect(identity['album'], isNull);
+      expect((identity['catalogIdentifiers'] as Map)['status'],
+          'not_available_in_local_metadata');
+    });
+  });
   group('PsychicRhythmWindowAnalyzer', () {
     test('keeps disjoint windows independent and reports their count', () {
       const sampleRate = 8000;
