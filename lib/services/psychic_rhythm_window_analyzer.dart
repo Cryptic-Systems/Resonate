@@ -93,7 +93,7 @@ class PsychicRhythmWindowAnalyzer {
 
   static const List<String> _notes = [
     'Each PCM window is analyzed independently; no temporal state crosses gaps.',
-    'Onset and periodicity values are mono-envelope diagnostic proxies.',
+    'Onset and periodicity values use channel-power-averaged RMS envelopes; they are diagnostic proxies.',
     'Median pulse rate is a within-window estimate, not beat tracking or BPM.',
     'No instrument, genre, percussion identity, or perceptual dominance is inferred.',
     'No calibrated confidence or human-labelled ground truth is available.',
@@ -115,24 +115,21 @@ class PsychicRhythmWindowAnalyzer {
     for (var start = 0;
         start + _frameSize <= frameCount;
         start += _hopSize) {
-      var sum = 0.0;
       var sumSquares = 0.0;
       for (var frame = start; frame < start + _frameSize; frame++) {
-        var mono = 0.0;
         for (var channel = 0; channel < window.channels; channel++) {
-          mono += data.getInt16(
+          final sample = data.getInt16(
                 frame * frameBytes + channel * 2,
                 Endian.little,
               ) /
               32768.0;
+          sumSquares += sample * sample;
         }
-        mono /= window.channels;
-        sum += mono;
-        sumSquares += mono * mono;
       }
-      final mean = sum / _frameSize;
-      final variance = math.max(0.0, sumSquares / _frameSize - mean * mean);
-      envelope.add(math.sqrt(variance));
+      // Average channel power before taking the square root. A sample-domain
+      // mono downmix would erase perfectly anti-phase stereo content and make
+      // the Rhythm diagnostics falsely report silence.
+      envelope.add(math.sqrt(sumSquares / (_frameSize * window.channels)));
     }
 
     final peak = envelope.fold<double>(0, (a, b) => math.max(a, b).toDouble());
