@@ -1139,6 +1139,11 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTonalPcmWindows(
         values[base + 4u] = rate;
         values[base + 7u] = static_cast<float>(channelCount);
         if (totalFrames < kFftSize) {
+            values[base + 2u] = static_cast<float>(starts[windowIndex] / 1000.0);
+            values[base + 3u] = static_cast<float>(
+                static_cast<double>(starts[windowIndex]) / 1000.0 +
+                static_cast<double>(totalFrames) / static_cast<double>(rate));
+            values[base + 6u] = static_cast<float>(kHopSize);
             values[base + 8u] = 8.f; // Explicit insufficient-support sentinel.
             for (std::size_t band = 0; band < kBands; ++band)
                 values[base + 14u + band * 6u] = static_cast<float>(
