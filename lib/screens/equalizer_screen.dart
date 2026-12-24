@@ -17,6 +17,7 @@ import '../services/audio_effects_bridge.dart';
 import '../services/audio_output_route.dart';
 import '../providers/music_provider.dart';
 import '../services/resonate_backup_service.dart';
+import '../services/psychic_autonomy_service.dart';
 import 'dsp_live_meter_policy.dart';
 import 'dsp_settings_screen.dart';
 
