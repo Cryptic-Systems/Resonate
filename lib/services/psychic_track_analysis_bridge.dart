@@ -113,7 +113,7 @@ class PsychicTrackAnalysisBridge {
           'customTreblePriority': customTreblePriority,
         },
       );
-      if (raw == null || raw.length < 62) return null;
+      if (raw == null || raw.length < 71) return null;
       final values = raw.map((value) => (value as num).toDouble()).toList();
       final findings = <Map<String, dynamic>>[];
       final findingCount = values[13].round().clamp(0, 6);
@@ -162,7 +162,7 @@ class PsychicTrackAnalysisBridge {
         'sufficientData': values[12] >= 0.5,
         'findings': findings,
         'adaptiveEqPlan': adaptiveEqPlan,
-        'bassCharacter': values.length >= 71 ? {
+        'bassCharacter': {
           'character': values[62].round(),
           'confidence': values[63],
           'deepBandProminenceDb': values[64],
@@ -173,7 +173,7 @@ class PsychicTrackAnalysisBridge {
           'evidence': values[69].round(),
           'sufficientData': values[70] >= 0.5,
           'provenance': 'derived',
-        } : null,
+        },
         'windowCount': rms.length,
         'analysisFingerprint': analysisFingerprint,
         'fileSizeBytes': fileSizeBytes,
