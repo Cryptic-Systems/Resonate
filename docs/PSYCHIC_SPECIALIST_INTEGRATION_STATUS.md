@@ -12,23 +12,34 @@ This document distinguishes working integration adapters from trained or percept
 | --- | --- | --- | --- |
 | Bass | Completed-track offline analysis exposes the existing BassCharacterIntelligence report. | Derived DSP measurements and deterministic classifier; CI verified. | Experimental character proxy, not human-validated perception or a deployable model. |
 | Rhythm | Offline timestamped PCM-window diagnostics are exposed separately from the existing DJ profile. | Envelope/onset/periodicity proxies; synthetic unit tests and CI verified. | Not a beat tracker, BPM estimator, percussion/source classifier, or trained Rhythm specialist. |
-| Tonal | Not integrated into Resonate; research adapter remains separate. | Psychic research branch now has a 24-band Bark PSD descriptor extractor, bounded harmonic-comb estimator, channel-power averaged stereo WAV diagnostic, and `tonal-harmonic-evidence-0.2.0` adapter. Exact CI for the current research commit passed. | Test-side/research-only measurements, not production DSP or a perceptual model. No human-gold evaluation; descriptors are frame-local and configuration-dependent. |
-| Spatial | Not production-integrated. | Research work only. | Movement/trajectory holdout failures remain unresolved; synthetic renderer settings are not perceptual ground truth. |
+| Tonal | Integrated as a bounded Android offline/background diagnostic in the existing Psychic analysis report. | Promoted 24-band Bark PSD and harmonic-comb estimators; channel-power averaged stereo PSD; per-window timestamps, sample rate, FFT/hop, window and normalization metadata. Native JNI executes on the existing analysis executor. Exact Resonate CI passed on `8d350087`. | Frame-local `dsp_proxy`, one centered frame per sampled window, at most eight windows per call. No track-level tonality or human-perceptual claim; other platforms return unavailable. |
+| Spatial | Not production-integrated. | Research-only measurement and confound audits; M/S ratio scale-floor correction and gain-invariance tests are present on the Psychic research branch. A replicated matched false-movement audit shows stationary frequency-dependent panning and combined confounds can mimic movement cues. | No rights-cleared listening set or human annotations. Mixture/source attribution and perceptual movement remain unresolved; synthetic construction truth is not human gold. |
 
-## Tonal integration gate
+## Tonal integration and remaining validation
 
-The existing eight log-spaced bands (nominal centres 50 Hz through 6.4 kHz), spectral centroid and spectral flatness are useful broad-spectrum descriptors. They do not establish pitch, melody, chord, harmonicity, tuning, or tonal stability. Resonate must not relabel these measurements as Tonal specialist predictions.
+The Tonal measurement module is now vendored from Psychic into Resonate's existing DSP engine and compiled as part of `dsp_engine`. The Android MethodChannel route `psychicAnalyzeTonalWindows` validates bounded input and dispatches analysis to the existing background executor. The native bridge accepts up to eight independent decoded PCM windows, chooses one centered 8192-sample frame per sufficiently long window, and does not concatenate windows or infer continuity across gaps.
 
-Before adding a Tonal adapter:
+The report is frame-scoped and carries:
+- 24 Bark-band partial spectral flatness, peak prominence, peak-energy concentration and peak frequency, with per-band support/status;
+- bounded harmonic-comb evidence and explicit abstention status;
+- sample rate, frame timestamps, FFT size, hop size, channel count, symmetric-Hann window identity and one-sided PSD normalization;
+- channel-power averaging after independent per-channel transforms, preventing anti-phase waveform cancellation.
 
-1. Define a narrow perceptual task and taxonomy for `tonal_harmonic`; explicitly separate melody, harmonic density, tonal stability, and perceived tonality if those are intended tasks.
-2. Publish a versioned specialist-specific feature contract and provenance rules in Psychic. Keep measured descriptors distinct from derived descriptors and model inference.
-3. Validate candidate descriptors on deterministic synthetic signals (single tones, harmonic stacks, detuned partials, inharmonic spectra, polyphonic mixtures, noise, and silence) with explicit expected measurement behaviour. These tests validate signal measurements, not perceptual labels.
-4. Validate on rights-cleared, representative audio and human-gold judgments before claiming perceptual performance. Do not promote synthetic labels or DSP proxies to human gold.
-5. Integrate only a versioned, bounded, offline adapter. Preserve window timestamps and gaps; do not concatenate disjoint windows or infer continuity across missing audio.
-6. Keep output advisory/read-only. No Tonal result may alter EQ, limiter, gain, routing, playback or manual controls.
+This is a diagnostic `dsp_proxy`, not a trained or human-validated Tonal perceptual model. It does not identify notes, keys, chords, melodies, instruments or perceived consonance. It does not alter EQ, limiter, gain, routing, playback or manual settings. If the platform, input, or analysis is unavailable, the existing analysis path fails open.
 
-Candidate measurement families for research include pitch-class energy/chroma, harmonic-peak salience, harmonic-to-noise ratio, and pitch stability. They are candidates, not implemented capabilities or accepted labels.
+Remaining Tonal validation:
+1. Exercise the new route on real Android devices with short, long, mono, stereo, anti-phase and low-level material; inspect frame timing and abstention.
+2. Expand adversarial measurement coverage for close/off-bin/detuned/inharmonic partials, DC/Nyquist boundaries, low sample rates, multichannel input and PSD normalization.
+3. Preserve per-window gaps and metadata; do not aggregate into track-level claims without a separately validated aggregation design.
+4. Obtain rights-cleared representative recordings and independent human labels before making perceptual claims or training a model.
+
+`8d350087212bf0511e62929ad809e30eb8646c21` passed Resonate CI run `51544986025`, including Flutter analysis/tests, native DSP tests, Android DSP tests, release/debug APK builds, package/signature checks and manifest audit. This verifies build/integration integrity, not device playback or perceptual accuracy.
+
+## Spatial research gate
+
+Spatial remains research-only. The current research branch has corrected the M/S ratio's absolute-floor scale dependency and added mono/near-mono common-gain invariance tests. Matched false-movement counterfactuals replicated across independent seeds show that frequency-dependent panning and combined stationary confounds can change temporal ILD without actual source movement. No movement classifier or perceptual model is promoted.
+
+The blind listening protocol is now internally aligned to 30 rights-cleared excerpts, three independent reviewers per excerpt, six separate 0–3 dimensions, explicit uncertain/not-observable states, and six delayed repeat excerpts per reviewer. No recordings have been cleared, no reviewers recruited and no labels collected. Do not treat the protocol as completed validation.
 
 ## Cross-specialist boundary
 
@@ -45,8 +56,8 @@ The four specialists must retain independent payloads, schemas, provenance, conf
 
 ## Next engineering sequence
 
-1. Keep the Rhythm adapter as bounded diagnostic evidence while avoiding stronger claims than its tests support.
-2. Define and validate the Tonal task and feature contract in Psychic before writing a Resonate integration adapter.
-3. Revisit Spatial only against held-out, perceptually grounded evidence; do not tune further against synthetic renderer settings alone.
+1. Complete physical-device testing of the current release/debug APKs and inspect the Tonal report for frame timing, anti-phase stereo, insufficient support and fail-open behaviour.
+2. Add adversarial Tonal measurement tests before considering any broader specialist claim.
+3. Keep Spatial research-only until rights-cleared recordings and the blind human listening pilot produce dimension-specific agreement evidence.
 4. Add cross-specialist aggregation only after each specialist has a stable contract and explicit lifecycle state. Preserve independent results and abstentions.
-5. Require exact-commit CI and a separate integration review before any merge or promotion beyond read-only diagnostics.
+5. Require exact-commit CI, device validation and a separate integration review before any merge or promotion beyond read-only diagnostics.
