@@ -575,6 +575,51 @@ class MainActivity : FlutterActivity() {
                     DspEngineRegistry.clearAdaptiveEqPlansAll()
                     result.success(routeIdentity > 0L)
                 }
+                "psychicAnalyzeTonalWindows" -> {
+                    val pcmWindows = call.argument<List<ByteArray>>("pcmWindows")
+                    val sampleRates = call.argument<List<Number>>("sampleRates")?.map { it.toFloat() }
+                    val channels = call.argument<List<Number>>("channels")?.map { it.toInt() }
+                    val startsMs = call.argument<List<Number>>("startsMs")?.map { it.toLong() }
+                    val totalBytes = pcmWindows?.sumOf { it.size.toLong() } ?: Long.MAX_VALUE
+                    val valid = pcmWindows != null && sampleRates != null &&
+                        channels != null && startsMs != null &&
+                        pcmWindows.isNotEmpty() && pcmWindows.size <= 8 &&
+                        sampleRates.size == pcmWindows.size &&
+                        channels.size == pcmWindows.size &&
+                        startsMs.size == pcmWindows.size &&
+                        totalBytes <= 64L * 1024L * 1024L &&
+                        sampleRates.all { it.isFinite() && it in 8000f..384000f } &&
+                        channels.all { it in 1..8 } &&
+                        startsMs.all { it >= 0L } &&
+                        pcmWindows.all { it.isNotEmpty() && it.size <= 16 * 1024 * 1024 }
+                    if (!valid) {
+                        result.error("PSYCHIC_TONAL_INVALID_INPUT",
+                            "Invalid or oversized sampled PCM windows for Tonal analysis.", null)
+                    } else {
+                        psychicAnalysisExecutor.execute {
+                            try {
+                                val values = DspEngineJni.nativeAnalyzeTonalPcmWindows(
+                                    pcmWindows!!.toTypedArray(),
+                                    sampleRates!!.toFloatArray(),
+                                    channels!!.toIntArray(),
+                                    startsMs!!.toLongArray(),
+                                )
+                                runOnUiThread {
+                                    if (values == null || values.size != pcmWindows.size * 158) {
+                                        result.error("PSYCHIC_TONAL_ANALYSIS_FAILED",
+                                            "Psychic could not produce the bounded Tonal window report.", null)
+                                    } else {
+                                        result.success(values.toList())
+                                    }
+                                }
+                            } catch (error: Throwable) {
+                                runOnUiThread {
+                                    result.error("PSYCHIC_TONAL_ANALYSIS_FAILED", error.message, null)
+                                }
+                            }
+                        }
+                    }
+                }
                 "psychicAnalyzeTrackMetrics" -> {
                     val stableId = call.argument<String>("stableId").orEmpty()
                     val fileSize = call.argument<Number>("fileSizeBytes")?.toLong() ?: 0L
