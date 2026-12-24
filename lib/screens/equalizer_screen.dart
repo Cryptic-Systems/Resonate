@@ -15,7 +15,6 @@ import '../models/resonate_sound_profile.dart';
 import '../models/dsp_settings.dart';
 import '../services/audio_effects_bridge.dart';
 import '../services/audio_output_route.dart';
-import '../providers/dj_mode_provider.dart';
 import '../providers/music_provider.dart';
 import '../services/resonate_backup_service.dart';
 import 'dsp_live_meter_policy.dart';
@@ -34,12 +33,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       ValueNotifier<DspLiveMeterSnapshot?>(null);
   Timer? _meterTimer;
   bool _meterPollInFlight = false;
-  bool _psychicApplyInFlight = false;
-  bool _psychicAutonomyEnabled = false;
-  bool _psychicExperimentalOverride = false;
   DspSettings? _psychicDspSettings;
-  String? _lastAutonomousSongId;
-  String? _pendingAutonomousSongId;
   final ValueNotifier<bool> _psychicPlanActive = ValueNotifier<bool>(false);
 
   // Resonate brand accents (logo: blue / violet / pink / orange)
@@ -206,37 +200,6 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     );
   }
 
-  Future<void> _loadPsychicAutonomyPreference() async {
-    final prefs = await SharedPreferences.getInstance();
-    final settings = await DspSettings.load();
-    if (!mounted) return;
-    setState(() {
-      _psychicAutonomyEnabled = prefs.getBool('psychic_autonomous_current_track') ?? false;
-      _psychicExperimentalOverride = prefs.getBool('psychic_experimental_abstention_override') ?? false;
-      _psychicDspSettings = settings;
-    });
-  }
-
-  Future<void> _setPsychicAutonomy(bool enabled, BuildContext context) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('psychic_autonomous_current_track', enabled);
-    if (!mounted) return;
-    setState(() {
-      _psychicAutonomyEnabled = enabled;
-      _lastAutonomousSongId = null;
-    });
-    if (enabled) {
-      await _applyPsychicPlan(context);
-    }
-  }
-
-  Future<void> _setPsychicExperimentalOverride(bool enabled) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('psychic_experimental_abstention_override', enabled);
-    if (!mounted) return;
-    setState(() => _psychicExperimentalOverride = enabled);
-  }
-
   Future<void> _updatePsychicControls(
     BuildContext context, {
     bool? autoPreampEnabled,
@@ -285,129 +248,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     }
   }
 
-  /// Autonomous mode skips the human review gate but retains structural, track,
-  /// route and native DSP validation. Those checks protect identity and memory safety.
-  Future<void> _applyPsychicPlan(BuildContext context) async {
-    if (_psychicApplyInFlight) {
-      final pendingSong = context.read<MusicProvider>().currentSong;
-      if (_psychicAutonomyEnabled && pendingSong != null) {
-        _pendingAutonomousSongId = pendingSong.id;
-      }
-      return;
-    }
-    final song = context.read<MusicProvider>().currentSong;
-    if (song != null) _lastAutonomousSongId = song.id;
-    if (song == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Start a track before applying a Psychic plan.')),
-      );
-      return;
-    }
-    setState(() => _psychicApplyInFlight = true);
-    try {
-      final analysisService = context.read<DjModeProvider>().analysis;
-      // Force a fresh PCM scan so a replaced file cannot reuse a plan cached
-      // under the same library song ID.
-      await analysisService.analyzeSong(song, force: true);
-      final report = await analysisService.getPsychicAnalysis(song.id);
-      final rawPlan = report?['adaptiveEqPlan'];
-      if (rawPlan is! Map || (rawPlan['valid'] != true && !_psychicExperimentalOverride)) {
-        throw StateError('No valid Psychic adaptive-EQ plan is available for this track yet. Run track analysis first.');
-      }
-      final plan = Map<String, dynamic>.from(rawPlan);
-      final rawGains = plan['gainsDb'];
-      if (rawGains is! List || rawGains.length != 31 ||
-          rawGains.any((value) => value is! num || !value.isFinite)) {
-        throw StateError('The saved Psychic plan is incomplete or invalid.');
-      }
-      final gains = rawGains.map((value) => (value as num).toDouble()).toList();
-      final confidence = (plan['confidence'] as num?)?.toDouble() ?? 0;
-      final boostBudget = (plan['availableBoostBudgetDb'] as num?)?.toDouble() ?? 0;
-      final planStatus = (plan['status'] as num?)?.toInt() ?? -1;
-      final analysisFingerprint = plan['analysisFingerprint'];
-      if (analysisFingerprint is! String || analysisFingerprint.isEmpty) {
-        throw StateError('This Psychic plan has no verified audio-content revision. Re-analyze the track.');
-      }
-      final route = AudioOutputRouteService.instance;
-      await route.start();
-      final routeIdentity = route.psychicRouteIdentity;
-      final deviceKind = route.psychicEffectiveDeviceKind;
-      if (plan['songId'] != song.id ||
-          plan['routeIdentity'] != routeIdentity ||
-          plan['deviceKind'] != deviceKind) {
-        throw StateError('This plan was made for a different track or output route. Re-analyze the track on the current output.');
-      }
-      await AudioEffectsBridge.setLiveDspOutputDeviceContext(routeIdentity, deviceKind);
-      final liveStatus = await AudioEffectsBridge.getLiveDspStatus();
-      final deckId = liveStatus?['activeDeckId'] as String?;
-      final decks = liveStatus?['liveMetersByDeck'];
-      final activeDeck = decks is Map && deckId != null ? decks[deckId] : null;
-      if (!const {'A', 'B'}.contains(deckId) ||
-          activeDeck is! Map || activeDeck['songId'] != song.id) {
-        throw StateError('The active DSP deck is not playing the analyzed track. The plan was not applied.');
-      }
-      if (!mounted) return;
-
-      // Re-check track and route identity immediately before the native write.
-      final currentSong = context.read<MusicProvider>().currentSong;
-      final latestStatus = await AudioEffectsBridge.getLiveDspStatus();
-      final latestDecks = latestStatus?['liveMetersByDeck'];
-      final latestDeck = latestDecks is Map ? latestDecks[deckId] : null;
-      if (currentSong?.id != song.id ||
-          route.psychicRouteIdentity != routeIdentity ||
-          route.psychicEffectiveDeviceKind != deviceKind ||
-          latestStatus?['activeDeckId'] != deckId ||
-          latestDeck is! Map || latestDeck['songId'] != song.id) {
-        throw StateError('Playback or output changed during analysis. Psychic will retry on the next track event.');
-      }
-      final psychicPreferences = await SharedPreferences.getInstance();
-      final transitionMs = (psychicPreferences.getDouble('psychic_adaptive_eq_transition_ms') ?? 25.0)
-          .clamp(5.0, 250.0)
-          .toDouble();
-      final result = await AudioEffectsBridge.setLiveDspDeckAdaptiveEqPlan(
-        deckId: deckId!,
-        songId: song.id,
-        gainsDb: gains,
-        confidence: confidence,
-        status: planStatus,
-        routeIdentity: routeIdentity,
-        deviceKind: deviceKind,
-        transitionMs: transitionMs,
-        allowExperimentalStatus: _psychicExperimentalOverride,
-      );
-      if (result['ok'] != true) {
-        throw StateError('Psychic plan was rejected: ${result['reason'] ?? 'native validation failed'}.');
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Psychic adaptive EQ applied to deck $deckId.')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString().replaceFirst('Bad state: ', ''))),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _psychicApplyInFlight = false);
-        final pendingId = _pendingAutonomousSongId;
-        _pendingAutonomousSongId = null;
-        final currentId = context.read<MusicProvider>().currentSong?.id;
-        if (_psychicAutonomyEnabled && pendingId != null && pendingId == currentId) {
-          _lastAutonomousSongId = pendingId;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _psychicAutonomyEnabled) {
-              unawaited(_applyPsychicPlan(context));
-            }
-          });
-        }
-      }
-    }
-  }
-
-  Future<void> _disablePsychicAdaptiveEq(BuildContext context) async {
+  Future<void> _confirmDisablePsychicAutonomy(BuildContext context) async {
     final approved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -428,26 +269,14 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         ],
       ),
     );
-    if (approved != true || !mounted) return;
-    final cleared = await AudioEffectsBridge.clearLiveDspAdaptiveEqPlans();
-    if (!mounted) return;
-    if (!cleared) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Psychic could not confirm that adaptive EQ was cleared.')),
-      );
-      return;
+    if (approved == true && context.mounted) {
+      await context.read<PsychicAutonomyService>().setEnabled(false);
     }
-    await _pollLiveMeters();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Psychic adaptive EQ cleared from both decks.')),
-    );
   }
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadPsychicAutonomyPreference());
     unawaited(AudioOutputRouteService.instance.start());
     _pollLiveMeters();
     _meterTimer = Timer.periodic(
@@ -566,19 +395,9 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     const SizedBox(height: 12),
                     _outputDeviceCard(),
                     const SizedBox(height: 12),
-                    Consumer<MusicProvider>(
-                      builder: (context, music, _) {
+                    Consumer2<MusicProvider, PsychicAutonomyService>(
+                      builder: (context, music, autonomy, _) {
                         final song = music.currentSong;
-                        if (_psychicAutonomyEnabled &&
-                            song != null &&
-                            _lastAutonomousSongId != song.id) {
-                          _lastAutonomousSongId = song.id;
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (mounted && _psychicAutonomyEnabled) {
-                              unawaited(_applyPsychicPlan(context));
-                            }
-                          });
-                        }
                         return _GlassCard(
                           child: Padding(
                             padding: const EdgeInsets.all(16),
@@ -604,18 +423,17 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                 SwitchListTile(
                                   contentPadding: EdgeInsets.zero,
                                   title: const Text('Autonomous current-track plan'),
-                                  subtitle: Text(_psychicAutonomyEnabled
-                                      ? 'Enabled: Psychic will analyze and apply plans as tracks change.'
+                                  subtitle: Text(autonomy.enabled
+                                      ? 'Enabled: playback-owned Psychic service follows track changes, even outside this screen.'
                                       : 'Off. Enable to let Psychic analyze and apply plans automatically.'),
-                                  value: _psychicAutonomyEnabled,
-                                  onChanged: _psychicApplyInFlight
+                                  value: autonomy.enabled,
+                                  onChanged: autonomy.isApplying
                                       ? null
                                       : (enabled) {
                                           if (enabled) {
-                                            _setPsychicAutonomy(true, context);
+                                            autonomy.setEnabled(true);
                                           } else {
-                                            _setPsychicAutonomy(false, context);
-                                            _disablePsychicAdaptiveEq(context);
+                                            _confirmDisablePsychicAutonomy(context);
                                           }
                                         },
                                 ),
@@ -624,8 +442,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                   contentPadding: EdgeInsets.zero,
                                   title: const Text('Apply abstaining plans (experimental)'),
                                   subtitle: const Text('Allows finite low-confidence or planner-abstained EQ plans to reach playback. Engine range and track/route identity checks remain active.'),
-                                  value: _psychicExperimentalOverride,
-                                  onChanged: _setPsychicExperimentalOverride,
+                                  value: autonomy.experimentalOverride,
+                                  onChanged: autonomy.setExperimentalOverride,
                                 ),
                                 ExpansionTile(
                                   tilePadding: EdgeInsets.zero,
@@ -681,19 +499,24 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                       ),
                                   ],
                                 ),
+                                if (autonomy.lastError != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Text(autonomy.lastError!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
+                                  ),
                                 const SizedBox(height: 4),
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: FilledButton.tonalIcon(
-                                    onPressed: song == null || _psychicApplyInFlight
+                                    onPressed: song == null || autonomy.isApplying
                                         ? null
-                                        : () => _applyPsychicPlan(context),
-                                    icon: _psychicApplyInFlight
+                                        : autonomy.applyCurrentTrack,
+                                    icon: autonomy.isApplying
                                         ? const SizedBox(
                                             width: 16, height: 16,
                                             child: CircularProgressIndicator(strokeWidth: 2))
                                         : const Icon(Icons.auto_awesome_rounded),
-                                    label: Text(_psychicApplyInFlight
+                                    label: Text(autonomy.isApplying
                                         ? 'Psychic is analyzing…'
                                         : 'Run Psychic now'),
                                   ),
