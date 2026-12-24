@@ -233,11 +233,11 @@ class DspEngineRegistryTest {
         assertEquals(
             "invalid_or_insufficient_plan",
             DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-                "A", "experimental-song", gains, 0.1f, 1, 778L, 1,
+                "A", "experimental-song", gains, 0.1f, -1, 778L, 1,
             ).second,
         )
         val forced = DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
-            "A", "experimental-song", gains, 0.1f, 1, 778L, 1,
+            "A", "experimental-song", gains, 0.1f, -1, 778L, 1,
             allowExperimentalStatus = true,
         )
         assertTrue(forced.first, forced.second)
