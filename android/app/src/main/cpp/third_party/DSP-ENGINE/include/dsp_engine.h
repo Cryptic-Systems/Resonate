@@ -142,6 +142,33 @@ typedef enum {
     DSP_TRACK_SCAN_CANCELLED = 3
 } DspTrackScanState;
 
+typedef enum {
+    DSP_BASS_CHARACTER_INDETERMINATE = 0,
+    DSP_BASS_CHARACTER_DEEP_SUB_DOMINANT = 1,
+    DSP_BASS_CHARACTER_UPPER_BASS_DOMINANT = 2,
+    DSP_BASS_CHARACTER_TRANSIENT_WEIGHTED = 3,
+    DSP_BASS_CHARACTER_BROAD_OR_BALANCED = 4
+} DspBassCharacter;
+
+typedef struct {
+    uint32_t character;
+    float confidence;
+    float deep_band_prominence_db;
+    float upper_bass_prominence_db;
+    float spectral_separation_db;
+    float crest_p90_db;
+    float high_crest_seconds_ratio;
+    uint32_t evidence;
+    int sufficient_data;
+} DspBassCharacterReport;
+
+/* Host/background-only classification from a completed track summary.
+ * This reports spectral/dynamic bass character, not instrument identity.
+ * Insufficient or invalid measurements return an indeterminate report.
+ */
+DSP_API DspError dsp_bass_character_classify(
+    const DspTrackAnalysisSummary* analysis, DspBassCharacterReport* out);
+
 typedef struct {
     double duration_seconds;
     double active_seconds;
