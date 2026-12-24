@@ -35,6 +35,20 @@ Remaining Tonal validation:
 
 `8d350087212bf0511e62929ad809e30eb8646c21` passed Resonate CI run `51544986025`, including Flutter analysis/tests, native DSP tests, Android DSP tests, release/debug APK builds, package/signature checks and manifest audit. This verifies build/integration integrity, not device playback or perceptual accuracy.
 
+## First physical-device observation
+
+The user-installed Resonate build #6324 (PR workflow run `51547479152`, exact branch head `109651b6277f07aca8ad3b918e37265652e94d4b`) was reported to play without audible distortion during an initial listening session with the limiter manually OFF. The user described this as a promising first, not-yet-fully-wired build. This is a valuable single-device observation only; it does not establish route-wide, device-wide or programme-material-wide headroom safety, nor does it validate specialist accuracy. No limiter preference or DSP setting was changed in response.
+
+Next device checks should separately record:
+- sustained playback and track changes, including gapless/crossfade transitions;
+- low-level and high-level material, dense transients and bass-heavy passages;
+- limiter manually OFF and ON, verifying the preference remains stable across track changes and app restarts;
+- speaker, wired output and Bluetooth routes where available;
+- seek, pause/resume, background playback and analysis during playback;
+- CPU/thermal behaviour, glitches, and analysis failure/fail-open behaviour.
+
+Record the device model, Android version, output route and track characteristics with observations; do not upload or retain copyrighted audio.
+
 ## Spatial research gate
 
 Spatial remains research-only. The current research branch has corrected the M/S ratio's absolute-floor scale dependency and added mono/near-mono common-gain invariance tests. Matched false-movement counterfactuals replicated across independent seeds show that frequency-dependent panning and combined stationary confounds can change temporal ILD without actual source movement. No movement classifier or perceptual model is promoted.
