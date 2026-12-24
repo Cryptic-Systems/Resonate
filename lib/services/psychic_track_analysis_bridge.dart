@@ -132,6 +132,58 @@ class PsychicTrackAnalysisBridge {
         200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
         2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000,
       ];
+      final bassCharacter = <String, dynamic>{
+        'specialistId': 'bass_character',
+        'version': 'bass-character-derived-v1',
+        'character': values[62].round(),
+        'confidence': values[63],
+        'deepBandProminenceDb': values[64],
+        'upperBassProminenceDb': values[65],
+        'spectralSeparationDb': values[66],
+        'crestP90Db': values[67],
+        'highCrestSecondsRatio': values[68],
+        'evidence': values[69].round(),
+        'sufficientData': values[70] >= 0.5,
+        'status': values[70] >= 0.5 ? 'derived_measurement' : 'insufficient_support',
+        'provenance': 'derived_dsp_proxy',
+      };
+      final rhythmDiagnostics = PsychicRhythmWindowAnalyzer.analyze(windows);
+      final tonalMeasuredWindows = tonalDiagnostics
+          ?.where((window) => window['status'] == 'measured')
+          .length ?? 0;
+      // Shared envelope only reports lifecycle and availability. The original
+      // specialist payloads remain separate; no scores or labels are blended.
+      final specialistDiagnostics = <String, dynamic>{
+        'schemaVersion': 'psychic-specialist-report-0.1.0',
+        'bass_character': {
+          'specialistId': 'bass_character',
+          'status': bassCharacter['status'],
+          'provenance': bassCharacter['provenance'],
+          'report': bassCharacter,
+        },
+        'rhythm_percussion': {
+          'specialistId': 'rhythm_percussion',
+          'status': rhythmDiagnostics['status'],
+          'provenance': 'signal_proxy',
+          'report': rhythmDiagnostics,
+        },
+        'tonal_harmonic': {
+          'specialistId': 'tonal_harmonic',
+          'status': tonalDiagnostics == null
+              ? 'unavailable'
+              : tonalMeasuredWindows > 0 ? 'measured' : 'insufficient_support',
+          'provenance': 'dsp_proxy',
+          'measuredWindowCount': tonalMeasuredWindows,
+          'windowCount': tonalDiagnostics?.length ?? 0,
+          'report': tonalDiagnostics,
+        },
+        'spatial_production': {
+          'specialistId': 'spatial_production',
+          'status': 'research_only',
+          'provenance': 'not_integrated',
+          'reason': 'Spatial movement remains research-only because stationary panning and combined confounds can mimic movement cues; no human-validated model is available.',
+        },
+      };
       final adaptiveEqPlan = <String, dynamic>{
         'valid': values[61] >= 0.5,
         'gainsDb': values.sublist(26, 57),
@@ -166,21 +218,11 @@ class PsychicTrackAnalysisBridge {
         'sufficientData': values[12] >= 0.5,
         'findings': findings,
         'adaptiveEqPlan': adaptiveEqPlan,
-        'bassCharacter': {
-          'character': values[62].round(),
-          'confidence': values[63],
-          'deepBandProminenceDb': values[64],
-          'upperBassProminenceDb': values[65],
-          'spectralSeparationDb': values[66],
-          'crestP90Db': values[67],
-          'highCrestSecondsRatio': values[68],
-          'evidence': values[69].round(),
-          'sufficientData': values[70] >= 0.5,
-          'provenance': 'derived',
-        },
+        'bassCharacter': bassCharacter,
         'windowCount': rms.length,
-        'rhythmDiagnostics': PsychicRhythmWindowAnalyzer.analyze(windows),
+        'rhythmDiagnostics': rhythmDiagnostics,
         'tonalDiagnostics': tonalDiagnostics,
+        'specialistDiagnostics': specialistDiagnostics,
         'analysisFingerprint': analysisFingerprint,
         'fileSizeBytes': fileSizeBytes,
         'modifiedTimeNs': modifiedTimeNs,
