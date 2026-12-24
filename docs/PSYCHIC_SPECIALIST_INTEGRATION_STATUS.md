@@ -90,3 +90,19 @@ Evolution order:
 5. Only then tune thresholds, attack/release, headroom weights, auto-gain and bass behaviour against measured material and device observations. Do not infer safe settings from one listening session.
 
 No DSP defaults, limiter state, EQ curve, preamp, DVC, or route policy were changed by this audit.
+
+### DSP settings live-wiring implementation — 2026-12-24
+
+The settings-path audit identified a real gap: the native channel handlers, bridge methods, and registry sticky state already supported the shared intelligence and auto-dynamics controls, but the Dart provider's normal live-profile push omitted both channel calls. This meant those advanced settings could be persisted without being sent during profile application.
+
+Fixed in the integration branch:
+- `EqualizerProvider._pushLiveDspCurve` now sends the canonical headroom weights, adaptive preamp, adaptive virtual-bass and silence-hygiene settings through `setLiveDspIntelligenceConfig`.
+- It also sends auto-bass and auto-gain settings through `setLiveDspAutoDynamicsConfig`.
+- Both writes are guarded by the existing profile lease authorization, preserving DJ-transition arbitration.
+- The native registry already persists these settings as sticky state and reapplies them when either A/B engine registers, so new decks inherit the current canonical profile.
+- Added a MethodChannel serialization regression test for the two adaptive payloads. Limiter enablement is deliberately absent from both payloads; only the existing explicit limiter configuration call owns that manual switch.
+- Automation defaults remain OFF. This wiring does not enable new adaptive behaviours for existing profiles whose stored flags are false, and does not alter any EQ, preamp, DVC, limiter or route defaults.
+
+Commits: `68173d9` (live provider wiring), `5bb38e2` (channel payload regression test).
+
+Validation is pending for the exact resulting branch head. Do not treat these changes as device-validated until CI and the A/B playback test matrix pass.
