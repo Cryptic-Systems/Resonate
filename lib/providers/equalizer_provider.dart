@@ -1206,6 +1206,32 @@ class EqualizerProvider extends ChangeNotifier {
             enabled: canonical.ditherEnabled,
             mode: canonical.ditherMode,
           );
+          if (!_authorizeDspWrite(lease, 'intelligence_config')) return;
+          await AudioEffectsBridge.setLiveDspIntelligenceConfig(
+            bassWeight: canonical.headroomBassWeight,
+            preampWeight: canonical.headroomPreampWeight,
+            gainWeight: canonical.headroomGainWeight,
+            autoPreampEnabled: canonical.autoPreampEnabled,
+            autoPreampTargetDb: canonical.autoPreampTargetDb,
+            autoVirtualBassEnabled: canonical.autoVirtualBassEnabled,
+            autoVirtualBassTarget: canonical.autoVirtualBassTarget,
+            silenceHygieneEnabled: canonical.silenceHygieneEnabled,
+            silenceThresholdDb: canonical.silenceThresholdDb,
+            silenceHoldMs: canonical.silenceHoldMs,
+          );
+          if (!_authorizeDspWrite(lease, 'auto_dynamics_config')) return;
+          await AudioEffectsBridge.setLiveDspAutoDynamicsConfig(
+            autoBassEnabled: canonical.autoBassEnabled,
+            autoBassTargetDb: canonical.autoBassTargetDb,
+            autoBassMarginDb: canonical.autoBassMarginDb,
+            autoBassFreqHz: canonical.autoBassFreqHz,
+            autoGainEnabled: canonical.autoGainEnabled,
+            autoGainTargetRmsDb: canonical.autoGainTargetRmsDb,
+            autoGainBiasDb: canonical.autoGainBiasDb,
+            autoGainMaxBoostDb: canonical.autoGainMaxBoostDb,
+            autoGainMaxCutDb: canonical.autoGainMaxCutDb,
+            autoGainWindowMs: canonical.autoGainWindowMs,
+          );
 
           // _applyPreamp() owns the effective gain, including automatic headroom.
           final route = AudioOutputRouteService.instance;
