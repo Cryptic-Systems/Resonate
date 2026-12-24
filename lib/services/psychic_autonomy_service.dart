@@ -239,7 +239,7 @@ class PsychicAutonomyService extends ChangeNotifier {
     final latestDecks = latestStatus?['liveMetersByDeck'];
     final latestDeck =
         latestDecks is Map ? latestDecks[deckId] : null;
-    if (!_stillCurrent(song.id) ||
+    if (!_stillCurrent(song.id, requestGeneration) ||
         route.psychicRouteIdentity != routeIdentity ||
         route.psychicEffectiveDeviceKind != deviceKind ||
         latestStatus?['activeDeckId'] != deckId ||
