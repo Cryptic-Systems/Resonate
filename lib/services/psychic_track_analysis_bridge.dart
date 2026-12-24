@@ -19,6 +19,55 @@ class PsychicTrackAnalysisBridge {
   static const MethodChannel _channel =
       MethodChannel('com.aetherion.resonate/media_store');
 
+  /// Shareable, path-free recording identity. Local library IDs and sampled
+  /// PCM fingerprints are explicitly not external catalog identifiers.
+  static Map<String, dynamic> buildTrackIdentity(
+    Song song, {
+    required String analysisFingerprint,
+  }) {
+    final title = song.title.trim();
+    final artist = song.artist.trim();
+    final album = song.album.trim();
+    final hasTitle = title.isNotEmpty && title.toLowerCase() != 'unknown title';
+    final hasArtist = artist.isNotEmpty && artist.toLowerCase() != 'unknown artist';
+    final hasAlbum = album.isNotEmpty && album.toLowerCase() != 'unknown album';
+    final queryParts = <String>[
+      if (hasArtist) artist,
+      if (hasTitle) title,
+      if (hasAlbum) album,
+    ];
+    return <String, dynamic>{
+      'title': hasTitle ? title : null,
+      'artist': hasArtist ? artist : null,
+      'album': hasAlbum ? album : null,
+      'durationMs': song.duration.inMilliseconds > 0
+          ? song.duration.inMilliseconds
+          : null,
+      'localLibraryId': song.id,
+      'catalogIdentifiers': <String, dynamic>{
+        'isrc': null,
+        'musicBrainzRecordingId': null,
+        'musicBrainzReleaseId': null,
+        'status': 'not_available_in_local_metadata',
+      },
+      'externalLookupQuery': queryParts.join(' '),
+      'metadataCompleteness': {
+        'hasTitle': hasTitle,
+        'hasArtist': hasArtist,
+        'hasAlbum': hasAlbum,
+        'hasDuration': song.duration.inMilliseconds > 0,
+      },
+      'audioRevision': {
+        'sampledPcmFingerprint': analysisFingerprint,
+        'fingerprintScope': 'internal_sampled_window_revision_not_catalog_match',
+      },
+      'privacy': {
+        'filePathIncluded': false,
+        'albumArtUrlIncluded': false,
+      },
+    };
+  }
+
   static Future<Map<String, dynamic>?> analyze(
     Song song,
     List<DjDecodedPcmWindow> windows, {
@@ -38,6 +87,10 @@ class PsychicTrackAnalysisBridge {
     final bandRmsValues = measured['bandRmsValues'] as List<double>;
     final durations = measured['durations'] as List<double>;
     final analysisFingerprint = measured['fingerprint'] as String;
+    final trackIdentity = buildTrackIdentity(
+      song,
+      analysisFingerprint: analysisFingerprint,
+    );
     // Tonal diagnostics are an independent, fail-open sampled-frame report.
     // They do not affect the existing track scan, adaptive EQ plan or controls.
     final tonalDiagnostics = await _analyzeTonalWindows(windows);
@@ -154,7 +207,8 @@ class PsychicTrackAnalysisBridge {
       // Shared envelope only reports lifecycle and availability. The original
       // specialist payloads remain separate; no scores or labels are blended.
       final specialistDiagnostics = <String, dynamic>{
-        'schemaVersion': 'psychic-specialist-report-0.1.0',
+        'schemaVersion': 'psychic-specialist-report-0.2.0',
+        'trackIdentity': trackIdentity,
         'bass_character': {
           'specialistId': 'bass_character',
           'status': bassCharacter['status'],
@@ -203,6 +257,7 @@ class PsychicTrackAnalysisBridge {
       return {
         'engine': 'Psychic',
         'version': '0.6.1',
+        'trackIdentity': trackIdentity,
         'cacheHit': values[0] >= 0.5,
         'sampledDurationSeconds': values[1],
         'activeSeconds': values[2],
