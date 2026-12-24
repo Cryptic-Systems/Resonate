@@ -38,6 +38,9 @@ class PsychicTrackAnalysisBridge {
     final bandRmsValues = measured['bandRmsValues'] as List<double>;
     final durations = measured['durations'] as List<double>;
     final analysisFingerprint = measured['fingerprint'] as String;
+    // Tonal diagnostics are an independent, fail-open sampled-frame report.
+    // They do not affect the existing track scan, adaptive EQ plan or controls.
+    final tonalDiagnostics = await _analyzeTonalWindows(windows);
 
     final preferences = await SharedPreferences.getInstance();
     final selectedMode = (mode ?? preferences.getInt('psychic_adaptive_eq_mode') ?? 0)
@@ -177,6 +180,7 @@ class PsychicTrackAnalysisBridge {
         },
         'windowCount': rms.length,
         'rhythmDiagnostics': PsychicRhythmWindowAnalyzer.analyze(windows),
+        'tonalDiagnostics': tonalDiagnostics,
         'analysisFingerprint': analysisFingerprint,
         'fileSizeBytes': fileSizeBytes,
         'modifiedTimeNs': modifiedTimeNs,
@@ -186,6 +190,111 @@ class PsychicTrackAnalysisBridge {
       return null;
     } catch (error) {
       debugPrint('Psychic background analysis bridge failed: $error');
+      return null;
+    }
+  }
+
+
+  static Future<List<Map<String, dynamic>>?> _analyzeTonalWindows(
+    List<DjDecodedPcmWindow> windows,
+  ) async {
+    if (!Platform.isAndroid || windows.isEmpty) return null;
+    final selected = windows.take(8).toList(growable: false);
+    try {
+      final raw = await _channel.invokeMethod<List<dynamic>>(
+        'psychicAnalyzeTonalWindows',
+        {
+          'pcmWindows': selected.map((window) => window.pcm).toList(),
+          'sampleRates': selected.map((window) => window.sampleRate).toList(),
+          'channels': selected.map((window) => window.channels).toList(),
+          'startsMs': selected.map((window) => window.startMs).toList(),
+        },
+      );
+      const recordSize = 158;
+      if (raw == null || raw.length != selected.length * recordSize) {
+        return null;
+      }
+      double number(int index) => (raw[index] as num).toDouble();
+      String tonalityStatus(int status) {
+        switch (status) {
+          case 0: return 'valid';
+          case 1: return 'insufficient_resolution';
+          case 2: return 'insufficient_bins';
+          case 3: return 'silence_or_below_floor';
+          case 4: return 'invalid_input';
+          case 5: return 'numerical_failure';
+          case 6: return 'not_observable';
+          default: return 'invalid_status';
+        }
+      }
+      String harmonicityStatus(int status) {
+        switch (status) {
+          case 0: return 'valid';
+          case 1: return 'insufficient_bins';
+          case 2: return 'insufficient_peaks';
+          case 3: return 'insufficient_harmonics';
+          case 4: return 'silence_or_below_floor';
+          case 5: return 'invalid_input';
+          case 6: return 'numerical_failure';
+          case 7: return 'not_observable';
+          case 8: return 'insufficient_support';
+          default: return 'invalid_status';
+        }
+      }
+
+      return List<Map<String, dynamic>>.generate(selected.length, (windowIndex) {
+        final base = windowIndex * recordSize;
+        final valid = number(base) >= 0.5;
+        final harmonicStatus = number(base + 8).round();
+        final bands = List<Map<String, dynamic>>.generate(24, (bandIndex) {
+          final offset = base + 14 + bandIndex * 6;
+          final status = number(offset).round();
+          final supported = status == 0;
+          return {
+            'bandIndex': bandIndex,
+            'status': tonalityStatus(status),
+            'validBinCount': number(offset + 1).round(),
+            'partialSpectralFlatness': supported ? number(offset + 2) : null,
+            'peakProminenceDb': supported ? number(offset + 3) : null,
+            'peakEnergyConcentration': supported ? number(offset + 4) : null,
+            'peakFrequencyHz': supported ? number(offset + 5) : null,
+          };
+        });
+        return {
+          'specialistId': 'tonal_harmonic',
+          'version': 'tonal-pcm-window-v1',
+          'scope': 'sampled_frame',
+          'provenance': 'dsp_proxy',
+          'windowIndex': number(base + 1).round(),
+          'status': valid
+              ? 'measured'
+              : harmonicStatus == 8
+                  ? 'insufficient_support'
+                  : 'not_observable',
+          'frameStartSeconds': number(base + 2),
+          'frameEndSeconds': number(base + 3),
+          'sampleRateHz': number(base + 4),
+          'fftSize': number(base + 5).round(),
+          'hopSize': number(base + 6).round(),
+          'channelCount': number(base + 7).round(),
+          'windowFunction': 'hann_symmetric_n_minus_one',
+          'psdNormalization': 'one_sided_power_per_hz_window_energy',
+          'channelPowerAveraged': true,
+          'harmonicity': {
+            'status': harmonicityStatus(harmonicStatus),
+            'candidateFundamentalHz':
+                harmonicStatus == 0 ? number(base + 9) : null,
+            'harmonicPeakPowerFraction':
+                harmonicStatus == 0 ? number(base + 10) : null,
+            'detectedPeakCount': number(base + 11).round(),
+            'matchedHarmonicCount': number(base + 12).round(),
+            'maximumHarmonicIndex': number(base + 13).round(),
+          },
+          'barkBands': bands,
+        };
+      }, growable: false);
+    } catch (error) {
+      debugPrint('Psychic Tonal diagnostics unavailable: $error');
       return null;
     }
   }
