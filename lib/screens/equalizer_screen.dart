@@ -36,6 +36,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   bool _meterPollInFlight = false;
   bool _psychicApplyInFlight = false;
   bool _psychicAutonomyEnabled = false;
+  DspSettings? _psychicDspSettings;
   String? _lastAutonomousSongId;
   final ValueNotifier<bool> _psychicPlanActive = ValueNotifier<bool>(false);
 
@@ -205,9 +206,12 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
 
   Future<void> _loadPsychicAutonomyPreference() async {
     final prefs = await SharedPreferences.getInstance();
+    final settings = await DspSettings.load();
     if (!mounted) return;
-    setState(() => _psychicAutonomyEnabled =
-        prefs.getBool('psychic_autonomous_current_track') ?? false);
+    setState(() {
+      _psychicAutonomyEnabled = prefs.getBool('psychic_autonomous_current_track') ?? false;
+      _psychicDspSettings = settings;
+    });
   }
 
   Future<void> _setPsychicAutonomy(bool enabled, BuildContext context) async {
@@ -220,6 +224,33 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     });
     if (enabled) {
       await _applyPsychicPlan(context);
+    }
+  }
+
+  Future<void> _updatePsychicControls(
+    BuildContext context, {
+    bool? autoPreampEnabled,
+    bool? autoVirtualBassEnabled,
+    bool? silenceHygieneEnabled,
+    bool? autoBassEnabled,
+    bool? autoGainEnabled,
+  }) async {
+    try {
+      await context.read<EqualizerProvider>().updatePsychicAdaptiveControls(
+        autoPreampEnabled: autoPreampEnabled,
+        autoVirtualBassEnabled: autoVirtualBassEnabled,
+        silenceHygieneEnabled: silenceHygieneEnabled,
+        autoBassEnabled: autoBassEnabled,
+        autoGainEnabled: autoGainEnabled,
+      );
+      final updated = await DspSettings.load();
+      if (mounted) setState(() => _psychicDspSettings = updated);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Psychic control update failed: $error')),
+        );
+      }
     }
   }
 
@@ -557,6 +588,60 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                             _disablePsychicAdaptiveEq(context);
                                           }
                                         },
+                                ),
+                                ExpansionTile(
+                                  tilePadding: EdgeInsets.zero,
+                                  childrenPadding: const EdgeInsets.only(left: 8, right: 8, bottom: 8),
+                                  title: const Text('Autonomous DSP controls'),
+                                  subtitle: const Text('Live engine controls · independently switchable'),
+                                  children: [
+                                    if (_psychicDspSettings case final settings?) ...[
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Automatic bass dynamics'),
+                                        subtitle: const Text('Native bass shelf adaptation; bounded by engine headroom.'),
+                                        value: settings.autoBassEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, autoBassEnabled: v),
+                                      ),
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Automatic loudness dynamics'),
+                                        subtitle: const Text('Native short-term RMS gain adaptation.'),
+                                        value: settings.autoGainEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, autoGainEnabled: v),
+                                      ),
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Adaptive preamp'),
+                                        subtitle: const Text('Native track/headroom-aware preamp control.'),
+                                        value: settings.autoPreampEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, autoPreampEnabled: v),
+                                      ),
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Adaptive virtual bass'),
+                                        subtitle: const Text('Native virtual-bass target adaptation.'),
+                                        value: settings.autoVirtualBassEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, autoVirtualBassEnabled: v),
+                                      ),
+                                      SwitchListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        title: const Text('Silence hygiene'),
+                                        subtitle: const Text('Suppresses shaped-dither residue during digital silence.'),
+                                        value: settings.silenceHygieneEnabled,
+                                        onChanged: (v) => _updatePsychicControls(context, silenceHygieneEnabled: v),
+                                      ),
+                                    ] else
+                                      const Padding(
+                                        padding: EdgeInsets.all(12),
+                                        child: CircularProgressIndicator(),
+                                      ),
+                                  ],
                                 ),
                                 const SizedBox(height: 4),
                                 Align(
