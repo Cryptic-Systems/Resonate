@@ -376,6 +376,27 @@ class DspEngineRegistryTest {
         assertEquals(5f, DspEngineRegistry.statusMap()["autoBassTargetDb"])
     }
 
+
+    @Test
+    fun adaptive_profile_updates_never_override_manual_limiter_off() {
+        DspEngineRegistry.applyLimiterConfigAll(false, 2, -3f, 100f, 0.5f, 4f, 1f)
+        assertTrue(DspEngineRegistry.applyAutoDynamicsConfigAll(
+            true, 4f, 1f, 80f, true, -18f, 0f, 3f, 8f, 500f,
+        ))
+        DspEngineRegistry.applyIntelligenceConfigAll(
+            0.5f, 0.2f, 0.3f,
+            true, -1f, false, 0.55f, false, -70f, 500f,
+        )
+
+        assertEquals(false, DspEngineRegistry.statusMap()["limiterEnabled"])
+        fake.calls.clear()
+        assertTrue(DspEngineRegistry.register(61, 61061L, "A"))
+        assertTrue(fake.calls.any { it.startsWith("auto-dynamics:61061:true:") })
+        assertTrue(fake.calls.any { it.startsWith("intelligence:61061:") })
+        assertTrue(fake.calls.any { it.startsWith("limiter-config:61061:false:") })
+        assertFalse(fake.calls.any { it.startsWith("limiter-config:61061:true:") })
+    }
+
     @Test
     fun default_q_tracks_the_spacing_of_studio_and_legacy_eq_banks() {
         DspEngineRegistry.applyEqBandsAll(
