@@ -1,4 +1,4 @@
-#include "core/bass_character_intelligence.h"
+#include "core/psychic_bass_character_intelligence.h"
 #include <cmath>
 using namespace dsp;
 
