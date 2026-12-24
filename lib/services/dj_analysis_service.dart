@@ -269,11 +269,21 @@ class DjAnalysisService {
             analysisVersion: DjAnalysis.currentVersion,
           );
     }
-    if (force) await clearPsychicAnalysis(song.id);
+    // Reserve this song before the first await. Otherwise a background
+    // preload can enter while stale-report invalidation is reading/writing
+    // the profile, producing two concurrent scans for the same track.
     _inFlight.add(song.id);
     final completion = Completer<void>();
     _inFlightDone[song.id] = completion;
     try {
+      if (force) await clearPsychicAnalysis(song.id);
+      if (cancelled()) {
+        return DjAnalysis(
+          songId: song.id,
+          bpmConfidence: 0.0,
+          analysisVersion: DjAnalysis.currentVersion,
+        );
+      }
       final size = await _fileSize(song.filePath);
       var estimate = await _estimateWithV2Profile(song, null, isCancelled: cancelled);
       if (estimate == null && !cancelled()) {
