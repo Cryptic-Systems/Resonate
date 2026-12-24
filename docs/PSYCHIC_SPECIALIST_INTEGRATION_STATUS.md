@@ -105,4 +105,18 @@ Fixed in the integration branch:
 
 Commits: `68173d9` (live provider wiring), `5bb38e2` (channel payload regression test).
 
-Validation is pending for the exact resulting branch head. Do not treat these changes as device-validated until CI and the A/B playback test matrix pass.
+Exact-head validation passed on b9c775ab457bf7e85bc24a391c92f5d39a0adb05: PR CI run 51570539481 and push CI run 51570530635 both succeeded. Flutter analysis/tests, native DSP compilation and unit/integration tests, Android DSP unit tests, release/debug APK builds, APK signature/package checks, and manifest audit passed. The optional Play App Bundle was skipped because the persistent upload-signing key is not configured. Physical-device validation of these newly wired controls and A/B transitions remains outstanding.
+
+
+### DSP settings control-surface audit — 2026-12-24
+
+The follow-up UI/schema inspection confirms the advanced settings already have user-facing controls rather than being hidden native-only switches. The settings screen exposes auto-bass enhancement and its target/margin/frequency, automatic loudness matching and its target/bias/boost/cut/window, adaptive preamp, automatic virtual bass, silence hygiene, and headroom allocation weights. These controls update the canonical DspSettings snapshot and are included in the screen's commit payload. The model's version-7 JSON reader/writer and copyWith cover the corresponding stored fields; automation defaults remain disabled.
+
+The next quality gate is not to add more toggles or change tuning blindly. It is to prove persistence and live behaviour under lifecycle transitions:
+- Add explicit versioned JSON round-trip and legacy migration tests for the advanced fields, including limiter-OFF preservation.
+- Exercise rapid consecutive settings edits against the serialized read-modify-write queue.
+- Verify both A/B engines receive the same canonical intelligence/auto-dynamics settings after deck creation, track replacement and crossfade handoff.
+- Verify manual limiter OFF survives settings commits, profile changes, track changes, route changes and app restart; adaptive payloads must never carry limiter enablement.
+- Compare requested settings with native readback/live meters where available, while treating meters as DSP telemetry rather than acoustic measurements.
+
+No tuning defaults or automatic behaviour were enabled by this audit. The current branch remains a draft integration PR and is not merged.
