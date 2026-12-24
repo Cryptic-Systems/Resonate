@@ -224,6 +224,42 @@ class DspEngineRegistryTest {
     }
 
     @Test
+    fun experimental_override_bypasses_only_planner_abstention_not_identity_or_gain_bounds() {
+        assertTrue(DspEngineRegistry.setOutputDeviceContext(778L, 1))
+        assertTrue(DspEngineRegistry.setDeckTrack("A", "experimental-song"))
+        assertTrue(DspEngineRegistry.register(78, 78078L, "A"))
+        val gains = FloatArray(31) { if (it == 3) 2.5f else 0f }
+
+        assertEquals(
+            "invalid_or_insufficient_plan",
+            DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
+                "A", "experimental-song", gains, 0.1f, 1, 778L, 1,
+            ).second,
+        )
+        val forced = DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
+            "A", "experimental-song", gains, 0.1f, 1, 778L, 1,
+            allowExperimentalStatus = true,
+        )
+        assertTrue(forced.first, forced.second)
+
+        assertEquals(
+            "deck_song_mismatch",
+            DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
+                "A", "other-song", gains, 0.1f, 1, 778L, 1,
+                allowExperimentalStatus = true,
+            ).second,
+        )
+        val outOfRange = FloatArray(31) { if (it == 3) 12.5f else 0f }
+        assertEquals(
+            "invalid_gains",
+            DspEngineRegistry.applyDeckAdaptiveEqPlanWithReason(
+                "A", "experimental-song", outOfRange, 0.1f, 1, 778L, 1,
+                allowExperimentalStatus = true,
+            ).second,
+        )
+    }
+
+    @Test
     fun adaptive_eq_is_cleared_on_track_or_route_change_and_repeat_one_inherits_only_matching_plan() {
         assertTrue(DspEngineRegistry.setOutputDeviceContext(991L, 1))
         assertTrue(DspEngineRegistry.setDeckTrack("A", "repeat-song"))
