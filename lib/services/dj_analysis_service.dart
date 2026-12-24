@@ -92,6 +92,16 @@ class DjAnalysisService {
     return report == null ? null : Map<String, dynamic>.from(report);
   }
 
+  /// Remove only the Psychic report while retaining the DJ profile. A forced
+  /// refresh must fail closed rather than reusing an older report if the new
+  /// PCM scan cannot produce a replacement.
+  Future<void> clearPsychicAnalysis(String songId) async {
+    final profile = await getProfile(songId);
+    if (profile == null || profile.psychicAnalysis == null) return;
+    final cleared = profile.copyWith(clearPsychicAnalysis: true);
+    await saveProfile(cleared);
+  }
+
   /// Feature-by-feature assessment; sampled PCM windows are not full-track coverage.
   Future<DjAnalysisReadiness> getReadiness(String songId) async {
     final analysis = await getAnalysis(songId);
@@ -259,6 +269,7 @@ class DjAnalysisService {
             analysisVersion: DjAnalysis.currentVersion,
           );
     }
+    if (force) await clearPsychicAnalysis(song.id);
     _inFlight.add(song.id);
     final completion = Completer<void>();
     _inFlightDone[song.id] = completion;
