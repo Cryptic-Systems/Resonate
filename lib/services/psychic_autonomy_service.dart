@@ -35,6 +35,9 @@ class PsychicAutonomyService extends ChangeNotifier {
   bool _disposed = false;
   bool _applying = false;
   bool _manualRun = false;
+  int _generation = 0;
+  int? _pendingGeneration;
+  Future<void>? _drainTask;
   String? _lastRequestedSongId;
   String? _pendingSongId;
   String? _lastError;
@@ -58,25 +61,40 @@ class PsychicAutonomyService extends ChangeNotifier {
   }
 
   Future<void> setEnabled(bool enabled) async {
+    if (!enabled) {
+      // Fence every in-flight analysis immediately. Wait for any native write
+      // already in progress before clearing plans, so it cannot reappear after
+      // the user's OFF action completes.
+      _generation++;
+      _manualRun = false;
+      _pendingSongId = null;
+      _pendingGeneration = null;
+      _enabled = false;
+      _lastRequestedSongId = null;
+      notifyListeners();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_enabledKey, enabled);
     if (_disposed) return;
-    _enabled = enabled;
-    _lastRequestedSongId = null;
-    _lastError = null;
-    notifyListeners();
     if (enabled) {
+      _enabled = true;
+      _generation++;
+      _lastRequestedSongId = null;
+      _lastError = null;
+      notifyListeners();
       _onPlaybackChanged();
     } else {
-      _pendingSongId = null;
+      final activeDrain = _drainTask;
+      if (activeDrain != null) await activeDrain;
+      if (_disposed) return;
       final cleared = await AudioEffectsBridge.clearLiveDspAdaptiveEqPlans();
       if (!cleared) {
         _lastError = 'Psychic could not confirm that adaptive EQ was cleared.';
-        notifyListeners();
       } else {
         _lastAppliedSongId = null;
-        notifyListeners();
+        _lastError = null;
       }
+      notifyListeners();
     }
   }
 
@@ -85,6 +103,8 @@ class PsychicAutonomyService extends ChangeNotifier {
     await prefs.setBool(_experimentalKey, enabled);
     if (_disposed) return;
     _experimentalOverride = enabled;
+    _generation++;
+    _lastRequestedSongId = null;
     notifyListeners();
     if (_enabled) _onPlaybackChanged();
   }
@@ -93,8 +113,10 @@ class PsychicAutonomyService extends ChangeNotifier {
     final song = _music.currentSong;
     if (song == null || _disposed) return;
     _manualRun = true;
+    _generation++;
     _pendingSongId = song.id;
-    if (!_applying) unawaited(_drainRequests());
+    _pendingGeneration = _generation;
+    _startDrain();
   }
 
   void _onPlaybackChanged() {
@@ -102,8 +124,19 @@ class PsychicAutonomyService extends ChangeNotifier {
     final song = _music.currentSong;
     if (song == null || song.id == _lastRequestedSongId) return;
     _lastRequestedSongId = song.id;
+    _generation++;
     _pendingSongId = song.id;
-    if (!_applying) unawaited(_drainRequests());
+    _pendingGeneration = _generation;
+    _startDrain();
+  }
+
+  void _startDrain() {
+    if (_applying || _disposed) return;
+    final task = _drainRequests();
+    _drainTask = task;
+    unawaited(task.whenComplete(() {
+      if (identical(_drainTask, task)) _drainTask = null;
+    }));
   }
 
   Future<void> _drainRequests() async {
@@ -113,36 +146,44 @@ class PsychicAutonomyService extends ChangeNotifier {
     try {
       while (!_disposed && (_enabled || _manualRun) && _pendingSongId != null) {
         final requestedId = _pendingSongId!;
+        final requestGeneration = _pendingGeneration ?? _generation;
         _pendingSongId = null;
+        _pendingGeneration = null;
         final song = _music.currentSong;
         if (song == null || song.id != requestedId) continue;
         try {
-          await _analyzeAndApply(song);
+          await _analyzeAndApply(song, requestGeneration);
           _lastError = null;
         } catch (error) {
           _lastError = error.toString().replaceFirst('Bad state: ', '');
         }
         if (_music.currentSong?.id != requestedId && (_enabled || _manualRun)) {
           final latest = _music.currentSong;
-          if (latest != null) _pendingSongId = latest.id;
+          if (latest != null) {
+            _generation++;
+            _pendingSongId = latest.id;
+            _pendingGeneration = _generation;
+          }
         }
         notifyListeners();
       }
     } finally {
       _applying = false;
+      if (!_enabled) _manualRun = false;
       if (!_disposed) {
         notifyListeners();
-        if ((_enabled || _manualRun) && _pendingSongId != null) unawaited(_drainRequests());
+        if ((_enabled || _manualRun) && _pendingSongId != null) _startDrain();
       }
     }
   }
 
-  Future<void> _analyzeAndApply(Song song) async {
+  Future<void> _analyzeAndApply(Song song, int requestGeneration) async {
     // Force a fresh PCM scan so a replaced file cannot reuse a plan cached
     // under the same library song ID.
     await _analysis.analyzeSong(song, force: true);
-    if (!_stillCurrent(song.id)) return;
+    if (!_stillCurrent(song.id, requestGeneration)) return;
     final report = await _analysis.getPsychicAnalysis(song.id);
+    if (!_stillCurrent(song.id, requestGeneration)) return;
     final rawPlan = report?['adaptiveEqPlan'];
     if (rawPlan is! Map ||
         (rawPlan['valid'] != true && !_experimentalOverride)) {
@@ -167,6 +208,7 @@ class PsychicAutonomyService extends ChangeNotifier {
 
     final route = AudioOutputRouteService.instance;
     await route.start();
+    if (!_stillCurrent(song.id, requestGeneration)) return;
     final routeIdentity = route.psychicRouteIdentity;
     final deviceKind = route.psychicEffectiveDeviceKind;
     if (plan['songId'] != song.id ||
@@ -178,7 +220,9 @@ class PsychicAutonomyService extends ChangeNotifier {
       routeIdentity,
       deviceKind,
     );
+    if (!_stillCurrent(song.id, requestGeneration)) return;
     final liveStatus = await AudioEffectsBridge.getLiveDspStatus();
+    if (!_stillCurrent(song.id, requestGeneration)) return;
     final deckId = liveStatus?['activeDeckId'] as String?;
     final decks = liveStatus?['liveMetersByDeck'];
     final activeDeck =
@@ -191,6 +235,7 @@ class PsychicAutonomyService extends ChangeNotifier {
 
     // Fence stale analysis and route changes at the last possible point.
     final latestStatus = await AudioEffectsBridge.getLiveDspStatus();
+    if (!_stillCurrent(song.id, requestGeneration)) return;
     final latestDecks = latestStatus?['liveMetersByDeck'];
     final latestDeck =
         latestDecks is Map ? latestDecks[deckId] : null;
@@ -204,10 +249,12 @@ class PsychicAutonomyService extends ChangeNotifier {
     }
 
     final prefs = await SharedPreferences.getInstance();
+    if (!_stillCurrent(song.id, requestGeneration)) return;
     final transitionMs =
         (prefs.getDouble('psychic_adaptive_eq_transition_ms') ?? 25.0)
             .clamp(5.0, 250.0)
             .toDouble();
+    if (!_stillCurrent(song.id, requestGeneration)) return;
     final result = await AudioEffectsBridge.setLiveDspDeckAdaptiveEqPlan(
       deckId: deckId!,
       songId: song.id,
@@ -228,8 +275,11 @@ class PsychicAutonomyService extends ChangeNotifier {
     _manualRun = false;
   }
 
-  bool _stillCurrent(String songId) =>
-      !_disposed && (_enabled || _manualRun) && _music.currentSong?.id == songId;
+  bool _stillCurrent(String songId, int requestGeneration) =>
+      !_disposed &&
+      requestGeneration == _generation &&
+      (_enabled || _manualRun) &&
+      _music.currentSong?.id == songId;
 
   @override
   void dispose() {
