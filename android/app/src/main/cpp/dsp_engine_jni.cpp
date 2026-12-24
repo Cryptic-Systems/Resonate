@@ -7,6 +7,7 @@
 #include "core/track_analysis_cache.h"
 #include "core/psychic_bass_character_intelligence.h"
 #include "core/acoustic_calibration.h"
+#include "audio/psychoacoustic/tonal_pcm_window.h"
 
 #include <algorithm>
 #include <array>
@@ -1073,6 +1074,147 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
     if (!result) return nullptr;
     env->SetFloatArrayRegion(result, 0, 71, values);
     return result;
+}
+
+// Offline/background-only Tonal diagnostics. Each supplied decoded window
+// contributes one centered, hop-aligned frame; windows are never concatenated.
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTonalPcmWindows(
+        JNIEnv* env, jclass, jobjectArray pcmWindows, jfloatArray sampleRates,
+        jintArray channelCounts, jlongArray startsMs) {
+    constexpr jsize kMaxWindows = 8;
+    constexpr std::size_t kFftSize = 8192u;
+    constexpr std::size_t kHopSize = 4096u;
+    constexpr std::size_t kBands = dsp::psychoacoustic::kBarkBandCount;
+    constexpr jsize kRecordSize = static_cast<jsize>(14u + kBands * 6u);
+    if (!pcmWindows || !sampleRates || !channelCounts || !startsMs)
+        return nullptr;
+    const jsize count = env->GetArrayLength(pcmWindows);
+    if (count <= 0 || count > kMaxWindows ||
+        env->GetArrayLength(sampleRates) != count ||
+        env->GetArrayLength(channelCounts) != count ||
+        env->GetArrayLength(startsMs) != count)
+        return nullptr;
+
+    std::array<jfloat, kMaxWindows> rates{};
+    std::array<jint, kMaxWindows> channels{};
+    std::array<jlong, kMaxWindows> starts{};
+    env->GetFloatArrayRegion(sampleRates, 0, count, rates.data());
+    env->GetIntArrayRegion(channelCounts, 0, count, channels.data());
+    env->GetLongArrayRegion(startsMs, 0, count, starts.data());
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return nullptr;
+    }
+
+    std::vector<jfloat> values(static_cast<std::size_t>(count) * kRecordSize, 0.f);
+    std::vector<jbyte> frameBytes(kFftSize * 8u * 2u);
+    std::vector<float> samples(kFftSize * 8u);
+    std::vector<std::complex<double>> fft(kFftSize);
+    std::vector<double> psd(kFftSize / 2u + 1u);
+    const dsp::psychoacoustic::research::TonalityFeatureConfig tonalityConfig{};
+    const dsp::psychoacoustic::research::HarmonicityConfig harmonicityConfig{};
+
+    for (jsize windowIndex = 0; windowIndex < count; ++windowIndex) {
+        const float rate = rates[windowIndex];
+        const jint channelCount = channels[windowIndex];
+        if (!std::isfinite(rate) || rate < 8000.f || rate > 384000.f ||
+            channelCount < 1 || channelCount > 8 || starts[windowIndex] < 0)
+            return nullptr;
+        auto pcm = static_cast<jbyteArray>(
+            env->GetObjectArrayElement(pcmWindows, windowIndex));
+        if (!pcm) return nullptr;
+        const jsize byteCount = env->GetArrayLength(pcm);
+        const jsize bytesPerFrame = channelCount * 2;
+        if (byteCount <= 0 || byteCount > 16 * 1024 * 1024 ||
+            byteCount % bytesPerFrame != 0) {
+            env->DeleteLocalRef(pcm);
+            return nullptr;
+        }
+        const std::size_t totalFrames =
+            static_cast<std::size_t>(byteCount / bytesPerFrame);
+        const std::size_t base = static_cast<std::size_t>(windowIndex) * kRecordSize;
+        values[base + 1u] = static_cast<float>(windowIndex);
+        values[base + 4u] = rate;
+        values[base + 7u] = static_cast<float>(channelCount);
+        if (totalFrames < kFftSize) {
+            values[base + 8u] = 8.f; // Explicit insufficient-support sentinel.
+            for (std::size_t band = 0; band < kBands; ++band)
+                values[base + 14u + band * 6u] = static_cast<float>(
+                    dsp::psychoacoustic::research::TonalityFeatureStatus::not_observable);
+            env->DeleteLocalRef(pcm);
+            continue;
+        }
+
+        const std::size_t centered = (totalFrames - kFftSize) / 2u;
+        const std::size_t frameStart = (centered / kHopSize) * kHopSize;
+        const std::size_t byteOffset = frameStart * static_cast<std::size_t>(bytesPerFrame);
+        const std::size_t selectedBytes = kFftSize *
+            static_cast<std::size_t>(bytesPerFrame);
+        if (byteOffset + selectedBytes > static_cast<std::size_t>(byteCount) ||
+            selectedBytes > frameBytes.size()) {
+            env->DeleteLocalRef(pcm);
+            return nullptr;
+        }
+        env->GetByteArrayRegion(pcm, static_cast<jsize>(byteOffset),
+            static_cast<jsize>(selectedBytes), frameBytes.data());
+        env->DeleteLocalRef(pcm);
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            return nullptr;
+        }
+        for (std::size_t i = 0; i < kFftSize * static_cast<std::size_t>(channelCount); ++i) {
+            const uint16_t lo = static_cast<uint8_t>(frameBytes[i * 2u]);
+            const uint16_t hi = static_cast<uint8_t>(frameBytes[i * 2u + 1u]);
+            const int16_t sample = static_cast<int16_t>(lo | (hi << 8u));
+            samples[i] = static_cast<float>(sample) / 32768.f;
+        }
+
+        const double frameStartSeconds = static_cast<double>(starts[windowIndex]) / 1000.0 +
+            static_cast<double>(frameStart) / static_cast<double>(rate);
+        dsp::psychoacoustic::research::TonalPcmWindowInput input{};
+        input.interleaved_pcm = samples.data();
+        input.frame_count = kFftSize;
+        input.channel_count = static_cast<std::size_t>(channelCount);
+        input.sample_rate_hz = rate;
+        input.frame_start_seconds = frameStartSeconds;
+        input.hop_size = kHopSize;
+        dsp::psychoacoustic::research::TonalPcmWindowWorkspace workspace{
+            fft.data(), fft.size(), psd.data(), psd.size()};
+        dsp::psychoacoustic::research::TonalPcmWindowResult result{};
+        if (!dsp::psychoacoustic::research::analyze_tonal_pcm_window(
+                input, tonalityConfig, harmonicityConfig, workspace, result))
+            return nullptr;
+
+        values[base] = result.valid ? 1.f : 0.f;
+        values[base + 2u] = static_cast<float>(result.frame_start_seconds);
+        values[base + 3u] = static_cast<float>(result.frame_end_seconds);
+        values[base + 5u] = static_cast<float>(result.fft_size);
+        values[base + 6u] = static_cast<float>(result.hop_size);
+        values[base + 8u] = static_cast<float>(result.harmonicity.status);
+        values[base + 9u] = static_cast<float>(result.harmonicity.candidate_fundamental_hz);
+        values[base + 10u] = static_cast<float>(result.harmonicity.harmonic_peak_power_fraction);
+        values[base + 11u] = static_cast<float>(result.harmonicity.detected_peak_count);
+        values[base + 12u] = static_cast<float>(result.harmonicity.matched_harmonic_count);
+        values[base + 13u] = static_cast<float>(result.harmonicity.maximum_harmonic_index);
+        for (std::size_t band = 0; band < kBands; ++band) {
+            const auto& feature = result.tonality.bands[band];
+            const std::size_t offset = base + 14u + band * 6u;
+            values[offset] = static_cast<float>(feature.status);
+            values[offset + 1u] = static_cast<float>(feature.valid_bin_count);
+            values[offset + 2u] = static_cast<float>(feature.partial_spectral_flatness);
+            values[offset + 3u] = static_cast<float>(feature.peak_prominence_db);
+            values[offset + 4u] = static_cast<float>(feature.peak_energy_concentration);
+            values[offset + 5u] = static_cast<float>(feature.peak_frequency_hz);
+        }
+    }
+
+    jfloatArray resultArray = env->NewFloatArray(
+        static_cast<jsize>(values.size()));
+    if (!resultArray) return nullptr;
+    env->SetFloatArrayRegion(resultArray, 0,
+        static_cast<jsize>(values.size()), values.data());
+    return resultArray;
 }
 
 extern "C" JNIEXPORT jlongArray JNICALL
