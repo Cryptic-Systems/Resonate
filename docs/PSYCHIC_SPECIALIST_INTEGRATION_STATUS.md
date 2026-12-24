@@ -75,3 +75,18 @@ The four specialists must retain independent payloads, schemas, provenance, conf
 3. Keep Spatial research-only until rights-cleared recordings and the blind human listening pilot produce dimension-specific agreement evidence.
 4. Add cross-specialist aggregation only after each specialist has a stable contract and explicit lifecycle state. Preserve independent results and abstentions.
 5. Require exact-commit CI, device validation and a separate integration review before any merge or promotion beyond read-only diagnostics.
+
+## DSP settings evolution audit — 2026-12-24
+
+The canonical `DspSettings` snapshot already separates EQ, preamp/headroom, DVC, limiter character and enable state, dither, crossover, speaker policy, virtual bass, adaptive preamp, silence hygiene, auto-bass, auto-gain and effects. The current settings schema is version 7 and individual updates are serialized through a read-modify-write queue.
+
+The live profile application path currently pushes the parametric EQ, DVC, limiter configuration and ceilings, crossover, dither, and route-derived speaker policy. The `AudioEffectsBridge` also exposes bridge calls for the shared intelligence configuration and auto-dynamics configuration, but the main `EqualizerProvider._pushLiveDspCurve` path does not currently send those stored controls. Treat these controls as persisted-but-not-yet-proven-live until their native handlers and every active deck are audited and covered by tests.
+
+Evolution order:
+1. Trace each stored setting through UI/provider → canonical snapshot → MethodChannel → native registry → both A/B deck processors; identify dead controls and duplicate sources of truth.
+2. Wire only settings whose native handlers and validation are confirmed. Preserve safe defaults (automation stays off unless explicitly enabled), existing saved values, and route safety precedence.
+3. Keep manual limiter enable state as a hard user-owned control. Profiles may adjust limiter character, but cannot override the manual switch. Any future track-aware limiter policy must be explicit, per-deck, track-identity-bound, route-aware, and fail closed to the current manual state when evidence or support is missing.
+4. Add round-trip, migration, concurrent-update, profile-application, A/B deck, track-change, and manual-limiter-OFF regression tests before changing any default tuning.
+5. Only then tune thresholds, attack/release, headroom weights, auto-gain and bass behaviour against measured material and device observations. Do not infer safe settings from one listening session.
+
+No DSP defaults, limiter state, EQ curve, preamp, DVC, or route policy were changed by this audit.
