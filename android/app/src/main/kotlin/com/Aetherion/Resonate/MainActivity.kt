@@ -596,16 +596,20 @@ class MainActivity : FlutterActivity() {
                         result.error("PSYCHIC_TONAL_INVALID_INPUT",
                             "Invalid or oversized sampled PCM windows for Tonal analysis.", null)
                     } else {
+                        val safePcmWindows = pcmWindows!!
+                        val safeSampleRates = sampleRates!!
+                        val safeChannels = channels!!
+                        val safeStartsMs = startsMs!!
                         psychicAnalysisExecutor.execute {
                             try {
                                 val values = DspEngineJni.nativeAnalyzeTonalPcmWindows(
-                                    pcmWindows!!.toTypedArray(),
-                                    sampleRates!!.toFloatArray(),
-                                    channels!!.toIntArray(),
-                                    startsMs!!.toLongArray(),
+                                    safePcmWindows.toTypedArray(),
+                                    safeSampleRates.toFloatArray(),
+                                    safeChannels.toIntArray(),
+                                    safeStartsMs.toLongArray(),
                                 )
                                 runOnUiThread {
-                                    if (values == null || values.size != pcmWindows.size * 158) {
+                                    if (values == null || values.size != safePcmWindows.size * 158) {
                                         result.error("PSYCHIC_TONAL_ANALYSIS_FAILED",
                                             "Psychic could not produce the bounded Tonal window report.", null)
                                     } else {
