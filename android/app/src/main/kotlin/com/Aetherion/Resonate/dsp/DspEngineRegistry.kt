@@ -436,8 +436,8 @@ object DspEngineRegistry {
             return false to "output_device_mismatch"
         if (gainsDb.size != 31 || gainsDb.any { !it.isFinite() || it !in -12f..12f })
             return false to "invalid_gains"
-        if (!confidence.isFinite() || confidence !in 0f..1f || status < 0 ||
-            ((status and 1) != 0 && !allowExperimentalStatus) || !transitionMs.isFinite() || transitionMs !in 0f..500f)
+        if (!confidence.isFinite() || confidence !in 0f..1f ||
+            (!allowExperimentalStatus && (status < 0 || (status and 1) != 0)) || !transitionMs.isFinite() || transitionMs !in 0f..500f)
             return false to "invalid_or_insufficient_plan"
         val plan = DeckAdaptiveEqPlan(
             songId, gainsDb.copyOf(), confidence, status, routeIdentity, deviceKind, transitionMs,
