@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonate/playback/playback_control_arbiter.dart';
 import 'package:resonate/services/audio_output_route.dart';
+import 'package:resonate/services/audio_effects_bridge.dart';
 import 'package:resonate/services/equalizer_dvc_sync.dart';
 
 void main() {
@@ -88,4 +89,53 @@ void main() {
     await transition.release();
     await arbiter.close();
   });
+
+  test('adaptive DSP controls are serialized independently of manual limiter state',
+      () async {
+    final intelligence = await AudioEffectsBridge.setLiveDspIntelligenceConfig(
+      bassWeight: 0.45,
+      preampWeight: 0.25,
+      gainWeight: 0.30,
+      autoPreampEnabled: true,
+      autoPreampTargetDb: -1.5,
+      autoVirtualBassEnabled: false,
+      autoVirtualBassTarget: 0.6,
+      silenceHygieneEnabled: true,
+      silenceThresholdDb: -76,
+      silenceHoldMs: 700,
+    );
+    final dynamics = await AudioEffectsBridge.setLiveDspAutoDynamicsConfig(
+      autoBassEnabled: true,
+      autoBassTargetDb: 3.5,
+      autoBassMarginDb: 1.25,
+      autoBassFreqHz: 90,
+      autoGainEnabled: true,
+      autoGainTargetRmsDb: -17,
+      autoGainBiasDb: 0.5,
+      autoGainMaxBoostDb: 4,
+      autoGainMaxCutDb: 9,
+      autoGainWindowMs: 650,
+    );
+
+    expect(intelligence?['active'], isTrue);
+    expect(dynamics?['active'], isTrue);
+    expect(calls.map((call) => call.method), [
+      'setLiveDspIntelligenceConfig',
+      'setLiveDspAutoDynamicsConfig',
+    ]);
+    final intelligenceArgs = calls[0].arguments as Map;
+    expect(intelligenceArgs['autoPreampEnabled'], isTrue);
+    expect(intelligenceArgs['autoVirtualBassEnabled'], isFalse);
+    expect(intelligenceArgs['silenceThresholdDb'], -76);
+    expect(intelligenceArgs['silenceHoldMs'], 700);
+    final dynamicsArgs = calls[1].arguments as Map;
+    expect(dynamicsArgs['autoBassEnabled'], isTrue);
+    expect(dynamicsArgs['autoGainEnabled'], isTrue);
+    expect(dynamicsArgs['autoGainMaxBoostDb'], 4);
+    expect(dynamicsArgs['autoGainMaxCutDb'], 9);
+    // Limiter enablement is deliberately absent from these adaptive payloads.
+    expect(intelligenceArgs.containsKey('limiterEnabled'), isFalse);
+    expect(dynamicsArgs.containsKey('limiterEnabled'), isFalse);
+  });
+
 }
