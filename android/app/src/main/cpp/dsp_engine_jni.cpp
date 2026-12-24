@@ -5,6 +5,7 @@
 #include "core/track_scan_session.h"
 #include "core/adaptive_eq_planner.h"
 #include "core/track_analysis_cache.h"
+#include "core/psychic_bass_character_intelligence.h"
 #include "core/acoustic_calibration.h"
 
 #include <algorithm>
@@ -1024,8 +1025,8 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
     const dsp::AdaptiveEqPlan plan = dsp::AdaptiveEqPlanner::plan(planRequest);
 
     // 26 analysis values + 31 plan gains + confidence, positive sum,
-    // boost budget, status and validity.
-    jfloat values[62]{};
+    // boost budget, status, validity, then the 9-field Bass specialist report.
+    jfloat values[71]{};
     const auto& a = snapshot.analysis;
     values[0] = cacheHit ? 1.f : 0.f;
     values[1] = static_cast<float>(a.duration_seconds);
@@ -1053,9 +1054,24 @@ Java_com_aetherion_resonate_dsp_DspEngineJni_nativeAnalyzeTrackMetrics(
     values[59] = plan.available_boost_budget_db;
     values[60] = static_cast<float>(plan.status);
     values[61] = plan.valid ? 1.f : 0.f;
-    jfloatArray result = env->NewFloatArray(62);
+
+    // Bass classification is derived from the same completed offline scan.
+    // It is evidence-limited and never runs in the playback callback.
+    const dsp::BassCharacterReport bassReport =
+        dsp::BassCharacterIntelligence::classify(snapshot.analysis);
+    values[62] = static_cast<float>(static_cast<uint32_t>(bassReport.character));
+    values[63] = bassReport.confidence;
+    values[64] = bassReport.deep_band_prominence_db;
+    values[65] = bassReport.upper_bass_prominence_db;
+    values[66] = bassReport.spectral_separation_db;
+    values[67] = bassReport.crest_p90_db;
+    values[68] = bassReport.high_crest_seconds_ratio;
+    values[69] = static_cast<float>(bassReport.evidence);
+    values[70] = bassReport.sufficient_data ? 1.f : 0.f;
+
+    jfloatArray result = env->NewFloatArray(71);
     if (!result) return nullptr;
-    env->SetFloatArrayRegion(result, 0, 62, values);
+    env->SetFloatArrayRegion(result, 0, 71, values);
     return result;
 }
 
