@@ -8,6 +8,7 @@ Uint8List _pulseTrain({
   required int sampleRate,
   required int seconds,
   required double pulsePeriodSeconds,
+  bool antiPhase = false,
 }) {
   const channels = 2;
   final frames = sampleRate * seconds;
@@ -22,7 +23,7 @@ Uint8List _pulseTrain({
     for (var channel = 0; channel < channels; channel++) {
       bytes.setInt16(
         (frame * channels + channel) * 2,
-        sample,
+        channel == 1 && antiPhase ? -sample : sample,
         Endian.little,
       );
     }
@@ -66,6 +67,45 @@ void main() {
       final features = result['features'] as Map;
       expect(features['detectedEnvelopeEvents'], greaterThan(0));
       expect(features['medianWithinWindowPulseRateHz'], isNotNull);
+    });
+
+    test('preserves rhythm evidence in anti-phase stereo', () {
+      const sampleRate = 8000;
+      final inPhase = PsychicRhythmWindowAnalyzer.analyze([
+        DjDecodedPcmWindow(
+          pcm: _pulseTrain(
+            sampleRate: sampleRate,
+            seconds: 8,
+            pulsePeriodSeconds: 0.5,
+          ),
+          sampleRate: sampleRate,
+          channels: 2,
+          startMs: 0,
+        ),
+      ]);
+      final antiPhase = PsychicRhythmWindowAnalyzer.analyze([
+        DjDecodedPcmWindow(
+          pcm: _pulseTrain(
+            sampleRate: sampleRate,
+            seconds: 8,
+            pulsePeriodSeconds: 0.5,
+            antiPhase: true,
+          ),
+          sampleRate: sampleRate,
+          channels: 2,
+          startMs: 0,
+        ),
+      ]);
+      expect(inPhase['status'], 'valid');
+      expect(antiPhase['status'], 'valid');
+      final reference = inPhase['features'] as Map;
+      final inverted = antiPhase['features'] as Map;
+      expect(inverted['onsetDensityHz'], reference['onsetDensityHz']);
+      expect(
+        inverted['medianWithinWindowPulseRateHz'],
+        reference['medianWithinWindowPulseRateHz'],
+      );
+      expect(inverted['detectedEnvelopeEvents'], reference['detectedEnvelopeEvents']);
     });
 
     test('abstains when windows are too short for stable frame support', () {
