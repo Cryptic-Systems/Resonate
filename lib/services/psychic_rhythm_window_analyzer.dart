@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../dj_engine/analysis/dj_pcm_profile_analyzer.dart';
 
