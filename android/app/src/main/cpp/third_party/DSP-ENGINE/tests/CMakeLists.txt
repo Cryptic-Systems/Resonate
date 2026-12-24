@@ -146,3 +146,20 @@ endif()
 add_test(NAME psychic_bass_character_c_api_tests
     COMMAND psychic_bass_character_c_api_tests
 )
+
+
+# Bounded Tonal PCM-window API. This runs only in the native test target;
+# production calls are reserved for the offline/background analysis bridge.
+add_executable(tonal_pcm_window_tests
+    tonal_pcm_window_tests.cpp
+)
+target_include_directories(tonal_pcm_window_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(tonal_pcm_window_tests PRIVATE dsp_engine)
+if(NOT MSVC)
+    target_compile_options(tonal_pcm_window_tests PRIVATE -fno-fast-math)
+endif()
+add_test(NAME tonal_pcm_window_tests COMMAND tonal_pcm_window_tests)
