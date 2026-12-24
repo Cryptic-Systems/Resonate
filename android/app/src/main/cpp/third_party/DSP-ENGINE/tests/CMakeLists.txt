@@ -129,3 +129,20 @@ endif()
 add_test(NAME psychic_bass_character_intelligence_tests
     COMMAND psychic_bass_character_intelligence_tests
 )
+
+# Validate the public C ABI for Psychic's evidence-limited bass classifier.
+add_executable(psychic_bass_character_c_api_tests
+    psychic_bass_character_c_api_tests.cpp
+)
+target_include_directories(psychic_bass_character_c_api_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+)
+target_link_libraries(psychic_bass_character_c_api_tests PRIVATE dsp_engine)
+if(NOT MSVC)
+    target_compile_options(psychic_bass_character_c_api_tests PRIVATE
+        -fno-fast-math
+    )
+endif()
+add_test(NAME psychic_bass_character_c_api_tests
+    COMMAND psychic_bass_character_c_api_tests
+)
