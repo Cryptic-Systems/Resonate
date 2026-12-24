@@ -201,6 +201,12 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     );
   }
 
+  Future<void> _loadPsychicDspSettings() async {
+    final settings = await DspSettings.load();
+    if (!mounted) return;
+    setState(() => _psychicDspSettings = settings);
+  }
+
   Future<void> _updatePsychicControls(
     BuildContext context, {
     bool? autoPreampEnabled,
@@ -278,6 +284,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadPsychicDspSettings());
     unawaited(AudioOutputRouteService.instance.start());
     _pollLiveMeters();
     _meterTimer = Timer.periodic(
