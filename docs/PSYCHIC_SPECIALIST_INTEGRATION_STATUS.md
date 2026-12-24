@@ -12,7 +12,7 @@ This document distinguishes working integration adapters from trained or percept
 | --- | --- | --- | --- |
 | Bass | Completed-track offline analysis exposes the existing BassCharacterIntelligence report. | Derived DSP measurements and deterministic classifier; CI verified. | Experimental character proxy, not human-validated perception or a deployable model. |
 | Rhythm | Offline timestamped PCM-window diagnostics are exposed separately from the existing DJ profile. | Envelope/onset/periodicity proxies; synthetic unit tests and CI verified. | Not a beat tracker, BPM estimator, percussion/source classifier, or trained Rhythm specialist. |
-| Tonal | Not integrated as a specialist. | The Psychic platform architecture lists `tonal_harmonic` as planned. Existing scan data includes eight broad spectral bands and general centroid/flatness features. | No specialist taxonomy, specialist-specific feature schema, validated extractor, model, or human-gold evaluation was found in the current Psychic research branch. |
+| Tonal | Not integrated into Resonate; research adapter remains separate. | Psychic research branch now has a 24-band Bark PSD descriptor extractor, bounded harmonic-comb estimator, channel-power averaged stereo WAV diagnostic, and `tonal-harmonic-evidence-0.2.0` adapter. Exact CI for the current research commit passed. | Test-side/research-only measurements, not production DSP or a perceptual model. No human-gold evaluation; descriptors are frame-local and configuration-dependent. |
 | Spatial | Not production-integrated. | Research work only. | Movement/trajectory holdout failures remain unresolved; synthetic renderer settings are not perceptual ground truth. |
 
 ## Tonal integration gate
