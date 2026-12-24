@@ -202,8 +202,10 @@ class PsychicAutonomyService extends ChangeNotifier {
     final confidence = (plan['confidence'] as num?)?.toDouble() ?? 0;
     final status = (plan['status'] as num?)?.toInt() ?? -1;
     final fingerprint = plan['analysisFingerprint'];
-    if (fingerprint is! String || fingerprint.isEmpty) {
-      throw StateError('The plan has no verified audio-content revision.');
+    if (fingerprint is! String ||
+        fingerprint.isEmpty ||
+        fingerprint != report?['analysisFingerprint']) {
+      throw StateError('The plan does not match the current analysis revision.');
     }
 
     final route = AudioOutputRouteService.instance;
