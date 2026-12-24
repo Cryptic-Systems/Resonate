@@ -35,6 +35,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   Timer? _meterTimer;
   bool _meterPollInFlight = false;
   bool _psychicApplyInFlight = false;
+  bool _psychicAutonomyEnabled = false;
+  String? _lastAutonomousSongId;
   final ValueNotifier<bool> _psychicPlanActive = ValueNotifier<bool>(false);
 
   // Resonate brand accents (logo: blue / violet / pink / orange)
@@ -201,6 +203,26 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     );
   }
 
+  Future<void> _loadPsychicAutonomyPreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() => _psychicAutonomyEnabled =
+        prefs.getBool('psychic_autonomous_current_track') ?? false);
+  }
+
+  Future<void> _setPsychicAutonomy(bool enabled, BuildContext context) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('psychic_autonomous_current_track', enabled);
+    if (!mounted) return;
+    setState(() {
+      _psychicAutonomyEnabled = enabled;
+      _lastAutonomousSongId = null;
+    });
+    if (enabled) {
+      await _applyPsychicPlan(context);
+    }
+  }
+
   Future<void> _pollLiveMeters() async {
     if (_meterPollInFlight || !mounted) return;
     _meterPollInFlight = true;
@@ -222,9 +244,9 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     }
   }
 
-  /// Shows a review summary, then applies only after an explicit user approval.
-  /// The native registry revalidates the deck, track, route and device context.
-  Future<void> _reviewAndApplyPsychicPlan(BuildContext context) async {
+  /// Autonomous mode skips the human review gate but retains structural, track,
+  /// route and native DSP validation. Those checks protect identity and memory safety.
+  Future<void> _applyPsychicPlan(BuildContext context) async {
     if (_psychicApplyInFlight) return;
     final song = context.read<MusicProvider>().currentSong;
     if (song == null) {
@@ -277,64 +299,6 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         throw StateError('The active DSP deck is not playing the analyzed track. The plan was not applied.');
       }
       if (!mounted) return;
-      final approved = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Review Psychic adaptive EQ'),
-          content: Text(
-            'A 31-band plan is ready for this track and output. '
-            'Confidence: ${(confidence * 100).round()}%. '
-            'Available boost budget: ${boostBudget.toStringAsFixed(1)} dB. '
-            'It will affect only deck $deckId and will not change your manual DJ EQ. '
-            'The plan will crossfade into playback.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Apply plan'),
-            ),
-          ],
-        ),
-      );
-      if (approved != true || !mounted) return;
-
-      // Decode and fingerprint again after the review dialog. This catches an
-      // in-place file replacement even if the stable library ID is unchanged.
-      await analysisService.analyzeSong(song, force: true);
-      final refreshedReport = await analysisService.getPsychicAnalysis(song.id);
-      final refreshedPlan = refreshedReport?['adaptiveEqPlan'];
-      if (refreshedPlan is! Map ||
-          refreshedPlan['analysisFingerprint'] != analysisFingerprint) {
-        throw StateError('The track audio changed during review. Review the refreshed Psychic plan before applying it.');
-      }
-      final refreshedGains = refreshedPlan['gainsDb'];
-      final refreshedBudget =
-          (refreshedPlan['availableBoostBudgetDb'] as num?)?.toDouble();
-      final refreshedConfidence =
-          (refreshedPlan['confidence'] as num?)?.toDouble();
-      final refreshedStatus = (refreshedPlan['status'] as num?)?.toInt();
-      const planToleranceDb = 0.05;
-      if (refreshedPlan['valid'] != true ||
-          refreshedGains is! List ||
-          refreshedGains.length != gains.length ||
-          refreshedGains.any((value) => value is! num || !value.isFinite) ||
-          refreshedBudget == null ||
-          refreshedConfidence == null ||
-          refreshedStatus == null ||
-          refreshedStatus != planStatus ||
-          (refreshedBudget - boostBudget).abs() > planToleranceDb ||
-          (refreshedConfidence - confidence).abs() > 0.001 ||
-          List<int>.generate(gains.length, (i) => i).any((i) =>
-              ((refreshedGains[i] as num).toDouble() - gains[i]).abs() >
-              planToleranceDb)) {
-        throw StateError(
-          'Live headroom or the adaptive EQ plan changed during review. Review the updated plan before applying it.',
-        );
-      }
 
       // Re-check all mutable identities after the dialog, immediately before
       // the native write. The registry performs the same checks atomically.
@@ -422,6 +386,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadPsychicAutonomyPreference());
     unawaited(AudioOutputRouteService.instance.start());
     _pollLiveMeters();
     _meterTimer = Timer.periodic(
@@ -561,7 +526,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                 Text(
                                   song == null
                                       ? 'Start a track to review its measured adaptive-EQ plan.'
-                                      : 'Review a track- and output-specific 31-band plan. It remains separate from your manual DJ EQ.',
+                                      : 'Autonomous mode lets Psychic generate and apply each current-track 31-band plan without a confirmation dialog. Manual DJ EQ remains separate.',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 const SizedBox(height: 8),
@@ -569,17 +534,18 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                   valueListenable: _psychicPlanActive,
                                   builder: (context, active, _) => SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
-                                    title: const Text('Adaptive EQ on active deck'),
+                                    title: const Text('Autonomous current-track plan'),
                                     subtitle: Text(active
-                                        ? 'A reviewed Psychic plan is active. Turning this off clears plans on both decks.'
-                                        : 'Off until you review and approve a track-specific plan.'),
+                                        ? 'Psychic is applying current-track plans automatically. Turning this off stops new autonomous applications.'
+                                        : 'Off. Enable to let Psychic analyze and apply plans automatically.'),
                                     value: active,
                                     onChanged: _psychicApplyInFlight
                                         ? null
                                         : (enabled) {
                                             if (enabled) {
-                                              _reviewAndApplyPsychicPlan(context);
+                                              _setPsychicAutonomy(true, context);
                                             } else {
+                                              _setPsychicAutonomy(false, context);
                                               _disablePsychicAdaptiveEq(context);
                                             }
                                           },
@@ -598,8 +564,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                             child: CircularProgressIndicator(strokeWidth: 2))
                                         : const Icon(Icons.fact_check_outlined),
                                     label: Text(_psychicApplyInFlight
-                                        ? 'Checking plan…'
-                                        : 'Review & apply plan'),
+                                        ? 'Psychic is analyzing…'
+                                        : 'Run Psychic now'),
                                   ),
                                 ),
                               ],
