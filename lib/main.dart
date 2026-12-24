@@ -42,6 +42,7 @@ import 'services/voice_cue_service.dart';
 import 'services/backup_change_tracker.dart';
 import 'services/resonate_backup_service.dart';
 import 'services/resonate_permission_service.dart';
+import 'services/psychic_autonomy_service.dart';
 
 /// Brand spectrum from the Resonate mark: cyan-blue → violet → pink → orange.
 class ResonateBrand {
@@ -468,6 +469,13 @@ class ResonateApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (context) =>
               DjModeProvider(music: context.read<MusicProvider>()),
+        ),
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (context) => PsychicAutonomyService(
+            music: context.read<MusicProvider>(),
+            analysis: context.read<DjModeProvider>().analysis,
+          ),
         ),
         ChangeNotifierProvider(
           lazy: false,
