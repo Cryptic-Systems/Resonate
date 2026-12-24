@@ -112,3 +112,20 @@ endif()
 add_test(NAME psychic_output_device_c_api_tests
     COMMAND psychic_output_device_c_api_tests
 )
+
+# Psychic's evidence-limited bass character classifier consumes the existing
+# shared TrackAnalysisSummary; it does not alter Resonate's scan ABI or labels.
+add_executable(psychic_bass_character_intelligence_tests
+    psychic_bass_character_intelligence_tests.cpp
+)
+target_include_directories(psychic_bass_character_intelligence_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+)
+if(NOT MSVC)
+    target_compile_options(psychic_bass_character_intelligence_tests PRIVATE
+        -fexceptions -frtti -fno-fast-math
+    )
+endif()
+add_test(NAME psychic_bass_character_intelligence_tests
+    COMMAND psychic_bass_character_intelligence_tests
+)
