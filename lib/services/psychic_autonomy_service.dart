@@ -157,7 +157,7 @@ class PsychicAutonomyService extends ChangeNotifier {
         } catch (error) {
           _lastError = error.toString().replaceFirst('Bad state: ', '');
         }
-        if (_music.currentSong?.id != requestedId && (_enabled || _manualRun)) {
+        if (_enabled && _music.currentSong?.id != requestedId) {
           final latest = _music.currentSong;
           if (latest != null) {
             _generation++;
