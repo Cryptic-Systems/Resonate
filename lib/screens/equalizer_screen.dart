@@ -249,6 +249,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   Future<void> _applyPsychicPlan(BuildContext context) async {
     if (_psychicApplyInFlight) return;
     final song = context.read<MusicProvider>().currentSong;
+    if (song != null) _lastAutonomousSongId = song.id;
     if (song == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Start a track before applying a Psychic plan.')),
@@ -300,8 +301,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
       }
       if (!mounted) return;
 
-      // Re-check all mutable identities after the dialog, immediately before
-      // the native write. The registry performs the same checks atomically.
+      // Re-check track and route identity immediately before the native write.
       final currentSong = context.read<MusicProvider>().currentSong;
       final latestStatus = await AudioEffectsBridge.getLiveDspStatus();
       final latestDecks = latestStatus?['liveMetersByDeck'];
@@ -311,7 +311,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
           route.psychicEffectiveDeviceKind != deviceKind ||
           latestStatus?['activeDeckId'] != deckId ||
           latestDeck is! Map || latestDeck['songId'] != song.id) {
-        throw StateError('Playback or output changed during review. Re-analyze before applying.');
+        throw StateError('Playback or output changed during analysis. Psychic will retry on the next track event.');
       }
       final psychicPreferences = await SharedPreferences.getInstance();
       final transitionMs = (psychicPreferences.getDouble('psychic_adaptive_eq_transition_ms') ?? 25.0)
@@ -508,6 +508,16 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     Consumer<MusicProvider>(
                       builder: (context, music, _) {
                         final song = music.currentSong;
+                        if (_psychicAutonomyEnabled &&
+                            song != null &&
+                            _lastAutonomousSongId != song.id) {
+                          _lastAutonomousSongId = song.id;
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted && _psychicAutonomyEnabled) {
+                              unawaited(_applyPsychicPlan(context));
+                            }
+                          });
+                        }
                         return _GlassCard(
                           child: Padding(
                             padding: const EdgeInsets.all(16),
@@ -530,26 +540,23 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 const SizedBox(height: 8),
-                                ValueListenableBuilder<bool>(
-                                  valueListenable: _psychicPlanActive,
-                                  builder: (context, active, _) => SwitchListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    title: const Text('Autonomous current-track plan'),
-                                    subtitle: Text(active
-                                        ? 'Psychic is applying current-track plans automatically. Turning this off stops new autonomous applications.'
-                                        : 'Off. Enable to let Psychic analyze and apply plans automatically.'),
-                                    value: active,
-                                    onChanged: _psychicApplyInFlight
-                                        ? null
-                                        : (enabled) {
-                                            if (enabled) {
-                                              _setPsychicAutonomy(true, context);
-                                            } else {
-                                              _setPsychicAutonomy(false, context);
-                                              _disablePsychicAdaptiveEq(context);
-                                            }
-                                          },
-                                  ),
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: const Text('Autonomous current-track plan'),
+                                  subtitle: Text(_psychicAutonomyEnabled
+                                      ? 'Enabled: Psychic will analyze and apply plans as tracks change. Active DSP plan: ${_psychicPlanActive.value ? 'yes' : 'not yet'}'
+                                      : 'Off. Enable to let Psychic analyze and apply plans automatically.'),
+                                  value: _psychicAutonomyEnabled,
+                                  onChanged: _psychicApplyInFlight
+                                      ? null
+                                      : (enabled) {
+                                          if (enabled) {
+                                            _setPsychicAutonomy(true, context);
+                                          } else {
+                                            _setPsychicAutonomy(false, context);
+                                            _disablePsychicAdaptiveEq(context);
+                                          }
+                                        },
                                 ),
                                 const SizedBox(height: 4),
                                 Align(
@@ -557,12 +564,12 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                   child: FilledButton.tonalIcon(
                                     onPressed: song == null || _psychicApplyInFlight
                                         ? null
-                                        : () => _reviewAndApplyPsychicPlan(context),
+                                        : () => _applyPsychicPlan(context),
                                     icon: _psychicApplyInFlight
                                         ? const SizedBox(
                                             width: 16, height: 16,
                                             child: CircularProgressIndicator(strokeWidth: 2))
-                                        : const Icon(Icons.fact_check_outlined),
+                                        : const Icon(Icons.auto_awesome_rounded),
                                     label: Text(_psychicApplyInFlight
                                         ? 'Psychic is analyzing…'
                                         : 'Run Psychic now'),
