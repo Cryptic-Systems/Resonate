@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -27,6 +28,7 @@ class DjAnalysisService {
   final Map<String, DjTrackProfile> _profileMemory = {};
   final Map<String, DjAnalysis> _memory = {};
   final Set<String> _inFlight = {};
+  final Map<String, Completer<void>> _inFlightDone = {};
   int _analysisGeneration = 0;
 
   /// Best-effort cancellation for native PCM decode currently used by DJ analysis.
@@ -241,6 +243,14 @@ class DjAnalysisService {
     }
 
     if (_inFlight.contains(song.id)) {
+      if (force) {
+        // A forced Psychic refresh must not fall through to a previous
+        // persisted report merely because DJ/background analysis is already
+        // running for this song. Wait for that scan, then perform this
+        // explicitly requested fresh pass.
+        await _inFlightDone[song.id]?.future;
+        return analyzeSong(song, force: true, shouldContinue: shouldContinue);
+      }
       final existing = await getAnalysis(song.id);
       return existing ??
           DjAnalysis(
@@ -250,6 +260,8 @@ class DjAnalysisService {
           );
     }
     _inFlight.add(song.id);
+    final completion = Completer<void>();
+    _inFlightDone[song.id] = completion;
     try {
       final size = await _fileSize(song.filePath);
       var estimate = await _estimateWithV2Profile(song, null, isCancelled: cancelled);
@@ -322,6 +334,10 @@ class DjAnalysisService {
       );
     } finally {
       _inFlight.remove(song.id);
+      if (identical(_inFlightDone[song.id], completion)) {
+        _inFlightDone.remove(song.id);
+      }
+      if (!completion.isCompleted) completion.complete();
     }
   }
 
