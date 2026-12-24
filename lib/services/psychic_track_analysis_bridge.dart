@@ -10,6 +10,7 @@ import '../dj_engine/analysis/dj_pcm_profile_analyzer.dart';
 import '../models/song.dart';
 import 'audio_effects_bridge.dart';
 import 'audio_output_route.dart';
+import 'psychic_rhythm_window_analyzer.dart';
 
 /// Background-only bridge to Psychic's native sampled-window track analyzer/cache.
 /// It consumes the same distributed PCM windows already decoded for DJ
@@ -175,6 +176,7 @@ class PsychicTrackAnalysisBridge {
           'provenance': 'derived',
         },
         'windowCount': rms.length,
+        'rhythmDiagnostics': PsychicRhythmWindowAnalyzer.analyze(windows),
         'analysisFingerprint': analysisFingerprint,
         'fileSizeBytes': fileSizeBytes,
         'modifiedTimeNs': modifiedTimeNs,
