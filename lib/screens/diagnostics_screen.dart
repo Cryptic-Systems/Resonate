@@ -302,7 +302,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                               final tonal = report['tonalDiagnostics'] is List
                                   ? (report['tonalDiagnostics'] as List).whereType<Map>().toList()
                                   : const <Map>[];
-                              final tonalValid = tonal.where((item) => item['valid'] == true).length;
+                              final tonalValid = tonal.where((item) => item['status'] == 'measured').length;
                               final bassStatus = bass['sufficientData'] == true
                                   ? 'derived report available'
                                   : 'insufficient support';
@@ -313,7 +313,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Bass: $bassStatus'),
+                                  Text('Bass: ${bass['status'] ?? bassStatus}'),
                                   Text('Rhythm: $rhythmStatus'),
                                   Text('Tonal: $tonalStatus'),
                                   const SizedBox(height: 6),
