@@ -353,6 +353,7 @@ class AudioEffectsBridge {
     required int routeIdentity,
     required int deviceKind,
     double transitionMs = 25,
+    bool allowExperimentalStatus = false,
   }) async {
     if (!const {'A', 'B'}.contains(deckId)) {
       return <String, dynamic>{'ok': false, 'reason': 'invalid_deck'};
@@ -365,7 +366,7 @@ class AudioEffectsBridge {
       return <String, dynamic>{'ok': false, 'reason': 'invalid_gains'};
     }
     if (!confidence.isFinite || confidence < 0 || confidence > 1 ||
-        status < 0 || (status & 1) != 0 ||
+        status < 0 || ((status & 1) != 0 && !allowExperimentalStatus) ||
         routeIdentity <= 0 || deviceKind < 0 || deviceKind > 10 ||
         !transitionMs.isFinite ||
         transitionMs < 0 || transitionMs > 500) {
@@ -383,6 +384,7 @@ class AudioEffectsBridge {
           'routeIdentity': routeIdentity,
           'deviceKind': deviceKind,
           'transitionMs': transitionMs,
+          'allowExperimentalStatus': allowExperimentalStatus,
         },
       );
       if (raw is Map) return Map<String, dynamic>.from(raw);
