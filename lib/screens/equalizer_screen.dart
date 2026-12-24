@@ -7,13 +7,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/audio_effects_provider.dart';
 import '../providers/equalizer_provider.dart';
 import '../models/resonate_sound_profile.dart';
 import '../models/dsp_settings.dart';
-import '../services/audio_effects_bridge.dart';
 import '../services/audio_output_route.dart';
 import '../providers/music_provider.dart';
 import '../services/resonate_backup_service.dart';
