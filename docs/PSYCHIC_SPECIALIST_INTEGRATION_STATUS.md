@@ -154,3 +154,20 @@ The experiment removes the user-confirmation gate for adaptive EQ, not memory-sa
 4. Design and test real Rhythm-to-dynamics and Tonal-to-EQ control policies before claiming those specialists control playback.
 5. Resume Spatial only with a validated movement estimator and explicit stationary-confound tests.
 6. Run exact-head Flutter/native/Android CI and build a new APK before device testing. This commit series has not yet been CI-validated.
+
+
+## Shareable recording identity — 2026-12-24
+
+Psychic specialist reports now include a path-free `trackIdentity` object:
+- recording title, artist, album and duration from the existing Resonate Song metadata;
+- a ready-to-use external lookup query;
+- local library ID, explicitly marked as local-only;
+- optional catalog identifier slots for ISRC and MusicBrainz recording/release IDs, with an explicit unavailable status rather than invented values;
+- the sampled PCM revision fingerprint, explicitly marked as an internal cache/revision fingerprint and not a globally searchable acoustic fingerprint;
+- privacy flags confirming that the local file path and album-art URL are omitted.
+
+The shared `specialistDiagnostics` envelope carries the same identity, and its schema version is now `psychic-specialist-report-0.2.0`. The full report also exposes `trackIdentity` at its root for simpler export and review.
+
+Current Song metadata does not expose ISRC or MusicBrainz IDs, so these remain null until the media-library ingestion path can obtain and persist trusted catalog metadata. Title/artist/album search remains useful but may be ambiguous across remasters, deluxe editions, live recordings and regional releases. When reviewing a report, external research must verify the exact edition before comparing processing decisions. Documented mastering intent, public technical facts, and our inferred expected processing must remain separate.
+
+Unit tests cover populated metadata, missing/unknown metadata, no fabricated catalog IDs, and omission of private file paths. Exact-head CI is pending for this addition.
