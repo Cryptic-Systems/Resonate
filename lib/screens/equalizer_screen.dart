@@ -39,6 +39,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   bool _psychicExperimentalOverride = false;
   DspSettings? _psychicDspSettings;
   String? _lastAutonomousSongId;
+  String? _pendingAutonomousSongId;
   final ValueNotifier<bool> _psychicPlanActive = ValueNotifier<bool>(false);
 
   // Resonate brand accents (logo: blue / violet / pink / orange)
@@ -287,7 +288,13 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   /// Autonomous mode skips the human review gate but retains structural, track,
   /// route and native DSP validation. Those checks protect identity and memory safety.
   Future<void> _applyPsychicPlan(BuildContext context) async {
-    if (_psychicApplyInFlight) return;
+    if (_psychicApplyInFlight) {
+      final pendingSong = context.read<MusicProvider>().currentSong;
+      if (_psychicAutonomyEnabled && pendingSong != null) {
+        _pendingAutonomousSongId = pendingSong.id;
+      }
+      return;
+    }
     final song = context.read<MusicProvider>().currentSong;
     if (song != null) _lastAutonomousSongId = song.id;
     if (song == null) {
@@ -383,7 +390,20 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _psychicApplyInFlight = false);
+      if (mounted) {
+        setState(() => _psychicApplyInFlight = false);
+        final pendingId = _pendingAutonomousSongId;
+        _pendingAutonomousSongId = null;
+        final currentId = context.read<MusicProvider>().currentSong?.id;
+        if (_psychicAutonomyEnabled && pendingId != null && pendingId == currentId) {
+          _lastAutonomousSongId = pendingId;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _psychicAutonomyEnabled) {
+              unawaited(_applyPsychicPlan(context));
+            }
+          });
+        }
+      }
     }
   }
 
