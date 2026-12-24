@@ -4,6 +4,7 @@ import '../providers/music_provider.dart';
 import '../ui/resonate_glass.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/resonate_diagnostics.dart';
+import '../services/dj_analysis_service.dart';
 
 class DiagnosticsScreen extends StatefulWidget {
   const DiagnosticsScreen({super.key});
@@ -14,6 +15,8 @@ class DiagnosticsScreen extends StatefulWidget {
 class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   bool _loading = true;
   Map<String, dynamic> _report = const {};
+  String? _psychicSongId;
+  Future<Map<String, dynamic>?>? _psychicReportFuture;
 
   @override
   void initState() {
@@ -164,7 +167,15 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     final dspHintSkippedEvents =
         eventTypes['media3_dsp_analysis_hint_skipped'] ?? 0;
     final droppedEvents = (_report['droppedEventCount'] as num?)?.toInt() ?? 0;
-    final media3State = context.watch<MusicProvider>().media3ShadowState;
+    final music = context.watch<MusicProvider>();
+    final currentSong = music.currentSong;
+    if (_psychicSongId != currentSong?.id) {
+      _psychicSongId = currentSong?.id;
+      _psychicReportFuture = currentSong == null
+          ? null
+          : DjAnalysisService().getPsychicAnalysis(currentSong.id);
+    }
+    final media3State = music.media3ShadowState;
     final scratchSummary = 'A: ${_scratchDeckSummary(media3State?.scratchDiagnosticsA)}\n'
         'B: ${_scratchDeckSummary(media3State?.scratchDiagnosticsB)}';
 
@@ -253,6 +264,70 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                   leading: const Icon(Icons.psychology_outlined),
                   title: const Text('Intelligence stages'),
                   subtitle: Text('$intelStages distinct stages in summary'),
+                ),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          const Icon(Icons.psychology_alt_outlined),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text('Psychic specialist diagnostics',
+                              style: Theme.of(context).textTheme.titleMedium)),
+                        ]),
+                        const SizedBox(height: 8),
+                        Text(currentSong == null
+                            ? 'Start a track to inspect its latest saved specialist report.'
+                            : 'Current track: ${currentSong.title}'),
+                        const SizedBox(height: 8),
+                        if (currentSong != null)
+                          FutureBuilder<Map<String, dynamic>?>(
+                            future: _psychicReportFuture,
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState == ConnectionState.waiting) {
+                                return const LinearProgressIndicator();
+                              }
+                              final report = snapshot.data;
+                              if (report == null) {
+                                return const Text('No saved Psychic report yet. Run DJ/library analysis for this track.');
+                              }
+                              final bass = report['bassCharacter'] is Map
+                                  ? Map<String, dynamic>.from(report['bassCharacter'] as Map)
+                                  : const <String, dynamic>{};
+                              final rhythm = report['rhythmDiagnostics'] is Map
+                                  ? Map<String, dynamic>.from(report['rhythmDiagnostics'] as Map)
+                                  : const <String, dynamic>{};
+                              final tonal = report['tonalDiagnostics'] is List
+                                  ? (report['tonalDiagnostics'] as List).whereType<Map>().toList()
+                                  : const <Map>[];
+                              final tonalValid = tonal.where((item) => item['valid'] == true).length;
+                              final bassStatus = bass['sufficientData'] == true
+                                  ? 'derived report available'
+                                  : 'insufficient support';
+                              final rhythmStatus = rhythm['status']?.toString() ?? 'unavailable';
+                              final tonalStatus = tonal.isEmpty
+                                  ? 'unavailable'
+                                  : '${tonalValid}/${tonal.length} sampled windows valid';
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Bass: $bassStatus'),
+                                  Text('Rhythm: $rhythmStatus'),
+                                  Text('Tonal: $tonalStatus'),
+                                  const SizedBox(height: 6),
+                                  const Text('Spatial: research-only; not connected to playback or reported as a movement prediction.'),
+                                  const SizedBox(height: 6),
+                                  Text('These are independent diagnostic measurements, not validated perceptual predictions or playback controls.',
+                                      style: Theme.of(context).textTheme.bodySmall),
+                                ],
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
                 ListTile(
                   leading: const Icon(Icons.headphones_outlined),
