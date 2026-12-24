@@ -120,3 +120,37 @@ The next quality gate is not to add more toggles or change tuning blindly. It is
 - Compare requested settings with native readback/live meters where available, while treating meters as DSP telemetry rather than acoustic measurements.
 
 No tuning defaults or automatic behaviour were enabled by this audit. The current branch remains a draft integration PR and is not merged.
+
+
+## Experimental autonomy wiring — 2026-12-24
+
+The Equalizer screen now has an opt-in **Autonomous current-track plan** control inside the Psychic adaptive EQ card. In this first stage it:
+- runs a fresh background track analysis when enabled and when the current track changes while the Equalizer screen is mounted;
+- skips the human plan-review dialog and applies a valid 31-band plan to the active matching deck;
+- retains finite-value/31-band checks, audio-content fingerprint, track identity, output-route identity, active-deck identity, and native engine validation;
+- retains the existing native adaptive-EQ gain range of -12 to +12 dB and bounded transition time;
+- leaves manual DJ EQ and manual limiter enablement independently owned.
+
+This is foreground-screen autonomy, not yet a process-wide autonomous service. A track change during analysis can still cause an identity mismatch and a rejected plan; retry/backoff and background lifecycle orchestration remain to be implemented and tested.
+
+The Psychic adaptive EQ card also exposes live switches for the existing native DSP controls: automatic bass dynamics, automatic loudness dynamics, adaptive preamp, adaptive virtual bass and silence hygiene. These switches update the canonical versioned DspSettings snapshot and push the same settings through the existing A/B registry path. They are engine controls, not proof that Rhythm or Tonal currently drives those algorithms. Existing defaults remain unchanged.
+
+### Specialist activation truth
+
+- Rhythm and Tonal analysis already execute in the background track-analysis pipeline and their independent reports are retained. They are diagnostic proxies, not yet control policies for the live DSP engine.
+- Bass character remains a derived report. It does not yet autonomously select or tune bass DSP parameters.
+- Spatial remains research-only. No movement estimate is enabled or fed into playback; the matched stationary-panning confounds make that unsafe to promote as a working specialist without additional evidence.
+- No specialist confidence threshold, abstention rule, or evidence provenance has been silently rewritten by this change.
+
+### Experimental failure policy
+
+The experiment removes the user-confirmation gate for adaptive EQ, not memory-safety or real-time-engine integrity. Native finite checks, fixed-size plan validation, bounded parameter ranges, callback constraints and engine pass-through on unrecoverable processing failure remain. Deliberately disabling those protections would confound specialist behaviour with memory corruption, uncontrolled output or app crashes and would not produce interpretable evidence.
+
+### Next gates
+
+1. Add tests for the autonomous preference, track-change scheduling, stale-track rejection, and simultaneous analysis requests.
+2. Move track-change orchestration out of the screen lifecycle into a service owned by the playback/analysis layer.
+3. Add per-deck readback of applied plan fingerprint, specialist inputs, requested parameters and actual native parameters.
+4. Design and test real Rhythm-to-dynamics and Tonal-to-EQ control policies before claiming those specialists control playback.
+5. Resume Spatial only with a validated movement estimator and explicit stationary-confound tests.
+6. Run exact-head Flutter/native/Android CI and build a new APK before device testing. This commit series has not yet been CI-validated.
