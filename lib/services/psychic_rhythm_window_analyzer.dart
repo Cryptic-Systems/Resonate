@@ -134,7 +134,7 @@ class PsychicRhythmWindowAnalyzer {
       envelope.add(math.sqrt(variance));
     }
 
-    final peak = envelope.fold<double>(0, math.max);
+    final peak = envelope.fold<double>(0, (a, b) => math.max(a, b).toDouble());
     final duration = frameCount / window.sampleRate;
     if (peak <= 1e-9) {
       return {
@@ -147,8 +147,8 @@ class PsychicRhythmWindowAnalyzer {
     final onset = List<double>.filled(envelope.length, 0);
     var onsetPeak = 0.0;
     for (var i = 1; i < envelope.length; i++) {
-      onset[i] = math.max(0.0, envelope[i] - envelope[i - 1]);
-      onsetPeak = math.max(onsetPeak, onset[i]);
+      onset[i] = math.max(0.0, envelope[i] - envelope[i - 1]).toDouble();
+      onsetPeak = math.max(onsetPeak, onset[i]).toDouble();
     }
     if (onsetPeak <= 1e-12) {
       return {
@@ -161,7 +161,7 @@ class PsychicRhythmWindowAnalyzer {
     final refractory = math.max(
       1,
       (0.080 * window.sampleRate / _hopSize).round(),
-    );
+    ).toInt();
     final events = <int>[];
     var lastEvent = -refractory;
     for (var i = 1; i < onset.length - 1; i++) {
@@ -181,11 +181,11 @@ class PsychicRhythmWindowAnalyzer {
             .reduce((a, b) => a + b) /
         envelope.length;
     final frameRate = window.sampleRate / _hopSize;
-    final minLag = math.max(1, (frameRate / 4.0).ceil());
+    final minLag = math.max(1, (frameRate / 4.0).ceil()).toInt();
     final maxLag = math.min(
       envelope.length - 2,
       (frameRate / 0.5).floor(),
-    );
+    ).toInt();
     var bestStrength = 0.0;
     int? bestLag;
     final onsetMean = onset.reduce((a, b) => a + b) / onset.length;
