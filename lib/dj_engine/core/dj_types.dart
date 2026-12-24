@@ -228,7 +228,10 @@ class DjTrackProfile {
     this.psychicAnalysis,
   });
 
-  DjTrackProfile copyWith({Map<String, dynamic>? psychicAnalysis}) =>
+  DjTrackProfile copyWith({
+    Map<String, dynamic>? psychicAnalysis,
+    bool clearPsychicAnalysis = false,
+  }) =>
       DjTrackProfile(
         songId: songId,
         durationMs: durationMs,
@@ -247,7 +250,9 @@ class DjTrackProfile {
         waveformSegments: waveformSegments,
         analysisConfidence: analysisConfidence,
         analysisVersion: analysisVersion,
-        psychicAnalysis: psychicAnalysis ?? this.psychicAnalysis,
+        psychicAnalysis: clearPsychicAnalysis
+            ? null
+            : psychicAnalysis ?? this.psychicAnalysis,
       );
 
   bool get hasKey =>
