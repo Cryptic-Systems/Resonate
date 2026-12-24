@@ -1156,6 +1156,31 @@ class EqualizerProvider extends ChangeNotifier {
   }
 
 
+  /// Updates Psychic-owned adaptive DSP controls in the canonical settings
+  /// snapshot, then pushes the same snapshot to every registered A/B engine.
+  /// This does not change the manual limiter enable preference.
+  Future<void> updatePsychicAdaptiveControls({
+    bool? autoPreampEnabled,
+    bool? autoVirtualBassEnabled,
+    bool? silenceHygieneEnabled,
+    bool? autoBassEnabled,
+    bool? autoGainEnabled,
+  }) async {
+    await DspSettings.update((current) => current.copyWith(
+      autoPreampEnabled: autoPreampEnabled,
+      autoVirtualBassEnabled: autoVirtualBassEnabled,
+      silenceHygieneEnabled: silenceHygieneEnabled,
+      autoBassEnabled: autoBassEnabled,
+      autoGainEnabled: autoGainEnabled,
+    ));
+    final updated = await DspSettings.load();
+    await _pushLiveDspCurve(
+      settings: updated,
+      priority: PlaybackControlPriority.interactive,
+    );
+    notifyListeners();
+  }
+
   Future<void> _pushLiveDspCurve({
     DspSettings? settings,
     PlaybackControlPriority priority = PlaybackControlPriority.background,
