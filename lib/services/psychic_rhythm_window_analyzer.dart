@@ -74,7 +74,7 @@ class PsychicRhythmWindowAnalyzer {
         'onsetDensityHz': weighted('onsetDensityHz'),
         'onsetStrengthPeak': valid
             .map((r) => r['onsetStrengthPeak'] as double)
-            .fold<double>(0, math.max),
+            .fold<double>(0, (a, b) => math.max(a, b).toDouble()),
         'envelopeRmsCv': weighted('envelopeRmsCv'),
         'pulsePeriodicity': weighted('pulsePeriodicity'),
         // This is the median of independently estimated within-window rates;
@@ -188,10 +188,8 @@ class PsychicRhythmWindowAnalyzer {
     );
     var bestStrength = 0.0;
     int? bestLag;
-    final centered = onset.map((v) {
-      final onsetMean = onset.reduce((a, b) => a + b) / onset.length;
-      return v - onsetMean;
-    }).toList();
+    final onsetMean = onset.reduce((a, b) => a + b) / onset.length;
+    final centered = onset.map((v) => v - onsetMean).toList();
     final denominator = centered.fold<double>(0, (s, v) => s + v * v);
     if (maxLag >= minLag && denominator > 1e-15) {
       for (var lag = minLag; lag <= maxLag; lag++) {
