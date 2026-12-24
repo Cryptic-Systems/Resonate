@@ -94,3 +94,21 @@ endif()
 add_test(NAME psychic_output_device_intelligence_tests
     COMMAND psychic_output_device_intelligence_tests
 )
+
+# Exercise the public Psychic route-classification ABI, including argument
+# validation and conversion of platform evidence into the exported profile.
+add_executable(psychic_output_device_c_api_tests
+    psychic_output_device_c_api_tests.cpp
+)
+target_include_directories(psychic_output_device_c_api_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+)
+target_link_libraries(psychic_output_device_c_api_tests PRIVATE dsp_engine)
+if(NOT MSVC)
+    target_compile_options(psychic_output_device_c_api_tests PRIVATE
+        -fno-fast-math
+    )
+endif()
+add_test(NAME psychic_output_device_c_api_tests
+    COMMAND psychic_output_device_c_api_tests
+)
