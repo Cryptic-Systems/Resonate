@@ -366,7 +366,7 @@ class AudioEffectsBridge {
       return <String, dynamic>{'ok': false, 'reason': 'invalid_gains'};
     }
     if (!confidence.isFinite || confidence < 0 || confidence > 1 ||
-        status < 0 || ((status & 1) != 0 && !allowExperimentalStatus) ||
+        (!allowExperimentalStatus && (status < 0 || (status & 1) != 0)) ||
         routeIdentity <= 0 || deviceKind < 0 || deviceKind > 10 ||
         !transitionMs.isFinite ||
         transitionMs < 0 || transitionMs > 500) {
