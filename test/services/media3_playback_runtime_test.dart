@@ -173,6 +173,18 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     previewCalls.add('stop');
   }
   @override
+  Future<void> pauseTransitionPreview() async {
+    previewCalls.add('pause');
+  }
+  @override
+  Future<void> resumeTransitionPreview() async {
+    previewCalls.add('resume');
+  }
+  @override
+  Future<void> seekTransitionPreview(Duration position) async {
+    previewCalls.add('seek:${position.inMilliseconds}');
+  }
+  @override
   Future<void> setAudioFocusHandling(bool enabled) async {
     lastAudioFocusHandling = enabled;
     commandOrder.add('audioFocus:$enabled');
@@ -432,6 +444,105 @@ void main() {
       await Future.wait<void>([start, stop]);
 
       expect(backend.previewCalls, ['start:breakdownDrop:transition', 'started', 'stop']);
+    });
+
+    test('serializes rapid preview replacement without overlapping native decks', () async {
+      backend.previewGate = Completer<void>();
+      final firstStart = runtime.playTransitionPreview(
+        outgoingUri: Uri.parse('content://media/first-out'),
+        incomingUri: Uri.parse('content://media/first-in'),
+        outgoingStart: const Duration(seconds: 10),
+        incomingStart: const Duration(seconds: 20),
+        duration: const Duration(seconds: 5),
+        strategy: 'breakdownDrop',
+        mode: 'transition',
+      );
+      final stopFirst = runtime.stopTransitionPreview();
+      final secondStart = runtime.playTransitionPreview(
+        outgoingUri: Uri.parse('content://media/second-out'),
+        incomingUri: Uri.parse('content://media/second-in'),
+        outgoingStart: const Duration(seconds: 30),
+        incomingStart: const Duration(seconds: 40),
+        duration: const Duration(seconds: 7),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+      );
+
+      await Future<void>.delayed(Duration.zero);
+      expect(backend.previewCalls, ['start:breakdownDrop:transition']);
+      backend.previewGate!.complete();
+      await Future.wait<void>([firstStart, stopFirst, secondStart]);
+
+      expect(backend.previewCalls, [
+        'start:breakdownDrop:transition',
+        'started',
+        'stop',
+        'start:safeCrossfade:transition',
+        'started',
+      ]);
+    });
+
+    test('runtime disposal waits for an in-flight preview start then stops its decks', () async {
+      backend.previewGate = Completer<void>();
+      final start = runtime.playTransitionPreview(
+        outgoingUri: Uri.parse('content://media/outgoing-pending'),
+        incomingUri: Uri.parse('content://media/incoming-pending'),
+        outgoingStart: const Duration(seconds: 8),
+        incomingStart: const Duration(seconds: 14),
+        duration: const Duration(seconds: 6),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final disposal = runtime.dispose();
+      await Future<void>.delayed(Duration.zero);
+      expect(backend.previewCalls, ['start:safeCrossfade:transition']);
+
+      backend.previewGate!.complete();
+      await Future.wait<void>([start, disposal]);
+
+      expect(backend.previewCalls, [
+        'start:safeCrossfade:transition',
+        'started',
+        'stop',
+      ]);
+    });
+
+    test('runtime disposal stops an active isolated transition preview', () async {
+      await runtime.playTransitionPreview(
+        outgoingUri: Uri.parse('content://media/outgoing'),
+        incomingUri: Uri.parse('content://media/incoming'),
+        outgoingStart: const Duration(seconds: 8),
+        incomingStart: const Duration(seconds: 14),
+        duration: const Duration(seconds: 6),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+      );
+
+      await runtime.dispose();
+
+      expect(backend.previewCalls, [
+        'start:safeCrossfade:transition',
+        'started',
+        'stop',
+      ]);
+      expect(runtime.stopTransitionPreview, throwsStateError);
+    });
+
+    test('serializes preview pause resume and clip-relative seek commands', () async {
+      await runtime.pauseTransitionPreview();
+      await runtime.resumeTransitionPreview();
+      await runtime.seekTransitionPreview(const Duration(milliseconds: 2400));
+      expect(backend.previewCalls, ['pause', 'resume', 'seek:2400']);
+    });
+
+    test('rejects negative preview seek before reaching backend', () async {
+      await expectLater(
+        runtime.seekTransitionPreview(const Duration(milliseconds: -1)),
+        throwsArgumentError,
+      );
+      expect(backend.previewCalls, isEmpty);
     });
 
     test('rejects unsupported transition preview mode before reaching backend', () async {

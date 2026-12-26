@@ -67,6 +67,8 @@ class DjSfxRack {
   final List<String> _recentCatalogCategories = <String>[];
   String? _lastCatalogCategory;
   String? get lastSelectedCatalogAssetId => _recentCatalogAssetIds.isEmpty ? null : _recentCatalogAssetIds.last;
+  String lastSfxOutcome = 'not_attempted';
+  String? lastSfxError;
   final Map<DjSfxPreset, int> _usageCounts = <DjSfxPreset, int>{};
   DjSfxPreset? activePreset;
   bool engaged = false;
@@ -207,6 +209,8 @@ class DjSfxRack {
     String? physicalDeckId,
     String? expectedMediaId,
   }) async {
+    lastSfxOutcome = 'not_attempted';
+    lastSfxError = null;
     // Do not let two transition effects mutate the same player/EQ at once.
     if (engaged || _eqTouched) {
       await restore(
@@ -266,6 +270,13 @@ class DjSfxRack {
     }
     // Media3 session effects are restricted to capabilities implemented by
     // its canonical service session; track automation uses serialized seek/speed.
+    if (catalogSelectionAttempted) {
+      lastSfxOutcome = catalogAsset == null ? 'skipped_by_policy' : 'selected';
+    } else if (preset == null) {
+      lastSfxOutcome = 'no_catalog_capability';
+    } else {
+      lastSfxOutcome = _isSample(preset) ? 'selected_legacy_sample' : 'effect_only';
+    }
     final requested = preset ??
         (catalogSelectionAttempted && catalogAsset == null
             ? DjSfxPreset.tightGlue
@@ -338,10 +349,10 @@ class DjSfxRack {
       // canonical Media3 session. No secondary Flutter audio player is created.
       if (playbackSession != null) {
         if (catalogAsset != null) {
-          unawaited(_playCatalogOneShot(catalogAsset, score));
+          await _playCatalogOneShot(catalogAsset, score);
         } else if (preset != null && _isSample(activePreset!)) {
           // Explicit legacy preset requests retain their verified asset mapping.
-          unawaited(_playOneshot(activePreset!, score));
+          await _playOneshot(activePreset!, score);
         }
       }
       if (playbackSession != null) {
@@ -360,6 +371,8 @@ class DjSfxRack {
         unawaited(_runTrackManipulationOnSession(activePreset!, playbackSession));
       }
     } catch (e) {
+      lastSfxOutcome = 'failed';
+      lastSfxError = e.toString();
       debugPrint('DjSfxRack.engage: $e');
     }
   }
@@ -569,7 +582,11 @@ class DjSfxRack {
     required double score,
   }) async {
     final candidate = _playbackSession;
-    if (candidate is! PlaybackAuxiliaryEffectsBackend) return;
+    if (candidate is! PlaybackAuxiliaryEffectsBackend) {
+      lastSfxOutcome = 'unsupported_backend';
+      lastSfxError = 'The active playback session does not support auxiliary SFX.';
+      return;
+    }
     final auxiliary = candidate as PlaybackAuxiliaryEffectsBackend;
     final gen = ++_oneshotGen;
     try {
@@ -580,19 +597,24 @@ class DjSfxRack {
       if (gen != _oneshotGen || !engaged) return;
       _oneshotBaseVolume = djSfxOneShotVolumeForEnergy(score);
       final assetUri = Uri.parse('asset:///flutter_assets/$path');
+      lastSfxOutcome = 'play_requested';
       await auxiliary.playAuxiliarySound(assetUri, volume: _oneshotBaseVolume);
       if (gen != _oneshotGen || !engaged) {
         await auxiliary.stopAuxiliarySound();
         return;
       }
       _auxiliaryOneShotActive = true;
+      lastSfxOutcome = 'accepted_by_backend';
       final boundedDuration = durationMs.clamp(150, 10000).toInt();
       Future<void>.delayed(Duration(milliseconds: boundedDuration), () async {
         if (gen != _oneshotGen) return;
         await _stopOneshot();
       });
     } catch (e) {
+      lastSfxOutcome = 'failed';
+      lastSfxError = e.toString();
       debugPrint('DjSfxRack Media3 oneshot $label: $e');
+      rethrow;
     }
   }
 

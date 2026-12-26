@@ -27,8 +27,17 @@ class Media3PlaybackRuntime {
   PlaybackSnapshot? _pendingQueueSnapshot;
   Future<void> _connectTail = Future<void>.value();
   Future<void> _commandTail = Future<void>.value();
+  Future<void> _previewCommandTail = Future<void>.value();
 
   Stream<Media3RuntimeState> get states => _states.stream;
+
+  Stream<Map<String, Object?>> get transitionPreviewStates {
+    final backend = _backend;
+    if (backend is PlaybackTransitionPreviewTelemetryBackend) {
+      return (backend as PlaybackTransitionPreviewTelemetryBackend).transitionPreviewStates;
+    }
+    return Stream<Map<String, Object?>>.value(const <String, Object?>{});
+  }
   Media3RuntimeState get current => _current;
   List<Song> get queue => List<Song>.unmodifiable(_queue);
 
@@ -1151,7 +1160,7 @@ class Media3PlaybackRuntime {
     double sfxGain = 0.08,
     int sfxFadeInMs = 80,
     int sfxFadeOutMs = 300,
-  }) => _run(() async {
+  }) => _runPreview(() async {
     if (!DjTransitionPreviewContract.supportsStrategyName(strategy)) {
       throw ArgumentError.value(strategy, 'strategy', 'Unsupported transition preview strategy.');
     }
@@ -1190,11 +1199,38 @@ class Media3PlaybackRuntime {
     );
   });
 
-  Future<void> stopTransitionPreview() => _run(() async {
+  Future<void> stopTransitionPreview() => _runPreview(() async {
     final backend = _backend;
     if (backend is PlaybackTransitionPreviewBackend) {
       await (backend as PlaybackTransitionPreviewBackend).stopTransitionPreview();
     }
+  });
+
+  Future<void> pauseTransitionPreview() => _runPreview(() async {
+    final backend = _backend;
+    if (backend is! PlaybackTransitionPreviewBackend) {
+      throw UnsupportedError('The active backend has no isolated transition preview.');
+    }
+    await (backend as PlaybackTransitionPreviewBackend).pauseTransitionPreview();
+  });
+
+  Future<void> resumeTransitionPreview() => _runPreview(() async {
+    final backend = _backend;
+    if (backend is! PlaybackTransitionPreviewBackend) {
+      throw UnsupportedError('The active backend has no isolated transition preview.');
+    }
+    await (backend as PlaybackTransitionPreviewBackend).resumeTransitionPreview();
+  });
+
+  Future<void> seekTransitionPreview(Duration position) => _runPreview(() async {
+    if (position.isNegative) {
+      throw ArgumentError.value(position, 'position', 'Preview position must be non-negative.');
+    }
+    final backend = _backend;
+    if (backend is! PlaybackTransitionPreviewBackend) {
+      throw UnsupportedError('The active backend has no isolated transition preview.');
+    }
+    await (backend as PlaybackTransitionPreviewBackend).seekTransitionPreview(position);
   });
 
   /// Dispatches auxiliary sample playback on the same serialized native
@@ -1277,6 +1313,22 @@ class Media3PlaybackRuntime {
     return result;
   }
 
+  /// Serializes isolated preview commands independently from canonical queue
+  /// and transport commands. Runtime disposal can therefore finish preview
+  /// teardown without waiting for an unrelated, potentially blocked queue load.
+  Future<void> _runPreview(Future<void> Function() command) {
+    _ensureAlive();
+    final result = _previewCommandTail.then((_) {
+      _ensureAlive();
+      return command();
+    });
+    _previewCommandTail = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    return result;
+  }
+
   void _acceptSnapshot(PlaybackSnapshot snapshot) {
     if (_disposed) return;
     final index = Media3MusicProviderAdapter.resolveCurrentQueueIndex(
@@ -1300,6 +1352,18 @@ class Media3PlaybackRuntime {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    // Wait only for isolated preview commands, not unrelated queue/transport
+    // work that may be blocked on native I/O. Then stop preview decks before
+    // releasing the runtime's state subscription.
+    await _previewCommandTail;
+    final backend = _backend;
+    if (backend is PlaybackTransitionPreviewBackend) {
+      try {
+        await (backend as PlaybackTransitionPreviewBackend).stopTransitionPreview();
+      } catch (_) {
+        // Runtime disposal must still release its subscription and state stream.
+      }
+    }
     await _subscription?.cancel();
     await _states.close();
   }

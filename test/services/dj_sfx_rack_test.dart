@@ -59,8 +59,8 @@ void main() {
         aggressiveness: DjAggressiveness.balanced,
         playbackSession: session,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 500));
 
+      expect(rack.lastSfxOutcome, 'accepted_by_backend');
       expect(rack.lastSelectedCatalogAssetId, isNotNull);
       expect(
         session.auxiliaryCalls.any(
@@ -70,6 +70,24 @@ void main() {
         reason: 'Automatic catalogue selection must reach the verified Media3 auxiliary playback path.',
       );
 
+      await rack.restore();
+    });
+
+    test('surfaces auxiliary playback rejection instead of reporting a silent success', () async {
+      final rack = DjSfxRack(random: _SequenceRandom())
+        ..personality = DjSfxPersonality.explore;
+      final session = _RecordingDeckOverlaySession()..throwOnAuxiliaryPlay = true;
+
+      await rack.engage(
+        energyScore: 0.9,
+        transitionKind: DjTransitionKind.energyBridge,
+        aggressiveness: DjAggressiveness.balanced,
+        playbackSession: session,
+      );
+
+      expect(rack.lastSfxOutcome, 'failed');
+      expect(rack.lastSfxError, contains('auxiliary playback rejected'));
+      expect(session.auxiliaryCalls, hasLength(1));
       await rack.restore();
     });
 
@@ -569,6 +587,7 @@ class _RecordingDeckOverlaySession implements PlaybackEngineSession, PlaybackAux
   final List<double> speedCalls = <double>[];
   final List<String> auxiliaryCalls = <String>[];
   String? throwOnClearDeck;
+  bool throwOnAuxiliaryPlay = false;
 
   @override
   double playbackSpeed = 1.25;
@@ -591,6 +610,7 @@ class _RecordingDeckOverlaySession implements PlaybackEngineSession, PlaybackAux
   @override
   Future<void> playAuxiliarySound(Uri uri, {required double volume, Duration startPosition = Duration.zero, Duration? endPosition}) async {
     auxiliaryCalls.add('play:${uri.toString()}:${volume.toString()}');
+    if (throwOnAuxiliaryPlay) throw StateError('auxiliary playback rejected');
   }
 
   @override

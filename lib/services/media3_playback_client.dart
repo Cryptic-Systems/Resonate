@@ -156,6 +156,7 @@ class Media3PlaybackState {
     this.djCrossfaderPosition = 0.5,
     this.deckA,
     this.deckB,
+    this.transitionPreview = const <String, Object?>{},
     required this.hasError,
     required this.error,
   });
@@ -223,6 +224,8 @@ class Media3PlaybackState {
   final double djCrossfaderPosition;
   final Media3DjDeckSnapshot? deckA;
   final Media3DjDeckSnapshot? deckB;
+  /// Native telemetry for the isolated Transition Studio preview decks.
+  final Map<String, Object?> transitionPreview;
   final bool hasError;
   final String? error;
 
@@ -241,6 +244,7 @@ class Media3PlaybackState {
     final rawDeckA = map['deckA'];
     final rawActiveOutputRoute = map['activeOutputRoute'];
     final rawDeckB = map['deckB'];
+    final rawTransitionPreview = map['transitionPreview'];
     final audioDiagnostics = rawAudioDiagnostics is Map
         ? Map<Object?, Object?>.from(rawAudioDiagnostics)
         : const <Object?, Object?>{};
@@ -334,6 +338,7 @@ class Media3PlaybackState {
       deckB: rawDeckB is Map
           ? Media3DjDeckSnapshot.fromMap('B', Map<Object?, Object?>.from(rawDeckB))
           : null,
+      transitionPreview: diagnosticMap(rawTransitionPreview),
       hasError: boolValue(map['hasError']),
       error: stringValue(map['error']),
     );
@@ -432,6 +437,7 @@ class Media3PlaybackClient {
   final EventChannel _eventChannel;
   final bool _recordDiagnosticsEnabled;
   Media3PlaybackState? _lastObservedState;
+  int _previewSessionId = 0;
 
   Stream<Media3PlaybackState> get states =>
       (identical(_eventChannel, _defaultEventChannel)
@@ -868,7 +874,9 @@ class Media3PlaybackClient {
         throw ArgumentError('Preview SFX requires a supported URI, a trigger inside the transition, a positive duration, valid gain and non-negative fades.');
       }
     }
+    final sessionId = ++_previewSessionId;
     await _invokeAccepted('previewTransition', <String, Object>{
+      'sessionId': sessionId,
       'outgoingUri': outgoingUri.toString(), 'incomingUri': incomingUri.toString(),
       'outgoingStartMs': outgoingStart.inMilliseconds,
       'incomingStartMs': incomingStart.inMilliseconds, 'durationMs': duration.inMilliseconds,
@@ -882,7 +890,36 @@ class Media3PlaybackClient {
     });
   }
 
-  Future<void> stopTransitionPreview() => _command('stopTransitionPreview');
+  int _requirePreviewSessionId() {
+    if (_previewSessionId <= 0) {
+      throw StateError('No isolated transition preview session is active.');
+    }
+    return _previewSessionId;
+  }
+
+  Future<void> pauseTransitionPreview() => _invokeAccepted(
+        'pauseTransitionPreview', <String, Object>{'sessionId': _requirePreviewSessionId()});
+
+  Future<void> resumeTransitionPreview() => _invokeAccepted(
+        'resumeTransitionPreview', <String, Object>{'sessionId': _requirePreviewSessionId()});
+
+  Future<void> seekTransitionPreview(Duration position) async {
+    if (position.isNegative) {
+      throw ArgumentError.value(position, 'position', 'Preview position must be non-negative.');
+    }
+    await _invokeAccepted('seekTransitionPreview', <String, Object>{
+      'sessionId': _requirePreviewSessionId(),
+      'positionMs': position.inMilliseconds,
+    });
+  }
+
+  Future<void> stopTransitionPreview() async {
+    final sessionId = _previewSessionId;
+    _previewSessionId++;
+    await _invokeAccepted('stopTransitionPreview', <String, Object>{
+      'sessionId': sessionId,
+    });
+  }
 
   /// Plays a short sample through the service-owned auxiliary Media3 player.
   /// The main queue, MediaSession and audio-focus owner remain unchanged.

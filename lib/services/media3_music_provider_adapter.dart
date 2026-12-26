@@ -11,7 +11,7 @@ import 'playback_snapshot.dart';
 /// Resonate's Song/queue model into immutable Media3 descriptors and forwards
 /// the native state stream. MusicProvider can migrate its transport boundary
 /// through this facade without exposing Media3 implementation details.
-class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackCrossfadeCurveBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAutomaticDjGainBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackAutomaticDjLoopBackend, PlaybackDjScratchBackend, PlaybackDjScratchReleaseBackend, PlaybackDjScratchReadinessBackend {
+class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackTransitionPreviewTelemetryBackend, PlaybackCrossfadeBackend, PlaybackCrossfadeCurveBackend, PlaybackStandbyCueBackend, PlaybackPlaylistSyncBackend, PlaybackSpeedBackend, PlaybackPitchBackend, PlaybackDeckSpeedBackend, PlaybackDeckParametersBackend, PlaybackDeckEqOverlayBackend, PlaybackAutomaticDjGainBackend, PlaybackAudioFocusBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackTransitionPreviewBackend, PlaybackDjDeckBackend, PlaybackAutomaticDjLoopBackend, PlaybackDjScratchBackend, PlaybackDjScratchReleaseBackend, PlaybackDjScratchReadinessBackend {
   Media3MusicProviderAdapter({Media3PlaybackClient? client})
       : _client = client ?? Media3PlaybackClient();
 
@@ -27,6 +27,10 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
 
   @override
   Stream<PlaybackSnapshot> get states => _client.states.map(_snapshotFromMedia3);
+
+  @override
+  Stream<Map<String, Object?>> get transitionPreviewStates =>
+      _client.states.map((state) => state.transitionPreview);
 
   @override
   Future<void> loadQueue(List<Song> songs, {int startIndex = 0}) async {
@@ -233,6 +237,16 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
 
   @override
   Future<void> stopTransitionPreview() => _client.stopTransitionPreview();
+
+  @override
+  Future<void> pauseTransitionPreview() => _client.pauseTransitionPreview();
+
+  @override
+  Future<void> resumeTransitionPreview() => _client.resumeTransitionPreview();
+
+  @override
+  Future<void> seekTransitionPreview(Duration position) =>
+      _client.seekTransitionPreview(position);
 
   @override
   Future<void> playAuxiliarySound(

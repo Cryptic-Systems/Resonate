@@ -77,6 +77,53 @@ void main() {
       expect(state.hasError, isFalse);
     });
 
+    test('parses native isolated transition preview telemetry', () {
+      final state = Media3PlaybackState.fromMap(<Object?, Object?>{
+        'transitionPreview': <Object?, Object?>{
+          'active': true,
+          'sessionId': 7,
+          'mode': 'transition',
+          'strategy': 'safeCrossfade',
+          'positionMs': 2350,
+          'durationMs': 6500,
+          'outgoingPositionMs': 2350,
+          'incomingPositionMs': 2350,
+          'isPlaying': true,
+          'isPaused': false,
+          'progress': 0.3615,
+        },
+      });
+
+      expect(state.transitionPreview['active'], isTrue);
+      expect(state.transitionPreview['sessionId'], 7);
+      expect(state.transitionPreview['mode'], 'transition');
+      expect(state.transitionPreview['strategy'], 'safeCrossfade');
+      expect(state.transitionPreview['positionMs'], 2350);
+      expect(state.transitionPreview['durationMs'], 6500);
+      expect(state.transitionPreview['outgoingPositionMs'], 2350);
+      expect(state.transitionPreview['incomingPositionMs'], 2350);
+      expect(state.transitionPreview['isPlaying'], isTrue);
+      expect(state.transitionPreview['isPaused'], isFalse);
+    });
+
+    test('parses asynchronous Transition Studio preview failure telemetry', () {
+      final state = Media3PlaybackState.fromMap(<Object?, Object?>{
+        'transitionPreview': <Object?, Object?>{
+          'active': false,
+          'sessionId': null,
+          'lastFailureSessionId': 42,
+          'lastFailureKind': 'prepare_timeout',
+          'lastFailure': 'Timed out while preparing preview audio.',
+        },
+      });
+
+      expect(state.transitionPreview['active'], isFalse);
+      expect(state.transitionPreview['lastFailureSessionId'], 42);
+      expect(state.transitionPreview['lastFailureKind'], 'prepare_timeout');
+      expect(state.transitionPreview['lastFailure'],
+          'Timed out while preparing preview audio.');
+    });
+
     test('parses persistent DJ physical deck telemetry and crossfader', () {
       final state = Media3PlaybackState.fromMap(<Object?, Object?>{
         'djDualDeckMode': true,
@@ -523,6 +570,7 @@ void main() {
       );
       expect(captured?.method, 'previewTransition');
       expect(captured?.arguments, {
+        'sessionId': 1,
         'outgoingUri': Uri.file('/music/out.mp3').toString(),
         'incomingUri': Uri.file('/music/in.mp3').toString(),
         'outgoingStartMs': 40000,
@@ -1278,6 +1326,7 @@ void main() {
       );
       expect(captured?.method, 'previewTransition');
       expect(captured?.arguments, {
+        'sessionId': 1,
         'outgoingUri': outUri.toString(), 'incomingUri': inUri.toString(),
         'outgoingStartMs': 92000, 'incomingStartMs': 14000, 'durationMs': 6500,
         'strategy': 'breakdownDrop', 'mode': 'transition',
@@ -1285,6 +1334,58 @@ void main() {
       await client.stopTransitionPreview();
       expect(captured?.method, 'stopTransitionPreview');
     });
+    test('sends isolated preview pause resume and seek commands', () async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async {
+          calls.add(call);
+          return true;
+        },
+      );
+      final uri = Uri.file('/music/preview.mp3');
+      await client.previewTransition(
+        outgoingUri: uri,
+        incomingUri: uri,
+        outgoingStart: Duration.zero,
+        incomingStart: Duration.zero,
+        duration: const Duration(seconds: 5),
+        strategy: 'safeCrossfade',
+        mode: 'transition',
+      );
+      await client.pauseTransitionPreview();
+      await client.resumeTransitionPreview();
+      await client.seekTransitionPreview(const Duration(milliseconds: 2750));
+      expect(calls.map((call) => call.method), [
+        'previewTransition',
+        'pauseTransitionPreview',
+        'resumeTransitionPreview',
+        'seekTransitionPreview',
+      ]);
+      expect(calls.map((call) => call.arguments), [
+        {
+          'sessionId': 1,
+          'outgoingUri': uri.toString(),
+          'incomingUri': uri.toString(),
+          'outgoingStartMs': 0,
+          'incomingStartMs': 0,
+          'durationMs': 5000,
+          'strategy': 'safeCrossfade',
+          'mode': 'transition',
+        },
+        {'sessionId': 1},
+        {'sessionId': 1},
+        {'sessionId': 1, 'positionMs': 2750},
+      ]);
+    });
+
+    test('rejects negative isolated preview seek before platform dispatch', () async {
+      await expectLater(
+        client.seekTransitionPreview(const Duration(milliseconds: -1)),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects unknown strategies before invoking the platform channel', () async {
       final uri = Uri.file('/music/track.flac');
       await expectLater(client.previewTransition(

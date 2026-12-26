@@ -4,15 +4,20 @@ import 'package:provider/provider.dart';
 import '../dj_engine/core/dj_types.dart';
 import '../dj_engine/intelligence/dj_transition_brain.dart';
 import '../models/song.dart';
+import '../models/mix_project.dart';
 import '../models/dj_sfx_asset_catalog.dart';
 import '../providers/dj_mode_provider.dart';
 import '../providers/library_provider.dart';
 import '../providers/music_provider.dart';
 import '../services/dj_transition_preset_store.dart';
+import '../services/dj_transition_mix_project_handoff.dart';
+import '../services/mix_project_repository.dart';
 import '../services/dj_transition_preview_contract.dart';
 import '../services/dj_cue_snapper.dart';
 import '../services/media3_playback_client.dart';
+import '../services/playback_engine_session.dart';
 import '../ui/resonate_glass.dart';
+import 'dj_manual_mix_screen.dart';
 
 /// Pair-based cue editor. Saved markers are consumed by the DJ profiles used
 /// by the live playback transition brain.
@@ -30,22 +35,27 @@ class DjTransitionStudioScreen extends StatefulWidget {
   State<DjTransitionStudioScreen> createState() => _DjTransitionStudioScreenState();
 }
 
-class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
+class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen>
+    with WidgetsBindingObserver {
   static const _brain = DjTransitionBrain();
   Song? _outgoing, _incoming;
   DjTrackProfile? _profileA, _profileB;
   List<DjTransitionCandidate> _candidates = const [];
   DjTransitionCandidate? _recommended;
+  DjTransitionCandidate? _approvedCandidate;
+  DjTransitionCandidate? _comparisonA;
+  DjTransitionCandidate? _comparisonB;
   DjTransitionKind? _preferredKind;
   bool _hasSavedPreset = false;
   bool _repeatSameTrack = false;
   bool _snapCues = true;
   int _outCue = 0, _inCue = 0, _fadeMs = 6500;
-  bool _busy = false, _saving = false;
+  bool _busy = false, _saving = false, _handoffInProgress = false;
   bool _audioPreviewActive = false;
   bool _audioPreviewStarting = false;
   int _previewGeneration = 0;
   MusicProvider? _previewProvider;
+  PlaybackTransitionPreviewTelemetrySession? _previewSession;
   DjSfxAssetCatalog? _previewSfxCatalog;
   bool _previewSfxCatalogFailed = false;
   String _previewSfxId = '';
@@ -58,6 +68,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _outgoing = widget.initialOutgoing;
     _incoming = widget.initialIncoming;
     unawaited(_loadPreviewSfxCatalog());
@@ -145,7 +156,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         _outgoing = song; _incoming = song; _profileA = null; _profileB = null;
       } else if (outgoing) { _outgoing = song; _profileA = null; }
       else { _incoming = song; _profileB = null; }
-      _candidates = const []; _recommended = null; _preferredKind = null; _hasSavedPreset = false; _status = null; _error = null;
+      _candidates = const []; _recommended = null; _approvedCandidate = null; _comparisonA = null; _comparisonB = null;
+      _preferredKind = null; _hasSavedPreset = false; _status = null; _error = null;
     });
   }
 
@@ -162,7 +174,14 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     if (!mounted) return;
     final a = _outgoing, b = _incoming;
     if (a == null || b == null || _busy) return;
-    setState(() { _busy = true; _status = 'Analyzing outgoing track…'; _error = null; });
+    setState(() {
+      _busy = true;
+      _comparisonA = null;
+      _comparisonB = null;
+      _approvedCandidate = null;
+      _status = 'Analyzing outgoing track…';
+      _error = null;
+    });
     try {
       final pa = await _loadProfile(a);
       if (!mounted) return;
@@ -264,16 +283,75 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     }
   }
 
-  Future<void> _playAudioPreview({String mode = 'transition'}) async {
-    final candidate = _recommended;
+  Future<void> _openInMixEditor() async {
+    final outgoing = _outgoing;
+    final incoming = _incoming;
+    final candidate = _approvedCandidate;
+    if (outgoing == null || incoming == null || candidate == null ||
+        _handoffInProgress) return;
+    await _stopAudioPreview();
+    if (!mounted) return;
+    setState(() {
+      _handoffInProgress = true;
+      _error = null;
+      _status = 'Creating an editable Mix Editor project…';
+    });
+    try {
+      final idSeed = DateTime.now().microsecondsSinceEpoch;
+      final project = DjTransitionMixProjectHandoff.create(
+        outgoing: outgoing,
+        incoming: incoming,
+        candidate: candidate,
+        projectId: 'transition-mix-$idSeed',
+        outgoingOccurrenceId: 'track-out-$idSeed',
+        incomingOccurrenceId: 'track-in-$idSeed',
+        transitionId: 'transition-$idSeed',
+      );
+      // Persist first so the editor receives a real revision-1 project and
+      // its normal optimistic-revision save path remains intact.
+      final saved = await MixProjectRepository().create(project);
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => DjManualMixScreen(
+            project: saved,
+            availableSongs: [outgoing, incoming],
+          ),
+        ),
+      );
+      if (mounted) {
+        setState(() => _status =
+            'The approved transition is saved in Mix Editor. Continue editing the project there.');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Could not transfer this transition to Mix Editor: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _handoffInProgress = false);
+    }
+  }
+
+  Future<void> _playAudioPreview({
+    String mode = 'transition',
+    DjTransitionCandidate? candidateOverride,
+  }) async {
+    final candidate = candidateOverride ?? _recommended;
     final outgoing = _outgoing, incoming = _incoming;
     if (candidate == null || outgoing == null || incoming == null ||
-        _audioPreviewStarting || _audioPreviewActive) return;
+        _audioPreviewStarting) return;
+    // Replace the previous audition only after its native decks are stopped.
+    if (_audioPreviewActive) await _stopAudioPreview();
+    if (!mounted || _audioPreviewStarting) return;
     final provider = context.read<MusicProvider>();
     final generation = ++_previewGeneration;
     // Register ownership before awaiting the native command. If the screen is
     // popped while Media3 is preparing, dispose can now still stop this session.
     _previewProvider = provider;
+    final playbackSession = provider.media3PlaybackSession;
+    _previewSession = playbackSession is PlaybackTransitionPreviewTelemetrySession
+        ? playbackSession as PlaybackTransitionPreviewTelemetrySession
+        : null;
     _audioPreviewActive = true;
     _audioPreviewStarting = true;
     if (mounted) {
@@ -287,6 +365,9 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
       if (previewSfx != null) {
         await previewSfx.loadVerifiedBytes();
       }
+      // Lifecycle/track cancellation may occur while verified SFX bytes load.
+      // Do not begin native preparation for an audition whose owner is gone.
+      if (!mounted || generation != _previewGeneration) return;
       await provider.previewDjTransition(
         outgoingUri: Media3QueueItem.fromSong(outgoing).uri,
         incomingUri: Media3QueueItem.fromSong(incoming).uri,
@@ -341,6 +422,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     final provider = _previewProvider;
     _audioPreviewActive = false;
     _previewProvider = null;
+    _previewSession = null;
     if (provider == null) return;
     try {
       await provider.stopDjTransitionPreview();
@@ -349,8 +431,38 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
     }
   }
 
-  void _showPreview() {
-    final candidate = _recommended;
+  Future<void> _pauseAudioPreview() async {
+    final session = _previewSession;
+    if (session == null || !_audioPreviewActive) return;
+    try {
+      await session.pauseTransitionPreview();
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not pause audible preview: $e');
+    }
+  }
+
+  Future<void> _resumeAudioPreview() async {
+    final session = _previewSession;
+    if (session == null || !_audioPreviewActive) return;
+    try {
+      await session.resumeTransitionPreview();
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not resume audible preview: $e');
+    }
+  }
+
+  Future<void> _seekAudioPreview(int positionMs) async {
+    final session = _previewSession;
+    if (session == null || !_audioPreviewActive) return;
+    try {
+      await session.seekTransitionPreview(Duration(milliseconds: positionMs));
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not seek audible preview: $e');
+    }
+  }
+
+  void _showPreview([DjTransitionCandidate? candidateOverride]) {
+    final candidate = candidateOverride ?? _recommended;
     final outgoing = _outgoing, incoming = _incoming;
     if (candidate == null || outgoing == null || incoming == null) return;
     final outDuration = _duration(outgoing, _profileA);
@@ -392,6 +504,99 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
               const SizedBox(height: 14),
               Text('Mix-Out ' + _clock(candidate.outgoingStartMs) + ' · Mix-In ' +
                 _clock(candidate.incomingStartMs)),
+              StreamBuilder<Map<String, Object?>>(
+                stream: (context.read<MusicProvider>().media3PlaybackSession
+                        is PlaybackTransitionPreviewTelemetrySession)
+                    ? (context.read<MusicProvider>().media3PlaybackSession
+                        as PlaybackTransitionPreviewTelemetrySession).transitionPreviewStates
+                    : null,
+                builder: (context, snapshot) {
+                  final state = snapshot.data ?? const <String, Object?>{};
+                  final active = state['active'] == true;
+                  if (!active) {
+                    final failureKind = state['lastFailureKind'] as String?;
+                    final failureMessage = switch (failureKind) {
+                      'source_error' =>
+                        'A selected audio source could not be opened. Check that both tracks are still accessible and that Resonate retains permission.',
+                      'prepare_timeout' =>
+                        'Audio preparation timed out. Check the selected tracks and try the audition again.',
+                      'sfx_error' =>
+                        'The selected SFX could not be decoded. Try the transition without that SFX.',
+                      'prepare_error' =>
+                        'The native audio preview could not be prepared. Check source access and try again.',
+                      _ => null,
+                    };
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        failureMessage ??
+                            'Start an audition to see live native deck positions and transport controls.',
+                        style: failureMessage == null
+                            ? null
+                            : TextStyle(color: Theme.of(context).colorScheme.error),
+                      ),
+                    );
+                  }
+                  final mode = state['mode'] as String? ?? 'transition';
+                  final durationMs = (state['durationMs'] as num?)?.toInt() ?? candidate.durationMs;
+                  final positionMs = ((state['positionMs'] as num?)?.toInt() ?? 0)
+                      .clamp(0, durationMs);
+                  final outClipMs = (state['outgoingPositionMs'] as num?)?.toInt() ?? 0;
+                  final inClipMs = (state['incomingPositionMs'] as num?)?.toInt() ?? 0;
+                  final playing = state['isPlaying'] == true;
+                  final paused = state['isPaused'] == true;
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('LIVE NATIVE PREVIEW',
+                          style: Theme.of(dialogContext).textTheme.labelLarge),
+                        const SizedBox(height: 6),
+                        if (mode != 'incoming')
+                          Text('Outgoing source · ' + _clock(candidate.outgoingStartMs + outClipMs)),
+                        if (mode != 'outgoing')
+                          Text('Incoming source · ' + _clock(candidate.incomingStartMs + inClipMs)),
+                        const SizedBox(height: 4),
+                        Text(_clock(positionMs) + ' / ' + _clock(durationMs) +
+                            ' · ' + (playing ? 'Playing' : (paused ? 'Paused' : 'Preparing')),
+                          style: Theme.of(dialogContext).textTheme.bodySmall),
+                        Slider(
+                          value: positionMs.toDouble(),
+                          min: 0,
+                          max: durationMs > 0 ? durationMs.toDouble() : 1,
+                          onChanged: durationMs > 0
+                              ? (value) => _seekAudioPreview(value.round())
+                              : null,
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              tooltip: 'Pause preview',
+                              onPressed: playing ? _pauseAudioPreview : null,
+                              icon: const Icon(Icons.pause_rounded),
+                            ),
+                            IconButton(
+                              tooltip: 'Resume preview',
+                              onPressed: paused ? _resumeAudioPreview : null,
+                              icon: const Icon(Icons.play_arrow_rounded),
+                            ),
+                            IconButton(
+                              tooltip: 'Stop preview',
+                              onPressed: _stopAudioPreview,
+                              icon: const Icon(Icons.stop_rounded),
+                            ),
+                          ],
+                        ),
+                        if (mode == 'transition')
+                          Text('Shared clip-relative seek keeps both preview decks aligned. Source positions include each track’s cue offset.',
+                            style: Theme.of(dialogContext).textTheme.bodySmall),
+                      ],
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: 6),
               Text('Overall score ' + (candidate.score * 100).round().toString() +
                 '% · Analysis confidence ' + (candidate.confidence * 100).round().toString() + '%'),
@@ -413,7 +618,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         actions: [
           TextButton.icon(onPressed: () => _playAudioPreview(mode: 'outgoing'), icon: const Icon(Icons.skip_previous_rounded), label: const Text('Outgoing')),
           TextButton.icon(onPressed: () => _playAudioPreview(mode: 'incoming'), icon: const Icon(Icons.skip_next_rounded), label: const Text('Incoming')),
-          TextButton.icon(onPressed: _playAudioPreview, icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play transition')),
+          TextButton.icon(onPressed: () => _playAudioPreview(candidateOverride: candidate), icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play this transition')),
           TextButton.icon(onPressed: _stopAudioPreview, icon: const Icon(Icons.stop_rounded), label: const Text('Stop')),
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
         ],
@@ -461,7 +666,19 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      // Transition previews are foreground audition sessions, not background
+      // playback. Stop even when native preparation is still in flight.
+      unawaited(_stopAudioPreview());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final provider = _previewProvider;
     if (_audioPreviewActive && provider != null) {
       unawaited(provider.stopDjTransitionPreview());
@@ -496,7 +713,8 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
               if (enabled && _outgoing != null) _incoming = _outgoing;
               if (!enabled && identical(_outgoing, _incoming)) _incoming = null;
               _profileA = null; _profileB = null; _candidates = const [];
-              _recommended = null; _preferredKind = null; _hasSavedPreset = false;
+              _recommended = null; _comparisonA = null; _comparisonB = null;
+              _preferredKind = null; _approvedCandidate = null; _hasSavedPreset = false;
               _status = null; _error = null;
             });
           },
@@ -539,15 +757,15 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
             subtitle: const Text('Uses confident beats, phrase boundaries and safe mix points; free positioning remains available.'),
             onChanged: (value) => setState(() => _snapCues = value),
           ),
-          _cue('Mix-Out', 'Outgoing · ' + _clock(_outCue), _outCue, da, (v) { unawaited(_stopAudioPreview()); final cue = _snapCues ? DjCueSnapper.snap(_profileA!, v, da, outgoing: true) : v; setState(() => _outCue = cue); _rebuild(); }),
-          _cue('Mix-In', 'Incoming · ' + _clock(_inCue), _inCue, db, (v) { unawaited(_stopAudioPreview()); final cue = _snapCues ? DjCueSnapper.snap(_profileB!, v, db, outgoing: false) : v; setState(() => _inCue = cue); _rebuild(); }),
+          _cue('Mix-Out', 'Outgoing · ' + _clock(_outCue), _outCue, da, (v) { unawaited(_stopAudioPreview()); final cue = _snapCues ? DjCueSnapper.snap(_profileA!, v, da, outgoing: true) : v; setState(() { _outCue = cue; _approvedCandidate = null; }); _rebuild(); }),
+          _cue('Mix-In', 'Incoming · ' + _clock(_inCue), _inCue, db, (v) { unawaited(_stopAudioPreview()); final cue = _snapCues ? DjCueSnapper.snap(_profileB!, v, db, outgoing: false) : v; setState(() { _inCue = cue; _approvedCandidate = null; }); _rebuild(); }),
           const SizedBox(height: 10),
           _overlapWindow(da, db),
           const SizedBox(height: 8), _heading('Blend duration'),
           Text((_fadeMs / 1000).toStringAsFixed(1) + ' seconds'),
           Slider(value: _fadeMs.toDouble(), min: 2000, max: 15000, divisions: 26,
             label: (_fadeMs / 1000).toStringAsFixed(1) + ' s',
-            onChanged: (v) { unawaited(_stopAudioPreview()); setState(() => _fadeMs = v.round()); _rebuild(); }),
+            onChanged: (v) { unawaited(_stopAudioPreview()); setState(() { _fadeMs = v.round(); _approvedCandidate = null; }); _rebuild(); }),
           const SizedBox(height: 18), _heading('Transition preview SFX (optional)'),
           if (_previewSfxCatalog == null && !_previewSfxCatalogFailed)
             const Text('Loading verified catalogue…')
@@ -645,9 +863,11 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
           const SizedBox(height: 10),
           for (final candidate in _candidates) _candidate(candidate),
           const SizedBox(height: 12),
+          _comparisonPanel(),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(child: OutlinedButton.icon(
-              onPressed: _recommended == null ? null : _showPreview,
+              onPressed: _recommended == null ? null : () => _showPreview(),
               icon: const Icon(Icons.visibility_rounded),
               label: const Text('Preview transition'),
             )),
@@ -657,6 +877,19 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
                 : const Icon(Icons.save_rounded),
               label: Text(_saving ? 'Saving…' : (_repeatSameTrack ? 'Save repeat preset' : 'Save pair preset')))),
           ]),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _approvedCandidate == null || _handoffInProgress
+                ? null
+                : _openInMixEditor,
+            icon: _handoffInProgress
+                ? const SizedBox(width: 18, height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.tune_rounded),
+            label: Text(_handoffInProgress
+                ? 'Opening Mix Editor…'
+                : 'Open approved transition in Mix Editor'),
+          ),
           if (_hasSavedPreset) Align(alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _saving ? null : () async {
@@ -934,6 +1167,7 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         onTap: accepted ? () {
           unawaited(_stopAudioPreview());
           setState(() {
+            _approvedCandidate = c;
             _preferredKind = c.kind;
             _outCue = c.outgoingStartMs;
             _inCue = c.incomingStartMs;
@@ -950,8 +1184,145 @@ class _DjTransitionStudioScreenState extends State<DjTransitionStudioScreen> {
         title: Text(_kind(c.kind)),
         subtitle: Text(accepted ? details :
           '$details · Unavailable under the current DJ safety policy'),
-        trailing: Text((c.durationMs / 1000).toStringAsFixed(1) + 's'),
+        trailing: Wrap(
+          spacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text((c.durationMs / 1000).toStringAsFixed(1) + 's'),
+            IconButton(
+              tooltip: 'Assign ${_kind(c.kind)} to comparison A',
+              visualDensity: VisualDensity.compact,
+              onPressed: accepted ? () => _assignComparison('A', c) : null,
+              icon: Icon(_sameCandidate(_comparisonA, c)
+                  ? Icons.looks_one_rounded : Icons.add_circle_outline_rounded),
+            ),
+            IconButton(
+              tooltip: 'Assign ${_kind(c.kind)} to comparison B',
+              visualDensity: VisualDensity.compact,
+              onPressed: accepted ? () => _assignComparison('B', c) : null,
+              icon: Icon(_sameCandidate(_comparisonB, c)
+                  ? Icons.looks_two_rounded : Icons.add_circle_outline_rounded),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  bool _sameCandidate(DjTransitionCandidate? a, DjTransitionCandidate b) =>
+      a != null && a.kind == b.kind &&
+      a.outgoingStartMs == b.outgoingStartMs &&
+      a.incomingStartMs == b.incomingStartMs &&
+      a.durationMs == b.durationMs;
+
+  Future<void> _assignComparison(String slot, DjTransitionCandidate candidate) async {
+    final other = slot == 'A' ? _comparisonB : _comparisonA;
+    if (_sameCandidate(other, candidate)) {
+      if (mounted) {
+        setState(() => _error = 'A and B must contain different transition configurations.');
+      }
+      return;
+    }
+    await _stopAudioPreview();
+    if (!mounted) return;
+    setState(() {
+      if (slot == 'A') _comparisonA = candidate;
+      else _comparisonB = candidate;
+      _status = 'Comparison $slot set to ${_kind(candidate.kind)}.';
+      _error = null;
+    });
+  }
+
+  Future<void> _selectComparison(String slot, DjTransitionCandidate candidate) async {
+    await _stopAudioPreview();
+    if (!mounted) return;
+    setState(() {
+      _approvedCandidate = candidate;
+      _preferredKind = candidate.kind;
+      _outCue = candidate.outgoingStartMs;
+      _inCue = candidate.incomingStartMs;
+      _fadeMs = candidate.durationMs.clamp(2000, 15000);
+      _status = 'Comparison $slot selected. Its cues and blend duration are now the active pair settings.';
+      _error = null;
+    });
+    _rebuild();
+  }
+
+  Widget _comparisonPanel() {
+    final a = _comparisonA;
+    final b = _comparisonB;
+    final colors = Theme.of(context).colorScheme;
+    Widget slot(String label, DjTransitionCandidate? candidate) {
+      return Expanded(
+        child: ResonateGlassCard(
+          margin: EdgeInsets.zero,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('COMPARISON $label',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+              const SizedBox(height: 6),
+              Text(candidate == null ? 'No candidate assigned' : _kind(candidate.kind),
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 4),
+              Text(candidate == null
+                  ? 'Use the A or B control on an accepted candidate.'
+                  : '${_clock(candidate.outgoingStartMs)} out · ${_clock(candidate.incomingStartMs)} in · ${(candidate.durationMs / 1000).toStringAsFixed(1)} s',
+                style: Theme.of(context).textTheme.bodySmall),
+              if (candidate != null) ...[
+                const SizedBox(height: 4),
+                Text(DjTransitionPreviewContract.disclosureFor(
+                  candidate.kind, sfxEnabled: _selectedPreviewSfx != null),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  OutlinedButton.icon(
+                    onPressed: _audioPreviewStarting
+                        ? null
+                        : () => _playAudioPreview(candidateOverride: candidate),
+                    icon: const Icon(Icons.headphones_rounded, size: 16),
+                    label: Text('Audition $label'),
+                  ),
+                  TextButton(
+                    onPressed: () => _selectComparison(label, candidate),
+                    child: Text('Select $label'),
+                  ),
+                  IconButton(
+                    tooltip: 'Clear comparison $label',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      unawaited(_stopAudioPreview());
+                      setState(() {
+                        if (label == 'A') _comparisonA = null;
+                        else _comparisonB = null;
+                      });
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ]),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _heading('A/B audition comparison'),
+        Text('Assign two accepted candidates from this same track pair. Auditioning either one stops the previous preview before loading the alternative.',
+          style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          slot('A', a),
+          const SizedBox(width: 10),
+          slot('B', b),
+        ]),
+      ],
     );
   }
 

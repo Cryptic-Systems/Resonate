@@ -562,7 +562,7 @@ extension MusicProviderMedia3 on MusicProvider {
       if (!stillOwnsTransition()) return;
       if (!repeatSelfHandoff && _djSfxActive) {
         final plannedSfxMs = preparation?.transitionSfxTriggerMs;
-        final sfxDelay = plannedSfxMs == null
+        final plannedSfxDelay = plannedSfxMs == null
             ? Duration.zero
             : _snapSfxDelayToPhrase(
                 planned: Duration(
@@ -571,6 +571,16 @@ extension MusicProviderMedia3 on MusicProvider {
                 fadeMs: durationMs,
                 outgoingProfile: preparation?.outgoingProfile,
               );
+        // Asset verification and Media3 decoder startup happen after the
+        // trigger. Reserve enough of the blend for that work to complete;
+        // a cue scheduled 120 ms before promotion was routinely cancelled by
+        // normal transition cleanup before its sample could become audible.
+        final latestUsefulSfxStartMs = (durationMs - 1200).clamp(0, durationMs);
+        final sfxDelay = Duration(
+          milliseconds: plannedSfxDelay.inMilliseconds
+              .clamp(0, latestUsefulSfxStartMs)
+              .toInt(),
+        );
         await _engageDjTransitionSfx(
           energyScore: _lastDjEnergyScore,
           transitionKind: preparation?.transitionKind,

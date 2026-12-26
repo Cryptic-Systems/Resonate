@@ -14,7 +14,7 @@ import 'playback_engine_session.dart';
 /// constructing multiple clients or listening to native snapshots independently.
 /// The app composition root injects it and commits the provider handoff after
 /// settings and queue restoration.
-class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackCrossfadeCurveBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession, PlaybackAutomaticDjGainBackend, PlaybackAutomaticDjLoopBackend {
+class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCueBackend, PlaybackCrossfadeCurveBackend, PlaybackAuxiliaryEffectsBackend, PlaybackVoiceCueBackend, PlaybackPitchSession, PlaybackDeckParametersSession, PlaybackStateRefreshSession, PlaybackTransitionPreviewBackend, PlaybackDjDeckSession, PlaybackDjScratchSession, PlaybackDjScratchReleaseSession, PlaybackDjScratchReadinessSession, PlaybackNativeQueueSnapshotSession, PlaybackAutomaticDjGainBackend, PlaybackAutomaticDjLoopBackend, PlaybackTransitionPreviewTelemetrySession {
   Media3ProviderSession({PlaybackBackend? backend})
       : _runtime = Media3PlaybackRuntime(
           backend ?? Media3MusicProviderAdapter(),
@@ -30,6 +30,9 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
   Future<void>? _startFuture;
 
   Stream<Media3ProviderState> get states => _bridge.states;
+
+  @override
+  Stream<Map<String, Object?>> get transitionPreviewStates => _runtime.transitionPreviewStates;
 
   @override
   Stream<Media3ProviderState> get stateStream =>
@@ -329,6 +332,16 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
 
   @override
   Future<void> stopTransitionPreview() => _runtime.stopTransitionPreview();
+
+  @override
+  Future<void> pauseTransitionPreview() => _runtime.pauseTransitionPreview();
+
+  @override
+  Future<void> resumeTransitionPreview() => _runtime.resumeTransitionPreview();
+
+  @override
+  Future<void> seekTransitionPreview(Duration position) =>
+      _runtime.seekTransitionPreview(position);
 
   @override
   Future<void> playAuxiliarySound(
