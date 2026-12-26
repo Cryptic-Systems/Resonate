@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../providers/music_provider.dart';
 import '../ui/resonate_glass.dart';
-import 'dsp_settings_screen.dart';
 
 /// Playback automations only. Signal-processing controls live in DSP Engine.
 class AudioAutomationSettingsScreen extends StatelessWidget {
@@ -76,21 +75,6 @@ class AudioAutomationSettingsScreen extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              ResonateGlassCard(
-                blurEnabled: false,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.graphic_eq_rounded),
-                  title: const Text('DSP Engine settings'),
-                  subtitle: const Text('DVC, limiter, EQ, preamp, speaker protection and output processing'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const DspSettingsScreen()),
-                  ),
                 ),
               ),
             ],
