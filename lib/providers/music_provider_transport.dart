@@ -3,6 +3,22 @@ part of 'music_provider.dart';
 /// Serialized transport commands separated from the core provider body.
 /// Kept in the same Dart library to preserve access to private transport state.
 extension MusicProviderTransport on MusicProvider {
+/// Short, cancellable transport envelope on the Media3 master gain.
+Future<void> _transportGainRamp(
+  PlaybackEngineSession session,
+  double from,
+  double to,
+  bool Function() stillOwns,
+) async {
+  const steps = 6;
+  for (var i = 1; i <= steps; i++) {
+    if (!stillOwns()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    if (!stillOwns()) return;
+    await session.setVolume(from + (to - from) * i / steps);
+  }
+}
+
 Future<bool> playSong(
     Song song, {
     List<Song>? queue,
@@ -104,7 +120,26 @@ Future<void> pause({String source = 'normal_player'}) {
       try {
         if (!fromSystemFocus) _userWantsPlaying = false;
         final active = (await _ensureMedia3ProviderSessionActive())!;
-        await active.pause();
+        // Only user transport pauses use the optional fade. System/noisy
+        // interruptions must silence immediately.
+        bool ownsPause() => !_disposed &&
+            _playbackIntentGate.isCurrent(intentToken) &&
+            identical(active, _media3ProviderSession);
+        final fadeOut = pauseResumeFadeEnabled &&
+            !fromSystemFocus && !fromNoisy && active.isPlaying;
+        try {
+          if (fadeOut) {
+            await _transportGainRamp(active, 1.0, 0.0, ownsPause);
+            if (!ownsPause()) return;
+          }
+          await active.pause();
+        } finally {
+          // The serialized transport lane owns this temporary master gain.
+          // Restore it even when a newer command supersedes this one.
+          if (fadeOut && !_disposed && identical(active, _media3ProviderSession)) {
+            await active.setVolume(1.0);
+          }
+        }
         if (_disposed || !_playbackIntentGate.isCurrent(intentToken) || !identical(active, _media3ProviderSession)) return;
         await active.setAudioFocusHandling(false);
         if (_disposed || !_playbackIntentGate.isCurrent(intentToken) || !identical(active, _media3ProviderSession)) return;
@@ -406,7 +441,21 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
               playbackIntentToken: intentToken,
             );
           } else {
-            await session.play();
+            final fadeIn = pauseResumeFadeEnabled && source != 'system';
+            try {
+              if (fadeIn) await session.setVolume(0.0);
+              if (!stillOwnsResume(session)) return;
+              await session.play();
+              if (fadeIn && stillOwnsResume(session)) {
+                await _transportGainRamp(
+                  session, 0.0, 1.0, () => stillOwnsResume(session),
+                );
+              }
+            } finally {
+              if (fadeIn && !_disposed && identical(session, _media3ProviderSession)) {
+                await session.setVolume(1.0);
+              }
+            }
           }
           if (!stillOwnsResume(session)) return;
           this._reconcileMedia3ProviderSession();
