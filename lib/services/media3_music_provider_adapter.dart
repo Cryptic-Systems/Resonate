@@ -262,8 +262,16 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
   Future<void> stopAuxiliarySound() => _client.stopAuxiliarySound();
 
   @override
-  Future<void> setAudioFocusHandling(bool enabled) =>
-      _client.setAudioFocusHandling(enabled);
+  Future<void> setAudioFocusHandling(
+    bool enabled, {
+    bool automationEnabled = true,
+    int level = 2,
+  }) =>
+      _client.setAudioFocusHandling(
+        enabled,
+        automationEnabled: automationEnabled,
+        level: level,
+      );
 
   @override
   Future<void> setVolume(double value) => _client.setVolume(value);
