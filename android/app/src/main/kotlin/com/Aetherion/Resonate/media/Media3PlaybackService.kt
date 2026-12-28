@@ -2447,7 +2447,7 @@ class Media3PlaybackService : MediaSessionService() {
                     handlingNativeFocusEvent = true
                     try {
                         deck.pause()
-                        audioFocusPolicy.onUserTransportIntent()
+                        cancelPendingFocusResumeForUserIntent()
                         if (setAudioFocusHandling(true) && !isCommunicationActive()) {
                             deck.play()
                         }
