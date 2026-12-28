@@ -235,12 +235,12 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
     int level = 2,
   }) async {
     calls.add('focus:$enabled');
-    if (enabled && focusEnableGate != null) {
+    if (enabled == true && focusEnableGate != null) {
       final gate = focusEnableGate!;
       focusEnableGate = null;
       await gate.future;
     }
-    focusHandling = enabled;
+    if (enabled != null) focusHandling = enabled;
   }
 
   @override
