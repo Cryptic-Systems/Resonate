@@ -1,8 +1,10 @@
-/// Transient audio-focus / duck state (not user prefs).
+/// Flutter-side interruption/fade bookkeeping (not user preferences).
 ///
-/// Prefs live in [AudioFocusSettings]. [MusicProvider] still owns
-/// `_duckForInterruption` / `_unduckAfterInterruption` / claim-focus streams;
-/// this type holds the in-flight duck flags and resume generation.
+/// Preferences live in [AudioFocusSettings]. Android's authoritative focus
+/// requests, callbacks, and automatic-resume decisions are owned by the native
+/// Media3 service and [Media3AudioFocusPolicy]. This runtime remains for
+/// Flutter-side fade ownership and compatibility tests; its clock is not the
+/// native focus-loss clock.
 class FocusInterruptionRuntime {
   /// True while system asked us to duck (notification / nav / transient).
   bool isDucked = false;
