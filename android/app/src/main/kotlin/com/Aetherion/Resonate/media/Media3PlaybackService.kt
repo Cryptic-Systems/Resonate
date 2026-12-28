@@ -275,6 +275,7 @@ class Media3PlaybackService : MediaSessionService() {
     private var focusWasActivePlaying = false
     private var focusWasStandbyPlaying = false
     private var nativeTransientFocusLossPending = false
+    private var explicitUserFocusReleasePending = false
     private val audioFocusPolicy = Media3AudioFocusPolicy()
     private val nativeAudioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
         mainHandler.post { handleNativeAudioFocusChange(change) }
@@ -1978,6 +1979,7 @@ class Media3PlaybackService : MediaSessionService() {
         // A null enabled flag updates policy only. It intentionally preserves
         // the current AudioManager request and any in-flight interruption timer.
         if (enabled == null) return automationEnabled != null || level != null
+        if (enabled) explicitUserFocusReleasePending = false
         if (enabled && isCommunicationActive()) {
             // Close the narrow race where communication mode is already active
             // but Android has not delivered its focus-loss callback yet. Keep
@@ -2009,10 +2011,40 @@ class Media3PlaybackService : MediaSessionService() {
 
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (!enabled) {
-            audioFocusPolicy.onUserTransportIntent()
-            nativeTransientFocusLossPending = false
+            if (explicitUserFocusReleasePending) {
+                explicitUserFocusReleasePending = false
+                audioFocusPolicy.onUserTransportIntent()
+                nativeTransientFocusLossPending = false
+            } else if (nativeTransientFocusLossPending) {
+                // The provider may relinquish a just-claimed focus request
+                // after its post-request communication check. Keep the
+                // interruption timer/request alive so focus gain can resume
+                // according to the selected level.
+                nativeAudioFocusGranted = false
+                return true
+            } else if (isCommunicationActive()) {
+                // Record the communication-mode race even if Android's focus
+                // callback has not reached this service yet.
+                capturePlaybackBeforeFocusLoss()
+                val decision = audioFocusPolicy.onFocusLoss(
+                    Media3AudioFocusPolicy.Loss.TRANSIENT,
+                    focusWasActivePlaying || focusWasStandbyPlaying,
+                    SystemClock.elapsedRealtime(),
+                )
+                if (decision.restoreGain) {
+                    gainPolicy.setSystemFocusDuckGain(1f)
+                    applyDeckVolumes()
+                }
+                if (decision.pausePlayback) pauseDecksForFocus()
+                nativeTransientFocusLossPending = true
+                nativeAudioFocusGranted = false
+                return true
+            } else {
+                audioFocusPolicy.onUserTransportIntent()
+                nativeTransientFocusLossPending = false
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                nativeAudioFocusRequest?.let(audioManager::abandonAudioFocusRequest)
+                nativeAudioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
                 nativeAudioFocusRequest = null
             } else {
                 @Suppress("DEPRECATION")
@@ -2198,6 +2230,7 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** User pause/stop and external transport commands invalidate auto-resume. */
     fun cancelPendingFocusResumeForUserIntent() {
+        explicitUserFocusReleasePending = true
         audioFocusPolicy.onUserTransportIntent()
         nativeTransientFocusLossPending = false
         focusWasActivePlaying = false
@@ -3614,6 +3647,7 @@ class Media3PlaybackService : MediaSessionService() {
         djLoops.clear()
         djScratchMailboxes.values.forEach { it.clear() }
         mainHandler.removeCallbacksAndMessages(null)
+        cancelPendingFocusResumeForUserIntent()
         setAudioFocusHandling(false)
         // Clear process-local DJ EQ/filter state even if teardown bypassed the
         // normal mode-exit command. This prevents stale overlays from leaking
