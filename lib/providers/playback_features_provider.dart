@@ -35,6 +35,12 @@ class PlaybackFeaturesProvider extends ChangeNotifier implements WorkspaceLifecy
   Future<void> _sleepFadeOperations = Future<void>.value();
   bool _disposed = false;
   int _normalizationGeneration = 0;
+  // Coalesce high-frequency pitch slider updates. Media3's Sonic processor
+  // must not be repeatedly rebuilt for every pointer event, which can cause
+  // audible buffering during a drag. The latest value is still applied while
+  // the user moves the control and flushed on release.
+  Timer? _pitchApplyTimer;
+  Future<void> _pitchApplyTail = Future<void>.value();
   final LoudnessService _loudnessService = LoudnessService();
   late final Future<void> ready;
 
@@ -98,13 +104,31 @@ class PlaybackFeaturesProvider extends ChangeNotifier implements WorkspaceLifecy
 
   Future<void> setPitch(double value) async {
     pitch = value.clamp(0.5, 2.0).toDouble();
-    try {
-      if (_workspaceActive) await music.setPlaybackPitchForFeatures(pitch);
-    } catch (e) {
-      debugPrint('Playback pitch failed: $e');
-    }
+    _pitchApplyTimer?.cancel();
+    _pitchApplyTimer = Timer(const Duration(milliseconds: 45), () {
+      _enqueuePitchApply(pitch);
+    });
+    _notifyIfAlive();
+  }
+
+  /// Flush the final slider value and persist it once after the drag ends.
+  Future<void> finishPitchChange() async {
+    _pitchApplyTimer?.cancel();
+    _pitchApplyTimer = null;
+    _enqueuePitchApply(pitch);
+    await _pitchApplyTail;
     await _save();
-    notifyListeners();
+    _notifyIfAlive();
+  }
+
+  void _enqueuePitchApply(double target) {
+    _pitchApplyTail = _pitchApplyTail.then((_) async {
+      if (!_disposed && _workspaceActive) {
+        await music.setPlaybackPitchForFeatures(target);
+      }
+    }).catchError((Object error) {
+      debugPrint('Playback pitch failed: $error');
+    });
   }
 
   Future<void> setNormalizationEnabled(bool value) async {
@@ -373,6 +397,8 @@ class PlaybackFeaturesProvider extends ChangeNotifier implements WorkspaceLifecy
   @override
   void dispose() {
     _disposed = true;
+    _pitchApplyTimer?.cancel();
+    _pitchApplyTimer = null;
     _workspaceLifecycle?.unregister(this);
     ++_normalizationGeneration;
     music.removeListener(_syncEngineIfNeeded);

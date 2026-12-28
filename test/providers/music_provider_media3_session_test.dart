@@ -229,14 +229,18 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
   }
 
   @override
-  Future<void> setAudioFocusHandling(bool enabled) async {
+  Future<void> setAudioFocusHandling(
+    bool? enabled, {
+    bool automationEnabled = true,
+    int level = 2,
+  }) async {
     calls.add('focus:$enabled');
-    if (enabled && focusEnableGate != null) {
+    if (enabled == true && focusEnableGate != null) {
       final gate = focusEnableGate!;
       focusEnableGate = null;
       await gate.future;
     }
-    focusHandling = enabled;
+    if (enabled != null) focusHandling = enabled;
   }
 
   @override
@@ -673,7 +677,19 @@ void main() {
   unawaited(VoiceCueService.instance.setEnabled(false));
 
   group('MusicProvider Media3 session preparation', () {
-    setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+    setUp(() {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      // Native communication-state checks fail closed in production. Most
+      // provider tests model an ordinary non-call state, so explicitly mock
+      // the platform answer instead of relying on MissingPluginException.
+      const communicationChannel =
+          MethodChannel('com.aetherion.resonate/media_store');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(communicationChannel, (call) async {
+        if (call.method == 'isCommunicationActive') return false;
+        return null;
+      });
+    });
 
     test('applies cached volume normalization for the current Media3 track', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
@@ -694,6 +710,38 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       expect(session.gainFactors?['trackLevel'], closeTo(0.501187, 0.0001));
+      features.dispose();
+      music.dispose();
+      await session.states.close();
+      await session.audioSessions.close();
+    });
+
+    test('coalesces live pitch drags and flushes the final value without pausing', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final session = _PitchCapableFakePlaybackSession();
+      session.playingValue = true;
+      final music = MusicProvider(media3ProviderSession: session);
+      await music.prepareMedia3ProviderSession();
+      final features = PlaybackFeaturesProvider(music: music);
+      await features.ready;
+      session.calls.clear();
+
+      await features.setPitch(0.52);
+      await Future<void>.delayed(const Duration(milliseconds: 65));
+      expect(session.pitchValue, closeTo(0.52, 0.0001),
+          reason: 'Pitch should update during the drag, not only on release.');
+      await features.setPitch(0.61);
+      await features.setPitch(0.74);
+      await features.finishPitchChange();
+
+      expect(session.pitchValue, closeTo(0.74, 0.0001));
+      expect(session.calls.where((call) => call.startsWith('pitch:')).toList(),
+          <String>['pitch:0.52', 'pitch:0.74']);
+      expect(session.isPlaying, isTrue,
+          reason: 'Pitch changes must not alter the playback transport state.');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getDouble('playback_pitch'), closeTo(0.74, 0.0001));
+
       features.dispose();
       music.dispose();
       await session.states.close();
@@ -1183,8 +1231,8 @@ void main() {
       expect(session.repeatModeSet, PlaybackQueueRepeatMode.all);
       expect(session.shuffleModeSet, isTrue);
       expect(session.volumeSet, 1.0);
-      expect(session.focusHandling, isTrue,
-          reason: 'Media3 owns audio focus after the provider handoff is committed.');
+      expect(session.focusHandling, isFalse,
+          reason: 'Preparing the transport session must not acquire audio focus.');
       expect(provider.media3ProviderSessionActive, isTrue);
       expect(provider.debugLegacyEngineConstructed, isFalse,
           reason: 'A successful Media3 handoff must not create a legacy just_audio players.');
@@ -1205,6 +1253,37 @@ void main() {
       expect(provider.isPlaying, isFalse);
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
+    });
+
+    test('fails closed when communication-state platform check throws', () async {
+      const communicationChannel =
+          MethodChannel('com.aetherion.resonate/media_store');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(communicationChannel, (call) async {
+        throw PlatformException(
+          code: 'COMMUNICATION_STATE_UNAVAILABLE',
+          message: 'Simulated platform failure',
+        );
+      });
+
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final song = _song('communication-check-failure');
+
+      try {
+        expect(await provider.playSong(song, queue: <Song>[song]), isFalse);
+        expect(session.calls, isNot(contains('play')),
+            reason: 'Unknown communication state must never authorize playback.');
+        expect(session.calls, isNot(contains('focus:true')),
+            reason: 'Unknown communication state must never authorize focus acquisition.');
+      } finally {
+        provider.dispose();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(communicationChannel, null);
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
     });
 
     test('rechecks communication mode after Media3 session activation before claiming focus', () async {
@@ -1391,23 +1470,24 @@ void main() {
       var communicationChecks = 0;
       const communicationChannel =
           MethodChannel('com.aetherion.resonate/media_store');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(communicationChannel, (call) async {
-        communicationChecks++;
-        // Initial guard and post-activation guard pass; the call starts while
-        // Media3 is enabling its focus handling.
-        return communicationChecks >= 3;
-      });
-
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
       final song = _song('resume-focus-race');
 
       try {
+        // Establish the ordinary playback session before arming the race.
+        // The focus request under test is the subsequent explicit resume.
         expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
         await provider.pause();
         session.calls.clear();
         communicationChecks = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(communicationChannel, (call) async {
+          communicationChecks++;
+          // The first and post-activation checks pass. The call begins while
+          // Media3 is enabling focus; the final check must release it.
+          return communicationChecks >= 3;
+        });
 
         await provider.resumePlayback();
 
@@ -1875,10 +1955,8 @@ void main() {
         session.calls.indexOf('loadQueue'),
         lessThan(session.calls.indexOf('seek:42000')),
       );
-      expect(
-        session.calls.indexOf('seek:42000'),
-        lessThan(session.calls.indexOf('focus:true')),
-      );
+      expect(session.calls, isNot(contains('focus:true')),
+          reason: 'Restoring a queue position must not acquire audio focus.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -1973,8 +2051,8 @@ void main() {
       expect(session.calls, contains('gainFactors'));
       expect(session.gainFactors?['focusDuck'], 1.0,
           reason: 'DJ recovery must not leave a focus duck applied without focus loss');
-      expect(session.focusHandling, isTrue,
-          reason: 'DJ toggle must not transfer audio-focus ownership');
+      expect(session.focusHandling, isFalse,
+          reason: 'DJ toggle must not acquire or transfer audio-focus ownership.');
       expect(session.playingValue, isTrue,
           reason: 'DJ toggle must not pause canonical Media3 playback');
       expect(session.calls, isNot(contains('pause')));
@@ -3597,6 +3675,9 @@ void main() {
     });
 
     test('pause during post-promotion deck reset prevents stale transition finalization', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'audio_focus_pause_resume_fade_enabled': false,
+      });
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
       final outgoing = _song('pause-promotion-reset-out');
@@ -3790,6 +3871,55 @@ void main() {
         2,
         reason: 'A stalled transition must result in exactly one queue advance.',
       );
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
+    test('completion advance defers rather than skipping the queue when communication begins', () async {
+      const communicationChannel =
+          MethodChannel('com.aetherion.resonate/media_store');
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('completion-communication-outgoing');
+      final incoming = _song('completion-communication-incoming');
+
+      await provider.prepareMedia3ProviderSession();
+      expect(
+        await provider.playSong(
+          outgoing,
+          queue: <Song>[outgoing, incoming],
+        ),
+        isTrue,
+      );
+
+      // Ignore the focus claim used to start the outgoing track. The
+      // assertions below cover only work performed after the call begins.
+      session.calls.clear();
+
+      // Model a call/VoIP session beginning just as the current track ends.
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(communicationChannel, (call) async {
+        if (call.method == 'isCommunicationActive') return true;
+        return null;
+      });
+      session.completedValue = true;
+      session.playingValue = false;
+      session.positionValue = outgoing.duration;
+
+      await provider.onTrackEnded(outgoing.id);
+
+      expect(provider.currentSong?.id, outgoing.id);
+      expect(provider.queueIndex, 0);
+      expect(session.currentSongValue?.id, outgoing.id);
+      expect(
+        session.calls,
+        isNot(contains('loadQueue')),
+        reason: 'A communication interruption must not replace the active queue.',
+      );
+      expect(session.calls, isNot(contains('focus:true')));
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -5455,6 +5585,9 @@ void main() {
     });
 
     test('pause does not issue post-disposal native writes when pause is in flight', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'audio_focus_pause_resume_fade_enabled': false,
+      });
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
       final pauseGate = Completer<void>();

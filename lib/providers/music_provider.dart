@@ -528,12 +528,23 @@ class MusicProvider extends ChangeNotifier {
     if (automatic != null) _audioFocusSettings.setAutomationEnabled(automatic);
     if (level != null) _audioFocusSettings.setLevel(level);
     await _audioFocusSettings.persist();
+
+    // Keep the native decision model current even while a focus interruption
+    // is in progress. A policy-only update must not acquire or abandon focus.
+    final session = _media3ProviderSession;
+    if (_media3ProviderSessionActive && session != null) {
+      try {
+        await session.setAudioFocusHandling(
+          null,
+          automationEnabled: _audioFocusSettings.automationEnabled,
+          level: _audioFocusSettings.clampedLevel,
+        );
+      } catch (error) {
+        debugPrint('Unable to update native audio-focus policy: $error');
+      }
+    }
     notifyListeners();
   }
-  /// Short transport fade for user pause / resume (keeps next/seek snappy).
-  static const Duration _autoResumeMaxFocusLoss =
-      FocusInterruptionRuntime.autoResumeMaxFocusLoss;
-
   final PlaybackHistorySession _historySession = PlaybackHistorySession();
 
   double get volume => _volume;
@@ -865,8 +876,9 @@ class MusicProvider extends ChangeNotifier {
 
   /// Starts the injected Media3 session, restores the provider queue/settings,
   /// attaches canonical state and audio-session observers, then commits Media3
-  /// as the sole transport and focus owner. The app composition root invokes
-  /// this after provider restoration; startup failure remains fail-closed.
+  /// as the sole transport owner; focus is claimed separately for playback.
+  /// The app composition root invokes this after provider restoration;
+  /// startup failure remains fail-closed.
   Future<void> prepareMedia3ProviderSession() {
     if (_media3ProviderSessionActive) return Future<void>.value();
     return _media3HandoffFuture ??= _prepareMedia3ProviderSession();
@@ -958,7 +970,11 @@ class MusicProvider extends ChangeNotifier {
     _ensureMedia3HandoffAlive(session);
     // Defer native focus handling until the Media3 queue and state observers
     // are ready; the handoff commit below enables it as the sole focus owner.
-    await session.setAudioFocusHandling(false);
+    await session.setAudioFocusHandling(
+              false,
+              automationEnabled: _audioFocusSettings.automationEnabled,
+              level: _audioFocusSettings.clampedLevel,
+            );
     _ensureMedia3HandoffAlive(session);
     if (_queue.isEmpty) {
       await session.clearQueue();
@@ -1072,7 +1088,10 @@ class MusicProvider extends ChangeNotifier {
     // Commit the handoff only after the session has the provider queue,
     // repeat/shuffle/volume policy, and both observation subscriptions.
     // Media3 becomes the sole transport and recovery owner from this point.
-    await session.setAudioFocusHandling(true);
+    // Do not acquire focus as a side effect of session activation: callers
+    // must pass _claimAudioFocus(), which checks communication state before
+    // and after the native focus request. Enabling here bypasses that gate.
+    await session.setAudioFocusHandling(false);
     _ensureMedia3HandoffAlive(session);
     _crossfadeInProgress = false;
     _automaticCrossfadeInFlight = false;
@@ -1101,7 +1120,8 @@ class MusicProvider extends ChangeNotifier {
       'queueLength': _queue.length,
       'queueIndex': _queueIndex,
       'playing': session.isPlaying,
-      'focusEnabled': true,
+      'focusHandlingEnabled': false,
+      'focusOwnership': 'explicit_guarded_claim',
       'transportAuthority': 'media3_provider_session',
       'legacyEnginesStopped': true,
       'legacyEnginesDisposed': true,
@@ -1562,13 +1582,20 @@ class MusicProvider extends ChangeNotifier {
   /// steal focus from the call or another communication app.
   Future<bool> _isCommunicationActive() async {
     try {
-      return await _systemVolumeChannel.invokeMethod<bool>(
-            'isCommunicationActive',
-          ) ??
-          false;
+      final active = await _systemVolumeChannel.invokeMethod<bool>(
+        'isCommunicationActive',
+      );
+      // Communication-state detection is a safety gate, not an optional
+      // enhancement. A missing response or platform-channel failure must not
+      // be interpreted as proof that no call/VoIP session is active.
+      if (active == null) {
+        debugPrint('isCommunicationActive returned no state; failing closed.');
+        return true;
+      }
+      return active;
     } catch (e) {
-      debugPrint('isCommunicationActive check failed: $e');
-      return false;
+      debugPrint('isCommunicationActive check failed; failing closed: $e');
+      return true;
     }
   }
 
@@ -1611,7 +1638,11 @@ class MusicProvider extends ChangeNotifier {
           return false;
         }
 
-        await session!.setAudioFocusHandling(true);
+        await session!.setAudioFocusHandling(
+          true,
+          automationEnabled: _audioFocusSettings.automationEnabled,
+          level: _audioFocusSettings.clampedLevel,
+        );
 
         // Communication can begin during the platform focus request itself.
         // Recheck after that await and immediately relinquish Media3 focus;
@@ -2352,7 +2383,14 @@ class MusicProvider extends ChangeNotifier {
           if (!sessionPlaying && _userWantsPlaying) {
             if (_media3ProviderSessionActive) {
               if (!ownsCompletionAdvance()) return;
-              await _media3ProviderSession!.setAudioFocusHandling(true);
+              if (!await _claimAudioFocus(
+                reason: 'completion_auto_advance',
+              )) {
+                _userWantsPlaying = false;
+                isPlaying = false;
+                notifyListeners();
+                return;
+              }
               if (!ownsCompletionAdvance()) return;
               await _media3ProviderSession!.play();
               if (!ownsCompletionAdvance()) {
@@ -2383,6 +2421,23 @@ class MusicProvider extends ChangeNotifier {
                 ? _media3ProviderSession!.isPlaying
                 : (_media3ProviderSession?.isPlaying ?? false),
           });
+          return;
+        }
+
+        // A communication session can begin between completion detection and
+        // the guarded focus claim inside playSong. That is not a bad media
+        // item: preserve the user's playback intent and stop advancing rather
+        // than skipping the rest of the queue while focus is unavailable.
+        if (await _isCommunicationActive()) {
+          _userWantsPlaying = true;
+          isPlaying = false;
+          await ResonateDiagnostics.record('completion_advance_deferred', {
+            'reason': 'communication_active_or_state_unavailable',
+            'fromSongId': fromSongId,
+            'candidateSongId': candidate.id,
+            'queueIndex': _queueIndex,
+          });
+          notifyListeners();
           return;
         }
 

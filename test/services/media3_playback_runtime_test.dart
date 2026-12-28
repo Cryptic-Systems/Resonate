@@ -173,7 +173,11 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
     previewCalls.add('stop');
   }
   @override
-  Future<void> setAudioFocusHandling(bool enabled) async {
+  Future<void> setAudioFocusHandling(
+    bool? enabled, {
+    bool automationEnabled = true,
+    int level = 2,
+  }) async {
     lastAudioFocusHandling = enabled;
     commandOrder.add('audioFocus:$enabled');
   }

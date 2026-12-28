@@ -799,6 +799,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       playback.setPitch(value);
                       setDialogState(() {});
                     },
+                    onChangeEnd: (_) {
+                      unawaited(playback.finishPitchChange());
+                    },
                   ),
                 ],
               );

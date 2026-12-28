@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -27,22 +29,52 @@ class _DjConsoleDeckTempoControlState
   double? _previewPercent;
   bool? _keyLockEnabled;
   bool _busy = false;
+  bool _dragging = false;
+  bool _applyQueued = false;
+  double? _queuedPercent;
+  bool? _queuedKeyLock;
+  Timer? _applyTimer;
 
-  Future<void> _apply(
+  void _queueApply(
     BuildContext context, {
     required MusicProvider music,
     required double percent,
     required bool keyLock,
-  }) async {
-    if (_busy) return;
+    bool flush = false,
+  }) {
+    _queuedPercent = percent;
+    _queuedKeyLock = keyLock;
+    _applyQueued = true;
+    _applyTimer?.cancel();
+    _applyTimer = Timer(
+      flush ? Duration.zero : const Duration(milliseconds: 45),
+      () {
+        _applyTimer = null;
+        unawaited(_drainApply(context, music));
+      },
+    );
+  }
+
+  Future<void> _drainApply(BuildContext context, MusicProvider music) async {
+    if (_busy || !_applyQueued || !mounted) return;
+    final percent = _queuedPercent;
+    final keyLock = _queuedKeyLock;
+    if (percent == null || keyLock == null) return;
+    _applyQueued = false;
     final state = music.media3ShadowState;
     final deck = widget.physicalDeckId == 'A' ? state?.deckA : state?.deckB;
-    if (state?.djDualDeckMode != true || deck?.mediaId == null) return;
+    if (state?.djDualDeckMode != true || deck?.mediaId == null) {
+      if (mounted && !_dragging) setState(() => _previewPercent = null);
+      return;
+    }
     final parameters = DjConsoleTempoPolicy.parametersFor(
       percent: percent,
       keyLockEnabled: keyLock,
     );
-    if (parameters == null) return;
+    if (parameters == null) {
+      if (mounted && !_dragging) setState(() => _previewPercent = null);
+      return;
+    }
 
     setState(() => _busy = true);
     try {
@@ -51,20 +83,35 @@ class _DjConsoleDeckTempoControlState
         speed: parameters.speed,
         pitch: parameters.pitch,
       );
-      if (!mounted) return;
-      setState(() {
-        _previewPercent = null;
-        _keyLockEnabled = keyLock;
-      });
+      if (mounted) setState(() => _keyLockEnabled = keyLock);
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _previewPercent = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Tempo update was not applied: $error')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Tempo update was not applied: $error')),
+        );
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          if (!_dragging && !_applyQueued) _previewPercent = null;
+        });
+        if (_applyQueued) {
+          _applyTimer?.cancel();
+          _applyTimer = Timer(const Duration(milliseconds: 45), () {
+            _applyTimer = null;
+            unawaited(_drainApply(context, music));
+          });
+        }
+      }
     }
+  }
+
+  @override
+  void dispose() {
+    _applyTimer?.cancel();
+    _applyTimer = null;
+    super.dispose();
   }
 
   @override
@@ -97,7 +144,7 @@ class _DjConsoleDeckTempoControlState
                 : true);
         final shownPercent = (_previewPercent ?? percent)
             .clamp(-6.0, 6.0).toDouble();
-        final canWrite = !_busy &&
+        final canWrite =
             state?.djDualDeckMode == true &&
             deck?.mediaId != null &&
             telemetryValid &&
@@ -139,15 +186,30 @@ class _DjConsoleDeckTempoControlState
                     divisions: 120,
                     value: shownPercent,
                     onChanged: canWrite
-                        ? (value) => setState(() => _previewPercent = value)
-                        : null,
-                    onChangeEnd: canWrite
-                        ? (value) => _apply(
+                        ? (value) {
+                            setState(() {
+                              _dragging = true;
+                              _previewPercent = value;
+                            });
+                            _queueApply(
                               context,
                               music: music,
                               percent: value,
                               keyLock: keyLock,
-                            )
+                            );
+                          }
+                        : null,
+                    onChangeEnd: canWrite
+                        ? (value) {
+                            _dragging = false;
+                            _queueApply(
+                              context,
+                              music: music,
+                              percent: value,
+                              keyLock: keyLock,
+                              flush: true,
+                            );
+                          }
                         : null,
                   ),
                 ),
@@ -176,11 +238,12 @@ class _DjConsoleDeckTempoControlState
                 child: Switch.adaptive(
                   value: keyLock,
                   onChanged: canWrite
-                      ? (value) => _apply(
+                      ? (value) => _queueApply(
                             context,
                             music: music,
                             percent: shownPercent,
                             keyLock: value,
+                            flush: true,
                           )
                       : null,
                 ),
