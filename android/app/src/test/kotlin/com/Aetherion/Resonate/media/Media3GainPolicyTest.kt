@@ -19,6 +19,36 @@ class Media3GainPolicyTest {
     }
 
     @Test
+    fun nativeFocusDuckComposesWithoutBeingOverwrittenByUserGainUpdates() {
+        val policy = Media3GainPolicy(initialMasterVolume = 0.8f)
+        assertTrue(
+            policy.setGainFactors(
+                trackLevel = 0.9f,
+                preamp = 1f,
+                sleepFade = 0.75f,
+                focusDuck = 0.8f,
+            ),
+        )
+        assertTrue(policy.setSystemFocusDuckGain(0.18f))
+        val ducked = 0.8f * 0.9f * 0.75f * 0.8f * 0.18f
+        assertEquals(ducked, policy.activeVolume(), 0.0001f)
+
+        assertTrue(
+            policy.setGainFactors(
+                trackLevel = 0.7f,
+                preamp = 1f,
+                sleepFade = 0.5f,
+                focusDuck = 0.6f,
+            ),
+        )
+        assertEquals(0.8f * 0.7f * 0.5f * 0.6f * 0.18f, policy.activeVolume(), 0.0001f)
+
+        assertTrue(policy.setSystemFocusDuckGain(1f))
+        assertEquals(0.8f * 0.7f * 0.5f * 0.6f, policy.activeVolume(), 0.0001f)
+        assertFalse(policy.setSystemFocusDuckGain(Float.NaN))
+    }
+
+    @Test
     fun masterVolumeScalesBothDecksDuringFade() {
         val policy = Media3GainPolicy(initialMasterVolume = 0.4f)
         policy.setCrossfadeGains(active = 0.6f, standby = 0.8f)
