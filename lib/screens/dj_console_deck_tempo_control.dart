@@ -63,12 +63,18 @@ class _DjConsoleDeckTempoControlState
     _applyQueued = false;
     final state = music.media3ShadowState;
     final deck = widget.physicalDeckId == 'A' ? state?.deckA : state?.deckB;
-    if (state?.djDualDeckMode != true || deck?.mediaId == null) return;
+    if (state?.djDualDeckMode != true || deck?.mediaId == null) {
+      if (mounted && !_dragging) setState(() => _previewPercent = null);
+      return;
+    }
     final parameters = DjConsoleTempoPolicy.parametersFor(
       percent: percent,
       keyLockEnabled: keyLock,
     );
-    if (parameters == null) return;
+    if (parameters == null) {
+      if (mounted && !_dragging) setState(() => _previewPercent = null);
+      return;
+    }
 
     setState(() => _busy = true);
     try {
