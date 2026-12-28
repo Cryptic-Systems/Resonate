@@ -40,18 +40,81 @@ void main() {
       expect(runtime.ownsResumeGeneration(second), isTrue);
     });
 
-    test('focus-loss auto-resume is allowed through the limit but not after it', () {
+    test('Level 3 auto-resume window is exactly 30 seconds', () {
       final runtime = FocusInterruptionRuntime();
       final lostAt = DateTime.utc(2026, 1, 1, 12);
       runtime.markFocusLost(lostAt);
 
       expect(
-        runtime.mayAutoResume(lostAt.add(const Duration(minutes: 3))),
+        runtime.mayAutoResume(
+          lostAt.add(const Duration(seconds: 30)),
+          level: 3,
+        ),
+        isTrue,
+      );
+      expect(
+        runtime.mayAutoResume(
+          lostAt.add(const Duration(seconds: 30, milliseconds: 1)),
+          level: 3,
+        ),
+        isFalse,
+      );
+    });
+
+    test('Level 4 auto-resume window is exactly three minutes', () {
+      final runtime = FocusInterruptionRuntime();
+      final lostAt = DateTime.utc(2026, 1, 1, 12);
+      runtime.markFocusLost(lostAt);
+
+      expect(
+        runtime.mayAutoResume(
+          lostAt.add(const Duration(minutes: 3)),
+          level: 4,
+        ),
         isTrue,
       );
       expect(
         runtime.mayAutoResume(
           lostAt.add(const Duration(minutes: 3, milliseconds: 1)),
+          level: 4,
+        ),
+        isFalse,
+      );
+    });
+
+    test('Levels 1/2 and disabled automation never auto-resume after loss', () {
+      final runtime = FocusInterruptionRuntime();
+      final lostAt = DateTime.utc(2026, 1, 1, 12);
+      runtime.markFocusLost(lostAt);
+
+      for (final level in [1, 2]) {
+        expect(
+          runtime.mayAutoResume(
+            lostAt.add(const Duration(seconds: 1)),
+            level: level,
+          ),
+          isFalse,
+        );
+      }
+      expect(
+        runtime.mayAutoResume(
+          lostAt.add(const Duration(seconds: 1)),
+          level: 4,
+          automationEnabled: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('focus-loss auto-resume rejects negative elapsed time', () {
+      final runtime = FocusInterruptionRuntime();
+      final lostAt = DateTime.utc(2026, 1, 1, 12);
+      runtime.markFocusLost(lostAt);
+
+      expect(
+        runtime.mayAutoResume(
+          lostAt.subtract(const Duration(milliseconds: 1)),
+          level: 4,
         ),
         isFalse,
       );
