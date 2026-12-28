@@ -1072,7 +1072,10 @@ class MusicProvider extends ChangeNotifier {
     // Commit the handoff only after the session has the provider queue,
     // repeat/shuffle/volume policy, and both observation subscriptions.
     // Media3 becomes the sole transport and recovery owner from this point.
-    await session.setAudioFocusHandling(true);
+    // Do not acquire focus as a side effect of session activation: callers
+    // must pass _claimAudioFocus(), which checks communication state before
+    // and after the native focus request. Enabling here bypasses that gate.
+    await session.setAudioFocusHandling(false);
     _ensureMedia3HandoffAlive(session);
     _crossfadeInProgress = false;
     _automaticCrossfadeInFlight = false;
