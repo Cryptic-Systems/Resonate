@@ -138,7 +138,7 @@ class _Backend implements PlaybackBackend, PlaybackCrossfadeBackend, PlaybackSpe
   Future<void> stopAuxiliarySound() async => calls.add('auxStop');
   @override
   Future<void> setAudioFocusHandling(
-    bool enabled, {
+    bool? enabled, {
     bool automationEnabled = true,
     int level = 2,
   }) async {
