@@ -865,7 +865,7 @@ class MusicProvider extends ChangeNotifier {
 
   /// Starts the injected Media3 session, restores the provider queue/settings,
   /// attaches canonical state and audio-session observers, then commits Media3
-  /// as the sole transport and focus owner. The app composition root invokes
+  /// as the sole transport owner; focus is claimed separately for playback. The app composition root invokes
   /// this after provider restoration; startup failure remains fail-closed.
   Future<void> prepareMedia3ProviderSession() {
     if (_media3ProviderSessionActive) return Future<void>.value();
@@ -1104,7 +1104,7 @@ class MusicProvider extends ChangeNotifier {
       'queueLength': _queue.length,
       'queueIndex': _queueIndex,
       'playing': session.isPlaying,
-      'focusEnabled': true,
+      'focusEnabled': false,
       'transportAuthority': 'media3_provider_session',
       'legacyEnginesStopped': true,
       'legacyEnginesDisposed': true,
@@ -2362,7 +2362,14 @@ class MusicProvider extends ChangeNotifier {
           if (!sessionPlaying && _userWantsPlaying) {
             if (_media3ProviderSessionActive) {
               if (!ownsCompletionAdvance()) return;
-              await _media3ProviderSession!.setAudioFocusHandling(true);
+              if (!await _claimAudioFocus(
+                reason: 'completion_auto_advance',
+              )) {
+                _userWantsPlaying = false;
+                isPlaying = false;
+                notifyListeners();
+                return;
+              }
               if (!ownsCompletionAdvance()) return;
               await _media3ProviderSession!.play();
               if (!ownsCompletionAdvance()) {
