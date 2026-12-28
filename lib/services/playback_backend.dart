@@ -33,7 +33,11 @@ abstract interface class PlaybackBackend {
 /// Optional capability for explicit ownership of Android audio-focus requests.
 /// Disabling requests is safe only after another playback owner has taken over.
 abstract interface class PlaybackAudioFocusBackend {
-  Future<void> setAudioFocusHandling(bool enabled);
+  Future<void> setAudioFocusHandling(
+    bool enabled, {
+    bool automationEnabled = true,
+    int level = 2,
+  });
 }
 
 /// Optional playback-rate capability. Backends without native speed support
