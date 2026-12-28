@@ -274,6 +274,7 @@ class Media3PlaybackService : MediaSessionService() {
     private var handlingNativeFocusEvent = false
     private var focusWasActivePlaying = false
     private var focusWasStandbyPlaying = false
+    private var nativeTransientFocusLossPending = false
     private val audioFocusPolicy = Media3AudioFocusPolicy()
     private val nativeAudioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
         mainHandler.post { handleNativeAudioFocusChange(change) }
@@ -1982,14 +1983,17 @@ class Media3PlaybackService : MediaSessionService() {
             // but Android has not delivered its focus-loss callback yet. Keep
             // the request registered so Android can still deliver focus gain
             // after the call; the policy timer starts from this guard event.
-            capturePlaybackBeforeFocusLoss()
-            val wasPlaying = focusWasActivePlaying || focusWasStandbyPlaying
-            val decision = audioFocusPolicy.onFocusLoss(
-                Media3AudioFocusPolicy.Loss.TRANSIENT,
-                wasPlaying,
-                SystemClock.elapsedRealtime(),
-            )
-            if (decision.pausePlayback) pauseDecksForFocus()
+            if (!nativeTransientFocusLossPending) {
+                capturePlaybackBeforeFocusLoss()
+                val wasPlaying = focusWasActivePlaying || focusWasStandbyPlaying
+                val decision = audioFocusPolicy.onFocusLoss(
+                    Media3AudioFocusPolicy.Loss.TRANSIENT,
+                    wasPlaying,
+                    SystemClock.elapsedRealtime(),
+                )
+                if (decision.pausePlayback) pauseDecksForFocus()
+                nativeTransientFocusLossPending = true
+            }
             nativeAudioFocusGranted = false
             return false
         }
@@ -2002,6 +2006,7 @@ class Media3PlaybackService : MediaSessionService() {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (!enabled) {
             audioFocusPolicy.onUserTransportIntent()
+            nativeTransientFocusLossPending = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 nativeAudioFocusRequest?.let(audioManager::abandonAudioFocusRequest)
                 nativeAudioFocusRequest = null
@@ -2067,6 +2072,7 @@ class Media3PlaybackService : MediaSessionService() {
         if (isDestroyed) return
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                nativeTransientFocusLossPending = false
                 capturePlaybackBeforeFocusLoss()
                 val wasPlaying = focusWasActivePlaying || focusWasStandbyPlaying
                 val decision = audioFocusPolicy.onFocusLoss(
@@ -2082,19 +2088,23 @@ class Media3PlaybackService : MediaSessionService() {
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 nativeAudioFocusGranted = false
-                capturePlaybackBeforeFocusLoss()
-                val decision = audioFocusPolicy.onFocusLoss(
-                    Media3AudioFocusPolicy.Loss.TRANSIENT,
-                    focusWasActivePlaying || focusWasStandbyPlaying,
-                    SystemClock.elapsedRealtime(),
-                )
-                if (decision.restoreGain) {
-                    gainPolicy.setSystemFocusDuckGain(1f)
-                    applyDeckVolumes()
+                if (!nativeTransientFocusLossPending) {
+                    capturePlaybackBeforeFocusLoss()
+                    val decision = audioFocusPolicy.onFocusLoss(
+                        Media3AudioFocusPolicy.Loss.TRANSIENT,
+                        focusWasActivePlaying || focusWasStandbyPlaying,
+                        SystemClock.elapsedRealtime(),
+                    )
+                    if (decision.restoreGain) {
+                        gainPolicy.setSystemFocusDuckGain(1f)
+                        applyDeckVolumes()
+                    }
+                    if (decision.pausePlayback) pauseDecksForFocus()
+                    nativeTransientFocusLossPending = true
                 }
-                if (decision.pausePlayback) pauseDecksForFocus()
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
+                nativeTransientFocusLossPending = false
                 capturePlaybackBeforeFocusLoss()
                 val decision = audioFocusPolicy.onFocusLoss(
                     Media3AudioFocusPolicy.Loss.PERMANENT,
@@ -2117,6 +2127,7 @@ class Media3PlaybackService : MediaSessionService() {
                 nativeAudioFocusGranted = false
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
+                nativeTransientFocusLossPending = false
                 nativeAudioFocusGranted = true
                 val decision = audioFocusPolicy.onFocusGain(
                     SystemClock.elapsedRealtime(),
@@ -2173,6 +2184,7 @@ class Media3PlaybackService : MediaSessionService() {
     /** User pause/stop and external transport commands invalidate auto-resume. */
     fun cancelPendingFocusResumeForUserIntent() {
         audioFocusPolicy.onUserTransportIntent()
+        nativeTransientFocusLossPending = false
         focusWasActivePlaying = false
         focusWasStandbyPlaying = false
         gainPolicy.setSystemFocusDuckGain(1f)
