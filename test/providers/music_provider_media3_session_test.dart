@@ -1207,6 +1207,37 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     });
 
+    test('fails closed when communication-state platform check throws', () async {
+      const communicationChannel =
+          MethodChannel('com.aetherion.resonate/media_store');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(communicationChannel, (call) async {
+        throw PlatformException(
+          code: 'COMMUNICATION_STATE_UNAVAILABLE',
+          message: 'Simulated platform failure',
+        );
+      });
+
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final song = _song('communication-check-failure');
+
+      try {
+        expect(await provider.playSong(song, queue: <Song>[song]), isFalse);
+        expect(session.calls, isNot(contains('play')),
+            reason: 'Unknown communication state must never authorize playback.');
+        expect(session.calls, isNot(contains('focus:true')),
+            reason: 'Unknown communication state must never authorize focus acquisition.');
+      } finally {
+        provider.dispose();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(communicationChannel, null);
+        await Future<void>.delayed(Duration.zero);
+        await session.audioSessions.close();
+        await session.states.close();
+      }
+    });
+
     test('rechecks communication mode after Media3 session activation before claiming focus', () async {
       var simulateCall = false;
       var communicationChecks = 0;
