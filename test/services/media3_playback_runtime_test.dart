@@ -174,7 +174,7 @@ class FakePlaybackBackend implements PlaybackBackend, PlaybackCrossfadeBackend, 
   }
   @override
   Future<void> setAudioFocusHandling(
-    bool enabled, {
+    bool? enabled, {
     bool automationEnabled = true,
     int level = 2,
   }) async {
