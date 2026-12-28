@@ -384,9 +384,7 @@ class CrossfadeScreen extends StatelessWidget {
                     title: const Text('How Resonate does it'),
                     subtitle: const Text(
                       'The next track loads silently, then both sides fade over your duration. '
-                      'Repeat One remains a separate Player control and is independent '
-                      'of this two-deck transition setting. Skip or pause cancels '
-                      'a transition in progress.',
+                      'With crossfade enabled, Repeat One uses the standby deck for a same-track overlap; with crossfade disabled, the active deck repeats on its own. Skip or pause cancels a transition in progress.',
                     ),
                   ),
                 ),
