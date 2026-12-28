@@ -2709,9 +2709,10 @@ extension MusicProviderMedia3 on MusicProvider {
     unawaited(() async {
       try {
         if (!sessionStillNeedsRecovery()) return;
-        if (await _isCommunicationActive()) return;
+        if (!await _claimAudioFocus(
+          reason: 'silent_playback_recovery',
+        )) return;
         if (!sessionStillNeedsRecovery()) return;
-        await session.setAudioFocusHandling(true);
         // Focus acquisition is asynchronous: native playback may recover on
         // its own while it is pending. Re-check both user authority and native
         // state so the watchdog never restarts an already-running deck.
