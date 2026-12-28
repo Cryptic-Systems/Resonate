@@ -711,13 +711,16 @@ void main() {
       session.calls.clear();
 
       await features.setPitch(0.52);
+      await Future<void>.delayed(const Duration(milliseconds: 65));
+      expect(session.pitchValue, closeTo(0.52, 0.0001),
+          reason: 'Pitch should update during the drag, not only on release.');
       await features.setPitch(0.61);
       await features.setPitch(0.74);
       await features.finishPitchChange();
 
       expect(session.pitchValue, closeTo(0.74, 0.0001));
       expect(session.calls.where((call) => call.startsWith('pitch:')).toList(),
-          <String>['pitch:0.74']);
+          <String>['pitch:0.52', 'pitch:0.74']);
       expect(session.isPlaying, isTrue,
           reason: 'Pitch changes must not alter the playback transport state.');
       final prefs = await SharedPreferences.getInstance();
