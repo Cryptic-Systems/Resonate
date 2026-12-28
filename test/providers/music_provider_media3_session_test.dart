@@ -3841,6 +3841,51 @@ void main() {
       await session.states.close();
     });
 
+    test('completion advance defers rather than skipping the queue when communication begins', () async {
+      const communicationChannel =
+          MethodChannel('com.aetherion.resonate/media_store');
+      final session = _FakePlaybackSession();
+      final provider = MusicProvider(media3ProviderSession: session);
+      final outgoing = _song('completion-communication-outgoing');
+      final incoming = _song('completion-communication-incoming');
+
+      await provider.prepareMedia3ProviderSession();
+      expect(
+        await provider.playSong(
+          outgoing,
+          queue: <Song>[outgoing, incoming],
+        ),
+        isTrue,
+      );
+
+      // Model a call/VoIP session beginning just as the current track ends.
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(communicationChannel, (call) async {
+        if (call.method == 'isCommunicationActive') return true;
+        return null;
+      });
+      session.completedValue = true;
+      session.playingValue = false;
+      session.positionValue = outgoing.duration;
+
+      await provider.onTrackEnded(outgoing.id);
+
+      expect(provider.currentSong?.id, outgoing.id);
+      expect(provider.queueIndex, 0);
+      expect(session.currentSongValue?.id, outgoing.id);
+      expect(
+        session.calls.where((call) => call == 'loadQueue').length,
+        1,
+        reason: 'A communication interruption must not be mistaken for an unplayable track.',
+      );
+      expect(session.calls, isNot(contains('focus:true')));
+
+      provider.dispose();
+      await Future<void>.delayed(Duration.zero);
+      await session.audioSessions.close();
+      await session.states.close();
+    });
+
     test('completion during a cancelled Media3 fade advances the queue once', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
