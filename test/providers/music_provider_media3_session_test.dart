@@ -1195,8 +1195,8 @@ void main() {
       expect(session.repeatModeSet, PlaybackQueueRepeatMode.all);
       expect(session.shuffleModeSet, isTrue);
       expect(session.volumeSet, 1.0);
-      expect(session.focusHandling, isTrue,
-          reason: 'Media3 owns audio focus after the provider handoff is committed.');
+      expect(session.focusHandling, isFalse,
+          reason: 'Preparing the transport session must not acquire audio focus.');
       expect(provider.media3ProviderSessionActive, isTrue);
       expect(provider.debugLegacyEngineConstructed, isFalse,
           reason: 'A successful Media3 handoff must not create a legacy just_audio players.');
@@ -1918,10 +1918,8 @@ void main() {
         session.calls.indexOf('loadQueue'),
         lessThan(session.calls.indexOf('seek:42000')),
       );
-      expect(
-        session.calls.indexOf('seek:42000'),
-        lessThan(session.calls.indexOf('focus:true')),
-      );
+      expect(session.calls, isNot(contains('focus:true')),
+          reason: 'Restoring a queue position must not acquire audio focus.');
 
       provider.dispose();
       await Future<void>.delayed(Duration.zero);
@@ -2016,8 +2014,8 @@ void main() {
       expect(session.calls, contains('gainFactors'));
       expect(session.gainFactors?['focusDuck'], 1.0,
           reason: 'DJ recovery must not leave a focus duck applied without focus loss');
-      expect(session.focusHandling, isTrue,
-          reason: 'DJ toggle must not transfer audio-focus ownership');
+      expect(session.focusHandling, isFalse,
+          reason: 'DJ toggle must not acquire or transfer audio-focus ownership.');
       expect(session.playingValue, isTrue,
           reason: 'DJ toggle must not pause canonical Media3 playback');
       expect(session.calls, isNot(contains('pause')));
