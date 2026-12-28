@@ -136,7 +136,7 @@ Future<void> pause({String source = 'normal_player'}) {
         } finally {
           // The serialized transport lane owns this temporary master gain.
           // Restore it even when a newer command supersedes this one.
-          if (fadeOut && !_disposed && identical(active, _media3ProviderSession)) {
+          if (fadeOut && ownsPause()) {
             await active.setVolume(1.0);
           }
         }
@@ -452,7 +452,7 @@ Future<void> seek(Duration position, {String source = 'normal_player'}) {
                 );
               }
             } finally {
-              if (fadeIn && !_disposed && identical(session, _media3ProviderSession)) {
+              if (fadeIn && stillOwnsResume(session)) {
                 await session.setVolume(1.0);
               }
             }
