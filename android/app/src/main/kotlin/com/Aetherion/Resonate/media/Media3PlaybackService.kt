@@ -1991,6 +1991,10 @@ class Media3PlaybackService : MediaSessionService() {
                     wasPlaying,
                     SystemClock.elapsedRealtime(),
                 )
+                if (decision.restoreGain) {
+                    gainPolicy.setSystemFocusDuckGain(1f)
+                    applyDeckVolumes()
+                }
                 if (decision.pausePlayback) pauseDecksForFocus()
                 nativeTransientFocusLossPending = true
             }
