@@ -2413,6 +2413,19 @@ class Media3PlaybackService : MediaSessionService() {
         )
         repeatMode = Player.REPEAT_MODE_OFF
         addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // MediaSession/headset/notification pause commands do not pass
+                // through the Flutter bridge. Treat an external pause as
+                // explicit user intent, except for the pause issued by our
+                // own native focus-loss handler.
+                if (!playWhenReady && !handlingNativeFocusEvent &&
+                    ::activePlayer.isInitialized && deck === activePlayer
+                ) {
+                    cancelPendingFocusResumeForUserIntent()
+                    setAudioFocusHandling(false)
+                }
+            }
+
             override fun onPositionDiscontinuity(
                 oldPosition: Player.PositionInfo,
                 newPosition: Player.PositionInfo,
