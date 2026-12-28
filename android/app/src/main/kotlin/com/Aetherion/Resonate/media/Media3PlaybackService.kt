@@ -265,10 +265,22 @@ class Media3PlaybackService : MediaSessionService() {
     // queue and observation streams and explicitly commits the handoff. Focus
     // is acquired only after a play request; service startup must not interrupt
     // another app.
+    // Media3's built-in focus manager is deliberately disabled. Resonate owns
+    // one explicit AudioManager request so selected interruption rules cannot be
+    // bypassed by ExoPlayer's automatic focus-gain resume behavior.
     private var media3AudioFocusEnabled = false
+    private var nativeAudioFocusGranted = false
+    private var nativeAudioFocusRequest: android.media.AudioFocusRequest? = null
+    private var handlingNativeFocusEvent = false
+    private var focusWasActivePlaying = false
+    private var focusWasStandbyPlaying = false
+    private val audioFocusPolicy = Media3AudioFocusPolicy()
+    private val nativeAudioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        mainHandler.post { handleNativeAudioFocusChange(change) }
+    }
 
-    // All Media3 output gain changes pass through one policy. Future leveling,
-    // preamp, sleep fade and focus-duck factors belong in this composition point.
+    // All Media3 output gain changes pass through one policy. Focus ducking is
+    // an independent factor so DSP/user gain updates cannot erase system duck.
     private val gainPolicy = Media3GainPolicy()
     // Per-physical-deck scratch handoff attenuation is composed here, never by
     // writing ExoPlayer.volume from the scratch transport path.
@@ -1950,16 +1962,77 @@ class Media3PlaybackService : MediaSessionService() {
         return AudioCommunicationGuard.isActive(mode)
     }
 
-    /** Enables/disables ExoPlayer focus requests for the active deck only. */
-    fun setAudioFocusHandling(enabled: Boolean): Boolean {
+    /** Enables/disables Resonate's single explicit Android focus request. */
+    fun setAudioFocusHandling(
+        enabled: Boolean,
+        automationEnabled: Boolean? = null,
+        level: Int? = null,
+    ): Boolean {
+        if (automationEnabled != null || level != null) {
+            audioFocusPolicy.updateSettings(
+                automationEnabled ?: audioFocusPolicy.automationEnabled,
+                level ?: audioFocusPolicy.level,
+            )
+        }
         if (enabled && isCommunicationActive()) return false
-        media3AudioFocusEnabled = enabled
+
+        // ExoPlayer never owns focus. Android callbacks are handled below and
+        // playback is resumed only when the policy explicitly grants permission.
+        media3AudioFocusEnabled = false
+        applyMedia3FocusDisabled()
+
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (!enabled) {
+            audioFocusPolicy.onUserTransportIntent()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nativeAudioFocusRequest?.let(audioManager::abandonAudioFocusRequest)
+                nativeAudioFocusRequest = null
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.abandonAudioFocus(nativeAudioFocusListener)
+            }
+            nativeAudioFocusGranted = false
+            return true
+        }
+        if (nativeAudioFocusGranted) return true
+
+        val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build(),
+                )
+                .setOnAudioFocusChangeListener(nativeAudioFocusListener, mainHandler)
+                .setWillPauseWhenDucked(false)
+                .setAcceptsDelayedFocusGain(false)
+                .build()
+            nativeAudioFocusRequest = request
+            audioManager.requestAudioFocus(request)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(
+                nativeAudioFocusListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN,
+            )
+        }
+        nativeAudioFocusGranted = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (!nativeAudioFocusGranted) {
+            nativeAudioFocusRequest = null
+            return false
+        }
+        return true
+    }
+
+    private fun applyMedia3FocusDisabled() {
         if (::activePlayer.isInitialized) {
             activePlayer.setAudioAttributes(
                 audioAttributes(),
                 AudioOutputPolicy.handlesAudioFocus(
                     isCanonicalActiveDeck = true,
-                    focusHandlingEnabled = enabled,
+                    focusHandlingEnabled = false,
                 ),
             )
         }
@@ -1967,10 +2040,115 @@ class Media3PlaybackService : MediaSessionService() {
             audioAttributes(),
             AudioOutputPolicy.handlesAudioFocus(
                 isCanonicalActiveDeck = false,
-                focusHandlingEnabled = enabled,
+                focusHandlingEnabled = false,
             ),
         )
-        return true
+    }
+
+    private fun handleNativeAudioFocusChange(change: Int) {
+        if (isDestroyed) return
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                val wasPlaying = ::activePlayer.isInitialized &&
+                    (activePlayer.isPlaying || activePlayer.playWhenReady)
+                val decision = audioFocusPolicy.onFocusLoss(
+                    Media3AudioFocusPolicy.Loss.DUCK,
+                    wasPlaying,
+                    SystemClock.elapsedRealtime(),
+                )
+                decision.duckGain?.let { gain ->
+                    gainPolicy.setSystemFocusDuckGain(gain)
+                    applyDeckVolumes()
+                }
+                if (decision.pausePlayback) pauseDecksForFocus()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                capturePlaybackBeforeFocusLoss()
+                val decision = audioFocusPolicy.onFocusLoss(
+                    Media3AudioFocusPolicy.Loss.TRANSIENT,
+                    focusWasActivePlaying || focusWasStandbyPlaying,
+                    SystemClock.elapsedRealtime(),
+                )
+                if (decision.restoreGain) {
+                    gainPolicy.setSystemFocusDuckGain(1f)
+                    applyDeckVolumes()
+                }
+                if (decision.pausePlayback) pauseDecksForFocus()
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                capturePlaybackBeforeFocusLoss()
+                val decision = audioFocusPolicy.onFocusLoss(
+                    Media3AudioFocusPolicy.Loss.PERMANENT,
+                    focusWasActivePlaying || focusWasStandbyPlaying,
+                    SystemClock.elapsedRealtime(),
+                )
+                if (decision.restoreGain) {
+                    gainPolicy.setSystemFocusDuckGain(1f)
+                    applyDeckVolumes()
+                }
+                if (decision.pausePlayback) pauseDecksForFocus()
+                nativeAudioFocusGranted = false
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                val decision = audioFocusPolicy.onFocusGain(
+                    SystemClock.elapsedRealtime(),
+                    isCommunicationActive(),
+                )
+                if (decision.restoreGain) {
+                    gainPolicy.setSystemFocusDuckGain(1f)
+                    applyDeckVolumes()
+                }
+                if (decision.resumePlayback && !isCommunicationActive()) {
+                    handlingNativeFocusEvent = true
+                    try {
+                        if (focusWasActivePlaying && ::activePlayer.isInitialized) {
+                            activePlayer.play()
+                        }
+                        if (focusWasStandbyPlaying) {
+                            val standby = standbyPlayer
+                            if (standby != null) {
+                                if (crossfadeStatus == "fading") {
+                                    resumeCrossfade()
+                                } else {
+                                    standby.play()
+                                }
+                            }
+                        }
+                    } finally {
+                        handlingNativeFocusEvent = false
+                    }
+                }
+                focusWasActivePlaying = false
+                focusWasStandbyPlaying = false
+            }
+        }
+    }
+
+    private fun capturePlaybackBeforeFocusLoss() {
+        focusWasActivePlaying = ::activePlayer.isInitialized &&
+            (activePlayer.isPlaying || activePlayer.playWhenReady)
+        focusWasStandbyPlaying = standbyPlayer?.let { it.isPlaying || it.playWhenReady } == true
+    }
+
+    private fun pauseDecksForFocus() {
+        if (!::activePlayer.isInitialized) return
+        handlingNativeFocusEvent = true
+        try {
+            pauseCrossfade()
+            activePlayer.pause()
+            standbyPlayer?.pause()
+        } finally {
+            handlingNativeFocusEvent = false
+        }
+    }
+
+    /** User pause/stop and external transport commands invalidate auto-resume. */
+    fun cancelPendingFocusResumeForUserIntent() {
+        audioFocusPolicy.onUserTransportIntent()
+        focusWasActivePlaying = false
+        focusWasStandbyPlaying = false
+        gainPolicy.setSystemFocusDuckGain(1f)
+        applyDeckVolumes()
     }
 
     fun setMasterVolume(value: Float): Boolean {
@@ -2154,6 +2332,7 @@ class Media3PlaybackService : MediaSessionService() {
             },
         )
         mediaSession = MediaSession.Builder(this, activePlayer).build()
+        applyMedia3FocusDisabled()
         applyDeckVolumes()
     }
 
@@ -3349,6 +3528,7 @@ class Media3PlaybackService : MediaSessionService() {
         djLoops.clear()
         djScratchMailboxes.values.forEach { it.clear() }
         mainHandler.removeCallbacksAndMessages(null)
+        setAudioFocusHandling(false)
         // Clear process-local DJ EQ/filter state even if teardown bypassed the
         // normal mode-exit command. This prevents stale overlays from leaking
         // into the next Media3 service instance or ordinary Player session.
