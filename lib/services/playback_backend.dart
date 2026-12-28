@@ -34,7 +34,7 @@ abstract interface class PlaybackBackend {
 /// Disabling requests is safe only after another playback owner has taken over.
 abstract interface class PlaybackAudioFocusBackend {
   Future<void> setAudioFocusHandling(
-    bool enabled, {
+    bool? enabled, {
     bool automationEnabled = true,
     int level = 2,
   });
