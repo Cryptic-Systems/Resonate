@@ -673,7 +673,19 @@ void main() {
   unawaited(VoiceCueService.instance.setEnabled(false));
 
   group('MusicProvider Media3 session preparation', () {
-    setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+    setUp(() {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      // Native communication-state checks fail closed in production. Most
+      // provider tests model an ordinary non-call state, so explicitly mock
+      // the platform answer instead of relying on MissingPluginException.
+      const communicationChannel =
+          MethodChannel('com.aetherion.resonate/media_store');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(communicationChannel, (call) async {
+        if (call.method == 'isCommunicationActive') return false;
+        return null;
+      });
+    });
 
     test('applies cached volume normalization for the current Media3 track', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
