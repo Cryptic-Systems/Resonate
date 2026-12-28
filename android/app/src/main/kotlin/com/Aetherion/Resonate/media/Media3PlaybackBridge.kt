@@ -416,6 +416,9 @@ class Media3PlaybackBridge(
                 }
                 "play" -> {
                     val service = Media3PlaybackService.instance
+                    // A direct user play command supersedes any deferred
+                    // automatic resume from the previous interruption.
+                    service?.cancelPendingFocusResumeForUserIntent()
                     if (service?.isCommunicationActive() == true) {
                         result.error(
                             "PLAYBACK_BLOCKED_DURING_COMMUNICATION",
