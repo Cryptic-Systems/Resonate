@@ -545,7 +545,7 @@ class Media3PlaybackRuntime {
   /// Changes focus-request ownership only on backends that expose the
   /// explicit audio-focus capability. The command shares the runtime lane.
   Future<void> setAudioFocusHandling(
-    bool enabled, {
+    bool? enabled, {
     bool automationEnabled = true,
     int level = 2,
   }) {
