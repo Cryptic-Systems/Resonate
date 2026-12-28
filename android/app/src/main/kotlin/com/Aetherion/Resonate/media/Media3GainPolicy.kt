@@ -13,6 +13,7 @@ internal class Media3GainPolicy(initialMasterVolume: Float = 1f) {
     private var preampGain: Float = 1f
     private var sleepFadeGain: Float = 1f
     private var focusDuckGain: Float = 1f
+    private var systemFocusDuckGain: Float = 1f
     private var previewDuckGain: Float = 1f
     private var activeDeckGain: Float = 1f
     private var standbyDeckGain: Float = 0f
@@ -44,6 +45,13 @@ internal class Media3GainPolicy(initialMasterVolume: Float = 1f) {
         preampGain = preamp
         sleepFadeGain = sleepFade
         focusDuckGain = focusDuck
+        return true
+    }
+
+    /** Native AudioManager duck factor; independent of user-configured DSP focus gain. */
+    fun setSystemFocusDuckGain(value: Float): Boolean {
+        if (!value.isFinite() || value !in 0f..1f) return false
+        systemFocusDuckGain = value
         return true
     }
 
@@ -80,7 +88,7 @@ internal class Media3GainPolicy(initialMasterVolume: Float = 1f) {
     }
 
     private fun composedBaseGain(): Float =
-        (masterVolume * trackLevelGain * preampGain * sleepFadeGain * focusDuckGain)
+        (masterVolume * trackLevelGain * preampGain * sleepFadeGain * focusDuckGain * systemFocusDuckGain)
             .coerceIn(0f, 1f)
 
     fun activeVolume(scratchGain: Float = 1f): Float =

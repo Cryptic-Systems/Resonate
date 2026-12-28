@@ -431,7 +431,42 @@ void main() {
       await adapter.setAudioFocusHandling(false);
 
       expect(calls.map((call) => call.method), ['setAudioFocusHandling']);
-      expect(calls.single.arguments, {'enabled': false});
+      expect(calls.single.arguments, {
+        'enabled': false,
+        'automationEnabled': true,
+        'level': 2,
+      });
+    });
+
+    test('updates focus policy without changing focus ownership', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('test.resonate/audio-focus-policy-update');
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return true;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      final adapter = Media3MusicProviderAdapter(
+        client: Media3PlaybackClient(methodChannel: channel),
+      );
+      await adapter.setAudioFocusHandling(
+        null,
+        automationEnabled: false,
+        level: 4,
+      );
+
+      expect(calls.single.method, 'setAudioFocusHandling');
+      expect(calls.single.arguments, {
+        'enabled': null,
+        'automationEnabled': false,
+        'level': 4,
+      });
     });
 
     test('forwards temporary deck EQ overlays and clear commands', () async {

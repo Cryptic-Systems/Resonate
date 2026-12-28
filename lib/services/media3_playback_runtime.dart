@@ -544,8 +544,15 @@ class Media3PlaybackRuntime {
 
   /// Changes focus-request ownership only on backends that expose the
   /// explicit audio-focus capability. The command shares the runtime lane.
-  Future<void> setAudioFocusHandling(bool enabled) {
+  Future<void> setAudioFocusHandling(
+    bool? enabled, {
+    bool automationEnabled = true,
+    int level = 2,
+  }) {
     _ensureAlive();
+    if (level < 1 || level > 4) {
+      throw ArgumentError.value(level, 'level', 'Must be between 1 and 4.');
+    }
     final backend = _backend;
     if (backend is! PlaybackAudioFocusBackend) {
       throw UnsupportedError(
@@ -553,7 +560,11 @@ class Media3PlaybackRuntime {
       );
     }
     final focusBackend = backend as PlaybackAudioFocusBackend;
-    return _run(() => focusBackend.setAudioFocusHandling(enabled));
+    return _run(() => focusBackend.setAudioFocusHandling(
+          enabled,
+          automationEnabled: automationEnabled,
+          level: level,
+        ));
   }
 
   Future<void> setGainFactors({
