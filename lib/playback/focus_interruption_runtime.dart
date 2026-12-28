@@ -40,7 +40,12 @@ class FocusInterruptionRuntime {
 
   static const double duckLevel = 0.32;
   static const int duckFadeMs = 180;
-  static const Duration autoResumeMaxFocusLoss = Duration(minutes: 3);
+  static const Duration levelThreeAutoResumeWindow = Duration(seconds: 30);
+  static const Duration levelFourAutoResumeWindow = Duration(minutes: 3);
+
+  /// Retained for compatibility with older callers; Level 4 is the longest
+  /// automatic-resume window, not a shared threshold for every level.
+  static const Duration autoResumeMaxFocusLoss = levelFourAutoResumeWindow;
 
   int bumpResumeGeneration() => ++resumeGeneration;
 
@@ -54,12 +59,23 @@ class FocusInterruptionRuntime {
     focusLostAt = null;
   }
 
-  /// Whether auto-resume is still allowed after a focus loss of this duration.
-  bool mayAutoResume([DateTime? now]) {
+  /// Whether a transient focus interruption remains eligible for auto-resume.
+  /// Levels 1/2 and disabled automation always require explicit user resume.
+  /// Level 3 allows 30 seconds; Level 4 allows 3 minutes. Permanent focus loss
+  /// must be rejected by the caller before consulting this duration gate.
+  bool mayAutoResume(
+    [DateTime? now], {
+    bool automationEnabled = true,
+    int level = 4,
+  }) {
     final lost = focusLostAt;
     if (lost == null) return true;
-    final n = now ?? DateTime.now();
-    return n.difference(lost) <= autoResumeMaxFocusLoss;
+    if (!automationEnabled || level < 3 || level > 4) return false;
+    final window = level == 3
+        ? levelThreeAutoResumeWindow
+        : levelFourAutoResumeWindow;
+    final elapsed = (now ?? DateTime.now()).difference(lost);
+    return !elapsed.isNegative && elapsed <= window;
   }
 
   void markDucked() {
