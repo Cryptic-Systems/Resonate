@@ -1311,7 +1311,9 @@ class _SignalDial extends StatelessWidget {
   Widget build(BuildContext context) {
     final progress = valueDb == null
         ? 0.0
-        : DspLiveMeterSnapshot.normalizeDbfs(valueDb!);
+        : label == 'SHORT RMS'
+            ? DspLiveMeterSnapshot.normalizeRmsDb(valueDb!)
+            : DspLiveMeterSnapshot.normalizeDbfs(valueDb!);
     return Expanded(
       child: Column(
         children: [
