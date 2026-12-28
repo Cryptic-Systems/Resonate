@@ -700,6 +700,35 @@ void main() {
       await session.audioSessions.close();
     });
 
+    test('coalesces live pitch drags and flushes the final value without pausing', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final session = _PitchCapableFakePlaybackSession();
+      session.playingValue = true;
+      final music = MusicProvider(media3ProviderSession: session);
+      await music.prepareMedia3ProviderSession();
+      final features = PlaybackFeaturesProvider(music: music);
+      await features.ready;
+      session.calls.clear();
+
+      await features.setPitch(0.52);
+      await features.setPitch(0.61);
+      await features.setPitch(0.74);
+      await features.finishPitchChange();
+
+      expect(session.pitchValue, closeTo(0.74, 0.0001));
+      expect(session.calls.where((call) => call.startsWith('pitch:')).toList(),
+          <String>['pitch:0.74']);
+      expect(session.isPlaying, isTrue,
+          reason: 'Pitch changes must not alter the playback transport state.');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getDouble('playback_pitch'), closeTo(0.74, 0.0001));
+
+      features.dispose();
+      music.dispose();
+      await session.states.close();
+      await session.audioSessions.close();
+    });
+
     test('applies the selected track cached leveling trim before Media3 playback', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
         'audio_leveling_enabled_v1': true,
