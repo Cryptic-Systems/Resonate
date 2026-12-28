@@ -1562,13 +1562,20 @@ class MusicProvider extends ChangeNotifier {
   /// steal focus from the call or another communication app.
   Future<bool> _isCommunicationActive() async {
     try {
-      return await _systemVolumeChannel.invokeMethod<bool>(
-            'isCommunicationActive',
-          ) ??
-          false;
+      final active = await _systemVolumeChannel.invokeMethod<bool>(
+        'isCommunicationActive',
+      );
+      // Communication-state detection is a safety gate, not an optional
+      // enhancement. A missing response or platform-channel failure must not
+      // be interpreted as proof that no call/VoIP session is active.
+      if (active == null) {
+        debugPrint('isCommunicationActive returned no state; failing closed.');
+        return true;
+      }
+      return active;
     } catch (e) {
-      debugPrint('isCommunicationActive check failed: $e');
-      return false;
+      debugPrint('isCommunicationActive check failed; failing closed: $e');
+      return true;
     }
   }
 
