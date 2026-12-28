@@ -63,8 +63,8 @@ class FocusInterruptionRuntime {
   /// Levels 1/2 and disabled automation always require explicit user resume.
   /// Level 3 allows 30 seconds; Level 4 allows 3 minutes. Permanent focus loss
   /// must be rejected by the caller before consulting this duration gate.
-  bool mayAutoResume(
-    [DateTime? now], {
+  bool mayAutoResume({
+    DateTime? now,
     bool automationEnabled = true,
     int level = 4,
   }) {
