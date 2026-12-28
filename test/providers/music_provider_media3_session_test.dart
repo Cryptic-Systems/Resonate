@@ -229,7 +229,11 @@ class _FakePlaybackSession implements PlaybackEngineSession, PlaybackStandbyCueB
   }
 
   @override
-  Future<void> setAudioFocusHandling(bool enabled) async {
+  Future<void> setAudioFocusHandling(
+    bool enabled, {
+    bool automationEnabled = true,
+    int level = 2,
+  }) async {
     calls.add('focus:$enabled');
     if (enabled && focusEnableGate != null) {
       final gate = focusEnableGate!;
