@@ -47,6 +47,13 @@ internal class Media3GainPolicy(initialMasterVolume: Float = 1f) {
         return true
     }
 
+    /** Native AudioManager duck factor; independent of user-configured DSP focus gain. */
+    fun setSystemFocusDuckGain(value: Float): Boolean {
+        if (!value.isFinite() || value !in 0f..1f) return false
+        systemFocusDuckGain = value
+        return true
+    }
+
     /** Temporarily lowers only the canonical active deck under an audition. */
     fun setPreviewDuckGain(value: Float): Boolean {
         if (!value.isFinite() || value !in 0f..1f) return false
@@ -80,7 +87,7 @@ internal class Media3GainPolicy(initialMasterVolume: Float = 1f) {
     }
 
     private fun composedBaseGain(): Float =
-        (masterVolume * trackLevelGain * preampGain * sleepFadeGain * focusDuckGain)
+        (masterVolume * trackLevelGain * preampGain * sleepFadeGain * focusDuckGain * systemFocusDuckGain)
             .coerceIn(0f, 1f)
 
     fun activeVolume(scratchGain: Float = 1f): Float =
