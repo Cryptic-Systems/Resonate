@@ -263,7 +263,7 @@ class Media3MusicProviderAdapter implements PlaybackBackend, PlaybackCrossfadeBa
 
   @override
   Future<void> setAudioFocusHandling(
-    bool enabled, {
+    bool? enabled, {
     bool automationEnabled = true,
     int level = 2,
   }) =>
