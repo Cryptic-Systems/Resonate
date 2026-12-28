@@ -47,14 +47,14 @@ void main() {
 
       expect(
         runtime.mayAutoResume(
-          lostAt.add(const Duration(seconds: 30)),
+          now: lostAt.add(const Duration(seconds: 30)),
           level: 3,
         ),
         isTrue,
       );
       expect(
         runtime.mayAutoResume(
-          lostAt.add(const Duration(seconds: 30, milliseconds: 1)),
+          now: lostAt.add(const Duration(seconds: 30, milliseconds: 1)),
           level: 3,
         ),
         isFalse,
@@ -68,14 +68,14 @@ void main() {
 
       expect(
         runtime.mayAutoResume(
-          lostAt.add(const Duration(minutes: 3)),
+          now: lostAt.add(const Duration(minutes: 3)),
           level: 4,
         ),
         isTrue,
       );
       expect(
         runtime.mayAutoResume(
-          lostAt.add(const Duration(minutes: 3, milliseconds: 1)),
+          now: lostAt.add(const Duration(minutes: 3, milliseconds: 1)),
           level: 4,
         ),
         isFalse,
@@ -90,7 +90,7 @@ void main() {
       for (final level in [1, 2]) {
         expect(
           runtime.mayAutoResume(
-            lostAt.add(const Duration(seconds: 1)),
+          now: lostAt.add(const Duration(seconds: 1)),
             level: level,
           ),
           isFalse,
@@ -98,7 +98,7 @@ void main() {
       }
       expect(
         runtime.mayAutoResume(
-          lostAt.add(const Duration(seconds: 1)),
+          now: lostAt.add(const Duration(seconds: 1)),
           level: 4,
           automationEnabled: false,
         ),
@@ -113,7 +113,7 @@ void main() {
 
       expect(
         runtime.mayAutoResume(
-          lostAt.subtract(const Duration(milliseconds: 1)),
+          now: lostAt.subtract(const Duration(milliseconds: 1)),
           level: 4,
         ),
         isFalse,
@@ -121,7 +121,7 @@ void main() {
 
       runtime.clearFocusLost();
       expect(runtime.focusLostAt, isNull);
-      expect(runtime.mayAutoResume(lostAt), isTrue);
+      expect(runtime.mayAutoResume(now: lostAt), isTrue);
     });
 
     test('duck and deferred-unduck flags transition independently', () {
