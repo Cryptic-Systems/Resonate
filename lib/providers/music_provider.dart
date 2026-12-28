@@ -959,7 +959,11 @@ class MusicProvider extends ChangeNotifier {
     _ensureMedia3HandoffAlive(session);
     // Defer native focus handling until the Media3 queue and state observers
     // are ready; the handoff commit below enables it as the sole focus owner.
-    await session.setAudioFocusHandling(false);
+    await session.setAudioFocusHandling(
+              false,
+              automationEnabled: _audioFocusSettings.automationEnabled,
+              level: _audioFocusSettings.clampedLevel,
+            );
     _ensureMedia3HandoffAlive(session);
     if (_queue.isEmpty) {
       await session.clearQueue();
@@ -1623,7 +1627,11 @@ class MusicProvider extends ChangeNotifier {
           return false;
         }
 
-        await session!.setAudioFocusHandling(true);
+        await session!.setAudioFocusHandling(
+          true,
+          automationEnabled: _audioFocusSettings.automationEnabled,
+          level: _audioFocusSettings.clampedLevel,
+        );
 
         // Communication can begin during the platform focus request itself.
         // Recheck after that await and immediately relinquish Media3 focus;
