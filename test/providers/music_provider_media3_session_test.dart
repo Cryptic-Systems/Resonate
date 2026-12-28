@@ -3599,6 +3599,8 @@ void main() {
     test('pause during post-promotion deck reset prevents stale transition finalization', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
+      // Keep this lifecycle race test focused on native pause ownership, not the optional transport envelope.
+      provider.pauseResumeFadeEnabled = false;
       final outgoing = _song('pause-promotion-reset-out');
       final incoming = _song('pause-promotion-reset-in');
       await provider.prepareMedia3ProviderSession();
@@ -5457,6 +5459,8 @@ void main() {
     test('pause does not issue post-disposal native writes when pause is in flight', () async {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
+      // Keep this lifecycle race test focused on native pause ownership, not the optional transport envelope.
+      provider.pauseResumeFadeEnabled = false;
       final pauseGate = Completer<void>();
       session.pauseGate = pauseGate;
 
