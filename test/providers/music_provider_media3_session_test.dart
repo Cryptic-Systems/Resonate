@@ -1434,23 +1434,24 @@ void main() {
       var communicationChecks = 0;
       const communicationChannel =
           MethodChannel('com.aetherion.resonate/media_store');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(communicationChannel, (call) async {
-        communicationChecks++;
-        // Initial guard and post-activation guard pass; the call starts while
-        // Media3 is enabling its focus handling.
-        return communicationChecks >= 3;
-      });
-
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
       final song = _song('resume-focus-race');
 
       try {
+        // Establish the ordinary playback session before arming the race.
+        // The focus request under test is the subsequent explicit resume.
         expect(await provider.playSong(song, queue: <Song>[song]), isTrue);
         await provider.pause();
         session.calls.clear();
         communicationChecks = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(communicationChannel, (call) async {
+          communicationChecks++;
+          // The first and post-activation checks pass. The call begins while
+          // Media3 is enabling focus; the final check must release it.
+          return communicationChecks >= 3;
+        });
 
         await provider.resumePlayback();
 
@@ -3858,6 +3859,10 @@ void main() {
         isTrue,
       );
 
+      // Ignore the focus claim used to start the outgoing track. The
+      // assertions below cover only work performed after the call begins.
+      session.calls.clear();
+
       // Model a call/VoIP session beginning just as the current track ends.
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(communicationChannel, (call) async {
@@ -3874,9 +3879,9 @@ void main() {
       expect(provider.queueIndex, 0);
       expect(session.currentSongValue?.id, outgoing.id);
       expect(
-        session.calls.where((call) => call == 'loadQueue').length,
-        1,
-        reason: 'A communication interruption must not be mistaken for an unplayable track.',
+        session.calls,
+        isNot(contains('loadQueue')),
+        reason: 'A communication interruption must not replace the active queue.',
       );
       expect(session.calls, isNot(contains('focus:true')));
 
