@@ -2052,8 +2052,8 @@ class Media3PlaybackService : MediaSessionService() {
         if (isDestroyed) return
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                val wasPlaying = ::activePlayer.isInitialized &&
-                    (activePlayer.isPlaying || activePlayer.playWhenReady)
+                capturePlaybackBeforeFocusLoss()
+                val wasPlaying = focusWasActivePlaying || focusWasStandbyPlaying
                 val decision = audioFocusPolicy.onFocusLoss(
                     Media3AudioFocusPolicy.Loss.DUCK,
                     wasPlaying,
