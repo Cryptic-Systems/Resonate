@@ -1964,7 +1964,7 @@ class Media3PlaybackService : MediaSessionService() {
 
     /** Enables/disables Resonate's single explicit Android focus request. */
     fun setAudioFocusHandling(
-        enabled: Boolean,
+        enabled: Boolean?,
         automationEnabled: Boolean? = null,
         level: Int? = null,
     ): Boolean {
@@ -1974,6 +1974,9 @@ class Media3PlaybackService : MediaSessionService() {
                 level ?: audioFocusPolicy.level,
             )
         }
+        // A null enabled flag updates policy only. It intentionally preserves
+        // the current AudioManager request and any in-flight interruption timer.
+        if (enabled == null) return automationEnabled != null || level != null
         if (enabled && isCommunicationActive()) return false
 
         // ExoPlayer never owns focus. Android callbacks are handled below and
