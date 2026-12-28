@@ -2088,6 +2088,14 @@ class Media3PlaybackService : MediaSessionService() {
                     applyDeckVolumes()
                 }
                 if (decision.pausePlayback) pauseDecksForFocus()
+                val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    nativeAudioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+                    nativeAudioFocusRequest = null
+                } else {
+                    @Suppress("DEPRECATION")
+                    audioManager.abandonAudioFocus(nativeAudioFocusListener)
+                }
                 nativeAudioFocusGranted = false
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
