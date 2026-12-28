@@ -2,7 +2,7 @@
 ///
 /// Preferences live in [AudioFocusSettings]. Android's authoritative focus
 /// requests, callbacks, and automatic-resume decisions are owned by the native
-/// Media3 service and [Media3AudioFocusPolicy]. This runtime remains for
+/// Media3 service and its Kotlin focus policy. This runtime remains for
 /// Flutter-side fade ownership and compatibility tests; its clock is not the
 /// native focus-loss clock.
 class FocusInterruptionRuntime {
