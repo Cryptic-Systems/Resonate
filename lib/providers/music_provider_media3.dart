@@ -1793,13 +1793,6 @@ extension MusicProviderMedia3 on MusicProvider {
   }) async {
     final session = _media3ProviderSession;
     if (session == null || !_media3ProviderSessionActive) return false;
-    if (await _isCommunicationActive()) {
-      _userWantsPlaying = false;
-      isPlaying = false;
-
-      notifyListeners();
-      return false;
-    }
     final requested = queue != null && queue.isNotEmpty
         ? List<Song>.of(queue)
         : <Song>[song];
@@ -1862,6 +1855,16 @@ extension MusicProviderMedia3 on MusicProvider {
         ? 0
         : resolvedIndex;
 
+    // Claim focus through the same fail-closed gate used by explicit resume.
+    // This checks communication state before and after Media3's asynchronous
+    // focus request; a direct setAudioFocusHandling(true) here would bypass it.
+    if (!await _claimAudioFocus(reason: 'play_song')) {
+      _userWantsPlaying = false;
+      isPlaying = false;
+      notifyListeners();
+      return false;
+    }
+
     _loadingSource = true;
     _userWantsPlaying = true;
     _media3PendingSelectionSongId = selected.id;
@@ -1873,7 +1876,6 @@ extension MusicProviderMedia3 on MusicProvider {
     _eqPreampScale =
         (_eqPreampUserScale * selectedTrackLevel).clamp(0.0, 1.0).toDouble();
     try {
-      await session.setAudioFocusHandling(true);
       await session.loadQueue(nextQueue, startIndex: nextIndex);
       await session.setRepeatMode(switch (_repeatMode) {
         PlaybackRepeatMode.one => PlaybackQueueRepeatMode.one,
