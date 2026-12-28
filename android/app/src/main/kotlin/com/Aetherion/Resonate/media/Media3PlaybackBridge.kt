@@ -439,6 +439,8 @@ class Media3PlaybackBridge(
                 "pause" -> {
                     // Stop both physical Media3 decks, including a standby
                     // deck that may be preparing outside an active fade.
+                    Media3PlaybackService.instance?.cancelPendingFocusResumeForUserIntent()
+                    Media3PlaybackService.instance?.setAudioFocusHandling(false)
                     Media3PlaybackService.instance?.pauseAllDecks()
                     Media3PlaybackService.instance?.stopAuxiliarySound()
                     Media3PlaybackService.instance?.stopVoiceCueSound()
@@ -447,6 +449,8 @@ class Media3PlaybackBridge(
                     result.success(true)
                 }
                 "stop" -> {
+                    Media3PlaybackService.instance?.cancelPendingFocusResumeForUserIntent()
+                    Media3PlaybackService.instance?.setAudioFocusHandling(false)
                     Media3PlaybackService.instance?.clearPreload("bridge_stop")
                     Media3PlaybackService.instance?.stopAuxiliarySound()
                     Media3PlaybackService.instance?.stopVoiceCueSound()
@@ -767,11 +771,17 @@ class Media3PlaybackBridge(
                 }
                 "setAudioFocusHandling" -> {
                     val enabled = call.argument<Boolean>("enabled")
-                    if (enabled == null) {
-                        result.error("INVALID_AUDIO_FOCUS_POLICY", "An enabled boolean is required.", null)
+                    val automationEnabled = call.argument<Boolean>("automationEnabled")
+                    val level = call.argument<Int>("level")
+                    if (enabled == null || (level != null && level !in 1..4)) {
+                        result.error("INVALID_AUDIO_FOCUS_POLICY", "A valid enabled flag and optional level from 1 to 4 are required.", null)
                         return
                     }
-                    val accepted = Media3PlaybackService.instance?.setAudioFocusHandling(enabled) == true
+                    val accepted = Media3PlaybackService.instance?.setAudioFocusHandling(
+                        enabled,
+                        automationEnabled,
+                        level,
+                    ) == true
                     if (accepted) result.success(true)
                     else result.error("MEDIA3_FOCUS_UNAVAILABLE", "Media3 audio-focus policy is unavailable.", null)
                 }
