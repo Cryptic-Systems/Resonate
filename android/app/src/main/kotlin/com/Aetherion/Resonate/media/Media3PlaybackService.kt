@@ -2023,7 +2023,7 @@ class Media3PlaybackService : MediaSessionService() {
                         .build(),
                 )
                 .setOnAudioFocusChangeListener(nativeAudioFocusListener, mainHandler)
-                .setWillPauseWhenDucked(false)
+                .setWillPauseWhenDucked(true)
                 .setAcceptsDelayedFocusGain(false)
                 .build()
             nativeAudioFocusRequest = request
