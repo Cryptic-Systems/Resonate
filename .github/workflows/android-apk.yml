@@ -182,7 +182,7 @@ jobs:
           test -x "$build_tools/apksigner"
           test -x "$build_tools/aapt"
           "$build_tools/apksigner" verify --verbose --print-certs "$apk"
-          "$build_tools/aapt" dump badging "$apk" | grep -E "^package: name='com.Aetherion.Resonate'"
+          "$build_tools/aapt" dump badging "$apk" | grep -E "^package: name='com.innotrepid.resonate'"
 
       - name: Build installable debug APK for device testing
         run: flutter build apk --debug
