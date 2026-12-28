@@ -66,7 +66,11 @@ abstract interface class PlaybackEngineSession
 
   /// Enables or disables focus requests from this session's active Media3 deck.
   /// Disable only after another playback owner has explicitly taken over focus.
-  Future<void> setAudioFocusHandling(bool enabled);
+  Future<void> setAudioFocusHandling(
+    bool? enabled, {
+    bool automationEnabled = true,
+    int level = 2,
+  });
   Future<void> setGainFactors({
     double? trackLevel,
     double? preamp,

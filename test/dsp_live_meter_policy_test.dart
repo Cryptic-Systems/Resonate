@@ -68,6 +68,11 @@ void main() {
       expect(DspLiveMeterSnapshot.normalizeDbfs(-30), 0.5);
       expect(DspLiveMeterSnapshot.normalizeDbfs(0), 1);
       expect(DspLiveMeterSnapshot.normalizeDbfs(-90), 0);
+      expect(DspLiveMeterSnapshot.normalizeRmsDb(-60), 0);
+      expect(DspLiveMeterSnapshot.normalizeRmsDb(-18), closeTo(0.5, 0.0001));
+      expect(DspLiveMeterSnapshot.normalizeRmsDb(0), closeTo(0.7142857, 0.0001));
+      expect(DspLiveMeterSnapshot.normalizeRmsDb(12), closeTo(0.8571428, 0.0001));
+      expect(DspLiveMeterSnapshot.normalizeRmsDb(30), 1);
       expect(DspLiveMeterSnapshot.normalizeSignedDb(-12), 0);
       expect(DspLiveMeterSnapshot.normalizeSignedDb(0), 0.5);
       expect(DspLiveMeterSnapshot.normalizeSignedDb(12), 1);

@@ -265,10 +265,24 @@ class Media3PlaybackService : MediaSessionService() {
     // queue and observation streams and explicitly commits the handoff. Focus
     // is acquired only after a play request; service startup must not interrupt
     // another app.
+    // Media3's built-in focus manager is deliberately disabled. Resonate owns
+    // one explicit AudioManager request so selected interruption rules cannot be
+    // bypassed by ExoPlayer's automatic focus-gain resume behavior.
     private var media3AudioFocusEnabled = false
+    private var nativeAudioFocusGranted = false
+    private var nativeAudioFocusRequest: android.media.AudioFocusRequest? = null
+    private var handlingNativeFocusEvent = false
+    private var focusWasActivePlaying = false
+    private var focusWasStandbyPlaying = false
+    private var nativeTransientFocusLossPending = false
+    private var explicitUserFocusReleasePending = false
+    private val audioFocusPolicy = Media3AudioFocusPolicy()
+    private val nativeAudioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        mainHandler.post { handleNativeAudioFocusChange(change) }
+    }
 
-    // All Media3 output gain changes pass through one policy. Future leveling,
-    // preamp, sleep fade and focus-duck factors belong in this composition point.
+    // All Media3 output gain changes pass through one policy. Focus ducking is
+    // an independent factor so DSP/user gain updates cannot erase system duck.
     private val gainPolicy = Media3GainPolicy()
     // Per-physical-deck scratch handoff attenuation is composed here, never by
     // writing ExoPlayer.volume from the scratch transport path.
@@ -1950,16 +1964,134 @@ class Media3PlaybackService : MediaSessionService() {
         return AudioCommunicationGuard.isActive(mode)
     }
 
-    /** Enables/disables ExoPlayer focus requests for the active deck only. */
-    fun setAudioFocusHandling(enabled: Boolean): Boolean {
-        if (enabled && isCommunicationActive()) return false
-        media3AudioFocusEnabled = enabled
+    /** Enables/disables Resonate's single explicit Android focus request. */
+    fun setAudioFocusHandling(
+        enabled: Boolean?,
+        automationEnabled: Boolean? = null,
+        level: Int? = null,
+    ): Boolean {
+        if (automationEnabled != null || level != null) {
+            audioFocusPolicy.updateSettings(
+                automationEnabled ?: audioFocusPolicy.automationEnabled,
+                level ?: audioFocusPolicy.level,
+            )
+        }
+        // A null enabled flag updates policy only. It intentionally preserves
+        // the current AudioManager request and any in-flight interruption timer.
+        if (enabled == null) return automationEnabled != null || level != null
+        if (enabled) explicitUserFocusReleasePending = false
+        if (enabled && isCommunicationActive()) {
+            // Close the narrow race where communication mode is already active
+            // but Android has not delivered its focus-loss callback yet. Keep
+            // the request registered so Android can still deliver focus gain
+            // after the call; the policy timer starts from this guard event.
+            if (!nativeTransientFocusLossPending) {
+                capturePlaybackBeforeFocusLoss()
+                val wasPlaying = focusWasActivePlaying || focusWasStandbyPlaying
+                val decision = audioFocusPolicy.onFocusLoss(
+                    Media3AudioFocusPolicy.Loss.TRANSIENT,
+                    wasPlaying,
+                    SystemClock.elapsedRealtime(),
+                )
+                if (decision.restoreGain) {
+                    gainPolicy.setSystemFocusDuckGain(1f)
+                    applyDeckVolumes()
+                }
+                if (decision.pausePlayback) pauseDecksForFocus()
+                nativeTransientFocusLossPending = true
+            }
+            nativeAudioFocusGranted = false
+            return false
+        }
+
+        // ExoPlayer never owns focus. Android callbacks are handled below and
+        // playback is resumed only when the policy explicitly grants permission.
+        media3AudioFocusEnabled = false
+        applyMedia3FocusDisabled()
+
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (!enabled) {
+            if (explicitUserFocusReleasePending) {
+                explicitUserFocusReleasePending = false
+                audioFocusPolicy.onUserTransportIntent()
+                nativeTransientFocusLossPending = false
+            } else if (nativeTransientFocusLossPending) {
+                // The provider may relinquish a just-claimed focus request
+                // after its post-request communication check. Keep the
+                // interruption timer/request alive so focus gain can resume
+                // according to the selected level.
+                nativeAudioFocusGranted = false
+                return true
+            } else if (isCommunicationActive()) {
+                // Record the communication-mode race even if Android's focus
+                // callback has not reached this service yet.
+                capturePlaybackBeforeFocusLoss()
+                val decision = audioFocusPolicy.onFocusLoss(
+                    Media3AudioFocusPolicy.Loss.TRANSIENT,
+                    focusWasActivePlaying || focusWasStandbyPlaying,
+                    SystemClock.elapsedRealtime(),
+                )
+                if (decision.restoreGain) {
+                    gainPolicy.setSystemFocusDuckGain(1f)
+                    applyDeckVolumes()
+                }
+                if (decision.pausePlayback) pauseDecksForFocus()
+                nativeTransientFocusLossPending = true
+                nativeAudioFocusGranted = false
+                return true
+            } else {
+                audioFocusPolicy.onUserTransportIntent()
+                nativeTransientFocusLossPending = false
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nativeAudioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+                nativeAudioFocusRequest = null
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.abandonAudioFocus(nativeAudioFocusListener)
+            }
+            nativeAudioFocusGranted = false
+            return true
+        }
+        if (nativeAudioFocusGranted) return true
+
+        val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build(),
+                )
+                .setOnAudioFocusChangeListener(nativeAudioFocusListener, mainHandler)
+                .setWillPauseWhenDucked(true)
+                .setAcceptsDelayedFocusGain(false)
+                .build()
+            nativeAudioFocusRequest = request
+            audioManager.requestAudioFocus(request)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(
+                nativeAudioFocusListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN,
+            )
+        }
+        nativeAudioFocusGranted = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        if (!nativeAudioFocusGranted) {
+            nativeAudioFocusRequest = null
+            return false
+        }
+        return true
+    }
+
+    private fun applyMedia3FocusDisabled() {
         if (::activePlayer.isInitialized) {
             activePlayer.setAudioAttributes(
                 audioAttributes(),
                 AudioOutputPolicy.handlesAudioFocus(
                     isCanonicalActiveDeck = true,
-                    focusHandlingEnabled = enabled,
+                    focusHandlingEnabled = false,
                 ),
             )
         }
@@ -1967,10 +2099,144 @@ class Media3PlaybackService : MediaSessionService() {
             audioAttributes(),
             AudioOutputPolicy.handlesAudioFocus(
                 isCanonicalActiveDeck = false,
-                focusHandlingEnabled = enabled,
+                focusHandlingEnabled = false,
             ),
         )
-        return true
+    }
+
+    private fun handleNativeAudioFocusChange(change: Int) {
+        if (isDestroyed) return
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                nativeTransientFocusLossPending = false
+                stopNonCanonicalAudioForFocusLoss()
+                capturePlaybackBeforeFocusLoss()
+                val wasPlaying = focusWasActivePlaying || focusWasStandbyPlaying
+                val decision = audioFocusPolicy.onFocusLoss(
+                    Media3AudioFocusPolicy.Loss.DUCK,
+                    wasPlaying,
+                    SystemClock.elapsedRealtime(),
+                )
+                decision.duckGain?.let { gain ->
+                    gainPolicy.setSystemFocusDuckGain(gain)
+                    applyDeckVolumes()
+                }
+                if (decision.pausePlayback) pauseDecksForFocus()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                nativeAudioFocusGranted = false
+                if (!nativeTransientFocusLossPending) {
+                    capturePlaybackBeforeFocusLoss()
+                    val decision = audioFocusPolicy.onFocusLoss(
+                        Media3AudioFocusPolicy.Loss.TRANSIENT,
+                        focusWasActivePlaying || focusWasStandbyPlaying,
+                        SystemClock.elapsedRealtime(),
+                    )
+                    if (decision.restoreGain) {
+                        gainPolicy.setSystemFocusDuckGain(1f)
+                        applyDeckVolumes()
+                    }
+                    if (decision.pausePlayback) pauseDecksForFocus()
+                    nativeTransientFocusLossPending = true
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                nativeTransientFocusLossPending = false
+                capturePlaybackBeforeFocusLoss()
+                val decision = audioFocusPolicy.onFocusLoss(
+                    Media3AudioFocusPolicy.Loss.PERMANENT,
+                    focusWasActivePlaying || focusWasStandbyPlaying,
+                    SystemClock.elapsedRealtime(),
+                )
+                if (decision.restoreGain) {
+                    gainPolicy.setSystemFocusDuckGain(1f)
+                    applyDeckVolumes()
+                }
+                if (decision.pausePlayback) pauseDecksForFocus()
+                val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    nativeAudioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+                    nativeAudioFocusRequest = null
+                } else {
+                    @Suppress("DEPRECATION")
+                    audioManager.abandonAudioFocus(nativeAudioFocusListener)
+                }
+                nativeAudioFocusGranted = false
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                nativeTransientFocusLossPending = false
+                nativeAudioFocusGranted = true
+                val decision = audioFocusPolicy.onFocusGain(
+                    SystemClock.elapsedRealtime(),
+                    isCommunicationActive(),
+                )
+                if (decision.restoreGain) {
+                    gainPolicy.setSystemFocusDuckGain(1f)
+                    applyDeckVolumes()
+                }
+                if (decision.resumePlayback && !isCommunicationActive()) {
+                    handlingNativeFocusEvent = true
+                    try {
+                        if (focusWasActivePlaying && ::activePlayer.isInitialized) {
+                            activePlayer.play()
+                        }
+                        if (focusWasStandbyPlaying) {
+                            val standby = standbyPlayer
+                            if (standby != null) {
+                                if (crossfadeStatus == "fading") {
+                                    resumeCrossfade()
+                                } else {
+                                    standby.play()
+                                }
+                            }
+                        }
+                    } finally {
+                        handlingNativeFocusEvent = false
+                    }
+                }
+                focusWasActivePlaying = false
+                focusWasStandbyPlaying = false
+            }
+        }
+    }
+
+    private fun capturePlaybackBeforeFocusLoss() {
+        focusWasActivePlaying = ::activePlayer.isInitialized &&
+            (activePlayer.isPlaying || activePlayer.playWhenReady)
+        focusWasStandbyPlaying = standbyPlayer?.let { it.isPlaying || it.playWhenReady } == true
+    }
+
+    private fun stopNonCanonicalAudioForFocusLoss() {
+        // Auxiliary DJ samples, voice cues, and isolated transition previews
+        // do not own system focus. Retire them on any interruption so they
+        // cannot continue at full volume over calls or other priority audio.
+        stopAuxiliarySound()
+        stopVoiceCueSound()
+        stopTransitionPreview()
+    }
+
+    private fun pauseDecksForFocus() {
+        if (!::activePlayer.isInitialized) return
+        stopNonCanonicalAudioForFocusLoss()
+        handlingNativeFocusEvent = true
+        try {
+            pauseCrossfade()
+            activePlayer.pause()
+            standbyPlayer?.pause()
+        } finally {
+            handlingNativeFocusEvent = false
+        }
+    }
+
+    /** User pause/stop and external transport commands invalidate auto-resume. */
+    fun cancelPendingFocusResumeForUserIntent() {
+        explicitUserFocusReleasePending = true
+        audioFocusPolicy.onUserTransportIntent()
+        nativeTransientFocusLossPending = false
+        focusWasActivePlaying = false
+        focusWasStandbyPlaying = false
+        gainPolicy.setSystemFocusDuckGain(1f)
+        applyDeckVolumes()
     }
 
     fun setMasterVolume(value: Float): Boolean {
@@ -2154,6 +2420,7 @@ class Media3PlaybackService : MediaSessionService() {
             },
         )
         mediaSession = MediaSession.Builder(this, activePlayer).build()
+        applyMedia3FocusDisabled()
         applyDeckVolumes()
     }
 
@@ -2234,182 +2501,38 @@ class Media3PlaybackService : MediaSessionService() {
         )
         repeatMode = Player.REPEAT_MODE_OFF
         addListener(object : Player.Listener {
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int,
-            ) {
-                if (isDestroyed) return
-                if (reason != Player.DISCONTINUITY_REASON_SEEK || !djDualDeckMode) return
-                val physicalDeckId = when {
-                    deck === activePlayer -> activeDeckId
-                    deck === standbyPlayer -> standbyDeckId()
-                    else -> null
-                } ?: return
-                djScratchMailboxes[physicalDeckId]?.snapshot()?.let { snapshot ->
-                    djScratchMailboxes[physicalDeckId]?.clear(snapshot.mediaId)
-                }
-                val loop = djLoops[physicalDeckId] ?: return
-                if (playerForPhysicalDeck(physicalDeckId) === deck &&
-                    deck.currentMediaItem?.mediaId == loop.expectedMediaId
-                ) {
-                    armDjLoopBoundary(physicalDeckId, deck, loop, allowPastEnd = false)
-                }
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (isDestroyed) return
-                // If the canonical DJ deck ends naturally while its physical
-                // partner is already playing, hand MediaSession/focus ownership
-                // to that audible deck. Do not do this for pause or buffering:
-                // those states are handled by the operator/transport policies.
-                if (djDualDeckMode && deck === activePlayer &&
-                    playbackState == Player.STATE_ENDED
-                ) {
-                    val peerDeckId = standbyDeckId()
-                    if (standbyPlayer?.isPlaying == true && !isCommunicationActive()) {
-                        promoteDjCanonicalDeck(peerDeckId)
-                        setAudioFocusHandling(true)
-                    } else {
-                        applyDeckVolumes()
-                    }
-                    return
-                }
-                // An incoming deck that reaches EOS during an audible fade
-                // cannot be promoted. Invalidate the scheduled ramp immediately.
-                if (deck === standbyPlayer &&
-                    playbackState == Player.STATE_ENDED &&
-                    crossfadeStatus in setOf("starting", "fading")
-                ) {
-                    abortIncomingCrossfade("incoming_ended_during_fade")
-                    return
-                }
-                // The standby deck identity changes after promotion. Attach
-                // readiness handling to both physical players so later preloads
-                // receive the same deferred-start behavior.
-                if (deck !== standbyPlayer ||
-                    (crossfadeStatus != "preparing" && crossfadeStatus != "waiting_ready")
-                ) return
-                crossfadeStatus = when (playbackState) {
-                    Player.STATE_READY -> "ready"
-                    Player.STATE_IDLE, Player.STATE_BUFFERING -> "preparing"
-                    Player.STATE_ENDED -> "incoming_ended"
-                    else -> crossfadeStatus
-                }
-                if (playbackState == Player.STATE_READY ||
-                    playbackState == Player.STATE_ENDED
-                ) {
-                    cancelStandbyPrepareTimeout()
-                }
-                if (playbackState == Player.STATE_READY) {
-                    val pendingDuration = pendingCrossfadeDurationMs
-                    if (pendingDuration != null && activePlayer.isPlaying) {
-                        pendingCrossfadeDurationMs = null
-                        beginCrossfade(pendingDuration)
-                    } else {
-                        // Keep the pending duration while the active deck is
-                        // paused. Its isPlaying listener will resume the
-                        // deferred start after focus/transport resumes.
-                        crossfadeStatus = "ready"
-                    }
-                }
-            }
-
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                if (isDestroyed) return
-                if (deck === standbyPlayer &&
-                    crossfadeStatus in setOf(
-                        "preparing", "waiting_ready", "ready", "starting", "fading",
-                    )
-                ) {
-                    // Ignore late errors from a retired standby after promotion
-                    // or cancellation; they no longer own the active transition.
-                    abortIncomingCrossfade("incoming_player_error")
-                }
-            }
-
-            override fun onMediaItemTransition(
-                mediaItem: MediaItem?,
-                reason: Int,
-            ) {
-                if (isDestroyed) return
-                // Analysis hints are keyed to the physical A/B deck and exact
-                // MediaItem identity. Queue changes and standby reuse invalidate
-                // old track hints before the next PCM block can consume them.
-                val physicalDeckId = when {
-                    deck === activePlayer -> activeDeckId
-                    deck === standbyPlayer -> standbyDeckId()
-                    else -> null
-                }
-                lastMediaTransitionDeckId = physicalDeckId ?: deckId
-                lastMediaTransitionMediaId = mediaItem?.mediaId
-                lastMediaTransitionReason = reason
-                lastMediaTransitionElapsedRealtimeMs = android.os.SystemClock.elapsedRealtime()
-                if (physicalDeckId != null) {
-                    invalidateScratchPcmWindow(physicalDeckId)
-                    if (mediaItem != null) {
-                        prefetchScratchPcmWindow(
-                            physicalDeckId,
-                            mediaItem,
-                            deck.currentPosition.coerceAtLeast(0L) * 1_000L,
-                        )
-                    }
-                    if (djScratchReleaseDeckId == physicalDeckId) abortDjScratchReleaseCapture()
-                    // A MediaItem transition retires platter ownership even when
-                    // the next queue occurrence has the same mediaId (Repeat One,
-                    // duplicate playlist entries, or a repeated URI). Media ID alone
-                    // is not an occurrence identity, so never carry scratch velocity
-                    // or its PCM cursor across this boundary.
-                    djScratchMailboxes[physicalDeckId]?.clear()
-                    val loop = djLoops[physicalDeckId]
-                    if (loop != null &&
-                        (loop.remainingAutomaticRepeats != null ||
-                            loop.expectedMediaId != mediaItem?.mediaId)
-                    ) {
-                        // Automatic loops are scoped to one queue occurrence,
-                        // even when Repeat One reuses the same media ID.
-                        clearDjDeckLoopInternal(physicalDeckId)
-                    }
-                    DspEngineRegistry.setDeckTrack(physicalDeckId, mediaItem?.mediaId)
-                }
-                // MediaSession controllers (headsets, Bluetooth, notification,
-                // Android Auto) can navigate the active playlist without going
-                // through the Flutter command lane. Invalidate any preloaded
-                // incoming deck on those transitions so an old crossfade can
-                // never promote stale queue content over the user's selection.
-                if (deck === activePlayer) {
-                    val preserveIncomingForFade = Media3PreloadInvalidationPolicy
-                        .preserveIncomingOnAutomaticTransition(
-                            crossfadeStatus = crossfadeStatus,
-                            isAutomaticTransition = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
-                        )
-                    if (!preserveIncomingForFade) {
-                        clearPreload("active_deck_media_item_transition")
-                        stopTransitionPreview()
-                    }
-                }
-            }
-
-            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-                if (isDestroyed) return
-                // The cursor rate is compensated against the playback speed
-                // sampled when the platter command is published. Retire any
-                // active command on a speed change; the next platter update
-                // will be remapped against the new native speed readback.
-                val physicalDeckId = when {
-                    deck === activePlayer -> activeDeckId
-                    deck === standbyPlayer -> standbyDeckId()
-                    else -> null
-                }
-                if (physicalDeckId != null &&
-                    djScratchMailboxes[physicalDeckId]?.snapshot()?.active == true
-                ) {
-                    djScratchMailboxes[physicalDeckId]?.clear()
-                }
-            }
-
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (isDestroyed) return
+
+                // Only the canonical deck can acquire/release the service's
+                // single native focus request. Standby callbacks still run the
+                // deck-local cleanup below.
+                if (!handlingNativeFocusEvent &&
+                    ::activePlayer.isInitialized && deck === activePlayer
+                ) {
+                    if (!playWhenReady) {
+                        // MediaSession/headset/notification pause commands do not
+                        // pass through Flutter. A real user pause cancels any
+                        // pending post-interruption resume.
+                        cancelPendingFocusResumeForUserIntent()
+                        setAudioFocusHandling(false)
+                    } else if (!nativeAudioFocusGranted) {
+                        // External MediaSession play commands bypass the Flutter
+                        // bridge. Stop the optimistic play request, acquire native
+                        // focus, then restart only after Android grants it.
+                        handlingNativeFocusEvent = true
+                        try {
+                            deck.pause()
+                            cancelPendingFocusResumeForUserIntent()
+                            if (setAudioFocusHandling(true) && !isCommunicationActive()) {
+                                deck.play()
+                            }
+                        } finally {
+                            handlingNativeFocusEvent = false
+                        }
+                    }
+                }
+
                 // MediaSession/headset commands can bypass the Flutter bridge.
                 // A canonical pause must also silence the separate DJ sample
                 // player; otherwise it can remain audible under a paused track.
@@ -3349,6 +3472,8 @@ class Media3PlaybackService : MediaSessionService() {
         djLoops.clear()
         djScratchMailboxes.values.forEach { it.clear() }
         mainHandler.removeCallbacksAndMessages(null)
+        cancelPendingFocusResumeForUserIntent()
+        setAudioFocusHandling(false)
         // Clear process-local DJ EQ/filter state even if teardown bypassed the
         // normal mode-exit command. This prevents stale overlays from leaking
         // into the next Media3 service instance or ordinary Player session.

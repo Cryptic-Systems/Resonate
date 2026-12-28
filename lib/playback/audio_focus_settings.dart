@@ -9,8 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Level semantics (existing MusicProvider behavior):
 /// - 1: deeper duck (0.18)
 /// - 2: default duck (0.32)
-/// - 3+: allow auto-resume after focus loss (with longer limit at 3)
-/// - 4: most aggressive automation
+/// - 3: auto-resume after transient focus loss up to 30 seconds
+/// - 4: auto-resume after transient focus loss up to 3 minutes
 class AudioFocusSettings {
   static const automationKey = 'audio_focus_automation_enabled';
   static const levelKey = 'audio_focus_automation_level';

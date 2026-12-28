@@ -50,8 +50,7 @@ class CrossfadeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Blend one track into the next with two players (A → B). '
-                'Repeat One is a separate single-deck player mode and does not use the second deck. '
+                'Crossfade uses two playback engines (A → B). Repeat One also uses both engines for a same-track handoff while crossfade is enabled; with crossfade disabled, Repeat One loops on a single engine. ' +
                 'DJ Mode can refine next-track handoffs when it is on.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -385,9 +384,7 @@ class CrossfadeScreen extends StatelessWidget {
                     title: const Text('How Resonate does it'),
                     subtitle: const Text(
                       'The next track loads silently, then both sides fade over your duration. '
-                      'Repeat One remains a separate Player control and is independent '
-                      'of this two-deck transition setting. Skip or pause cancels '
-                      'a transition in progress.',
+                      'With crossfade enabled, Repeat One uses the standby deck for a same-track overlap; with crossfade disabled, the active deck repeats on its own. Skip or pause cancels a transition in progress.',
                     ),
                   ),
                 ),

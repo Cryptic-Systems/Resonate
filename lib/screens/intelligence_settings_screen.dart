@@ -6,7 +6,6 @@ import '../providers/intelligence_provider.dart';
 import '../services/intelligence_mix_settings_store.dart';
 import '../services/intelligence_pattern_store.dart';
 import '../services/intelligence_settings_store.dart';
-import 'intelligence_transfer_screen.dart';
 import '../services/companion_decision_log.dart';
 
 class IntelligenceSettingsScreen extends StatefulWidget {
@@ -203,7 +202,6 @@ class _IntelligenceSettingsScreenState extends State<IntelligenceSettingsScreen>
                 ),
               ],
             ),
-            ListTile(leading: const Icon(Icons.swap_vert_rounded), title: const Text('Transfer Intelligence settings'), subtitle: const Text('Export this setup or import it on another Resonate installation.'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const IntelligenceTransferScreen()))),
             ListTile(leading: const Icon(Icons.restart_alt_rounded), title: const Text('Reset advanced tuning'), subtitle: const Text('Return decision and mix controls to conservative defaults; learned memory stays intact.'), onTap: () => _confirmReset(context)),
           ]);
         }),

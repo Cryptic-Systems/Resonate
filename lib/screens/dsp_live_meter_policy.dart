@@ -53,6 +53,15 @@ class DspLiveMeterSnapshot {
         .toDouble();
   }
 
+  /// Short-term RMS is measured after DSP gain stages and can legitimately
+  /// exceed 0 dBFS before the final output safety stage. Give this instrument
+  /// positive headroom so strong processing does not pin its animation.
+  static double normalizeRmsDb(double value) => normalizeDbfs(
+        value,
+        minimumDb: -60,
+        maximumDb: 24,
+      );
+
   /// Maps a signed applied-gain reading onto a centered display scale.
   static double normalizeSignedDb(
     double value, {

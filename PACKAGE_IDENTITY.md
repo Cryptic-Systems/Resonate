@@ -1,6 +1,8 @@
 # Resonate package identity
 
-Canonical Android applicationId / namespace: **com.Aetherion.Resonate**
+Canonical Android applicationId: **com.innotrepid.resonate**
+
+Android namespace (kept stable for native resource and Kotlin package compatibility): **com.Aetherion.Resonate**
 
 MethodChannel names (Dart ↔ native):
 - `com.aetherion.resonate/media_store`
