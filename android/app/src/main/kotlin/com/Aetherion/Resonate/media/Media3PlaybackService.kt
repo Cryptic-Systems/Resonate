@@ -2077,6 +2077,7 @@ class Media3PlaybackService : MediaSessionService() {
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 nativeTransientFocusLossPending = false
+                stopNonCanonicalAudioForFocusLoss()
                 capturePlaybackBeforeFocusLoss()
                 val wasPlaying = focusWasActivePlaying || focusWasStandbyPlaying
                 val decision = audioFocusPolicy.onFocusLoss(
@@ -2173,8 +2174,18 @@ class Media3PlaybackService : MediaSessionService() {
         focusWasStandbyPlaying = standbyPlayer?.let { it.isPlaying || it.playWhenReady } == true
     }
 
+    private fun stopNonCanonicalAudioForFocusLoss() {
+        // Auxiliary DJ samples, voice cues, and isolated transition previews
+        // do not own system focus. Retire them on any interruption so they
+        // cannot continue at full volume over calls or other priority audio.
+        stopAuxiliarySound()
+        stopVoiceCueSound()
+        stopTransitionPreview()
+    }
+
     private fun pauseDecksForFocus() {
         if (!::activePlayer.isInitialized) return
+        stopNonCanonicalAudioForFocusLoss()
         handlingNativeFocusEvent = true
         try {
             pauseCrossfade()
