@@ -359,7 +359,7 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
 
   @override
   Future<void> setAudioFocusHandling(
-    bool enabled, {
+    bool? enabled, {
     bool automationEnabled = true,
     int level = 2,
   }) =>
