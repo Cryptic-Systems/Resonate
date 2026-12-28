@@ -45,6 +45,9 @@ internal class Media3AudioFocusPolicy(
         if (elapsedRealtimeMs < 0L) return Decision(pausePlayback = true)
         return when (loss) {
             Loss.DUCK -> {
+                // A newer duck event supersedes any older full-loss timer.
+                focusLossAtMs = null
+                resumePending = false
                 if (!automationEnabled) {
                     duckPending = false
                     resumePending = false
@@ -72,6 +75,8 @@ internal class Media3AudioFocusPolicy(
     fun onFocusGain(elapsedRealtimeMs: Long, communicationActive: Boolean): Decision {
         if (duckPending) {
             duckPending = false
+            focusLossAtMs = null
+            resumePending = false
             return Decision(restoreGain = true)
         }
         val lostAt = focusLossAtMs ?: return Decision()
