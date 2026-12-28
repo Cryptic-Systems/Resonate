@@ -773,8 +773,10 @@ class Media3PlaybackBridge(
                     val enabled = call.argument<Boolean>("enabled")
                     val automationEnabled = call.argument<Boolean>("automationEnabled")
                     val level = call.argument<Int>("level")
-                    if (enabled == null || (level != null && level !in 1..4)) {
-                        result.error("INVALID_AUDIO_FOCUS_POLICY", "A valid enabled flag and optional level from 1 to 4 are required.", null)
+                    if ((enabled == null && automationEnabled == null && level == null) ||
+                        (level != null && level !in 1..4)
+                    ) {
+                        result.error("INVALID_AUDIO_FOCUS_POLICY", "An ownership flag or focus setting is required; level must be from 1 to 4.", null)
                         return
                     }
                     val accepted = Media3PlaybackService.instance?.setAudioFocusHandling(
