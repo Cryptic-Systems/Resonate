@@ -545,10 +545,6 @@ class MusicProvider extends ChangeNotifier {
     }
     notifyListeners();
   }
-  /// Short transport fade for user pause / resume (keeps next/seek snappy).
-  static const Duration _autoResumeMaxFocusLoss =
-      FocusInterruptionRuntime.autoResumeMaxFocusLoss;
-
   final PlaybackHistorySession _historySession = PlaybackHistorySession();
 
   double get volume => _volume;
