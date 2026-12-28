@@ -2405,6 +2405,23 @@ class MusicProvider extends ChangeNotifier {
           return;
         }
 
+        // A communication session can begin between completion detection and
+        // the guarded focus claim inside playSong. That is not a bad media
+        // item: preserve the user's playback intent and stop advancing rather
+        // than skipping the rest of the queue while focus is unavailable.
+        if (await _isCommunicationActive()) {
+          _userWantsPlaying = true;
+          isPlaying = false;
+          await ResonateDiagnostics.record('completion_advance_deferred', {
+            'reason': 'communication_active_or_state_unavailable',
+            'fromSongId': fromSongId,
+            'candidateSongId': candidate.id,
+            'queueIndex': _queueIndex,
+          });
+          notifyListeners();
+          return;
+        }
+
         skippedFailedTracks++;
         scanFromIndex = _queueIndex;
         await ResonateDiagnostics.record('completion_advance_result', {
