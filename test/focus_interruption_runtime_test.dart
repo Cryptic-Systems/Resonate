@@ -90,7 +90,7 @@ void main() {
       for (final level in [1, 2]) {
         expect(
           runtime.mayAutoResume(
-          now: lostAt.add(const Duration(seconds: 1)),
+            now: lostAt.add(const Duration(seconds: 1)),
             level: level,
           ),
           isFalse,
