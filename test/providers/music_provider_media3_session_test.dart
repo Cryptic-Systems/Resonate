@@ -3600,7 +3600,7 @@ void main() {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
       // Keep this lifecycle race test focused on native pause ownership, not the optional transport envelope.
-      provider.pauseResumeFadeEnabled = false;
+      await provider.setPauseResumeFadeEnabled(false);
       final outgoing = _song('pause-promotion-reset-out');
       final incoming = _song('pause-promotion-reset-in');
       await provider.prepareMedia3ProviderSession();
@@ -5460,7 +5460,7 @@ void main() {
       final session = _FakePlaybackSession();
       final provider = MusicProvider(media3ProviderSession: session);
       // Keep this lifecycle race test focused on native pause ownership, not the optional transport envelope.
-      provider.pauseResumeFadeEnabled = false;
+      await provider.setPauseResumeFadeEnabled(false);
       final pauseGate = Completer<void>();
       session.pauseGate = pauseGate;
 
