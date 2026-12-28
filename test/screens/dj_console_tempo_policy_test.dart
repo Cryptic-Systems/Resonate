@@ -137,6 +137,15 @@ void main() {
       expect(faster?.speed, closeTo(1.06, 0.000001));
     });
 
+    test('zero-percent fader keeps speed and pitch at unity', () {
+      final parameters = DjConsoleTempoPolicy.parametersFor(
+        percent: 0.0,
+        keyLockEnabled: false,
+      );
+      expect(parameters?.speed, 1.0);
+      expect(parameters?.pitch, 1.0);
+    });
+
     test('key lock keeps pitch at unity while tempo changes', () {
       final parameters = DjConsoleTempoPolicy.parametersFor(percent: 4.5, keyLockEnabled: true);
       expect(parameters?.speed, closeTo(1.045, 0.000001));
