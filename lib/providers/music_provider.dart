@@ -528,6 +528,21 @@ class MusicProvider extends ChangeNotifier {
     if (automatic != null) _audioFocusSettings.setAutomationEnabled(automatic);
     if (level != null) _audioFocusSettings.setLevel(level);
     await _audioFocusSettings.persist();
+
+    // Keep the native decision model current even while a focus interruption
+    // is in progress. A policy-only update must not acquire or abandon focus.
+    final session = _media3ProviderSession;
+    if (_media3ProviderSessionActive && session != null) {
+      try {
+        await session.setAudioFocusHandling(
+          null,
+          automationEnabled: _audioFocusSettings.automationEnabled,
+          level: _audioFocusSettings.clampedLevel,
+        );
+      } catch (error) {
+        debugPrint('Unable to update native audio-focus policy: $error');
+      }
+    }
     notifyListeners();
   }
   /// Short transport fade for user pause / resume (keeps next/seek snappy).
