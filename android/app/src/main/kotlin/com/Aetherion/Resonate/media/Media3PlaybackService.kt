@@ -2502,212 +2502,37 @@ class Media3PlaybackService : MediaSessionService() {
         repeatMode = Player.REPEAT_MODE_OFF
         addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (handlingNativeFocusEvent ||
-                    !::activePlayer.isInitialized || deck !== activePlayer
-                ) return
+                if (isDestroyed) return
 
-                if (!playWhenReady) {
-                    // MediaSession/headset/notification pause commands do not
-                    // pass through Flutter. A real user pause cancels any
-                    // pending post-interruption resume.
-                    cancelPendingFocusResumeForUserIntent()
-                    setAudioFocusHandling(false)
-                    return
-                }
-
-                if (!nativeAudioFocusGranted) {
-                    // External MediaSession play commands bypass the Flutter
-                    // bridge. Stop the optimistic play request, acquire native
-                    // focus, then restart only after Android grants it.
-                    handlingNativeFocusEvent = true
-                    try {
-                        deck.pause()
+                // Only the canonical deck can acquire/release the service's
+                // single native focus request. Standby callbacks still run the
+                // deck-local cleanup below.
+                if (!handlingNativeFocusEvent &&
+                    ::activePlayer.isInitialized && deck === activePlayer
+                ) {
+                    if (!playWhenReady) {
+                        // MediaSession/headset/notification pause commands do not
+                        // pass through Flutter. A real user pause cancels any
+                        // pending post-interruption resume.
                         cancelPendingFocusResumeForUserIntent()
-                        if (setAudioFocusHandling(true) && !isCommunicationActive()) {
-                            deck.play()
+                        setAudioFocusHandling(false)
+                    } else if (!nativeAudioFocusGranted) {
+                        // External MediaSession play commands bypass the Flutter
+                        // bridge. Stop the optimistic play request, acquire native
+                        // focus, then restart only after Android grants it.
+                        handlingNativeFocusEvent = true
+                        try {
+                            deck.pause()
+                            cancelPendingFocusResumeForUserIntent()
+                            if (setAudioFocusHandling(true) && !isCommunicationActive()) {
+                                deck.play()
+                            }
+                        } finally {
+                            handlingNativeFocusEvent = false
                         }
-                    } finally {
-                        handlingNativeFocusEvent = false
                     }
                 }
-            }
 
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int,
-            ) {
-                if (isDestroyed) return
-                if (reason != Player.DISCONTINUITY_REASON_SEEK || !djDualDeckMode) return
-                val physicalDeckId = when {
-                    deck === activePlayer -> activeDeckId
-                    deck === standbyPlayer -> standbyDeckId()
-                    else -> null
-                } ?: return
-                djScratchMailboxes[physicalDeckId]?.snapshot()?.let { snapshot ->
-                    djScratchMailboxes[physicalDeckId]?.clear(snapshot.mediaId)
-                }
-                val loop = djLoops[physicalDeckId] ?: return
-                if (playerForPhysicalDeck(physicalDeckId) === deck &&
-                    deck.currentMediaItem?.mediaId == loop.expectedMediaId
-                ) {
-                    armDjLoopBoundary(physicalDeckId, deck, loop, allowPastEnd = false)
-                }
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (isDestroyed) return
-                // If the canonical DJ deck ends naturally while its physical
-                // partner is already playing, hand MediaSession/focus ownership
-                // to that audible deck. Do not do this for pause or buffering:
-                // those states are handled by the operator/transport policies.
-                if (djDualDeckMode && deck === activePlayer &&
-                    playbackState == Player.STATE_ENDED
-                ) {
-                    val peerDeckId = standbyDeckId()
-                    if (standbyPlayer?.isPlaying == true && !isCommunicationActive()) {
-                        promoteDjCanonicalDeck(peerDeckId)
-                        setAudioFocusHandling(true)
-                    } else {
-                        applyDeckVolumes()
-                    }
-                    return
-                }
-                // An incoming deck that reaches EOS during an audible fade
-                // cannot be promoted. Invalidate the scheduled ramp immediately.
-                if (deck === standbyPlayer &&
-                    playbackState == Player.STATE_ENDED &&
-                    crossfadeStatus in setOf("starting", "fading")
-                ) {
-                    abortIncomingCrossfade("incoming_ended_during_fade")
-                    return
-                }
-                // The standby deck identity changes after promotion. Attach
-                // readiness handling to both physical players so later preloads
-                // receive the same deferred-start behavior.
-                if (deck !== standbyPlayer ||
-                    (crossfadeStatus != "preparing" && crossfadeStatus != "waiting_ready")
-                ) return
-                crossfadeStatus = when (playbackState) {
-                    Player.STATE_READY -> "ready"
-                    Player.STATE_IDLE, Player.STATE_BUFFERING -> "preparing"
-                    Player.STATE_ENDED -> "incoming_ended"
-                    else -> crossfadeStatus
-                }
-                if (playbackState == Player.STATE_READY ||
-                    playbackState == Player.STATE_ENDED
-                ) {
-                    cancelStandbyPrepareTimeout()
-                }
-                if (playbackState == Player.STATE_READY) {
-                    val pendingDuration = pendingCrossfadeDurationMs
-                    if (pendingDuration != null && activePlayer.isPlaying) {
-                        pendingCrossfadeDurationMs = null
-                        beginCrossfade(pendingDuration)
-                    } else {
-                        // Keep the pending duration while the active deck is
-                        // paused. Its isPlaying listener will resume the
-                        // deferred start after focus/transport resumes.
-                        crossfadeStatus = "ready"
-                    }
-                }
-            }
-
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                if (isDestroyed) return
-                if (deck === standbyPlayer &&
-                    crossfadeStatus in setOf(
-                        "preparing", "waiting_ready", "ready", "starting", "fading",
-                    )
-                ) {
-                    // Ignore late errors from a retired standby after promotion
-                    // or cancellation; they no longer own the active transition.
-                    abortIncomingCrossfade("incoming_player_error")
-                }
-            }
-
-            override fun onMediaItemTransition(
-                mediaItem: MediaItem?,
-                reason: Int,
-            ) {
-                if (isDestroyed) return
-                // Analysis hints are keyed to the physical A/B deck and exact
-                // MediaItem identity. Queue changes and standby reuse invalidate
-                // old track hints before the next PCM block can consume them.
-                val physicalDeckId = when {
-                    deck === activePlayer -> activeDeckId
-                    deck === standbyPlayer -> standbyDeckId()
-                    else -> null
-                }
-                lastMediaTransitionDeckId = physicalDeckId ?: deckId
-                lastMediaTransitionMediaId = mediaItem?.mediaId
-                lastMediaTransitionReason = reason
-                lastMediaTransitionElapsedRealtimeMs = android.os.SystemClock.elapsedRealtime()
-                if (physicalDeckId != null) {
-                    invalidateScratchPcmWindow(physicalDeckId)
-                    if (mediaItem != null) {
-                        prefetchScratchPcmWindow(
-                            physicalDeckId,
-                            mediaItem,
-                            deck.currentPosition.coerceAtLeast(0L) * 1_000L,
-                        )
-                    }
-                    if (djScratchReleaseDeckId == physicalDeckId) abortDjScratchReleaseCapture()
-                    // A MediaItem transition retires platter ownership even when
-                    // the next queue occurrence has the same mediaId (Repeat One,
-                    // duplicate playlist entries, or a repeated URI). Media ID alone
-                    // is not an occurrence identity, so never carry scratch velocity
-                    // or its PCM cursor across this boundary.
-                    djScratchMailboxes[physicalDeckId]?.clear()
-                    val loop = djLoops[physicalDeckId]
-                    if (loop != null &&
-                        (loop.remainingAutomaticRepeats != null ||
-                            loop.expectedMediaId != mediaItem?.mediaId)
-                    ) {
-                        // Automatic loops are scoped to one queue occurrence,
-                        // even when Repeat One reuses the same media ID.
-                        clearDjDeckLoopInternal(physicalDeckId)
-                    }
-                    DspEngineRegistry.setDeckTrack(physicalDeckId, mediaItem?.mediaId)
-                }
-                // MediaSession controllers (headsets, Bluetooth, notification,
-                // Android Auto) can navigate the active playlist without going
-                // through the Flutter command lane. Invalidate any preloaded
-                // incoming deck on those transitions so an old crossfade can
-                // never promote stale queue content over the user's selection.
-                if (deck === activePlayer) {
-                    val preserveIncomingForFade = Media3PreloadInvalidationPolicy
-                        .preserveIncomingOnAutomaticTransition(
-                            crossfadeStatus = crossfadeStatus,
-                            isAutomaticTransition = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
-                        )
-                    if (!preserveIncomingForFade) {
-                        clearPreload("active_deck_media_item_transition")
-                        stopTransitionPreview()
-                    }
-                }
-            }
-
-            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-                if (isDestroyed) return
-                // The cursor rate is compensated against the playback speed
-                // sampled when the platter command is published. Retire any
-                // active command on a speed change; the next platter update
-                // will be remapped against the new native speed readback.
-                val physicalDeckId = when {
-                    deck === activePlayer -> activeDeckId
-                    deck === standbyPlayer -> standbyDeckId()
-                    else -> null
-                }
-                if (physicalDeckId != null &&
-                    djScratchMailboxes[physicalDeckId]?.snapshot()?.active == true
-                ) {
-                    djScratchMailboxes[physicalDeckId]?.clear()
-                }
-            }
-
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (isDestroyed) return
                 // MediaSession/headset commands can bypass the Flutter bridge.
                 // A canonical pause must also silence the separate DJ sample
                 // player; otherwise it can remain audible under a paused track.
