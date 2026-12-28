@@ -97,6 +97,36 @@ class Media3AudioFocusPolicyTest {
     }
 
     @Test
+    fun aNewDuckInterruptionInvalidatesAnOlderTransientResumeWindow() {
+        val policy = Media3AudioFocusPolicy(level = 4)
+        policy.onFocusLoss(
+            Media3AudioFocusPolicy.Loss.TRANSIENT,
+            wasPlaying = true,
+            elapsedRealtimeMs = 10_000L,
+        )
+        val duck = policy.onFocusLoss(
+            Media3AudioFocusPolicy.Loss.DUCK,
+            wasPlaying = true,
+            elapsedRealtimeMs = 20_000L,
+        )
+        assertEquals(0.32f, duck.duckGain)
+        val gain = policy.onFocusGain(21_000L, communicationActive = false)
+        assertTrue(gain.restoreGain)
+        assertFalse(gain.resumePlayback)
+    }
+
+    @Test
+    fun transientLossWhileAlreadyPausedDoesNotScheduleResume() {
+        val policy = Media3AudioFocusPolicy(level = 4)
+        policy.onFocusLoss(
+            Media3AudioFocusPolicy.Loss.TRANSIENT,
+            wasPlaying = false,
+            elapsedRealtimeMs = 10_000L,
+        )
+        assertFalse(policy.onFocusGain(11_000L, communicationActive = false).resumePlayback)
+    }
+
+    @Test
     fun communicationStateBlocksAutomaticResume() {
         val policy = Media3AudioFocusPolicy(level = 4)
         policy.onFocusLoss(
