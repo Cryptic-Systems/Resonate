@@ -13,6 +13,7 @@ internal class Media3GainPolicy(initialMasterVolume: Float = 1f) {
     private var preampGain: Float = 1f
     private var sleepFadeGain: Float = 1f
     private var focusDuckGain: Float = 1f
+    private var systemFocusDuckGain: Float = 1f
     private var previewDuckGain: Float = 1f
     private var activeDeckGain: Float = 1f
     private var standbyDeckGain: Float = 0f
