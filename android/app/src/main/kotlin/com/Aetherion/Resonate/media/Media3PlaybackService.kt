@@ -2063,6 +2063,7 @@ class Media3PlaybackService : MediaSessionService() {
                 if (decision.pausePlayback) pauseDecksForFocus()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                nativeAudioFocusGranted = false
                 capturePlaybackBeforeFocusLoss()
                 val decision = audioFocusPolicy.onFocusLoss(
                     Media3AudioFocusPolicy.Loss.TRANSIENT,
@@ -2090,6 +2091,7 @@ class Media3PlaybackService : MediaSessionService() {
                 nativeAudioFocusGranted = false
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
+                nativeAudioFocusGranted = true
                 val decision = audioFocusPolicy.onFocusGain(
                     SystemClock.elapsedRealtime(),
                     isCommunicationActive(),
@@ -2414,15 +2416,33 @@ class Media3PlaybackService : MediaSessionService() {
         repeatMode = Player.REPEAT_MODE_OFF
         addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                // MediaSession/headset/notification pause commands do not pass
-                // through the Flutter bridge. Treat an external pause as
-                // explicit user intent, except for the pause issued by our
-                // own native focus-loss handler.
-                if (!playWhenReady && !handlingNativeFocusEvent &&
-                    ::activePlayer.isInitialized && deck === activePlayer
-                ) {
+                if (handlingNativeFocusEvent ||
+                    !::activePlayer.isInitialized || deck !== activePlayer
+                ) return
+
+                if (!playWhenReady) {
+                    // MediaSession/headset/notification pause commands do not
+                    // pass through Flutter. A real user pause cancels any
+                    // pending post-interruption resume.
                     cancelPendingFocusResumeForUserIntent()
                     setAudioFocusHandling(false)
+                    return
+                }
+
+                if (!nativeAudioFocusGranted) {
+                    // External MediaSession play commands bypass the Flutter
+                    // bridge. Stop the optimistic play request, acquire native
+                    // focus, then restart only after Android grants it.
+                    handlingNativeFocusEvent = true
+                    try {
+                        deck.pause()
+                        audioFocusPolicy.onUserTransportIntent()
+                        if (setAudioFocusHandling(true) && !isCommunicationActive()) {
+                            deck.play()
+                        }
+                    } finally {
+                        handlingNativeFocusEvent = false
+                    }
                 }
             }
 
