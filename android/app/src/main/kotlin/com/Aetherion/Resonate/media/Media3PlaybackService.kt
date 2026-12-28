@@ -1977,7 +1977,22 @@ class Media3PlaybackService : MediaSessionService() {
         // A null enabled flag updates policy only. It intentionally preserves
         // the current AudioManager request and any in-flight interruption timer.
         if (enabled == null) return automationEnabled != null || level != null
-        if (enabled && isCommunicationActive()) return false
+        if (enabled && isCommunicationActive()) {
+            // Close the narrow race where communication mode is already active
+            // but Android has not delivered its focus-loss callback yet. Keep
+            // the request registered so Android can still deliver focus gain
+            // after the call; the policy timer starts from this guard event.
+            capturePlaybackBeforeFocusLoss()
+            val wasPlaying = focusWasActivePlaying || focusWasStandbyPlaying
+            val decision = audioFocusPolicy.onFocusLoss(
+                Media3AudioFocusPolicy.Loss.TRANSIENT,
+                wasPlaying,
+                SystemClock.elapsedRealtime(),
+            )
+            if (decision.pausePlayback) pauseDecksForFocus()
+            nativeAudioFocusGranted = false
+            return false
+        }
 
         // ExoPlayer never owns focus. Android callbacks are handled below and
         // playback is resumed only when the policy explicitly grants permission.
