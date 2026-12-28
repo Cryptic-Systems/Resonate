@@ -935,7 +935,7 @@ class Media3PlaybackClient {
   /// Controls whether the Media3 active deck requests Android audio focus.
   /// Disable only when another playback owner has explicitly taken over focus.
   Future<void> setAudioFocusHandling(
-    bool enabled, {
+    bool? enabled, {
     bool automationEnabled = true,
     int level = 2,
   }) async {
@@ -944,7 +944,7 @@ class Media3PlaybackClient {
     }
     await _invokeAccepted(
       "setAudioFocusHandling",
-      <String, Object>{
+      <String, Object?>{
         "enabled": enabled,
         "automationEnabled": automationEnabled,
         "level": level,
