@@ -358,8 +358,16 @@ class Media3ProviderSession implements PlaybackEngineSession, PlaybackStandbyCue
   Future<void> stopAuxiliarySound() => _runtime.stopAuxiliarySound();
 
   @override
-  Future<void> setAudioFocusHandling(bool enabled) =>
-      _runtime.setAudioFocusHandling(enabled);
+  Future<void> setAudioFocusHandling(
+    bool enabled, {
+    bool automationEnabled = true,
+    int level = 2,
+  }) =>
+      _runtime.setAudioFocusHandling(
+        enabled,
+        automationEnabled: automationEnabled,
+        level: level,
+      );
 
   @override
   Future<void> setVolume(double value) => _runtime.setVolume(value);
