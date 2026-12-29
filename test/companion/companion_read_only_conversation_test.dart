@@ -27,8 +27,7 @@ void main() {
 
     test('does not call the model when disabled or consent is missing', () async {
       final adapter = FakeCompanionModelAdapter('{"message":"Hello."}');
-      const service = CompanionReadOnlyConversationService(adapter: _UnusedAdapter());
-      // Use a runtime adapter for the assertions below.
+      // The adapter is deliberately not invoked until both gates pass.
       final runtimeService = CompanionReadOnlyConversationService(adapter: adapter);
       final snapshot = contextAssembler.assemble(const CompanionContextInput());
 
@@ -53,7 +52,6 @@ void main() {
       expect(noConsent.denialReason,
           CompanionReadOnlyDenialReason.modelConsentMissing);
       expect(adapter.calls, 0);
-      expect(service.adapter.providerId, 'test.unused');
     });
 
     test('requires separate approval before disclosing personal context', () async {
@@ -165,13 +163,4 @@ void main() {
           CompanionReadOnlyDenialReason.invalidModelResponse);
     });
   });
-}
-
-class _UnusedAdapter implements CompanionModelAdapter {
-  @override
-  String get providerId => 'test.unused';
-
-  @override
-  Future<String> generate(CompanionModelRequest request) async =>
-      '{"message":"unused"}';
 }
