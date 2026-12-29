@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resonate/services/companion_capability_argument_schema.dart';
 import 'package:resonate/services/companion_capability_registry.dart';
 import 'package:resonate/services/companion_model_contract.dart';
 import 'package:resonate/services/companion_policy_gate.dart';
