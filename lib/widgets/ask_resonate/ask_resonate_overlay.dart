@@ -263,12 +263,10 @@ class _AskResonateContentState extends State<_AskResonateContent> {
 
   static const _commands = <(String, String, CompanionIntent)>[
     ('More like this', 'Similar to what is playing', CompanionIntent(action: CompanionAction.similarToCurrent)),
-calmer mix quick action
     ('More adventurous', 'Raise exploration for this session', CompanionIntent(action: CompanionAction.increaseExploration)),
     ('More familiar', 'Lower exploration', CompanionIntent(action: CompanionAction.decreaseExploration)),
     ('Avoid this artist', 'Downrank the current artist', CompanionIntent(action: CompanionAction.avoidArtist)),
     ('Explain session', 'What the companion sees right now', CompanionIntent(action: CompanionAction.explainSession)),
-evolve mix quick action
     ('Play top pick', 'Start the strongest local recommendation', CompanionIntent(action: CompanionAction.playTopRecommendation)),
   ];
 
@@ -298,6 +296,7 @@ evolve mix quick action
       CompanionAction.avoidArtist => Icons.block_rounded,
       CompanionAction.explainSession => Icons.info_outline_rounded,
       CompanionAction.playTopRecommendation => Icons.play_arrow_rounded,
+      CompanionAction.excludedRequest => Icons.info_outline_rounded,
       CompanionAction.unknown => Icons.help_outline_rounded,
     };
   }
