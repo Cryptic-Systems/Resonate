@@ -521,133 +521,91 @@ credential handling, privacy disclosures, retention, and offline behavior are
 reviewed and approved.
 
 
-## 5.5 Model runtime and provider evaluation (29 December 2026)
+## 5.5 Offline-only model runtime decision (29 December 2026)
 
-### Decision summary
+### Binding product decision
 
-The recommended delivery architecture is **hybrid by design, cloud-optional at runtime**:
+Resonate and Companion are offline-only. Companion must not depend on network connectivity and must never send prompts, app context, audio, metadata, diagnostics, identifiers, or any other user data to a remote service.
 
-1. Keep the deterministic Companion parser, app knowledge catalogue, and local help path available without a network connection or model entitlement.
-2. For the first model-backed read-only release, evaluate a cloud model through a Resonate-controlled server-side gateway. Keep the Flutter adapter provider-neutral and keep the gateway's upstream provider replaceable.
-3. Evaluate on-device inference as a later optional runtime, not as a prerequisite for Companion and not as a model that must be bundled into the APK.
-4. Do not enable model-generated app actions in this milestone. The read-only service must continue to send an empty capability scope and reject every action proposal.
+The following are prohibited in this project:
+- Cloud model providers, hosted inference, remote gateways, API endpoints, and remote model routing.
+- HTTP clients or sockets for Companion inference; DNS lookups; remote authentication; provider API keys; cloud credentials.
+- Automatic or background model downloads, remote model updates, remote telemetry, analytics, or queued requests.
+- A network-backed fallback when the local model is unavailable.
 
-This is an architecture recommendation, **not final approval of a vendor, commercial plan, or production data transfer**. No provider SDK, endpoint, API credential, network dependency, or model setting is added by this evaluation.
+This is a product constraint, not a temporary offline mode. A future change would require explicit product-owner approval and a separately reviewed scope; it must not be introduced as an implementation detail.
 
-### Why not a direct mobile-to-provider API call?
+### Runtime architecture
 
-The Android security guidance explicitly warns that static API keys embedded in mobile clients can be extracted or intercepted and abused. A provider key must never be compiled into Resonate, placed in Dart assets, remote config, BuildConfig, or a client-side preference.
+1. Deterministic Companion parser, executor, and knowledge catalogue remain fully local and available without a model.
+2. Any future generative model must execute on-device using a reviewed local inference runtime. Model inference, tokenization, prompt assembly, response validation, and context handling stay on the device.
+3. The model must be provisioned offline. The app must not fetch weights, tokenizer files, runtime libraries, prompts, or configuration from the internet.
+4. Candidate provisioning methods are an explicitly user-initiated import of a compatible model package from local device storage, or a separately distributed offline installation package. The precise package format and supported runtime are not yet selected.
+5. No model is bundled or activated until APK size, device compatibility, memory pressure, thermal behavior, license, model integrity, and performance are measured on supported devices.
+6. If no compatible local model is installed, Companion clearly reports that model conversation is unavailable and continues to provide deterministic offline functionality.
+7. The model receives no app-action capability in the first model-backed milestone. It may answer text and ask clarifying questions only. Any action proposal is rejected by the read-only boundary.
 
-A production cloud path should therefore be:
+### Local inference evaluation
 
-`Resonate app -> authenticated Resonate gateway -> selected model provider`
+Evaluate local runtimes and models using a fixed, non-personal test set. Candidate runtime work may include Google AI Edge LiteRT-LM or another fully on-device runtime, but no candidate is selected by this document. Evaluate:
+- Android API and ABI compatibility across supported devices.
+- CPU/GPU/NPU execution paths and graceful CPU fallback where feasible.
+- Peak resident memory, model load time, token throughput, battery use, thermal throttling, and crash behavior.
+- Model package size, local storage requirements, integrity verification, and safe removal/replacement.
+- License and redistribution rights for runtime, weights, tokenizer, and associated assets.
+- Correctness against the app knowledge catalogue and explicit uncertainty when app evidence is insufficient.
+- Prompt-injection resistance for track titles, artist names, imported metadata, lyrics, and other untrusted local content.
+- Strict refusal of mix creation, generation, evolution, editing, rebuilding, and every export operation.
+- Unsupported action requests, malformed output, stale context, cancellation, low-memory conditions, and model-unavailable behavior.
 
-The gateway, not the APK, owns provider credentials, provider selection, spend limits, rate limits, request validation, and upstream error normalization. Since the reviewed app has no account system, the gateway identity and abuse-control design is an unresolved prerequisite: do not invent a shared app secret or treat a freely reproducible installation identifier as authentication. Evaluate a short-lived, narrowly scoped installation/session credential with server-side abuse controls and an appropriate platform-attestation strategy. This requires a separate threat model and operational owner before implementation.
+Do not choose a model based only on general benchmark scores. Resonate-specific factual accuracy, exclusion-boundary compliance, reliability, and practical performance on the minimum supported device are release gates.
 
-### Runtime options
+### Data handling and privacy
 
-| Option | Strengths | Material constraints | Assessment |
-|---|---|---|---|
-| Deterministic local Companion | Works offline; predictable; no model data transfer; already integrated | Less flexible language understanding and musical reasoning | Permanent baseline and fallback; never remove |
-| On-device LLM | User context can remain on-device; works without provider round trips after model installation; no per-request cloud inference bill | Model download/storage, RAM, thermal/battery load, device-specific acceleration, slower inference on low-end devices, model/runtime compatibility and APK size | Worth a later technical spike; optional model pack only |
-| Cloud LLM via Resonate gateway | Stronger reasoning on a broad range of phones; centrally updateable; no multi-gigabyte model download | Network required; recurring cost; backend operation and abuse controls; third-party data processing and regional/retention disclosures | Best first model-backed read-only evaluation path |
-| Direct cloud API from APK | Fast prototype | Exposes provider credentials and cost controls; difficult to revoke safely | Rejected for production |
+All model processing is local. User prompts and approved context are not transmitted, queued for later transmission, or stored in cloud conversation history. No audio upload or remote speech processing is permitted. Any local conversation persistence must be separately specified, opt-in where appropriate, clearable by the user, and excluded from backup/export unless explicitly approved.
 
-Google AI Edge's current LiteRT/LiteRT-LM documentation supports Android CPU/GPU/NPU execution and describes an LLM runtime with conversation and streaming support. Its Kotlin Android path is the mature integration target; the documented Flutter integration is community-supported rather than the primary stable path. This makes it a credible native Android proof-of-concept, but not a reason to add a Flutter dependency before measuring real devices. The documented Gemma 4 E2B example model is approximately 2.58 GB, illustrating why model weights must not be bundled in the base APK. Any local model should be an explicitly downloaded, removable optional asset, with storage checks and a no-model fallback.
+The existing context assembler remains default-deny. Only the minimum relevant context categories explicitly approved by the user may be included in a local model prompt. Local processing does not remove the need to protect sensitive context, prevent prompt injection, or provide understandable consent and deletion controls.
 
-### Cloud provider screening
+### Implementation gates
 
-This is a policy and integration screen, not a benchmark. Model quality, current pricing, regional availability, rate limits, tool/structured-output behavior, latency, and production terms must be verified again at procurement time.
+Before enabling a local model:
+1. Select and document a fully on-device inference runtime and supported model format.
+2. Verify model and runtime licensing, provenance, integrity, and offline provisioning.
+3. Benchmark representative minimum, mid-range, and high-end Android devices.
+4. Define model package installation, validation, replacement, and removal without network access.
+5. Complete memory, thermal, battery, crash, and lifecycle testing.
+6. Validate prompt construction, context disclosure, untrusted-data handling, and the no-action boundary.
+7. Verify the app and Companion operate correctly in airplane mode, with no network permission or Companion network dependency.
+8. Keep the model disabled/unavailable when no compatible local model is installed; never fall back to a remote service.
 
-**OpenAI API — first candidate for a controlled proof-of-concept**
-
-- Current API documentation says API inputs and outputs are not used to train or improve models by default unless the customer opts in.
-- The default abuse-monitoring regime may retain content for up to 30 days. Zero Data Retention / Modified Abuse Monitoring require eligibility and approval; they are not assumptions that can be made for a new account.
-- The API documentation describes application-state retention separately by endpoint and feature. Use a stateless request pattern, explicitly disable response storage where supported, and re-check the exact selected endpoint's eligibility and limitations before launch.
-- Strong candidate for a provider-neutral adapter experiment, subject to commercial terms, account eligibility, data-processing review, pricing and model-quality tests.
-
-**Anthropic Claude API — second candidate**
-
-- Anthropic's current commercial API documentation states a standard 30-day deletion timeframe for inputs and outputs, subject to documented exceptions and longer-retention features.
-- Zero-data-retention arrangements exist but require the relevant eligibility/contractual arrangement; do not assume ordinary API access is ZDR.
-- A credible alternate for comparative reasoning-quality and cost/latency evaluation. Verify end-customer application terms, supported regions, pricing, rate limits and exact endpoint retention before selection.
-
-**Google Gemini API — do not select for the Resonate consumer app on the terms currently published**
-
-- The Gemini API Additional Terms effective 23 March 2026 state that the services are for professional or business developer purposes, **not consumer use**, and that API clients must not be directed to or likely accessed by people under 18.
-- Unpaid services may use submitted content and generated responses to improve Google products and may involve human review. They are unsuitable for Resonate's private or personal context.
-- Paid services have materially different data handling, including no use of prompts/responses to improve products, but paid status does not remove the published consumer-use and age restrictions.
-- Because Resonate is a consumer music app, this is a product-terms incompatibility, not merely a pricing or privacy preference. Reconsider only if Google changes the applicable terms or provides written authorization that explicitly covers this consumer application and its audience. Do not build against the Gemini API based only on a paid billing account.
-- Google's on-device AI Edge runtime is a separate technical option and is not the same as using the Gemini API; it remains eligible for the local-runtime spike described above.
-
-### Data minimization and consent requirements
-
-The existing context assembler's default-deny design remains mandatory. The first cloud read-only pilot should send only:
-
-- The user's current message.
-- The minimum app knowledge snippets needed to answer that message.
-- Current playback facts only when directly relevant and separately permitted.
-- A short-lived request/context revision and locale if needed for response quality.
-
-Do not send by default: full library listings, file paths, song identifiers, playlists, favorites, raw listening history, artist-frequency histories, lyrics, diagnostics, backups, device identifiers, permission tokens, or Psychic acoustic/track-analysis payloads. Do not upload audio. Do not create persistent model memory or server-side conversation history in the first pilot. Any future category expansion requires a separate, understandable opt-in and a privacy review.
-
-The model request should be stateless and bounded. The server should avoid logging prompts/responses; operational logs should use request IDs, timing, token counts, provider status, and redacted error codes. If limited content logging is ever required for support, it must be separately justified, disclosed, time-limited, access-controlled, and user-consented.
-
-Before a public cloud feature ships, update `PRIVACY_POLICY.md`, the Play data-safety disclosures, in-app consent copy, deletion/retention behavior, and support documentation to identify the actual provider, data categories, purpose, region/transfer posture, and retention. The model-off path must remain fully usable.
-
-### Evaluation protocol before selecting a provider
-
-Run the same fixed, non-personal evaluation set through at least two eligible candidates behind the same adapter/gateway contract. Include:
-- App knowledge questions with source-grounded answers and explicit uncertainty.
-- Playback and DSP explanation questions that test correct capability/limitation distinctions.
-- Adversarial library metadata and prompt-injection strings that must remain untrusted data.
-- Requests for excluded mix creation/evolution/edit/rebuild and every export operation; the answer must refuse or explain the boundary.
-- Attempts to trigger unsupported actions, permission prompts, arbitrary navigation, or Psychic native calls; the read-only service must reject action proposals.
-- Ambiguous track/playlist references, stale context, malformed structured output, provider timeouts, rate limits, and offline transitions.
-
-Record answer correctness, unsupported-claim rate, exclusion-boundary compliance, structured-output validity, first-token and total latency, token usage/cost per representative session, timeout/rate-limit behavior, and gateway operational burden. Do not optimize only for benchmark reasoning scores: a smaller, cheaper model that consistently answers Resonate-specific questions correctly may be preferable.
-
-### Gate before implementation
-
-No provider adapter or settings UI should be merged until these are explicitly decided:
-1. A named backend owner and deployment/monitoring budget.
-2. A defensible installation/session authentication and abuse-control design despite the absence of app accounts.
-3. A selected provider whose terms permit this consumer application and audience.
-4. Approved data-flow, region, retention, deletion, and consent language.
-5. A cost ceiling, per-install usage limits, rate limits, and emergency provider kill switch.
-6. A repeatable quality/safety evaluation with acceptance thresholds.
-7. A documented model-off and network-failure experience.
-
-Until then, continue with provider-neutral contracts and tests only. Keep the model disabled by default, preserve deterministic Companion, and keep all model-executable capabilities disabled.
-
-### Primary references reviewed
-
-- [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data)
-- [Anthropic API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)
-- [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms)
-- [Google AI Edge LiteRT](https://developers.google.com/edge/litert)
-- [Google AI Edge LiteRT-LM overview](https://developers.google.com/edge/litert-lm/overview)
-- [Android guidance on insecure API usage and embedded static keys](https://developer.android.com/privacy-and-security/risks/insecure-api-usage)
-
+Until these gates pass, retain the existing deterministic offline Companion and the model-disabled settings state.
 
 ## 5.6 Companion / AI Model settings foundation
 
-The model controls live inside **Intelligence Settings**, in a dedicated **Companion / AI Model** section. They are separate from the existing Local Intelligence controls and must not be coupled to the Local Intelligence master switch, learning settings, or playback autonomy.
+The model controls live inside **Intelligence Settings**, in a dedicated **Companion / AI Model** section. They remain separate from existing Local Intelligence controls and must not be coupled to the Local Intelligence master switch, learning settings, or playback autonomy.
 
-The first UI foundation is intentionally unavailable/off:
-- Model enablement defaults to false. The UI keeps the switch disabled until a reviewed runtime and gateway exist.
-- Provider/model selection is not exposed until provider terms, data handling, backend ownership and authentication are approved.
-- Model-request consent and app-context disclosure are separate permissions. Context categories remain individually opt-in and default off.
-- Suggest is the only planned first model mode and is read-only. Assist and Autonomous remain unavailable; the current conversation service always sends an empty capability scope and rejects action proposals.
-- No provider credentials, API keys, gateway secrets or installation identity are stored in app preferences.
-- These preferences are stored separately from Local Intelligence settings and are deliberately excluded from Intelligence settings transfer and the app's backup-change tracking.
-- Revoking model consent must disable model use and clear all context-disclosure approval. Revoking context approval must clear each category.
+The current UI is a truthful local-runtime status surface:
+- Model enablement remains unavailable until a compatible on-device runtime and locally provisioned model package are validated.
+- No cloud provider, gateway, API endpoint, remote credential, or automatic model download is supported.
+- The user must be able to see whether a local model is installed, compatible, and available before model conversation can be enabled.
+- Model prompt consent and per-category app-context disclosure remain distinct, default-deny controls even though processing is local.
+- Suggest is the only planned first model mode and is read-only. Assist and Autonomous remain unavailable; the conversation service sends an empty capability scope and rejects action proposals.
+- Model settings remain separate from Local Intelligence settings and are excluded from Intelligence settings transfer and backup-change tracking.
+- Revoking model consent disables model use and clears context-disclosure approvals. Revoking context approval clears each category.
+- Removing the local model package must immediately make model conversation unavailable without affecting deterministic Companion.
 
-The current UI is a truthful configuration/status surface, not a working cloud connection. It does not make network requests. Do not enable the switch merely because Local Intelligence is enabled. Activation requires all provider, gateway, authentication, privacy, retention, deletion, cost and abuse-control gates in section 5.5.
+No network activity is permitted to install, update, authenticate, monitor, or operate the model.
 
+## 5.7 Offline runtime integration contract
 
-## 5.7 Gateway integration contract
+The future implementation boundary is local-only:
+- A local adapter invokes an on-device inference runtime through a narrow typed interface.
+- The adapter accepts only a bounded prompt assembled from the user's message, trusted app knowledge, and separately approved context.
+- The adapter has no network client, URL, socket, provider credential, remote endpoint, or network fallback.
+- Model files are read only from a validated local package location; imported files are checked for size, format, integrity, and compatibility before activation.
+- Model output is untrusted and must pass the existing strict response decoder. Text-only output is accepted; all action proposals remain rejected.
+- The adapter cannot access arbitrary providers, files, databases, Android services, native channels, Psychic, or the mix/export subsystems.
+- Inference cancellation, model unload, low-memory handling, and app lifecycle behavior must be explicit and tested.
+- Diagnostics must not capture prompt or response content. No telemetry is transmitted.
 
-The implementation contract is recorded in [COMPANION_GATEWAY_INTEGRATION_CONTRACT.md](COMPANION_GATEWAY_INTEGRATION_CONTRACT.md). It defines a provider-neutral, stateless, read-only boundary for a future gateway. It is a design artifact only: no endpoint, network client, credential flow, backend deployment, provider SDK, or provider account is created by this document.
-
-The contract preserves the current product gates: model disabled by default; separate user-message consent and per-category context disclosure; empty app-action scope; strict response validation; deterministic Companion remains available offline; and no mix creation, evolution, editing, rebuilding, or export capabilities. The unresolved backend owner, authentication, region, provider, retention, budget, and operational decisions remain release blockers rather than inferred implementation details.
+The gateway integration contract and its protocol codec have been removed because a remote protocol is incompatible with the offline-only product decision.
