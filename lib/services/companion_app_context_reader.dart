@@ -13,8 +13,14 @@ abstract interface class CompanionAppContextSource {
   int? get playbackPositionSeconds;
   int? get trackDurationSeconds;
   int? get queueLength;
+  String? get repeatMode;
+  bool? get shuffleEnabled;
   String? get activeMode;
   bool? get crossfadeEnabled;
+  double? get playbackSpeed;
+  double? get playbackPitch;
+  bool? get normalizationEnabled;
+  double? get targetLoudness;
   bool? get sleepTimerActive;
   int? get sleepTimerRemainingSeconds;
   int? get librarySongCount;
@@ -62,10 +68,28 @@ class CompanionProviderContextSource implements CompanionAppContextSource {
   int get queueLength => music.queue.length;
 
   @override
+  String get repeatMode => music.repeatMode.name;
+
+  @override
+  bool get shuffleEnabled => music.shuffleEnabled;
+
+  @override
   String get activeMode => modes.mode.name;
 
   @override
   bool get crossfadeEnabled => music.crossfadeEnabled;
+
+  @override
+  double get playbackSpeed => playbackFeatures.speed;
+
+  @override
+  double get playbackPitch => playbackFeatures.pitch;
+
+  @override
+  bool get normalizationEnabled => playbackFeatures.normalizationEnabled;
+
+  @override
+  double get targetLoudness => playbackFeatures.targetLoudness;
 
   @override
   bool get sleepTimerActive => playbackFeatures.sleepTimerActive;
@@ -107,8 +131,14 @@ class CompanionAppContextReader {
       playbackPositionSeconds: source.playbackPositionSeconds,
       trackDurationSeconds: source.trackDurationSeconds,
       queueLength: source.queueLength,
+      repeatMode: source.repeatMode,
+      shuffleEnabled: source.shuffleEnabled,
       activeMode: source.activeMode,
       crossfadeEnabled: source.crossfadeEnabled,
+      playbackSpeed: source.playbackSpeed,
+      playbackPitch: source.playbackPitch,
+      normalizationEnabled: source.normalizationEnabled,
+      targetLoudness: source.targetLoudness,
       sleepTimerActive: source.sleepTimerActive,
       sleepTimerRemainingSeconds: source.sleepTimerRemainingSeconds,
       librarySongCount: source.librarySongCount,
