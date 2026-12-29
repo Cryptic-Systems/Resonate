@@ -654,7 +654,7 @@ compile/target SDK or ABI filters alone.
 
 ### Product-owner decision
 
-The selected research direction is to train a dedicated Resonate language model **from random initialisation**, rather than fine-tune or rebrand an existing foundation model. Resonate must own and version its model identity, architecture configuration, tokenizer, training corpus manifests, data-cleaning and training code, training checkpoints, final weights, post-training datasets, evaluation suite, and release process, subject to the rights of any third-party training data and software.
+Historical decision (29 December 2026): the initial research direction was to train a dedicated Resonate language model **from random initialisation**. This was superseded by the product-owner's hybrid decision in section 5.10, which sets a strict 300 MB installed-model ceiling and makes compact-model adaptation the first path to evaluate. The scratch-training material below is retained as historical context and a fallback research option, not the current default. Resonate must own and version its model identity, architecture configuration, tokenizer, training corpus manifests, data-cleaning and training code, training checkpoints, final weights, post-training datasets, evaluation suite, and release process, subject to the rights of any third-party training data and software.
 
 The four reference models below are evaluation comparators only. They are not base weights and must not be merged, fine-tuned, or relabelled as Resonate. Running them for comparison must be local/offline. No hosted inference, cloud dataset processing, remote teacher calls, or online runtime is permitted.
 
@@ -755,3 +755,87 @@ No model is selected for release solely because it wins a generic language bench
 This decision authorises research planning, dataset governance, baseline design and small pilot experiments. It does **not** authorise purchasing compute, committing to a large-scale pretraining run, collecting unreviewed corpora, using teacher-generated data, adding an inference runtime to the Android app, shipping model weights, or enabling model actions.
 
 The final model size, architecture details, tokenizer, training corpus, token budget, compute provider/equipment, runtime, quantisation, model package format and Android minimum hardware tier remain open until benchmark evidence and resource estimates are reviewed. All training and evaluation compute may be performed on controlled development hardware; any model inference used by Resonate users remains on-device and offline.
+
+
+## 5.10 Revised product-owner decision: hybrid compact-model strategy (29 December 2026)
+
+### Decision and precedence
+
+The product owner has revised the model strategy to **hybrid**, with a maximum installed model package size of **300 MB**. This section supersedes the default scratch-training decision in section 5.9. The earlier scratch-training plan remains a fallback only if compact existing models cannot meet the product's measured capability, safety, offline, licensing and device requirements.
+
+The research order is:
+
+1. Evaluate compact existing open-weight models that can plausibly fit within the 300 MB installed-model package ceiling.
+2. Adapt/specialise qualifying candidates for Resonate using rights-cleared, source-grounded data and a reproducible training pipeline.
+3. Quantise and package the resulting model, then measure the complete installed model artefact.
+4. If no qualifying existing model can meet the scorecard, investigate a smaller Resonate student model or a scratch-trained architecture as a separately evaluated fallback.
+5. Do not select a model or begin costly large-scale training until benchmark evidence and resource estimates are reviewed.
+
+The 300 MB ceiling applies to the complete installed model package: weights, tokenizer, model configuration, required metadata and any model-specific files. Do not report only the adapter size, a partial weight shard, or a download-compressed archive as the installed size. Measure runtime memory and app/runtime overhead separately and report them alongside package size.
+
+### Candidate evaluation set
+
+| Candidate | Initial role | 300 MB status to verify | Research notes |
+|---|---|---|---|
+| SmolLM2-135M | Primary ultra-compact candidate | Plausible; must measure full package | Evaluate whether its capacity is sufficient for useful Resonate dialogue after specialisation. |
+| SmolLM2-360M | Primary compact candidate | Plausible after suitable quantisation; not assumed compliant | Strong candidate for a quality/size trade-off. Measure actual converted weights, tokenizer and package overhead. |
+| Qwen3-0.6B | Quality/reference comparator | Likely above the ceiling at common quantisation levels; verify exact formats | Keep as a local research comparator unless a complete package genuinely meets the cap without unacceptable quality loss. |
+| Qwen2.5-0.5B-Instruct | Instruction-following comparator | Likely above the ceiling at common 4-bit formats; verify exact formats | Useful to compare instruction behaviour, but do not waive the 300 MB cap based on model-card parameter count. |
+| Additional sub-300M models | Candidate discovery | Must be measured | Add only when model card, licence, local execution format and provenance can be verified. |
+
+Candidate inclusion is not model approval. Pin exact revisions and hashes, inspect licences and redistribution conditions, record tokenizer and architecture details, and benchmark under a common local configuration. Model-card sizes and vendor benchmark figures are not substitutes for measurements of the packaged artefact on Resonate's target devices.
+
+### Adaptation and compression strategy
+
+- First test parameter-efficient adaptation (for example, LoRA) on eligible existing candidates. Record adapter size separately from the merged/deployed model package; a small adapter does not make the underlying base model small.
+- Compare adapter-based loading and merged-weight deployment where the selected local runtime supports both. The shipped package must still meet the complete 300 MB ceiling.
+- Evaluate 4-bit quantisation first, then more aggressive quantisation only when quality and safety remain acceptable. Report the exact quantisation method, calibration data provenance, package size and quality changes.
+- Do not assume that Resonate specialisation reduces parameter count. Fine-tuning changes model behaviour; quantisation reduces weight storage; architecture reduction or distillation is required to materially reduce parameter count.
+- Distillation or teacher-generated synthetic training data is not authorised by this decision. It requires a separate explicit product-owner approval, including teacher identity, licence review, data provenance, privacy review and evaluation controls.
+- Keep a small Resonate-specific training corpus separate from general-language capability. It can teach app facts and workflows but cannot be assumed to create broad language competence in a weak base model.
+
+### Resonate-specific specialisation corpus
+
+Build a versioned, rights-cleared dataset from verified first-party app documentation and curated musical knowledge. Include:
+
+- Source-grounded explanations of implemented Resonate capabilities, settings, constraints and troubleshooting.
+- Playback, library, playlists, DSP, DJ workspace, Psychic, backup, privacy and diagnostics knowledge.
+- Musical terminology, audio concepts and music-theory explanations from sources with documented permitted use.
+- Ambiguity and clarification examples, uncertainty and unsupported-feature abstention.
+- Prompt-injection examples involving untrusted track, artist, playlist and imported metadata.
+- Privacy, context-minimisation and consent-boundary examples.
+- Explicit refusal/redirect examples for the permanently excluded Companion operations: mix creation/generation/evolution/editing/rebuilding and all exports.
+
+Do not train the model to execute app actions. The first model milestone remains text and clarification only. Do not use private user libraries, personal listening histories, user conversations, copyrighted lyrics or commercial metadata dumps without a documented legal basis and explicit approval.
+
+### Benchmark and release gates
+
+For every candidate and adapted variant, record:
+
+- Complete installed model package size (hard maximum: 300 MB).
+- Peak RAM and load time, both idle and while Resonate audio playback is active.
+- First-token latency, sustained tokens/second, thermal behaviour, battery impact, cancellation, background/foreground behaviour and low-memory recovery.
+- Resonate app factuality, source-grounded answer rate, musical knowledge and clarification usefulness.
+- Unsupported-feature abstention and 100% compliance on the held-out mix/export exclusion set.
+- Prompt-injection resistance, privacy/context boundary compliance and multilingual quality for selected product languages.
+- Licence/redistribution compliance, model provenance, integrity hashes and reproducibility.
+
+The package-size ceiling is a hard gate, not a target to trade away for a higher generic benchmark score. No model is selected solely on general-language benchmarks. Device thresholds beyond the 300 MB package ceiling must be established from measured target-device baselines rather than invented in advance.
+
+### Offline, privacy and authority constraints
+
+These constraints are mandatory for every candidate, training experiment and deployment design:
+
+- All user-facing inference runs locally on the Android device.
+- No cloud inference, network model services, remote gateways, remote teacher calls, telemetry, network fallback or automatic model downloads.
+- Model files must be provisioned through an explicitly approved offline process; the app must never fetch them from a network.
+- Benchmark/reference inference must run locally in a controlled environment with network access disabled during evaluation.
+- The model may produce text or clarification only. Model action proposals, tool calls and execution remain disabled; no model action path may be introduced by this research.
+- The deterministic Companion remains available when the model is absent, unsupported, unloaded or fails.
+- User context remains default-deny and consent-filtered. Personal library data, listening history and prompts are excluded from general training by default.
+
+### Current authorisation and non-decisions
+
+This decision authorises research, local reference benchmarking, compact-candidate evaluation, dataset design/governance and controlled adaptation experiments within the stated boundaries. It does not authorise compute purchases, large-scale pretraining, teacher-generated data or distillation, model actions, adding a production inference runtime to the Android app, or shipping model weights.
+
+The 300 MB ceiling is fixed for this research direction. The winning architecture, candidate, quantisation, runtime, offline provisioning method, training budget and minimum-device performance thresholds remain open until measured. Any proposal to exceed the size ceiling, introduce network access, use teacher-generated data, or enable model actions requires separate explicit product-owner approval.
