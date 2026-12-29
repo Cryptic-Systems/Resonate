@@ -476,3 +476,22 @@ Enabling Local Intelligence must not enable a model, grant model-data
 disclosure, or authorize Companion actions. Disabling the model must leave the
 existing deterministic Companion path available. Provider credentials and
 secrets must never be embedded in the client application.
+
+
+## 5.3 Proposal authorization composition
+
+`CompanionProposalAuthorizer` now composes the proposal validator with the
+independent `CompanionPolicyGate` in a fixed order:
+
+1. Validate the proposal's schema, request capability scope, and context
+   revision.
+2. Apply model-consent, registered/implemented/model-callable, interaction-mode,
+   confirmation, and autonomous-risk policy checks.
+3. Return an authorization decision with a distinct validation or policy
+   denial reason.
+
+The authorizer has no executor dependency and cannot invoke app services,
+playback, library mutations, or Psychic. It is not an execution bridge and
+does not grant any production capability model-callable status. Suggest mode
+continues to reject action proposals; Assist actions continue to require the
+capability's declared confirmation; Autonomous remains separately gated.
