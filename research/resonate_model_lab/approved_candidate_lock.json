@@ -5,14 +5,15 @@
   "upstream": {
     "repository": "HuggingFaceTB/SmolLM2-360M-Instruct",
     "licence": "Apache-2.0",
-    "revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
     "notes": [
-      "Official model card identifies the model as primarily English.",
-      "The official model card describes a compact 360M decoder-only model.",
-      "Do not treat the upstream model card's current main branch as an immutable revision.",
-      "Pinned repository snapshot is the upstream model repository HEAD identified during this research pass (2025-09-22).",
-      "The third-party GGUF conversion record does not independently prove which exact upstream weight revision was used; retain that conversion-provenance limitation until verified."
-    ]
+      "The pinned a10cc1512eabd3dde888204e902eca88bddb4951 revision identifies an immutable repository snapshot, not a proven source-weight revision for the third-party GGUF conversion.",
+      "The upstream snapshot history labels this revision as a README update; model files are present in the snapshot, but this does not establish which exact weight blob the quantiser consumed.",
+      "The quantised repository identifies SmolLM2-360M-Instruct as the source model and bartowski as quantiser, but does not record the upstream weight commit or source weight SHA-256.",
+      "Do not represent repository snapshot pinning as verified conversion provenance. Resolve this from quantiser records or by independently reproducing the conversion from a pinned upstream weight blob."
+    ],
+    "repository_snapshot_revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
+    "weight_revision": null,
+    "weight_revision_status": "unverified_from_public_conversion_record"
   },
   "quantized_artifact": {
     "repository": "lmstudio-community/SmolLM2-360M-Instruct-GGUF",
@@ -24,8 +25,11 @@
     "sha256": "e55c2a5df7f8f6eed1a843ff709fa8008dbce65d82e57c5c06dec5ee8d060415",
     "xet_hash": "f4d368dd3ba803db0cecdb48aa0d2ed564d229add7801bde5607f642fc9de371",
     "quantizer": "bartowski",
-    "quantizer_runtime_reference": "llama.cpp release b3991",
-    "licence_metadata": "Apache-2.0"
+    "quantizer_runtime_reference": "llama.cpp release b3991 (commit fc83a9e58479e4dd70054daa7afe5184c1bbe545)",
+    "licence_metadata": "Apache-2.0",
+    "conversion_source_weight_revision": null,
+    "conversion_source_weight_sha256": null,
+    "conversion_provenance_status": "incomplete_upstream_weight_blob_not_identified"
   },
   "gates": {
     "complete_package_max_bytes": 300000000,
@@ -40,14 +44,15 @@
     "Provision the exact artifact through an explicitly approved offline process.",
     "Verify SHA-256 against the pinned value before loading.",
     "Measure exact file bytes and complete package bytes; publisher-reported MB is not an audit result.",
-    "Record the pinned upstream repository snapshot and independently verify which exact upstream weights the third-party conversion used.",
+    "Resolve the exact upstream source-weight revision or SHA-256 used by the third-party conversion, or reproduce the conversion from a pinned upstream weight blob.",
     "Retain Apache-2.0 licence text and all required notices.",
-    "Run the 33-case benchmark with networking disabled and preserve raw outputs.",
+    "Run the benchmark protocol with networking disabled and preserve raw outputs.",
     "Record the actual runner version, device environment, memory and latency measurements."
   ],
   "sources": {
     "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
     "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF",
-    "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF/blob/b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338/SmolLM2-360M-Instruct-Q4_K_M.gguf"
+    "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF/blob/b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+    "llama_cpp_release": "https://github.com/ggml-org/llama.cpp/releases/tag/b3991"
   }
 }

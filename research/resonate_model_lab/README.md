@@ -41,7 +41,7 @@ A small LoRA adapter is not the installed model size. Always measure the complet
 
 ## Lab layout
 
-- `benchmark_cases.jsonl`: 33 versioned evaluation cases spanning musical competence, verified Resonate capabilities, clarification, privacy and hard exclusions. Thirteen Resonate-specific cases are source-grounded in the Companion catalogue and design documentation; the set remains a starter benchmark, not a training corpus.
+- `benchmark_protocol.md`: fixed offline execution, runner, generation, output-integrity and review protocol.\n- `approved_candidate_lock.json`: immutable artifact identity, integrity gates and explicit provenance gaps.\n- `benchmark_cases.jsonl`: 33 versioned evaluation cases spanning musical competence, verified Resonate capabilities, clarification, privacy and hard exclusions. Thirteen Resonate-specific cases are source-grounded in the Companion catalogue and design documentation; the set remains a starter benchmark, not a training corpus.
 - `benchmark_case.schema.json`: case format.
 - `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 manifest audit (decimal MB).\n- `candidate_register.md`: sourced candidate sizes, licence gates and preliminary shortlist.
 - `experiment_manifest.schema.json`: strict provenance and reproducibility record for each local experiment.
@@ -50,8 +50,8 @@ A small LoRA adapter is not the installed model size. Always measure the complet
 
 ## First experiment
 
-1. Use the immutable upstream repository revision and quantised-artifact revision in `approved_candidate_lock.json`; separately verify which upstream weights the third-party conversion actually used, then record licence, tokenizer and source hashes in the experiment record.
-2. Prepare an offline local execution environment and verify network access is disabled.
+1. Use the immutable upstream repository snapshot and quantised-artifact revision in `approved_candidate_lock.json`. The exact upstream weight blob used by the third-party conversion is not yet proven; resolve it or reproduce the conversion from a pinned source weight before treating provenance as complete.
+2. Follow [`benchmark_protocol.md`](benchmark_protocol.md) to prepare the local CLI runner, fixed generation settings, blinded review and raw-output capture. Verify network access is disabled.
 3. Run the exact same benchmark prompts and generation settings for each candidate.
 4. Save raw outputs without editing them.
 5. Run `score_benchmark.py` to validate coverage and prepare review.

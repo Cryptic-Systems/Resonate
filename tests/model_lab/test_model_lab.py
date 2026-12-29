@@ -119,8 +119,13 @@ class ModelLabToolTests(unittest.TestCase):
         self.assertEqual(lock["status"], "approved_for_experiment_not_production")
         self.assertEqual(lock["candidate"], "SmolLM2-360M-Instruct")
         self.assertEqual(
-            lock["upstream"]["revision"],
+            lock["upstream"]["repository_snapshot_revision"],
             "a10cc1512eabd3dde888204e902eca88bddb4951",
+        )
+        self.assertIsNone(lock["upstream"]["weight_revision"])
+        self.assertEqual(
+            lock["upstream"]["weight_revision_status"],
+            "unverified_from_public_conversion_record",
         )
         artifact = lock["quantized_artifact"]
         self.assertEqual(
@@ -139,6 +144,12 @@ class ModelLabToolTests(unittest.TestCase):
         self.assertIs(gates["model_actions"], False)
         self.assertIs(gates["distillation_or_teacher_generated_data"], False)
         self.assertTrue(any("conversion" in note.lower() for note in lock["upstream"]["notes"]))
+        self.assertEqual(
+            lock["quantized_artifact"]["conversion_provenance_status"],
+            "incomplete_upstream_weight_blob_not_identified",
+        )
+        self.assertIsNone(lock["quantized_artifact"]["conversion_source_weight_sha256"])
+        self.assertIn("fc83a9e58479e4dd70054daa7afe5184c1bbe545", lock["quantized_artifact"]["quantizer_runtime_reference"])
 
     def test_experiment_manifest_schema_enforces_offline_and_size_gates(self):
         schema_path = ROOT / "research/resonate_model_lab/experiment_manifest.schema.json"
