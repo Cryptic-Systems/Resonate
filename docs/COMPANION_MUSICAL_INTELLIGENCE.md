@@ -32,12 +32,9 @@ The first implementation slice establishes the boundary before adding any model 
 - These entries are knowledge-only or limited: their presence does not register model-callable actions. In particular, Companion cannot toggle audio-focus policy, change playback/DJ settings, reset learned feedback, or invoke Android system settings.
 - The catalogue records platform constraints explicitly: audio focus cannot reliably distinguish every call from other focus losses, and the adaptive response level's resume window is bounded. Bluetooth and notification behavior remains partly Android/device-controlled.
 
-## 1.2 Gate 0 implementation baseline
+### Companion parser and capability-registry boundary
 
-The first implementation slice establishes the boundary before adding any model provider:
-
-- The legacy Ask Resonate quick-action surfaces no longer expose mix creation or mix evolution.
-- The deterministic parser classifies mix creation/generation/evolution/edit/rebuild and export requests as excluded rather than executable commands.
+The legacy Ask Resonate quick-action surfaces no longer expose mix creation or mix evolution. The deterministic parser classifies mix creation/generation/evolution/edit/rebuild and export requests as excluded rather than executable commands.
 - The command executor no longer depends on `IntelligenceMixController`; it cannot call the mix-generation or mix-evolution APIs.
 - Similar-track playback remains a queue of existing local recommendations and is described as such, not as creation of an Intelligence mix.
 - `CompanionCapabilityRegistry` separates the full capability knowledge inventory from legacy local actions and future model-callable operations. All model-callable flags remain false until the model adapter and independent policy gate exist.
@@ -64,7 +61,9 @@ The catalogue's regression tests cover stable IDs, domain retrieval, mode covera
 
 `CompanionContextAssembler` now provides a provider-neutral, immutable snapshot and an explicit per-request disclosure allowlist. It can represent current-track metadata, playback state, active mode, selected audio settings, sleep-timer state, aggregate library counts, local Intelligence mode, and an optional listening-session summary. Every user-data category defaults to **off**. The payload omits blank or invalid values and deliberately excludes file paths, song IDs, raw listening-event records, artist-frequency histories, permission tokens, and diagnostics.
 
-This class is not a consent UI, does not persist or infer consent, does not read providers, and does not call a model. It is a safe serialization boundary for a future integration to use only after a separate user-facing consent flow authorizes the exact disclosure. Tests verify default-deny behavior, category isolation, value filtering, and immutable payloads.
+This class is not a consent UI, does not persist or infer consent, and does not call a model. It is a safe serialization boundary for app integration to use only after a separate user-facing consent flow authorizes the exact disclosure. Tests verify default-deny behavior, category isolation, value filtering, and immutable payloads.
+
+`CompanionAppContextReader` now connects that provider-neutral assembler to read-only observations from `MusicProvider`, `ModeProvider`, `LibraryProvider`, `PlaybackFeaturesProvider`, and `IntelligenceProvider`. It maps current-track title/artist, playback state and position/duration, queue length, active mode, crossfade state, sleep-timer state, initialized-library aggregate counts, and local Intelligence enablement/autonomy. It does not expose individual library records, song IDs, file paths, listening-event histories, or session summaries. Uninitialized library counts remain absent. The reader itself never executes provider commands, and the payload still defaults to no user-data disclosure; callers must pass the separate per-request disclosure allowlist. Dedicated tests cover mapping, category isolation, unavailable values, and default-deny serialization.
 
 ### Independent execution policy gate
 
