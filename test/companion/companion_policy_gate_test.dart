@@ -127,7 +127,7 @@ void main() {
       const gate = CompanionPolicyGate(capabilities: [executableCapability]);
 
       final outsideScope = gate.evaluate(const CompanionPolicyRequest(
-        capabilityId: executableCapability.id,
+        capabilityId: 'test.reversible_action',
         modelConsentGranted: true,
         mode: CompanionExecutionMode.assist,
         modeAllowsInteraction: true,
@@ -140,9 +140,9 @@ void main() {
       );
 
       final blockedMode = gate.evaluate(const CompanionPolicyRequest(
-        capabilityId: executableCapability.id,
+        capabilityId: 'test.reversible_action',
         modelConsentGranted: true,
-        allowedCapabilityIds: {executableCapability.id},
+        allowedCapabilityIds: {'test.reversible_action'},
         mode: CompanionExecutionMode.assist,
         modeAllowsInteraction: false,
         currentContextRevision: 2,
@@ -154,9 +154,9 @@ void main() {
       );
 
       final stale = gate.evaluate(const CompanionPolicyRequest(
-        capabilityId: executableCapability.id,
+        capabilityId: 'test.reversible_action',
         modelConsentGranted: true,
-        allowedCapabilityIds: {executableCapability.id},
+        allowedCapabilityIds: {'test.reversible_action'},
         mode: CompanionExecutionMode.assist,
         modeAllowsInteraction: true,
         currentContextRevision: 3,
@@ -169,9 +169,9 @@ void main() {
       const gate = CompanionPolicyGate(capabilities: [executableCapability]);
 
       final suggest = gate.evaluate(const CompanionPolicyRequest(
-        capabilityId: executableCapability.id,
+        capabilityId: 'test.reversible_action',
         modelConsentGranted: true,
-        allowedCapabilityIds: {executableCapability.id},
+        allowedCapabilityIds: {'test.reversible_action'},
         mode: CompanionExecutionMode.suggest,
         modeAllowsInteraction: true,
         currentContextRevision: 1,
@@ -180,9 +180,9 @@ void main() {
       expect(suggest.denialReason, CompanionPolicyDenialReason.suggestModeIsReadOnly);
 
       final unconfirmed = gate.evaluate(const CompanionPolicyRequest(
-        capabilityId: executableCapability.id,
+        capabilityId: 'test.reversible_action',
         modelConsentGranted: true,
-        allowedCapabilityIds: {executableCapability.id},
+        allowedCapabilityIds: {'test.reversible_action'},
         mode: CompanionExecutionMode.assist,
         modeAllowsInteraction: true,
         currentContextRevision: 1,
@@ -197,9 +197,9 @@ void main() {
     test('autonomous execution is separately enabled and restricted to reversible no-confirm actions', () {
       const gate = CompanionPolicyGate(capabilities: [executableCapability]);
       final request = CompanionPolicyRequest(
-        capabilityId: executableCapability.id,
+        capabilityId: 'test.reversible_action',
         modelConsentGranted: true,
-        allowedCapabilityIds: {executableCapability.id},
+        allowedCapabilityIds: {'test.reversible_action'},
         mode: CompanionExecutionMode.autonomous,
         modeAllowsInteraction: true,
         currentContextRevision: 1,
@@ -214,9 +214,9 @@ void main() {
 
       expect(
         gate.evaluate(CompanionPolicyRequest(
-          capabilityId: executableCapability.id,
+          capabilityId: 'test.reversible_action',
           modelConsentGranted: true,
-          allowedCapabilityIds: {executableCapability.id},
+          allowedCapabilityIds: {'test.reversible_action'},
           mode: CompanionExecutionMode.autonomous,
           modeAllowsInteraction: true,
           currentContextRevision: 1,
@@ -230,9 +230,9 @@ void main() {
     test('allows autonomous mode only for explicitly enabled reversible no-confirm actions', () {
       const gate = CompanionPolicyGate(capabilities: [autonomousCapability]);
       final decision = gate.evaluate(const CompanionPolicyRequest(
-        capabilityId: autonomousCapability.id,
+        capabilityId: 'test.autonomous_reversible_action',
         modelConsentGranted: true,
-        allowedCapabilityIds: {autonomousCapability.id},
+        allowedCapabilityIds: {'test.autonomous_reversible_action'},
         mode: CompanionExecutionMode.autonomous,
         modeAllowsInteraction: true,
         currentContextRevision: 7,
@@ -247,9 +247,9 @@ void main() {
     test('allows an in-scope, fresh, confirmed assist request only when registered', () {
       const gate = CompanionPolicyGate(capabilities: [executableCapability]);
       final decision = gate.evaluate(const CompanionPolicyRequest(
-        capabilityId: executableCapability.id,
+        capabilityId: 'test.reversible_action',
         modelConsentGranted: true,
-        allowedCapabilityIds: {executableCapability.id},
+        allowedCapabilityIds: {'test.reversible_action'},
         mode: CompanionExecutionMode.assist,
         modeAllowsInteraction: true,
         currentContextRevision: 4,
