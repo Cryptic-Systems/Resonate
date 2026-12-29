@@ -45,6 +45,7 @@ void main() {
 
     test('playlist wording is not silently treated as mix generation', () {
       expect(parser.parse('show me my playlist').action, CompanionAction.unknown);
+      expect(parser.parse('play my playlist').action, CompanionAction.unknown);
     });
   });
 }
