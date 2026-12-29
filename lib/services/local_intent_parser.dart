@@ -65,15 +65,24 @@ class LocalIntentParser {
     }
     if (_any(t, const [
       'create mix',
+      'create an intelligence mix',
       'make a mix',
+      'make me a mix',
+      'make me a calmer mix',
+      'calmer mix',
+      'relaxing mix',
       'mix for me',
       'generate a mix',
       'build a mix',
       'evolve mix',
+      'evolve the mix',
+      'evolve my mix',
       'refine mix',
       'improve mix',
       'edit mix',
+      'edit my mix',
       'rebuild mix',
+      'rebuild my mix',
       'export',
     ])) {
       return CompanionIntent(action: CompanionAction.excludedRequest, raw: input);
