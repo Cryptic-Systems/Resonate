@@ -32,6 +32,29 @@ const autonomousCapability = CompanionCapability(
 
 void main() {
   group('CompanionPolicyGate', () {
+    test('production registry remains closed to model execution by default', () {
+      const gate = CompanionPolicyGate();
+      for (final capability in CompanionCapabilityRegistry.all) {
+        if (capability.status != CompanionCapabilityStatus.implemented) continue;
+        final decision = gate.evaluate(CompanionPolicyRequest(
+          capabilityId: capability.id,
+          modelConsentGranted: true,
+          allowedCapabilityIds: {capability.id},
+          mode: CompanionExecutionMode.assist,
+          modeAllowsInteraction: true,
+          currentContextRevision: 1,
+          plannedContextRevision: 1,
+          userConfirmed: true,
+        ));
+        expect(decision.allowed, isFalse, reason: capability.id);
+        expect(
+          decision.denialReason,
+          CompanionPolicyDenialReason.capabilityNotModelCallable,
+          reason: capability.id,
+        );
+      }
+    });
+
     test('denies model requests without separate model consent', () {
       const gate = CompanionPolicyGate();
       final decision = gate.evaluate(const CompanionPolicyRequest(
