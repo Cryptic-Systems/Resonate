@@ -33,6 +33,23 @@ The first implementation slice establishes the boundary before adding any model 
 - `CompanionCapabilityRegistry` separates the full capability knowledge inventory from legacy local actions and future model-callable operations. All model-callable flags remain false until the model adapter and independent policy gate exist.
 - Automated regression tests cover the exclusion boundary, supported legacy intents, unique capability IDs, and the empty model-callable set.
 
+### Offline app knowledge catalogue
+
+The codebase now includes `CompanionKnowledgeCatalog`, a read-only, searchable catalogue of verified user-facing capabilities. It covers:
+
+- Local library, favorites, playlists, artist/album views, listening history, and discovery.
+- Player, queue, playback preferences, crossfade, and repeat-one behavior.
+- DSP, equalizer, audio leveling, visualization, and voice feedback.
+- All nine listening modes and the existing Local Intelligence/Autopilot distinction.
+- Psychic track analysis and acoustic calibration, including microphone-permission constraints.
+- DJ workspace, Console, Transition Studio, and DJ Library.
+- Existing mix-related screens and the Export Center as knowledge-only, explicitly excluded topics.
+- Sleep timer, unverified alarm/routine scheduling, navigation, backup/restore, diagnostics, permissions/privacy, appearance, lyrics, notifications, and About.
+
+Each entry carries a stable ID, domain, user-facing summary, search terms, screen reference, availability classification, limitations, and source evidence. Search results are informational only; they do not produce executable commands. In particular, mix generation/evolution/edit/rebuild and all exports remain outside Companion authority. The existing independent app screens and workflows are not removed by this catalogue.
+
+The catalogue's regression tests cover stable IDs, domain retrieval, mode coverage, explicit mix/export exclusion, scheduler uncertainty, and bounded search. The next architecture slice is a privacy-minimal context assembler and a typed policy gate; model access remains disabled until those boundaries and consent semantics are implemented.
+
 This is a boundary/foundation slice, not completion of Gate 0. The remaining source inventory, route/settings catalogue, provider contracts, privacy/data-flow review, and policy/executor architecture are still required.
 
 ### Verified source constraints to carry into the design
