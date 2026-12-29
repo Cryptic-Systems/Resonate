@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Prevent transitive Android libraries from reintroducing network-state access. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application android:label="Resonate" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true">
         <meta-data android:name="flutterEmbedding" android:value="2" />
