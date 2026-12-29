@@ -20,24 +20,25 @@ class ModelLabToolTests(unittest.TestCase):
             check=False,
         )
 
-    def test_package_audit_passes_below_limit_and_hashes_files(self):
+    def test_package_audit_passes_below_decimal_300_mb_and_hashes_files(self):
         with tempfile.TemporaryDirectory() as temp:
             package = Path(temp) / "model"
             package.mkdir()
             (package / "weights.bin").write_bytes(b"resonate-model")
-            result = self.run_tool(AUDITOR, package, "--limit-mib", "1")
+            result = self.run_tool(AUDITOR, package)
             self.assertEqual(result.returncode, 0, result.stderr)
             report = json.loads(result.stdout)
             self.assertTrue(report["within_limit"])
+            self.assertEqual(report["limit_mb"], 300)
             self.assertEqual(report["file_count"], 1)
             self.assertEqual(len(report["files"][0]["sha256"]), 64)
 
-    def test_package_audit_fails_above_limit(self):
+    def test_package_audit_fails_above_configured_limit(self):
         with tempfile.TemporaryDirectory() as temp:
             package = Path(temp) / "model"
             package.mkdir()
-            (package / "weights.bin").write_bytes(b"x" * (1024 * 1024 + 1))
-            result = self.run_tool(AUDITOR, package, "--limit-mib", "1")
+            (package / "weights.bin").write_bytes(b"x" * 1_000_001)
+            result = self.run_tool(AUDITOR, package, "--limit-mb", "1")
             self.assertEqual(result.returncode, 2)
             self.assertFalse(json.loads(result.stdout)["within_limit"])
 
