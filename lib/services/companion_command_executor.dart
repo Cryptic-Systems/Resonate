@@ -46,7 +46,9 @@ class CompanionCommandExecutor {
   }
 
   Future<CompanionCommandResult> _execute(CompanionIntent intent) async {
-    if (!intelligence.isEnabled && intent.action != CompanionAction.explainSession) {
+    if (!intelligence.isEnabled &&
+        intent.action != CompanionAction.explainSession &&
+        intent.action != CompanionAction.excludedRequest) {
       return const CompanionCommandResult(
         ok: false,
         message: 'Intelligence is off. Enable it in Settings to use Ask Resonate actions.',
@@ -90,7 +92,7 @@ class CompanionCommandExecutor {
           if (sourceSongId != music.currentSong?.id) {
             return const CompanionCommandResult(
               ok: false,
-              message: 'Playback changed while I was preparing that mix. Please try the command again.',
+              message: 'Playback changed while I was preparing similar tracks. Please try the command again.',
             );
           }
           final list = intelligence.recommendations.map((r) => r.song).toList();
