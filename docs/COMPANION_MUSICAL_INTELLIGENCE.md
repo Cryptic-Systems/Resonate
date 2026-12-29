@@ -56,6 +56,21 @@ The catalogue's regression tests cover stable IDs, domain retrieval, mode covera
 
 This class is not a consent UI, does not persist or infer consent, does not read providers, and does not call a model. It is a safe serialization boundary for a future integration to use only after a separate user-facing consent flow authorizes the exact disclosure. Tests verify default-deny behavior, category isolation, value filtering, and immutable payloads.
 
+### Independent execution policy gate
+
+`CompanionPolicyGate` is a separate default-deny authorization layer. It requires all of the following before a reviewed capability can be authorized:
+
+- Separate model consent.
+- A registered, implemented capability explicitly marked model-callable.
+- Explicit inclusion in the user's granted capability scope.
+- Current listening-mode permission for the requested interaction.
+- A plan built against the current context revision.
+- Assist-mode confirmation where the capability metadata requires it.
+- Separate autonomous-mode enablement and a reversible, no-confirmation risk profile for autonomous execution.
+
+Suggest mode is read-only. The gate does not execute commands, interpret arbitrary model text as code, request OS permissions, or promote legacy local commands to model-callable status. Currently the production registry marks every model-callable flag false, so all model-driven execution remains blocked. The policy tests use an isolated test fixture to exercise the future authorization path without exposing any production capability.
+
+
 
 This is a boundary/foundation slice, not completion of Gate 0. The remaining source inventory, route/settings catalogue, provider contracts, privacy/data-flow review, and policy/executor architecture are still required.
 
