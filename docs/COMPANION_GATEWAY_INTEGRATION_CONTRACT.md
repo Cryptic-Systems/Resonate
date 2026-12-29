@@ -267,3 +267,8 @@ The gateway is an optional conversation service, not a playback dependency. It m
 - Export playlists, tracks, audio, library contents, backups, settings, profiles, diagnostics, or listening history.
 
 The first release is text and clarification only. Any future expansion requires a new capability-specific contract, threat model, user consent and test suite; it cannot be smuggled into this endpoint.
+
+
+## 14. Client-side protocol codec boundary
+
+A future client adapter may reuse a pure protocol codec to serialize the bounded request envelope and validate the success/error envelopes before exposing a message to the read-only conversation service. Such a codec is not a transport: it must not open sockets, resolve a gateway host, manage credentials, retry requests, or persist data. It must reject non-empty capability scope and reject any response field outside the versioned text-only schema. This allows protocol behavior to be unit-tested without enabling network traffic or adding an Android internet permission.
