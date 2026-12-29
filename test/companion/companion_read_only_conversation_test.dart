@@ -34,6 +34,8 @@ void main() {
       final disabled = await runtimeService.respond(
         userMessage: 'Hello',
         contextRevision: 1,
+        revalidateAuthorization: () async => true,
+        currentContextRevision: () => 1,
         context: snapshot,
         modelEnabled: false,
         modelConsentGranted: true,
@@ -44,6 +46,8 @@ void main() {
       final noConsent = await runtimeService.respond(
         userMessage: 'Hello',
         contextRevision: 1,
+        revalidateAuthorization: () async => true,
+        currentContextRevision: () => 1,
         context: snapshot,
         modelEnabled: true,
         modelConsentGranted: false,
@@ -65,6 +69,8 @@ void main() {
       final denied = await service.respond(
         userMessage: 'What is playing?',
         contextRevision: 2,
+        revalidateAuthorization: () async => true,
+        currentContextRevision: () => 2,
         context: snapshot,
         disclosure: const CompanionContextDisclosure(
           currentTrackMetadata: true,
@@ -80,6 +86,8 @@ void main() {
       final allowed = await service.respond(
         userMessage: 'What is playing?',
         contextRevision: 2,
+        revalidateAuthorization: () async => true,
+        currentContextRevision: () => 2,
         context: snapshot,
         disclosure: const CompanionContextDisclosure(
           currentTrackMetadata: true,
@@ -103,6 +111,8 @@ void main() {
       final result = await service.respond(
         userMessage: 'Hello',
         contextRevision: 3,
+        revalidateAuthorization: () async => true,
+        currentContextRevision: () => 3,
         context: snapshot,
         modelEnabled: true,
         modelConsentGranted: true,
@@ -132,6 +142,8 @@ void main() {
       final result = await service.respond(
         userMessage: 'Do something',
         contextRevision: 4,
+        revalidateAuthorization: () async => true,
+        currentContextRevision: () => 4,
         context: snapshot,
         modelEnabled: true,
         modelConsentGranted: true,
@@ -152,6 +164,8 @@ void main() {
       final result = await service.respond(
         userMessage: 'Hello',
         contextRevision: 1,
+        revalidateAuthorization: () async => true,
+        currentContextRevision: () => 1,
         context: snapshot,
         modelEnabled: true,
         modelConsentGranted: true,
