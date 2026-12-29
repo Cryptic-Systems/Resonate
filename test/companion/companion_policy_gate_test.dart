@@ -16,6 +16,20 @@ const executableCapability = CompanionCapability(
   evidence: 'Policy gate unit test fixture',
 );
 
+const autonomousCapability = CompanionCapability(
+  id: 'test.autonomous_reversible_action',
+  domain: 'test',
+  name: 'Test autonomous reversible action',
+  description: 'Test-only bounded autonomous action.',
+  status: CompanionCapabilityStatus.implemented,
+  risk: CompanionCapabilityRisk.reversible,
+  confirmation: CompanionConfirmation.none,
+  availableOffline: true,
+  legacyLocalAction: false,
+  modelCallable: true,
+  evidence: 'Policy gate unit test fixture',
+);
+
 void main() {
   group('CompanionPolicyGate', () {
     test('denies model requests without separate model consent', () {
@@ -188,6 +202,23 @@ void main() {
         )).denialReason,
         CompanionPolicyDenialReason.autonomousRiskNotAllowed,
       );
+    });
+
+    test('allows autonomous mode only for explicitly enabled reversible no-confirm actions', () {
+      const gate = CompanionPolicyGate(capabilities: [autonomousCapability]);
+      final decision = gate.evaluate(const CompanionPolicyRequest(
+        capabilityId: autonomousCapability.id,
+        modelConsentGranted: true,
+        allowedCapabilityIds: {autonomousCapability.id},
+        mode: CompanionExecutionMode.autonomous,
+        modeAllowsInteraction: true,
+        currentContextRevision: 7,
+        plannedContextRevision: 7,
+        autonomousEnabled: true,
+      ));
+
+      expect(decision.allowed, isTrue);
+      expect(decision.capability, same(autonomousCapability));
     });
 
     test('allows an in-scope, fresh, confirmed assist request only when registered', () {
