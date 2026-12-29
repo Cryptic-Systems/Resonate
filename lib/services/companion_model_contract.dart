@@ -14,10 +14,10 @@ class CompanionModelRequest {
   CompanionModelRequest({
     required this.userMessage,
     required this.contextRevision,
-    this.contextPayload = const <String, Object?>{},
-    this.allowedCapabilityIds = const <String>{},
-  })  : contextPayload = Map.unmodifiable(contextPayload),
-        allowedCapabilityIds = Set.unmodifiable(allowedCapabilityIds) {
+    Map<String, Object?> contextPayload = const <String, Object?>{},
+    Set<String> allowedCapabilityIds = const <String>{},
+  })  : contextPayload = _freezeContext(contextPayload),
+        allowedCapabilityIds = Set<String>.unmodifiable(allowedCapabilityIds) {
     if (userMessage.trim().isEmpty || userMessage.length > 4000) {
       throw ArgumentError.value(userMessage, 'userMessage', 'Must contain 1–4000 characters.');
     }
