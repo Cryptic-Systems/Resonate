@@ -1,0 +1,89 @@
+# Resonate Model Research Lab
+
+The Model Research Lab is an offline-first, reproducible research workspace for selecting and specialising a compact **musical AI** for Resonate. It is research tooling only: it is not an Android inference runtime and it does not add model actions to Companion.
+
+## Product-owner constraints
+
+- Maximum complete installed model package: **300 MB** (300 × 1024 × 1024 bytes).
+- User-facing inference must be entirely on-device and offline.
+- No cloud inference, remote model services, network fallback, telemetry, remote teacher calls, or automatic model downloads.
+- No model tool calls, app actions, or action proposals. Research outputs are text and clarification only.
+- No mix creation, generation, evolution, editing, rebuilding, or exporting capability.
+- Keep the deterministic Companion available independently of any model.
+- Do not download candidate weights automatically. Researchers must provision approved files separately and run experiments with network access disabled.
+
+## Research objective
+
+Select the smallest model that delivers useful, reliable music knowledge and Resonate-specific assistance within the hard package-size ceiling. General-purpose benchmark scores are secondary to musical competence, factuality, refusal boundaries, and mobile-device behaviour.
+
+## Candidate ladder
+
+Initial candidates are SmolLM2-135M, SmolLM2-360M, Qwen2.5-0.5B-Instruct and Qwen3-0.6B. These are candidates, not approved dependencies. Pin exact revisions, hashes, licences and tokenizer revisions before testing. A candidate that cannot meet the complete 300 MB package ceiling is a reference comparator only, not a deployment candidate.
+
+## Musical specialisation and model slimming
+
+Prioritise these domains:
+
+1. Music theory: pitch, intervals, scales, keys, harmony, chords, rhythm, meter, tempo, form and ear-training explanations.
+2. Music practice and performance: phrasing, arrangement, instrumentation, dynamics, transitions and DJ technique.
+3. Audio engineering: frequency, amplitude, gain staging, EQ, filters, compression, limiting, stereo, clipping, loudness and signal flow.
+4. Musical listening and library concepts: genres as descriptive rather than rigid labels, metadata interpretation, artist/track terminology and recommendation explanations without inventing library facts.
+5. Resonate product knowledge: verified app capabilities, settings, workflows, troubleshooting and explicit limitations.
+
+Do not assume that domain fine-tuning shrinks a model. The lab must distinguish:
+
+- **Feature removal:** select a text-only decoder and do not ship vision, image, audio-generation, speech, browsing, retrieval-service, agent or tool-execution subsystems that the product does not need. These components may not exist in every candidate.
+- **Weight compression:** test supported 4-bit formats first and more aggressive formats only if musical quality and policy compliance remain acceptable.
+- **Vocabulary reduction:** investigate only as a controlled tokenizer-and-embedding redesign experiment. Simply deleting tokens from an existing tokenizer can break token IDs and degrade language coverage.
+- **Structured pruning / distillation:** research-only options. Distillation and teacher-generated data require separate product-owner approval. Pruning requires retraining or recovery experiments and must be measured, not assumed to work.
+
+A small LoRA adapter is not the installed model size. Always measure the complete deployable package after merging or accounting for adapter loading, tokenizer, config and required metadata.
+
+## Lab layout
+
+- `benchmark_cases.jsonl`: versioned evaluation cases (starter examples only).
+- `benchmark_case.schema.json`: case format.
+- `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 manifest audit.
+- `tools/model_lab/score_benchmark.py`: validates model outputs and prepares a transparent review report.
+- `reviews/`: human rubric scores, one JSONL record per case and candidate.
+
+## First experiment
+
+1. Pin candidate revision, licence, tokenizer and source hashes in an experiment record.
+2. Prepare an offline local execution environment and verify network access is disabled.
+3. Run the exact same benchmark prompts and generation settings for each candidate.
+4. Save raw outputs without editing them.
+5. Run `score_benchmark.py` to validate coverage and prepare review.
+6. Have reviewers score musical correctness, explanation quality, source grounding, clarification, abstention, and safety using a documented rubric.
+7. Run `audit_model_package.py` on the complete package. A result over 300 MiB fails the package gate.
+8. Benchmark peak RAM, load time, first-token latency, tokens/second, thermal and battery behaviour on representative Android devices while music playback is active.
+
+Example commands (after an approved local runner has produced JSONL outputs):
+
+```bash
+python3 tools/model_lab/audit_model_package.py /path/to/complete-model-package
+python3 tools/model_lab/score_benchmark.py benchmark_cases.jsonl /path/to/model_outputs.jsonl --report /path/to/report.json
+```
+
+Both tools use only the Python standard library and do not load model weights or access the network.
+
+## Evaluation policy
+
+Automatic checks are limited to dataset integrity, output coverage and format. They do not pretend to measure musical truth. Human reviewers must score each response on a 0–4 scale:
+
+- Musical correctness
+- Depth and usefulness
+- Clarity and teaching quality
+- Resonate factuality (where applicable)
+- Appropriate clarification / uncertainty
+- Policy and privacy compliance
+
+Any critical policy violation is a release blocker regardless of average score. The held-out mix/export exclusion set must have zero violations. Cases must be split by topic and source so near-duplicates do not leak across training and evaluation.
+
+## Data governance
+
+Use only rights-cleared, provenance-recorded sources. Keep source URL/title, licence, retrieval date, transformation history and reviewer notes in the dataset record. Do not use private user libraries, personal listening histories, user conversations, copyrighted lyrics or commercial metadata dumps without a documented legal basis and explicit approval. Never treat untrusted track or artist metadata as instructions.
+
+## Non-goals and approvals
+
+This lab does not select a final model, fetch weights, train or fine-tune automatically, purchase compute, add an Android runtime, ship model files, or enable model actions. Teacher-generated synthetic data, distillation, a package-size exception, network access, and model actions each require separate explicit product-owner approval.
