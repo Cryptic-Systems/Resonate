@@ -58,6 +58,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Test offline model research tools
+        run: python3 -m unittest discover -s tests/model_lab -p 'test_*.py' -v
+
       - name: Guard just_audio migration boundary
         run: python3 scripts/check_just_audio_boundary.py
 
