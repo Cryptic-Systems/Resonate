@@ -6,6 +6,51 @@ import 'package:resonate/services/companion_model_contract.dart';
 void main() {
   const decoder = CompanionModelResponseDecoder();
 
+  group('CompanionModelRequest', () {
+    test('deep-freezes context and capability scope', () {
+      final nested = <String, Object?>{'mode': 'driving'};
+      final payload = <String, Object?>{'state': nested};
+      final scope = <String>{'companion.explain_session'};
+      final request = CompanionModelRequest(
+        userMessage: 'Explain the current mode',
+        contextRevision: 4,
+        contextPayload: payload,
+        allowedCapabilityIds: scope,
+      );
+
+      nested['mode'] = 'changed';
+      payload['new'] = true;
+      scope.add('mix.create');
+
+      expect(request.contextPayload['new'], isNull);
+      expect((request.contextPayload['state'] as Map)['mode'], 'driving');
+      expect(request.allowedCapabilityIds, {'companion.explain_session'});
+      expect(
+        () => (request.contextPayload['state'] as Map)['mode'] = 'mutated',
+        throwsUnsupportedError,
+      );
+    });
+
+    test('rejects invalid user message, revision, and non-JSON context', () {
+      expect(
+        () => CompanionModelRequest(userMessage: ' ', contextRevision: 0),
+        throwsArgumentError,
+      );
+      expect(
+        () => CompanionModelRequest(userMessage: 'Hello', contextRevision: -1),
+        throwsArgumentError,
+      );
+      expect(
+        () => CompanionModelRequest(
+          userMessage: 'Hello',
+          contextRevision: 0,
+          contextPayload: {'bad': Object()},
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('CompanionModelResponseDecoder', () {
     test('decodes a grounded text-only response', () {
       final response = decoder.decode(
