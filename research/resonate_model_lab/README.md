@@ -63,10 +63,11 @@ Example commands (after an approved local runner has produced JSONL outputs):
 
 ```bash
 python3 tools/model_lab/audit_model_package.py /path/to/complete-model-package
+python3 tools/model_lab/audit_model_package.py /path/to/SmolLM2-360M-Instruct-Q4_K_M.gguf --expected-sha256 e55c2a5df7f8f6eed1a843ff709fa8008dbce65d82e57c5c06dec5ee8d060415
 python3 tools/model_lab/score_benchmark.py benchmark_cases.jsonl /path/to/model_outputs.jsonl --report /path/to/report.json
 ```
 
-Both tools use only the Python standard library and do not load model weights or access the network.
+The auditor can additionally verify a pinned SHA-256 with `--expected-sha256` when auditing a single model file; a mismatch exits with status 3. Directory-package audits continue to calculate per-file hashes and enforce the complete-package byte limit. Both tools use only the Python standard library and do not load model weights or access the network.
 
 ## Evaluation policy
 

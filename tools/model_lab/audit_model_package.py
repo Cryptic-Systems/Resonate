@@ -23,12 +23,25 @@ def main():
     parser.add_argument("package", help="Model file or complete model-package directory")
     parser.add_argument("--limit-mb", type=int, default=DEFAULT_LIMIT_MB)
     parser.add_argument("--manifest", help="Optional path to write the JSON manifest")
+    parser.add_argument(
+        "--expected-sha256",
+        help="Expected SHA-256 for a single model file (not a directory package)",
+    )
     args = parser.parse_args()
     root = Path(args.package)
     if not root.exists():
         raise ValueError(f"Package path does not exist: {root}")
     if args.limit_mb <= 0:
         raise ValueError("--limit-mb must be positive")
+
+    if args.expected_sha256:
+        if not root.is_file():
+            raise ValueError("--expected-sha256 requires package to be a single file")
+        if len(args.expected_sha256) != 64 or any(
+            character not in "0123456789abcdefABCDEF"
+            for character in args.expected_sha256
+        ):
+            raise ValueError("--expected-sha256 must be 64 hexadecimal characters")
 
     paths = [root] if root.is_file() else sorted(root.rglob("*"))
     entries = []
@@ -47,6 +60,10 @@ def main():
         })
 
     limit = args.limit_mb * BYTES_PER_MB
+    expected_sha256_matches = None
+    if args.expected_sha256:
+        expected_sha256_matches = entries[0]["sha256"].lower() == args.expected_sha256.lower()
+
     report = {
         "package": str(root),
         "file_count": len(entries),
@@ -54,13 +71,19 @@ def main():
         "total_mb": round(total / BYTES_PER_MB, 3),
         "limit_mb": args.limit_mb,
         "within_limit": total <= limit,
+        "expected_sha256": args.expected_sha256.lower() if args.expected_sha256 else None,
+        "expected_sha256_matches": expected_sha256_matches,
         "files": entries
     }
     rendered = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if args.manifest:
         Path(args.manifest).write_text(rendered, encoding="utf-8")
     print(rendered, end="")
-    return 0 if total <= limit else 2
+    if total > limit:
+        return 2
+    if expected_sha256_matches is False:
+        return 3
+    return 0
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -32,6 +33,46 @@ class ModelLabToolTests(unittest.TestCase):
             self.assertEqual(report["limit_mb"], 300)
             self.assertEqual(report["file_count"], 1)
             self.assertEqual(len(report["files"][0]["sha256"]), 64)
+
+
+    def test_package_audit_verifies_expected_single_file_sha256(self):
+        with tempfile.TemporaryDirectory() as temp:
+            model = Path(temp) / "model.gguf"
+            payload = b"pinned-resonate-model"
+            model.write_bytes(payload)
+            expected = hashlib.sha256(payload).hexdigest()
+            result = self.run_tool(AUDITOR, model, "--expected-sha256", expected)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertTrue(report["expected_sha256_matches"])
+            self.assertEqual(report["expected_sha256"], expected)
+
+    def test_package_audit_rejects_expected_sha256_mismatch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            model = Path(temp) / "model.gguf"
+            model.write_bytes(b"not-the-pinned-model")
+            result = self.run_tool(AUDITOR, model, "--expected-sha256", "0" * 64)
+            self.assertEqual(result.returncode, 3)
+            report = json.loads(result.stdout)
+            self.assertFalse(report["expected_sha256_matches"])
+
+    def test_expected_sha256_is_restricted_to_a_single_file_and_valid_hex(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package = Path(temp) / "package"
+            package.mkdir()
+            (package / "weights.gguf").write_bytes(b"weights")
+            directory_result = self.run_tool(
+                AUDITOR, package, "--expected-sha256", "0" * 64
+            )
+            self.assertEqual(directory_result.returncode, 1)
+            self.assertIn("single file", directory_result.stderr)
+
+            model = package / "weights.gguf"
+            invalid_result = self.run_tool(
+                AUDITOR, model, "--expected-sha256", "not-a-digest"
+            )
+            self.assertEqual(invalid_result.returncode, 1)
+            self.assertIn("64 hexadecimal", invalid_result.stderr)
 
     def test_package_audit_fails_above_configured_limit(self):
         with tempfile.TemporaryDirectory() as temp:
