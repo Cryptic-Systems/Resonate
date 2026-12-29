@@ -231,7 +231,7 @@ class CompanionCapabilityRegistry {
       id: 'modes.explain_active_mode',
       domain: 'experience_modes',
       name: 'Explain active listening mode',
-      description: 'Explain the active Normal, Driving, Running, Work, Podcast, Audiobook, and other registered modes, their policies, and limitations.',
+      description: 'Explain the active Normal, Running, Workout, Driving, Work, Podcast, Motivation, Audiobook, and Sleep modes, their policies, and limitations.',
       status: CompanionCapabilityStatus.partiallyImplemented,
       risk: CompanionCapabilityRisk.readOnly,
       confirmation: CompanionConfirmation.none,
