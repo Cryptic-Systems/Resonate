@@ -88,3 +88,10 @@ Use only rights-cleared, provenance-recorded sources. Keep source URL/title, lic
 ## Non-goals and approvals
 
 This lab does not select a final model, fetch weights, train or fine-tune automatically, purchase compute, add an Android runtime, ship model files, or enable model actions. Teacher-generated synthetic data, distillation, a package-size exception, network access, and model actions each require separate explicit product-owner approval.
+
+
+## Approved first experimental candidate (29 December 2026)
+
+The product owner has approved **SmolLM2-360M-Instruct Q4_K_M** as the primary experimental foundation. It is the first candidate to benchmark, not a production selection or shipped dependency. The reported weight-file size is approximately 271 MB; the complete package must independently pass the 300,000,000-byte audit.
+
+The first comparison is SmolLM2-360M Q4_K_M versus SmolLM2-135M Q4_K_M under identical offline prompts and generation settings. LFM2.5-350M remains a secondary comparator only after legal review. No model weights are automatically fetched; model files must be separately provisioned for a controlled offline experiment. See the [candidate register](candidate_register.md) and the product-owner decision in [Companion Musical Intelligence](../../docs/COMPANION_MUSICAL_INTELLIGENCE.md#513-primary-experimental-foundation-approved-29-december-2026).
