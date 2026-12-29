@@ -28,6 +28,17 @@ class LocalIntentParser {
       return const CompanionIntent(action: CompanionAction.unknown);
     }
 
+    // Exclusions take precedence over broad playback words such as
+    // "like this" so a mixed request can never fall through to another action.
+    final requestsMixMutation = t.contains('mix') &&
+        _any(t, const [
+          'create', 'make', 'generate', 'build', 'evolve', 'refine',
+          'improve', 'edit', 'rebuild',
+        ]);
+    if (requestsMixMutation || t.contains('export')) {
+      return CompanionIntent(action: CompanionAction.excludedRequest, raw: input);
+    }
+
     if (_any(t, const [
       'avoid',
       'skip this artist',
@@ -62,30 +73,6 @@ class LocalIntentParser {
       'stay familiar',
     ])) {
       return CompanionIntent(action: CompanionAction.decreaseExploration, raw: input);
-    }
-    if (_any(t, const [
-      'create mix',
-      'create an intelligence mix',
-      'make a mix',
-      'make me a mix',
-      'make me a calmer mix',
-      'calmer mix',
-      'relaxing mix',
-      'mix for me',
-      'generate a mix',
-      'build a mix',
-      'evolve mix',
-      'evolve the mix',
-      'evolve my mix',
-      'refine mix',
-      'improve mix',
-      'edit mix',
-      'edit my mix',
-      'rebuild mix',
-      'rebuild my mix',
-      'export',
-    ])) {
-      return CompanionIntent(action: CompanionAction.excludedRequest, raw: input);
     }
     if (_any(t, const ['explain', 'why', 'session', 'what are you doing'])) {
       return CompanionIntent(action: CompanionAction.explainSession, raw: input);
