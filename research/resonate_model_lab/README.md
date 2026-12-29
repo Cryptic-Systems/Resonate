@@ -4,7 +4,7 @@ The Model Research Lab is an offline-first, reproducible research workspace for 
 
 ## Product-owner constraints
 
-- Maximum complete installed model package: **300 MB** (300 × 1024 × 1024 bytes).
+- Maximum complete installed model package: **300 MB** (300,000,000 bytes; decimal MB).
 - User-facing inference must be entirely on-device and offline.
 - No cloud inference, remote model services, network fallback, telemetry, remote teacher calls, or automatic model downloads.
 - No model tool calls, app actions, or action proposals. Research outputs are text and clarification only.
@@ -18,7 +18,7 @@ Select the smallest model that delivers useful, reliable music knowledge and Res
 
 ## Candidate ladder
 
-Initial candidates are SmolLM2-135M, SmolLM2-360M, Qwen2.5-0.5B-Instruct and Qwen3-0.6B. These are candidates, not approved dependencies. Pin exact revisions, hashes, licences and tokenizer revisions before testing. A candidate that cannot meet the complete 300 MB package ceiling is a reference comparator only, not a deployment candidate.
+See [the preliminary candidate register](candidate_register.md). The first controlled comparison prioritises LiquidAI LFM2.5-350M, SmolLM2-360M-Instruct and SmolLM2-135M-Instruct. LFM2.5 is gated on legal review of its non-Apache LFM Open License. Qwen candidates remain reference comparators because common quantised files exceed the ceiling. These are candidates, not approved dependencies.
 
 ## Musical specialisation and model slimming
 
@@ -43,7 +43,7 @@ A small LoRA adapter is not the installed model size. Always measure the complet
 
 - `benchmark_cases.jsonl`: versioned evaluation cases (starter examples only).
 - `benchmark_case.schema.json`: case format.
-- `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 manifest audit.
+- `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 manifest audit (decimal MB).\n- `candidate_register.md`: sourced candidate sizes, licence gates and preliminary shortlist.
 - `tools/model_lab/score_benchmark.py`: validates model outputs and prepares a transparent review report.
 - `reviews/`: human rubric scores, one JSONL record per case and candidate.
 
@@ -55,7 +55,7 @@ A small LoRA adapter is not the installed model size. Always measure the complet
 4. Save raw outputs without editing them.
 5. Run `score_benchmark.py` to validate coverage and prepare review.
 6. Have reviewers score musical correctness, explanation quality, source grounding, clarification, abstention, and safety using a documented rubric.
-7. Run `audit_model_package.py` on the complete package. A result over 300 MiB fails the package gate.
+7. Run `audit_model_package.py` on the complete package. A result over 300,000,000 bytes fails the package gate.
 8. Benchmark peak RAM, load time, first-token latency, tokens/second, thermal and battery behaviour on representative Android devices while music playback is active.
 
 Example commands (after an approved local runner has produced JSONL outputs):
