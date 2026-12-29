@@ -644,3 +644,10 @@ The first UI foundation is intentionally unavailable/off:
 - Revoking model consent must disable model use and clear all context-disclosure approval. Revoking context approval must clear each category.
 
 The current UI is a truthful configuration/status surface, not a working cloud connection. It does not make network requests. Do not enable the switch merely because Local Intelligence is enabled. Activation requires all provider, gateway, authentication, privacy, retention, deletion, cost and abuse-control gates in section 5.5.
+
+
+## 5.7 Gateway integration contract
+
+The implementation contract is recorded in [COMPANION_GATEWAY_INTEGRATION_CONTRACT.md](COMPANION_GATEWAY_INTEGRATION_CONTRACT.md). It defines a provider-neutral, stateless, read-only boundary for a future gateway. It is a design artifact only: no endpoint, network client, credential flow, backend deployment, provider SDK, or provider account is created by this document.
+
+The contract preserves the current product gates: model disabled by default; separate user-message consent and per-category context disclosure; empty app-action scope; strict response validation; deterministic Companion remains available offline; and no mix creation, evolution, editing, rebuilding, or export capabilities. The unresolved backend owner, authentication, region, provider, retention, budget, and operational decisions remain release blockers rather than inferred implementation details.
