@@ -73,7 +73,11 @@ class CompanionPolicyDecision {
 /// This class only authorizes a reviewed capability. It never invokes an
 /// executor, interprets arbitrary model text as code, or requests permissions.
 class CompanionPolicyGate {
-  const CompanionPolicyGate();
+  final List<CompanionCapability> capabilities;
+
+  const CompanionPolicyGate({
+    this.capabilities = CompanionCapabilityRegistry.all,
+  });
 
   CompanionPolicyDecision evaluate(CompanionPolicyRequest request) {
     if (!request.modelConsentGranted) {
@@ -82,7 +86,13 @@ class CompanionPolicyGate {
       );
     }
 
-    final capability = CompanionCapabilityRegistry.byId(request.capabilityId);
+    CompanionCapability? capability;
+    for (final candidate in capabilities) {
+      if (candidate.id == request.capabilityId) {
+        capability = candidate;
+        break;
+      }
+    }
     if (capability == null) {
       return const CompanionPolicyDecision.deny(
         CompanionPolicyDenialReason.capabilityNotFound,
