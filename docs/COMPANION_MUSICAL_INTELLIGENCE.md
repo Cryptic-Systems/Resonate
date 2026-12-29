@@ -420,3 +420,34 @@ These references are an entry point, not a complete inventory. Each executable c
 ---
 
 **Scope acceptance:** Companion may understand and explain the entire Resonate app, but it can execute only registered, authorized capabilities. Intelligent mix creation/evolution/editing and all export operations are excluded from this project.
+
+
+## 5.1 Capability-specific argument schemas and proposal validation
+
+The first executable-contract layer is now represented by
+`CompanionCapabilityArgumentSchemas` and
+`CompanionModelProposalValidator`.
+
+- Every schema is authored in application code; model output cannot create or
+  widen a schema.
+- The initial schema inventory is intentionally limited to the five operations
+  already represented by the deterministic Companion executor:
+  session explanation, similar-track playback, exploration adjustment,
+  temporarily avoiding the current artist, and playing the top recommendation.
+- The initial contracts accept no arguments except exploration adjustment,
+  which requires the closed enum `direction: increase | decrease`.
+- Unknown keys, missing required values, wrong types, and unsupported enum
+  values are rejected during response decoding.
+- A separate proposal validator checks that the capability was included in
+  the current request's allowlist and that the proposal's context revision
+  still matches current app state.
+- The schema layer does not make any capability model-callable. The production
+  registry continues to keep every `modelCallable` flag false, and the
+  independent policy gate remains mandatory.
+- Excluded mix-generation/editing and export operations have no schemas and
+  cannot be added through model-supplied arguments.
+
+These schemas are a contract baseline, not an authorization or execution
+bridge. Before a capability can be enabled for model use, its actual executor,
+preconditions, confirmation behavior, cancellation, idempotency, and result
+handling must be reviewed and tested separately.
