@@ -610,3 +610,41 @@ The future implementation boundary is local-only:
 - Diagnostics must not capture prompt or response content. No telemetry is transmitted.
 
 The gateway integration contract and its protocol codec have been removed because a remote protocol is incompatible with the offline-only product decision.
+## 5.8 Android packaging and network-boundary audit (29 December 2026)
+
+The Android project was inspected before selecting an inference runtime. Findings on
+the current Companion feature branch:
+
+- `pubspec.yaml` contains no local LLM/inference runtime dependency and no model
+  weights or tokenizer package. No inference engine has been selected or added.
+- The Android app module currently targets API 36, inherits its minimum SDK from
+  the configured Flutter SDK, uses Java/Kotlin 17, NDK 28.2.13676358, and C++17
+  for its existing native DSP code.
+- The configured Android ABI filters are `arm64-v8a` and `armeabi-v7a`. Any
+  future runtime must explicitly support the chosen ABI set or define a reviewed
+  narrower device-support policy; no ABI support is assumed.
+- The app's source `android/app/src/main/AndroidManifest.xml` does not declare
+  `android.permission.INTERNET`, `ACCESS_NETWORK_STATE`, or
+  `CHANGE_NETWORK_STATE`.
+- The Flutter dependency list does include `url_launcher`. Its call sites and
+  transitive Android manifest contribution must be reviewed before making any
+  claim that every user-visible workflow is completely disconnected from
+  external URL hand-off. This dependency is not an inference transport and does
+  not justify adding network permission.
+- CI now audits the **merged release manifest**, not just the source manifest,
+  and fails if `INTERNET`, `ACCESS_NETWORK_STATE`, or
+  `CHANGE_NETWORK_STATE` is contributed by any dependency. This protects the
+  packaged release APK from silently gaining Android network permissions.
+
+This is a packaging-level network permission guard, not proof that every source
+file is free of dormant networking code. A separate source/dependency audit and
+an airplane-mode device test remain required before claiming complete
+application-wide offline verification. CI itself necessarily accesses external
+repositories to obtain build dependencies; that build infrastructure is not an
+app runtime network capability.
+
+The inherited Flutter minimum SDK has not yet been converted to a documented
+product support floor in this audit. Before runtime selection, resolve the
+actual merged `minSdkVersion` from the release build and record it alongside
+supported device RAM/storage tiers. Do not infer compatibility from the
+compile/target SDK or ABI filters alone.
