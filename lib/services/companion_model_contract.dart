@@ -25,6 +25,39 @@ class CompanionModelRequest {
       throw ArgumentError.value(contextRevision, 'contextRevision', 'Must be non-negative.');
     }
   }
+
+  static Map<String, Object?> _freezeContext(Map<String, Object?> source) {
+    return Map<String, Object?>.unmodifiable({
+      for (final entry in source.entries)
+        entry.key: _freezeContextValue(entry.value),
+    });
+  }
+
+  static Object? _freezeContextValue(Object? value) {
+    if (value == null || value is String || value is bool || value is int) {
+      return value;
+    }
+    if (value is double) {
+      if (!value.isFinite) {
+        throw ArgumentError.value(value, 'contextPayload', 'Numbers must be finite.');
+      }
+      return value;
+    }
+    if (value is List) {
+      return List<Object?>.unmodifiable(value.map(_freezeContextValue));
+    }
+    if (value is Map) {
+      final copy = <String, Object?>{};
+      for (final entry in value.entries) {
+        if (entry.key is! String) {
+          throw ArgumentError.value(value, 'contextPayload', 'Map keys must be strings.');
+        }
+        copy[entry.key as String] = _freezeContextValue(entry.value);
+      }
+      return Map<String, Object?>.unmodifiable(copy);
+    }
+    throw ArgumentError.value(value, 'contextPayload', 'Contains a non-JSON value.');
+  }
 }
 
 /// Adapter boundary only. No local/cloud provider is selected or implemented
