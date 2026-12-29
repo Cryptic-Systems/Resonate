@@ -28,6 +28,16 @@ The first implementation slice establishes the boundary before adding any model 
 
 - The legacy Ask Resonate quick-action surfaces no longer expose mix creation or mix evolution.
 - The deterministic parser classifies mix creation/generation/evolution/edit/rebuild and export requests as excluded rather than executable commands.
+- The offline knowledge catalogue now includes the verified playback automation and interruption policies, independent speed/pitch and loudness-normalization controls, Bluetooth/media-device behavior, DJ Mode transition preferences, and Advanced Settings destinations.
+- These entries are knowledge-only or limited: their presence does not register model-callable actions. In particular, Companion cannot toggle audio-focus policy, change playback/DJ settings, reset learned feedback, or invoke Android system settings.
+- The catalogue records platform constraints explicitly: audio focus cannot reliably distinguish every call from other focus losses, and the adaptive response level's resume window is bounded. Bluetooth and notification behavior remains partly Android/device-controlled.
+
+## 1.2 Gate 0 implementation baseline
+
+The first implementation slice establishes the boundary before adding any model provider:
+
+- The legacy Ask Resonate quick-action surfaces no longer expose mix creation or mix evolution.
+- The deterministic parser classifies mix creation/generation/evolution/edit/rebuild and export requests as excluded rather than executable commands.
 - The command executor no longer depends on `IntelligenceMixController`; it cannot call the mix-generation or mix-evolution APIs.
 - Similar-track playback remains a queue of existing local recommendations and is described as such, not as creation of an Intelligence mix.
 - `CompanionCapabilityRegistry` separates the full capability knowledge inventory from legacy local actions and future model-callable operations. All model-callable flags remain false until the model adapter and independent policy gate exist.
