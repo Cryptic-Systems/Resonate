@@ -48,7 +48,14 @@ The codebase now includes `CompanionKnowledgeCatalog`, a read-only, searchable c
 
 Each entry carries a stable ID, domain, user-facing summary, search terms, screen reference, availability classification, limitations, and source evidence. Search results are informational only; they do not produce executable commands. In particular, mix generation/evolution/edit/rebuild and all exports remain outside Companion authority. The existing independent app screens and workflows are not removed by this catalogue.
 
-The catalogue's regression tests cover stable IDs, domain retrieval, mode coverage, explicit mix/export exclusion, scheduler uncertainty, and bounded search. The next architecture slice is a privacy-minimal context assembler and a typed policy gate; model access remains disabled until those boundaries and consent semantics are implemented.
+The catalogue's regression tests cover stable IDs, domain retrieval, mode coverage, explicit mix/export exclusion, scheduler uncertainty, and bounded search.
+
+### Consent-filtered context foundation
+
+`CompanionContextAssembler` now provides a provider-neutral, immutable snapshot and an explicit per-request disclosure allowlist. It can represent current-track metadata, playback state, active mode, selected audio settings, sleep-timer state, aggregate library counts, local Intelligence mode, and an optional listening-session summary. Every user-data category defaults to **off**. The payload omits blank or invalid values and deliberately excludes file paths, song IDs, raw listening-event records, artist-frequency histories, permission tokens, and diagnostics.
+
+This class is not a consent UI, does not persist or infer consent, does not read providers, and does not call a model. It is a safe serialization boundary for a future integration to use only after a separate user-facing consent flow authorizes the exact disclosure. Tests verify default-deny behavior, category isolation, value filtering, and immutable payloads.
+
 
 This is a boundary/foundation slice, not completion of Gate 0. The remaining source inventory, route/settings catalogue, provider contracts, privacy/data-flow review, and policy/executor architecture are still required.
 
