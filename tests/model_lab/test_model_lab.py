@@ -122,7 +122,10 @@ class ModelLabToolTests(unittest.TestCase):
             lock["upstream"]["repository_snapshot_revision"],
             "a10cc1512eabd3dde888204e902eca88bddb4951",
         )
-        self.assertIsNone(lock["upstream"]["weight_revision"])
+        self.assertEqual(lock["upstream"]["weight_revision"], "c15f933c73438218a2bc078446c513173cc4f06a")
+        self.assertEqual(lock["upstream"]["weight_revision_status"], "reference_weight_blob_pinned_conversion_input_not_attested")
+        self.assertEqual(lock["upstream"]["reference_weight_artifact"]["sha256"], "e6bffe7435d7ddc10fd3b9a9efd429dafbacb1cb17015fb5562664e7532bf86e")
+        self.assertEqual(lock["upstream"]["reference_weight_artifact"]["xet_hash"], "a24f4ebae72bd0ae8ea5962912e838391092a7408702fa7c38291ab61026143e")
         self.assertEqual(
             lock["upstream"]["weight_revision_status"],
             "unverified_from_public_conversion_record",
@@ -146,7 +149,7 @@ class ModelLabToolTests(unittest.TestCase):
         self.assertTrue(any("conversion" in note.lower() for note in lock["upstream"]["notes"]))
         self.assertEqual(
             lock["quantized_artifact"]["conversion_provenance_status"],
-            "incomplete_upstream_weight_blob_not_identified",
+            "reference_source_weight_pinned_conversion_input_not_attested",
         )
         self.assertIsNone(lock["quantized_artifact"]["conversion_source_weight_sha256"])
         self.assertIn("fc83a9e58479e4dd70054daa7afe5184c1bbe545", lock["quantized_artifact"]["quantizer_runtime_reference"])
@@ -174,9 +177,13 @@ class ModelLabToolTests(unittest.TestCase):
             "4f2c8afe65b92497643dbee5024827d8fd18d3688a92e8dcdb7822e548d72948",
         )
         self.assertIsNone(baseline["quantized_artifact"]["exact_byte_size"])
+        self.assertEqual(baseline["upstream"]["weight_revision"], "6b3d851cd28e23bd801765dc95ba124bdbc19d52")
+        self.assertEqual(baseline["upstream"]["weight_revision_status"], "reference_weight_blob_pinned_conversion_input_not_attested")
+        self.assertEqual(baseline["upstream"]["reference_weight_artifact"]["sha256"], "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c")
+        self.assertEqual(baseline["upstream"]["reference_weight_artifact"]["xet_hash"], "73b079dc7bd546aed26d20a82289bd752fc52a2fda13e7f2b551f3af73845b59")
         self.assertEqual(
             baseline["quantized_artifact"]["conversion_provenance_status"],
-            "incomplete_upstream_weight_blob_not_identified",
+            "reference_source_weight_pinned_conversion_input_not_attested",
         )
         self.assertEqual(
             baseline["comparison"]["approximate_artifact_size_reduction_percent"],

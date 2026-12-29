@@ -9,7 +9,7 @@ Research snapshot: 29 December 2026. **Decision update:** SmolLM2-360M-Instruct 
 | LiquidAI LFM2.5-350M | Q6_K GGUF | 293 MB | LFM Open License v1.0 | Technically close to the 300 MB decimal cap; insufficient packaging headroom until complete package is measured. |
 | SmolLM2-360M-Instruct | Q4_K_M GGUF | 271 MB | Apache 2.0 | **Approved primary experimental foundation**; complete package and target-device performance still need measurement. |
 | SmolLM2-360M-Instruct | Q3_K_L GGUF | 246 MB | Apache 2.0 | Smaller alternative; quantify quality loss against Q4_K_M. |
-| SmolLM2-135M-Instruct | Q4_K_M GGUF | 105 MB | Apache 2.0 | **Approved lightweight comparison baseline**; exact artifact revision and hashes pinned in the candidate lock. Source-weight conversion provenance and exact byte/package size remain to be verified. |
+| SmolLM2-135M-Instruct | Q4_K_M GGUF | 105 MB | Apache 2.0 | **Approved lightweight comparison baseline**; exact artifact revision and hashes pinned in the candidate lock. Reference upstream weight revision and SHA-256 are pinned; whether the third-party converter consumed that exact blob remains unverified. Exact byte/package size also remains to be verified. |
 | Qwen2.5-0.5B-Instruct | common Q4_K_M GGUF | about 491 MB | Apache 2.0 | Exceeds the package ceiling; retain only as a non-deployable reference if resources allow. |
 | Qwen3-0.6B | quantised variants | verify exact artefact | Apache 2.0 | Reference comparator; do not assume it can meet the package cap. |
 
@@ -27,7 +27,7 @@ The upstream SmolLM2 family is Apache 2.0 and intended for lightweight on-device
 
 ### SmolLM2-135M-Instruct
 
-A third-party GGUF listing reports a Q4_K_M file around 105 MB. Use it as the approved low-footprint comparison baseline, not as the assumed winner. Its published 105 MB artifact is about 61.3% smaller than the 360M candidate's reported 271 MB file. This does not prove an equivalent reduction in installed APK size or complete package size. The smaller capacity may produce shallow explanations, poor multi-turn consistency or unreliable boundary handling. The exact GGUF revision and hashes are pinned in `approved_candidate_lock.json`; the source weight revision used for conversion remains unresolved.
+A third-party GGUF listing reports a Q4_K_M file around 105 MB. Use it as the approved low-footprint comparison baseline, not as the assumed winner. Its published 105 MB artifact is about 61.3% smaller than the 360M candidate's reported 271 MB file. This does not prove an equivalent reduction in installed APK size or complete package size. The smaller capacity may produce shallow explanations, poor multi-turn consistency or unreliable boundary handling. The exact GGUF revision and hashes are pinned in `approved_candidate_lock.json`; the pinned upstream reference weight is `6b3d851cd28e23bd801765dc95ba124bdbc19d52` (SHA-256 `5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c`), but the public conversion record does not attest that this exact blob was consumed.
 
 ### Qwen
 

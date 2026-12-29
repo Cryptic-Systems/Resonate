@@ -6,14 +6,21 @@
     "repository": "HuggingFaceTB/SmolLM2-360M-Instruct",
     "licence": "Apache-2.0",
     "notes": [
-      "The pinned a10cc1512eabd3dde888204e902eca88bddb4951 revision identifies an immutable repository snapshot, not a proven source-weight revision for the third-party GGUF conversion.",
-      "The upstream snapshot history labels this revision as a README update; model files are present in the snapshot, but this does not establish which exact weight blob the quantiser consumed.",
-      "The quantised repository identifies SmolLM2-360M-Instruct as the source model and bartowski as quantiser, but does not record the upstream weight commit or source weight SHA-256.",
-      "Do not represent repository snapshot pinning as verified conversion provenance. Resolve this from quantiser records or by independently reproducing the conversion from a pinned upstream weight blob."
+      "The upstream reference model.safetensors blob is now pinned by immutable revision, SHA-256 and Xet hash.",
+      "The public third-party GGUF conversion record still does not attest that this exact source blob was consumed. The pinned upstream blob is a reproducible reference, not proof of conversion input identity.",
+      "To close provenance, obtain a quantiser record tying the conversion to this exact blob or independently reproduce the GGUF from this pinned source and compare/replace the artifact under a separately reviewed lock update."
     ],
     "repository_snapshot_revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
-    "weight_revision": null,
-    "weight_revision_status": "unverified_from_public_conversion_record"
+    "weight_revision": "c15f933c73438218a2bc078446c513173cc4f06a",
+    "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
+    "reference_weight_artifact": {
+      "file": "model.safetensors",
+      "revision": "c15f933c73438218a2bc078446c513173cc4f06a",
+      "sha256": "e6bffe7435d7ddc10fd3b9a9efd429dafbacb1cb17015fb5562664e7532bf86e",
+      "xet_hash": "a24f4ebae72bd0ae8ea5962912e838391092a7408702fa7c38291ab61026143e",
+      "publisher_reported_size": "724 MB",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/blob/c15f933c73438218a2bc078446c513173cc4f06a/model.safetensors"
+    }
   },
   "quantized_artifact": {
     "repository": "lmstudio-community/SmolLM2-360M-Instruct-GGUF",
@@ -29,7 +36,7 @@
     "licence_metadata": "Apache-2.0",
     "conversion_source_weight_revision": null,
     "conversion_source_weight_sha256": null,
-    "conversion_provenance_status": "incomplete_upstream_weight_blob_not_identified"
+    "conversion_provenance_status": "reference_source_weight_pinned_conversion_input_not_attested"
   },
   "gates": {
     "complete_package_max_bytes": 300000000,
@@ -44,7 +51,7 @@
     "Provision the exact artifact through an explicitly approved offline process.",
     "Verify SHA-256 against the pinned value before loading.",
     "Measure exact file bytes and complete package bytes; publisher-reported MB is not an audit result.",
-    "Resolve the exact upstream source-weight revision or SHA-256 used by the third-party conversion, or reproduce the conversion from a pinned upstream weight blob.",
+    "Obtain evidence that the quantiser used the pinned upstream reference weight blob, or independently reproduce each GGUF conversion from its pinned upstream weight artifact and verify the resulting artifact identity.",
     "Retain Apache-2.0 licence text and all required notices.",
     "Run the benchmark protocol with networking disabled and preserve raw outputs.",
     "Record the actual runner version, device environment, memory and latency measurements."
@@ -61,12 +68,21 @@
     "upstream": {
       "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
       "licence": "Apache-2.0",
-      "weight_revision": null,
-      "weight_revision_status": "not_identified_in_public_conversion_record",
+      "weight_revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
+      "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
       "notes": [
-        "The quantised repository identifies HuggingFaceTB/SmolLM2-135M-Instruct as the source model, but the public conversion record does not identify the exact upstream weight commit or source weight SHA-256.",
-        "The pinned quantised repository revision identifies the exact third-party GGUF artifact; it does not prove the source weight blob used to create it."
-      ]
+        "The upstream reference model.safetensors blob is now pinned by immutable revision, SHA-256 and Xet hash.",
+        "The public third-party GGUF conversion record still does not attest that this exact source blob was consumed. The pinned upstream blob is a reproducible reference, not proof of conversion input identity.",
+        "To close provenance, obtain a quantiser record tying the conversion to this exact blob or independently reproduce the GGUF from this pinned source and compare/replace the artifact under a separately reviewed lock update."
+      ],
+      "reference_weight_artifact": {
+        "file": "model.safetensors",
+        "revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
+        "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+        "xet_hash": "73b079dc7bd546aed26d20a82289bd752fc52a2fda13e7f2b551f3af73845b59",
+        "publisher_reported_size": "269 MB",
+        "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/blob/6b3d851cd28e23bd801765dc95ba124bdbc19d52/model.safetensors"
+      }
     },
     "quantized_artifact": {
       "repository": "lmstudio-community/SmolLM2-135M-Instruct-GGUF",
@@ -82,7 +98,7 @@
       "licence_metadata": "Apache-2.0",
       "conversion_source_weight_revision": null,
       "conversion_source_weight_sha256": null,
-      "conversion_provenance_status": "incomplete_upstream_weight_blob_not_identified"
+      "conversion_provenance_status": "reference_source_weight_pinned_conversion_input_not_attested"
     },
     "comparison": {
       "primary_candidate": "SmolLM2-360M-Instruct",
