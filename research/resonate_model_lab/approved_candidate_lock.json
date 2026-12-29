@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "status": "approved_for_experiment_not_production",
+  "candidate": "SmolLM2-360M-Instruct",
+  "upstream": {
+    "repository": "HuggingFaceTB/SmolLM2-360M-Instruct",
+    "licence": "Apache-2.0",
+    "revision": "not yet pinned to an immutable upstream model-weight commit",
+    "notes": [
+      "Official model card identifies the model as primarily English.",
+      "The official model card describes a compact 360M decoder-only model.",
+      "Do not treat the upstream model card's current main branch as an immutable revision."
+    ]
+  },
+  "quantized_artifact": {
+    "repository": "lmstudio-community/SmolLM2-360M-Instruct-GGUF",
+    "revision": "b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338",
+    "file": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+    "quantisation": "Q4_K_M",
+    "publisher_reported_size": "271 MB",
+    "exact_byte_size": null,
+    "sha256": "e55c2a5df7f8f6eed1a843ff709fa8008dbce65d82e57c5c06dec5ee8d060415",
+    "xet_hash": "f4d368dd3ba803db0cecdb48aa0d2ed564d229add7801bde5607f642fc9de371",
+    "quantizer": "bartowski",
+    "quantizer_runtime_reference": "llama.cpp release b3991",
+    "licence_metadata": "Apache-2.0"
+  },
+  "gates": {
+    "complete_package_max_bytes": 300000000,
+    "network_disabled_for_inference_and_benchmark": true,
+    "automatic_downloads": false,
+    "production_approval": false,
+    "android_runtime_integration": false,
+    "model_actions": false,
+    "distillation_or_teacher_generated_data": false
+  },
+  "required_before_benchmark": [
+    "Provision the exact artifact through an explicitly approved offline process.",
+    "Verify SHA-256 against the pinned value before loading.",
+    "Measure exact file bytes and complete package bytes; publisher-reported MB is not an audit result.",
+    "Record exact upstream model-weight provenance and derivative conversion provenance.",
+    "Retain Apache-2.0 licence text and all required notices.",
+    "Run the 33-case benchmark with networking disabled and preserve raw outputs.",
+    "Record the actual runner version, device environment, memory and latency measurements."
+  ],
+  "sources": {
+    "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
+    "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF",
+    "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF/blob/b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338/SmolLM2-360M-Instruct-Q4_K_M.gguf"
+  }
+}
