@@ -15,9 +15,21 @@ class _FakeContextSource implements CompanionAppContextSource {
   @override
   int? queueLength = 5;
   @override
+  String? repeatMode = 'one';
+  @override
+  bool? shuffleEnabled = false;
+  @override
   String? activeMode = 'driving';
   @override
   bool? crossfadeEnabled = true;
+  @override
+  double? playbackSpeed = 1.25;
+  @override
+  double? playbackPitch = 0.95;
+  @override
+  bool? normalizationEnabled = true;
+  @override
+  double? targetLoudness = -14.0;
   @override
   bool? sleepTimerActive = true;
   @override
@@ -68,8 +80,14 @@ void main() {
         'playbackPositionSeconds': 37,
         'trackDurationSeconds': 214,
         'queueLength': 5,
+        'repeatMode': 'one',
+        'shuffleEnabled': false,
         'activeMode': 'driving',
         'crossfadeEnabled': true,
+        'playbackSpeed': 1.25,
+        'playbackPitch': 0.95,
+        'normalizationEnabled': true,
+        'targetLoudness': -14.0,
         'sleepTimerActive': true,
         'sleepTimerRemainingSeconds': 600,
         'librarySongCount': 420,
