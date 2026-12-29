@@ -6,8 +6,8 @@ import json
 import sys
 from pathlib import Path
 
-MIB = 1024 * 1024
-DEFAULT_LIMIT_MIB = 300
+DEFAULT_LIMIT_MB = 300
+BYTES_PER_MB = 1_000_000
 
 
 def digest_file(path):
@@ -21,14 +21,14 @@ def digest_file(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", help="Model file or complete model-package directory")
-    parser.add_argument("--limit-mib", type=int, default=DEFAULT_LIMIT_MIB)
+    parser.add_argument("--limit-mb", type=int, default=DEFAULT_LIMIT_MB)
     parser.add_argument("--manifest", help="Optional path to write the JSON manifest")
     args = parser.parse_args()
     root = Path(args.package)
     if not root.exists():
         raise ValueError(f"Package path does not exist: {root}")
-    if args.limit_mib <= 0:
-        raise ValueError("--limit-mib must be positive")
+    if args.limit_mb <= 0:
+        raise ValueError("--limit-mb must be positive")
 
     paths = [root] if root.is_file() else sorted(root.rglob("*"))
     entries = []
@@ -46,13 +46,13 @@ def main():
             "sha256": digest_file(path)
         })
 
-    limit = args.limit_mib * MIB
+    limit = args.limit_mb * BYTES_PER_MB
     report = {
         "package": str(root),
         "file_count": len(entries),
         "total_bytes": total,
-        "total_mib": round(total / MIB, 3),
-        "limit_mib": args.limit_mib,
+        "total_mb": round(total / BYTES_PER_MB, 3),
+        "limit_mb": args.limit_mb,
         "within_limit": total <= limit,
         "files": entries
     }
