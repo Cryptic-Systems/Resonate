@@ -5,9 +5,8 @@ import '../ui/resonate_glass.dart';
 
 /// Settings shell for the future model-backed Companion conversation.
 ///
-/// Runtime availability deliberately remains false until a reviewed gateway,
-/// provider, authentication and privacy contract exist. This screen therefore
-/// cannot enable network activity or imply that a model is connected.
+/// Runtime availability remains false until a reviewed on-device runtime and
+/// locally provisioned model package are available. Companion never uses network inference.
 class CompanionAiModelSettingsScreen extends StatefulWidget {
   const CompanionAiModelSettingsScreen({super.key});
 
@@ -62,13 +61,13 @@ class _CompanionAiModelSettingsScreenState
                       const SizedBox(height: 10),
                       const Text(
                         'Companion’s deterministic, on-device features continue to work. '
-                        'The optional AI model is separate and remains off until a '
-                        'provider, secure connection and privacy review are complete.',
+                        'Any future AI model must run entirely on this device. '
+                        'Cloud inference and network model services are not supported.',
                       ),
                       const SizedBox(height: 12),
                       const Chip(
                         avatar: Icon(Icons.cloud_off_rounded, size: 18),
-                        label: Text('No model connection'),
+                        label: Text('Offline-only · no model installed'),
                       ),
                     ],
                   ),
@@ -83,7 +82,7 @@ class _CompanionAiModelSettingsScreenState
                     SwitchListTile.adaptive(
                       title: const Text('Enable AI model'),
                       subtitle: const Text(
-                        'Unavailable until the reviewed model runtime is connected. '
+                        'Unavailable until a compatible local runtime and model package are installed. '
                         'Default: off.',
                       ),
                       value: false,
@@ -91,14 +90,14 @@ class _CompanionAiModelSettingsScreenState
                     ),
                     const ListTile(
                       leading: Icon(Icons.hub_outlined),
-                      title: Text('Provider and model'),
-                      subtitle: Text('Not selected — provider evaluation is pending.'),
+                      title: Text('On-device model'),
+                      subtitle: Text('No compatible local model package is installed.'),
                     ),
                     const ListTile(
                       leading: Icon(Icons.wifi_off_rounded),
-                      title: Text('Connection'),
+                      title: Text('Network access'),
                       subtitle: Text(
-                        'No gateway, account credential or provider key is configured.',
+                        'Not used. No cloud inference, API calls, model downloads or remote fallback.',
                       ),
                     ),
                   ],
@@ -113,7 +112,7 @@ class _CompanionAiModelSettingsScreenState
                       title: Text('Model request consent'),
                       subtitle: Text(
                         'A separate, explicit consent step will be required before '
-                        'any user message is sent to a model service.',
+                        'a user message is processed by the local model on this device.',
                       ),
                     ),
                     const ListTile(
@@ -127,10 +126,9 @@ class _CompanionAiModelSettingsScreenState
                     const ListTile(
                       title: Text('Data handling'),
                       subtitle: Text(
-                        'Provider, purpose, processing region, retention, deletion, '
-                        'and support details must be disclosed before activation. '
-                        'No audio, full library, paths, IDs, backups or diagnostics '
-                        'are part of the planned request context.',
+                        'Prompts and approved context remain on this device and are never '
+                        'transmitted. No audio, full library, paths, IDs, backups '
+                        'or diagnostics are included in model prompts.',
                       ),
                     ),
                   ],
@@ -145,7 +143,7 @@ class _CompanionAiModelSettingsScreenState
                       leading: Icon(Icons.lightbulb_outline_rounded),
                       title: Text('Suggest'),
                       subtitle: Text(
-                        'The first model milestone is read-only text and clarification. '
+                        'The first model milestone is local, read-only text and clarification. '
                         'It receives no app-action capability.',
                       ),
                     ),
