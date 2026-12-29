@@ -7,8 +7,9 @@ class FakeCompanionModelAdapter implements CompanionModelAdapter {
   final String response;
   CompanionModelRequest? lastRequest;
   int calls = 0;
+  void Function()? onGenerate;
 
-  FakeCompanionModelAdapter(this.response);
+  FakeCompanionModelAdapter(this.response, {this.onGenerate});
 
   @override
   String get providerId => 'test.fake';
@@ -17,6 +18,7 @@ class FakeCompanionModelAdapter implements CompanionModelAdapter {
   Future<String> generate(CompanionModelRequest request) async {
     calls++;
     lastRequest = request;
+    onGenerate?.call();
     return response;
   }
 }
@@ -175,6 +177,77 @@ void main() {
       expect(result.success, isFalse);
       expect(result.denialReason,
           CompanionReadOnlyDenialReason.invalidModelResponse);
+    });
+
+    test('does not surface a response after consent is revoked in flight', () async {
+      final adapter = FakeCompanionModelAdapter('{"message":"Sensitive response."}');
+      final service = CompanionReadOnlyConversationService(adapter: adapter);
+      final snapshot = contextAssembler.assemble(const CompanionContextInput());
+      var authorizationChecks = 0;
+
+      final result = await service.respond(
+        userMessage: 'Hello',
+        contextRevision: 9,
+        context: snapshot,
+        modelEnabled: true,
+        modelConsentGranted: true,
+        dataDisclosureApproved: false,
+        revalidateAuthorization: () async => ++authorizationChecks == 1,
+        currentContextRevision: () => 9,
+      );
+
+      expect(adapter.calls, 1);
+      expect(authorizationChecks, 2);
+      expect(result.success, isFalse);
+      expect(result.message, isNull);
+      expect(result.denialReason,
+          CompanionReadOnlyDenialReason.authorizationChanged);
+    });
+
+    test('does not surface a response after context revision changes in flight', () async {
+      var revision = 12;
+      final adapter = FakeCompanionModelAdapter(
+        '{"message":"Stale response."}',
+        onGenerate: () => revision = 13,
+      );
+      final service = CompanionReadOnlyConversationService(adapter: adapter);
+      final snapshot = contextAssembler.assemble(const CompanionContextInput());
+
+      final result = await service.respond(
+        userMessage: 'What is happening?',
+        contextRevision: 12,
+        context: snapshot,
+        modelEnabled: true,
+        modelConsentGranted: true,
+        dataDisclosureApproved: false,
+        revalidateAuthorization: () async => true,
+        currentContextRevision: () => revision,
+      );
+
+      expect(result.success, isFalse);
+      expect(result.message, isNull);
+      expect(result.denialReason, CompanionReadOnlyDenialReason.contextChanged);
+    });
+
+    test('revalidates authorization before dispatch', () async {
+      final adapter = FakeCompanionModelAdapter('{"message":"Should not run."}');
+      final service = CompanionReadOnlyConversationService(adapter: adapter);
+      final snapshot = contextAssembler.assemble(const CompanionContextInput());
+
+      final result = await service.respond(
+        userMessage: 'Hello',
+        contextRevision: 14,
+        context: snapshot,
+        modelEnabled: true,
+        modelConsentGranted: true,
+        dataDisclosureApproved: false,
+        revalidateAuthorization: () async => false,
+        currentContextRevision: () => 14,
+      );
+
+      expect(result.denialReason,
+          CompanionReadOnlyDenialReason.authorizationChanged);
+      expect(adapter.calls, 0);
     });
   });
 }
