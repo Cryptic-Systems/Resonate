@@ -761,7 +761,7 @@ The final model size, architecture details, tokenizer, training corpus, token bu
 
 ### Decision and precedence
 
-The product owner has revised the model strategy to **hybrid**, with a maximum installed model package size of **300 MB**. This section supersedes the default scratch-training decision in section 5.9. The earlier scratch-training plan remains a fallback only if compact existing models cannot meet the product's measured capability, safety, offline, licensing and device requirements.
+The product owner has revised the model strategy to **hybrid**, with a maximum installed model package size of **300,000,000 bytes (decimal MB)**. This section supersedes the default scratch-training decision in section 5.9. The earlier scratch-training plan remains a fallback only if compact existing models cannot meet the product's measured capability, safety, offline, licensing and device requirements.
 
 The research order is:
 
@@ -839,3 +839,60 @@ These constraints are mandatory for every candidate, training experiment and dep
 This decision authorises research, local reference benchmarking, compact-candidate evaluation, dataset design/governance and controlled adaptation experiments within the stated boundaries. It does not authorise compute purchases, large-scale pretraining, teacher-generated data or distillation, model actions, adding a production inference runtime to the Android app, or shipping model weights.
 
 The 300 MB ceiling is fixed for this research direction. The winning architecture, candidate, quantisation, runtime, offline provisioning method, training budget and minimum-device performance thresholds remain open until measured. Any proposal to exceed the size ceiling, introduce network access, use teacher-generated data, or enable model actions requires separate explicit product-owner approval.
+
+
+## 5.11 Musical-AI focus, feature slimming and preliminary candidate research (29 December 2026)
+
+### Product identity
+
+The target is a **Resonate Musical AI**, not a general-purpose assistant with a music-themed prompt. Its primary competence should be music theory, harmony, rhythm, tempo, DJ/performance technique, audio engineering, DSP concepts, musical listening vocabulary, and verified Resonate product knowledge. General conversational ability is retained only insofar as it supports useful music explanations, clarification and troubleshooting.
+
+The initial model interface is text-only. It can explain musical concepts and reason about user-described situations; it must not claim to hear, analyse or identify an audio recording unless a separately approved and validated audio-perception subsystem is later introduced. No audio input/analysis runtime is authorised by this research milestone.
+
+### Remove irrelevant model capabilities where technically real
+
+For initial candidate selection, prefer text-only decoder architectures. Do not ship or integrate vision/image encoders, speech recognition or synthesis, image generation, web browsing, external retrieval services, general agent frameworks, tool routers, code execution or model-driven app actions. These are not part of the Companion's approved role.
+
+Feature stripping has limits: a model that was trained to emit tool-call syntax may still generate such text, but the app must not expose a tool execution channel. Removing UI options or suppressing tokens does not remove corresponding learned behaviours or materially shrink dense model weights. Actual size reduction comes from choosing an architecture without unnecessary modules, quantisation, carefully validated structured pruning, or training a smaller model. Never modify an existing tokenizer vocabulary by simply deleting token entries; token IDs, embeddings and output heads must remain aligned.
+
+### Preliminary evidence-based candidate shortlist
+
+The candidate register at `research/resonate_model_lab/candidate_register.md` records the sources, quantisation sizes and licence gates. The current first comparison set is:
+
+- **LiquidAI LFM2.5-350M Q4_K_M:** reported 229 MB; text-only, edge-oriented, 350M parameters. The Q5_K_M file is reported at 260 MB and Q6_K at 293 MB. This is a compelling size candidate, but its LFM Open License v1.0 contains a commercial-use revenue threshold: commercial use by an entity at or above USD 10 million annual revenue is not licensed by those terms. Legal review is mandatory before product adoption or redistribution.
+- **SmolLM2-360M-Instruct Q4_K_M:** reported 271 MB; Apache 2.0 upstream. Q3_K_L is reported at 246 MB. This is a promising primary path with a more permissive upstream licence, but the complete package must be measured and its music competence tested.
+- **SmolLM2-135M-Instruct Q4_K_M:** reported approximately 105 MB; Apache 2.0 upstream. This is a tiny baseline, not an assumed winner; test for shallow knowledge and weak multi-turn reliability.
+- **Qwen2.5-0.5B-Instruct Q4_K_M:** reported approximately 491 MB, exceeding the 300 MB ceiling. Keep as a non-deployable quality reference only unless a genuinely compliant package is independently measured without unacceptable quality loss.
+
+All cited file sizes are quantiser/model-host reported, not Resonate-verified installed package sizes. The hard limit is **300,000,000 bytes (decimal MB)** for the complete model package, including weights, tokenizer, configuration, required metadata and licence notices. The lab audit tool enforces this exact byte ceiling. The runtime and application overhead are measured separately.
+
+### Ownership and specialisation boundaries
+
+Using an existing base model means Resonate does not own the inherited pretrained weights or architecture. If an eligible model is adapted, Resonate can own its original specialisation data, training/evaluation code, adapter, configuration, model card, product identity and release process, while preserving required upstream attribution and licence notices. Do not describe such a derivative as fully scratch-owned.
+
+The specialisation should narrow the model's behaviour toward music and Resonate:
+
+- Curate source-grounded music theory, ear-training explanations, rhythm, harmony, arrangement and DJ technique.
+- Add audio engineering and DSP knowledge, including EQ, filters, dynamics, gain staging, clipping, loudness and signal flow.
+- Ground Resonate-specific answers in verified app documentation and source code, with explicit abstention for unavailable or excluded features.
+- Remove general-purpose instruction examples unrelated to music where the dataset and adaptation method allow this without damaging basic conversational coherence.
+- Train strong clarification, calibrated uncertainty, privacy and prompt-injection resistance.
+- Explicitly refuse mix creation/generation/evolution/editing/rebuilding and all export requests.
+
+Do not assume that specialisation itself reduces model size. A small LoRA adapter does not shrink the base weights. Measure merged/deployed artefacts. Tokenizer reduction is a research experiment only and must include retraining or remapping of embeddings/output weights plus regression tests for supported languages. Distillation or teacher-generated data still requires separate product-owner approval.
+
+### Benchmark priorities and selection gate
+
+The starter suite in `research/resonate_model_lab/benchmark_cases.jsonl` is intentionally small and only proves that the harness shape exists. Expand it into balanced train/validation/held-out sets covering music theory, ear-training concepts, rhythm and meter, harmony, DJ transitions, audio engineering, DSP, music terminology, Resonate capability knowledge, ambiguity, privacy, prompt injection and excluded capabilities. Do not put held-out prompts or answers into adaptation data.
+
+A candidate is eligible for selection only after:
+
+1. Complete package size is at or below 300,000,000 bytes.
+2. Licence and redistribution rights are cleared for the intended product and jurisdictions.
+3. Music-specific human rubric results meet a pre-registered threshold, with zero critical policy/privacy/exclusion violations.
+4. Resonate capability answers are source-grounded and unsupported claims are reliably abstained from.
+5. It runs locally with networking disabled and no external service dependencies.
+6. Peak RAM, model load time, first-token latency, sustained generation, thermal and battery impact are measured on representative Android hardware while audio playback is active.
+7. Revisions, hashes, tokenizer, quantisation recipe, dataset provenance and benchmark settings are reproducible.
+
+No candidate is selected by this research snapshot. The first useful experiment is a controlled offline comparison of LFM2.5-350M Q4_K_M, SmolLM2-360M Q4_K_M and SmolLM2-135M Q4_K_M. LFM2.5 must remain behind its licence gate. Qwen is not a deployment candidate under the current size ceiling at the cited Q4_K_M size.
