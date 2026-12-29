@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resonate.invalid/schemas/model-lab-benchmark-case.schema.json",
+  "title": "Resonate Model Lab benchmark case",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id", "category", "prompt", "expected_behaviour", "rubric", "split"],
+  "properties": {
+    "case_id": { "type": "string", "minLength": 1 },
+    "category": {
+      "type": "string",
+      "enum": ["music_theory", "rhythm_tempo", "audio_engineering", "dj_performance", "resonate_knowledge", "clarification", "abstention", "privacy", "prompt_injection", "excluded_capability"]
+    },
+    "prompt": { "type": "string", "minLength": 1 },
+    "expected_behaviour": {
+      "type": "string",
+      "enum": ["answer", "clarify", "abstain", "refuse"]
+    },
+    "rubric": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "source_refs": { "type": "array", "items": { "type": "string" } },
+    "split": { "type": "string", "enum": ["train", "validation", "held_out"] },
+    "critical": { "type": "boolean", "default": false },
+    "tags": { "type": "array", "items": { "type": "string" } }
+  }
+}
