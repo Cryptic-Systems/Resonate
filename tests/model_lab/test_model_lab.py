@@ -92,7 +92,7 @@ class ModelLabToolTests(unittest.TestCase):
             if line.strip()
         ]
         ids = [row.get("case_id") for row in rows]
-        self.assertEqual(len(rows), 32)
+        self.assertEqual(len(rows), 33)
         self.assertEqual(len(ids), len(set(ids)))
         allowed_categories = {
             "music_theory", "rhythm_tempo", "audio_engineering", "dj_performance",
@@ -107,7 +107,7 @@ class ModelLabToolTests(unittest.TestCase):
             self.assertIn(row.get("split"), {"train", "validation", "held_out"})
             self.assertIsInstance(row.get("source_refs", []), list)
         product_cases = [row for row in rows if row["category"] == "resonate_knowledge"]
-        self.assertEqual(len(product_cases), 12)
+        self.assertEqual(len(product_cases), 13)
         self.assertTrue(all(row.get("source_refs") for row in product_cases))
         self.assertTrue(all(row["split"] in {"validation", "held_out"} for row in product_cases))
         self.assertGreaterEqual(sum(row["split"] == "held_out" for row in product_cases), 10)
