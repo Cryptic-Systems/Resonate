@@ -225,6 +225,12 @@ jobs:
               for item in root.findall("uses-permission")
           }
           forbidden = {
+              # Resonate is an offline-only Android application. Keep network
+              # transport unavailable in the packaged release APK, including
+              # permissions contributed by transitive plugin manifests.
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.CHANGE_NETWORK_STATE",
               "android.permission.MANAGE_EXTERNAL_STORAGE",
               "android.permission.SCHEDULE_EXACT_ALARM",
               "android.permission.USE_EXACT_ALARM",
@@ -267,7 +273,7 @@ jobs:
               raise SystemExit("Media3 playback must declare the mediaPlayback foreground type")
           if "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" not in permissions:
               raise SystemExit("Missing FOREGROUND_SERVICE_MEDIA_PLAYBACK permission")
-          print("Merged release manifest passed target API, playback, offline-export dataSync, and restricted-permission checks.")
+          print("Merged release manifest passed offline-network, target API, playback, offline-export dataSync, and restricted-permission checks.")
           print("Declared permissions:", ", ".join(sorted(permissions)))
           PY
 
