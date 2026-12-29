@@ -65,6 +65,10 @@ This class is not a consent UI, does not persist or infer consent, and does not 
 
 `CompanionAppContextReader` now connects that provider-neutral assembler to read-only observations from `MusicProvider`, `ModeProvider`, `LibraryProvider`, `PlaybackFeaturesProvider`, and `IntelligenceProvider`. It maps current-track title/artist, playback state and position/duration, queue length, repeat and shuffle state, active mode, crossfade state, playback speed and pitch, normalization enablement and target loudness, sleep-timer state, initialized-library aggregate counts, and local Intelligence enablement/autonomy. It does not expose individual library records, song IDs, file paths, listening-event histories, or session summaries. Uninitialized library counts remain absent. The reader itself never executes provider commands, and the payload still defaults to no user-data disclosure; callers must pass the separate per-request disclosure allowlist. Dedicated tests cover mapping, category isolation, unavailable values, and default-deny serialization.
 
+### Provider-neutral model contract
+
+`CompanionModelAdapter` now defines the provider-independent request boundary without selecting or implementing a local or cloud provider. `CompanionModelRequest` carries the user message, context revision, consent-filtered context payload, and explicit capability scope. `CompanionModelResponseDecoder` accepts only a bounded JSON envelope containing a response message and, optionally, either a clarification question or one typed capability proposal. It rejects unknown fields, malformed types, unknown/excluded capabilities, oversized responses, and deeply nested/complex arguments. A decoded action remains untrusted proposal data: it does not execute, and it must still pass the independent policy gate and a future typed argument validator. No network calls, credentials, model memory, prompt persistence, or provider data flow have been added.
+
 ### Independent execution policy gate
 
 `CompanionPolicyGate` is a separate default-deny authorization layer. It requires all of the following before a reviewed capability can be authorized:
