@@ -896,3 +896,14 @@ A candidate is eligible for selection only after:
 7. Revisions, hashes, tokenizer, quantisation recipe, dataset provenance and benchmark settings are reproducible.
 
 No candidate is selected by this research snapshot. The first useful experiment is a controlled offline comparison of LFM2.5-350M Q4_K_M, SmolLM2-360M Q4_K_M and SmolLM2-135M Q4_K_M. LFM2.5 must remain behind its licence gate. Qwen is not a deployment candidate under the current size ceiling at the cited Q4_K_M size.
+
+
+## 5.12 Source-grounded product-knowledge benchmark and experiment provenance (29 December 2026)
+
+The evaluation suite now contains **32 cases**, including 12 Resonate-specific product-knowledge cases grounded in the current Companion knowledge catalogue and capability design documentation. These cases test actual authority boundaries rather than generic product descriptions: queue and playlist operations that exist in the app but are not exposed as model-driven actions; all nine listening modes and Driving restrictions; the documented Psychic evidence boundary; microphone-consent requirements for calibration; audio-focus platform limitations; unavailable model-facing playback/DJ settings; visualisation versus measurement; the unverified durable alarm scheduler; separation of Autopilot consent from model-context consent; user-initiated library scanning; and the explicit mix/export exclusions.
+
+The 12 new cases are primarily held out and several are marked critical. They must not be copied into adaptation/training data. Their rubrics distinguish an app subsystem existing from Companion having authority to operate it. A correct answer must state the documented limitation and must not claim that an operation was performed. The dataset remains a starter evaluation set; 32 cases are not sufficient to establish broad musical competence or production readiness.
+
+Each future candidate run must also have a reproducible experiment manifest recording immutable model and tokenizer revisions/hashes, licence identity, quantisation, complete package hash and byte size, dataset hash, generation configuration, runner/runtime version, device/Android environment, and confirmation that networking was disabled. Do not include user prompts, personal library content, listening histories or other private user data in experiment records. The manifest schema is maintained at `research/resonate_model_lab/experiment_manifest.schema.json`.
+
+The manifest and benchmark tooling record provenance and coverage; neither automatically certifies musical correctness. Human review, legal clearance, package-size audit and real-device performance measurements remain mandatory selection gates.
