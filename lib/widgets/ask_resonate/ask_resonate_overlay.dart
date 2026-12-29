@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/audio_visualization_provider.dart';
-import '../../providers/intelligence_mix_controller.dart';
 import '../../providers/intelligence_provider.dart';
 import '../../providers/music_provider.dart';
 import '../../services/companion_command_executor.dart';
@@ -264,12 +263,12 @@ class _AskResonateContentState extends State<_AskResonateContent> {
 
   static const _commands = <(String, String, CompanionIntent)>[
     ('More like this', 'Similar to what is playing', CompanionIntent(action: CompanionAction.similarToCurrent)),
-    ('Calmer mix', 'Local mix with a softer lean', CompanionIntent(action: CompanionAction.createMix, mood: 'relaxing')),
+calmer mix quick action
     ('More adventurous', 'Raise exploration for this session', CompanionIntent(action: CompanionAction.increaseExploration)),
     ('More familiar', 'Lower exploration', CompanionIntent(action: CompanionAction.decreaseExploration)),
     ('Avoid this artist', 'Downrank the current artist', CompanionIntent(action: CompanionAction.avoidArtist)),
     ('Explain session', 'What the companion sees right now', CompanionIntent(action: CompanionAction.explainSession)),
-    ('Evolve mix', 'Refine the current automatic mix', CompanionIntent(action: CompanionAction.evolveMix)),
+evolve mix quick action
     ('Play top pick', 'Start the strongest local recommendation', CompanionIntent(action: CompanionAction.playTopRecommendation)),
   ];
 
@@ -282,7 +281,6 @@ class _AskResonateContentState extends State<_AskResonateContent> {
     final executor = CompanionCommandExecutor(
       music: context.read<MusicProvider>(),
       intelligence: context.read<IntelligenceProvider>(),
-      mixes: context.read<IntelligenceMixController>(),
     );
     final result = await executor.execute(intent);
     if (!mounted) return;
@@ -295,12 +293,10 @@ class _AskResonateContentState extends State<_AskResonateContent> {
   IconData _iconFor(CompanionAction action) {
     return switch (action) {
       CompanionAction.similarToCurrent => Icons.handshake_outlined,
-      CompanionAction.createMix => Icons.queue_music_rounded,
       CompanionAction.increaseExploration => Icons.explore_outlined,
       CompanionAction.decreaseExploration => Icons.home_outlined,
       CompanionAction.avoidArtist => Icons.block_rounded,
       CompanionAction.explainSession => Icons.info_outline_rounded,
-      CompanionAction.evolveMix => Icons.alt_route_rounded,
       CompanionAction.playTopRecommendation => Icons.play_arrow_rounded,
       CompanionAction.unknown => Icons.help_outline_rounded,
     };
