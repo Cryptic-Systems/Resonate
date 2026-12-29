@@ -11,9 +11,15 @@ class CompanionContextInput {
   final int? playbackPositionSeconds;
   final int? trackDurationSeconds;
   final int? queueLength;
+  final String? repeatMode;
+  final bool? shuffleEnabled;
   final String? activeMode;
   final bool? crossfadeEnabled;
   final String? equalizerPreset;
+  final double? playbackSpeed;
+  final double? playbackPitch;
+  final bool? normalizationEnabled;
+  final double? targetLoudness;
   final bool? sleepTimerActive;
   final int? sleepTimerRemainingSeconds;
   final int? librarySongCount;
