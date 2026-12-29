@@ -1,24 +1,21 @@
 /// Structured command produced by the offline rule-based parser.
 enum CompanionAction {
-  createMix,
   similarToCurrent,
   avoidArtist,
   increaseExploration,
   decreaseExploration,
   explainSession,
-  evolveMix,
   playTopRecommendation,
+  excludedRequest,
   unknown,
 }
 
 class CompanionIntent {
   final CompanionAction action;
-  final String? mood; // relaxing | energetic | familiar | explore
   final String raw;
 
   const CompanionIntent({
     required this.action,
-    this.mood,
     this.raw = '',
   });
 }
@@ -66,35 +63,27 @@ class LocalIntentParser {
     ])) {
       return CompanionIntent(action: CompanionAction.decreaseExploration, raw: input);
     }
-    if (_any(t, const ['evolve', 'refine mix', 'improve mix'])) {
-      return CompanionIntent(action: CompanionAction.evolveMix, raw: input);
+    if (_any(t, const [
+      'create mix',
+      'make a mix',
+      'mix for me',
+      'generate a mix',
+      'build a mix',
+      'evolve mix',
+      'refine mix',
+      'improve mix',
+      'edit mix',
+      'rebuild mix',
+      'export',
+    ])) {
+      return CompanionIntent(action: CompanionAction.excludedRequest, raw: input);
     }
     if (_any(t, const ['explain', 'why', 'session', 'what are you doing'])) {
       return CompanionIntent(action: CompanionAction.explainSession, raw: input);
     }
-    if (_any(t, const [
-      'play something',
-      'create mix',
-      'make a mix',
-      'mix for me',
-      'playlist',
-    ])) {
-      String? mood;
-      if (_any(t, const ['relax', 'calm', 'chill', 'soft', 'slow'])) {
-        mood = 'relaxing';
-      }
-      if (_any(t, const ['energy', 'energetic', 'upbeat', 'workout'])) {
-        mood = 'energetic';
-      }
-      if (_any(t, const ['familiar', 'known', 'favorite'])) {
-        mood = 'familiar';
-      }
-      if (_any(t, const ['explore', 'new', 'fresh'])) {
-        mood = 'explore';
-      }
+    if (_any(t, const ['play something', 'play a song', 'start music'])) {
       return CompanionIntent(
-        action: CompanionAction.createMix,
-        mood: mood,
+        action: CompanionAction.playTopRecommendation,
         raw: input,
       );
     }
