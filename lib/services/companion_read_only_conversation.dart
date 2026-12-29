@@ -5,6 +5,8 @@ enum CompanionReadOnlyDenialReason {
   modelDisabled,
   modelConsentMissing,
   dataDisclosureNotApproved,
+  authorizationChanged,
+  contextChanged,
   actionProposalNotAllowed,
   invalidModelResponse,
 }
@@ -41,6 +43,10 @@ class CompanionReadOnlyResult {
 ///
 /// Context disclosure must be approved separately from enabling the model.
 /// Capability scope is always empty, and any returned action is rejected.
+/// The caller must revalidate live consent and context revision both before
+/// dispatch and after the asynchronous model response. This prevents a result
+/// from being surfaced after consent is revoked or its context becomes stale
+/// while a request is in flight.
 class CompanionReadOnlyConversationService {
   final CompanionModelAdapter adapter;
   final CompanionModelResponseDecoder decoder;
@@ -59,29 +65,26 @@ class CompanionReadOnlyConversationService {
     required bool modelEnabled,
     required bool modelConsentGranted,
     required bool dataDisclosureApproved,
+    required Future<bool> Function() revalidateAuthorization,
+    required int Function() currentContextRevision,
   }) async {
-    if (!modelEnabled) {
-      return const CompanionReadOnlyResult.denied(
-        CompanionReadOnlyDenialReason.modelDisabled,
-      );
+    final initialDenial = _initialDenial(
+      modelEnabled: modelEnabled,
+      modelConsentGranted: modelConsentGranted,
+      dataDisclosureApproved: dataDisclosureApproved,
+      disclosure: disclosure,
+    );
+    if (initialDenial != null) {
+      return CompanionReadOnlyResult.denied(initialDenial);
     }
-    if (!modelConsentGranted) {
-      return const CompanionReadOnlyResult.denied(
-        CompanionReadOnlyDenialReason.modelConsentMissing,
-      );
-    }
-    final hasContextDisclosure = disclosure.currentTrackMetadata ||
-        disclosure.playbackState ||
-        disclosure.activeMode ||
-        disclosure.audioConfiguration ||
-        disclosure.sleepTimerState ||
-        disclosure.libraryCounts ||
-        disclosure.localIntelligenceState ||
-        disclosure.listeningSessionSummary;
-    if (hasContextDisclosure && !dataDisclosureApproved) {
-      return const CompanionReadOnlyResult.denied(
-        CompanionReadOnlyDenialReason.dataDisclosureNotApproved,
-      );
+
+    final beforeDispatch = await _revalidate(
+      expectedRevision: contextRevision,
+      revalidateAuthorization: revalidateAuthorization,
+      currentContextRevision: currentContextRevision,
+    );
+    if (beforeDispatch != null) {
+      return CompanionReadOnlyResult.denied(beforeDispatch);
     }
 
     final request = CompanionModelRequest(
@@ -93,6 +96,17 @@ class CompanionReadOnlyConversationService {
 
     try {
       final raw = await adapter.generate(request);
+      // Consent or context may change while the adapter is awaiting the
+      // gateway. Never surface a response that is no longer authorized.
+      final afterResponse = await _revalidate(
+        expectedRevision: contextRevision,
+        revalidateAuthorization: revalidateAuthorization,
+        currentContextRevision: currentContextRevision,
+      );
+      if (afterResponse != null) {
+        return CompanionReadOnlyResult.denied(afterResponse);
+      }
+
       final response = decoder.decode(raw);
       if (response.actionProposal != null) {
         return const CompanionReadOnlyResult.denied(
@@ -108,5 +122,43 @@ class CompanionReadOnlyConversationService {
         CompanionReadOnlyDenialReason.invalidModelResponse,
       );
     }
+  }
+
+  static CompanionReadOnlyDenialReason? _initialDenial({
+    required bool modelEnabled,
+    required bool modelConsentGranted,
+    required bool dataDisclosureApproved,
+    required CompanionContextDisclosure disclosure,
+  }) {
+    if (!modelEnabled) return CompanionReadOnlyDenialReason.modelDisabled;
+    if (!modelConsentGranted) {
+      return CompanionReadOnlyDenialReason.modelConsentMissing;
+    }
+    final hasContextDisclosure = disclosure.currentTrackMetadata ||
+        disclosure.playbackState ||
+        disclosure.activeMode ||
+        disclosure.audioConfiguration ||
+        disclosure.sleepTimerState ||
+        disclosure.libraryCounts ||
+        disclosure.localIntelligenceState ||
+        disclosure.listeningSessionSummary;
+    if (hasContextDisclosure && !dataDisclosureApproved) {
+      return CompanionReadOnlyDenialReason.dataDisclosureNotApproved;
+    }
+    return null;
+  }
+
+  static Future<CompanionReadOnlyDenialReason?> _revalidate({
+    required int expectedRevision,
+    required Future<bool> Function() revalidateAuthorization,
+    required int Function() currentContextRevision,
+  }) async {
+    if (!await revalidateAuthorization()) {
+      return CompanionReadOnlyDenialReason.authorizationChanged;
+    }
+    if (currentContextRevision() != expectedRevision) {
+      return CompanionReadOnlyDenialReason.contextChanged;
+    }
+    return null;
   }
 }
