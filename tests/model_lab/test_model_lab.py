@@ -128,7 +128,7 @@ class ModelLabToolTests(unittest.TestCase):
         self.assertEqual(lock["upstream"]["reference_weight_artifact"]["xet_hash"], "a24f4ebae72bd0ae8ea5962912e838391092a7408702fa7c38291ab61026143e")
         self.assertEqual(
             lock["upstream"]["weight_revision_status"],
-            "unverified_from_public_conversion_record",
+            "reference_weight_blob_pinned_conversion_input_not_attested",
         )
         artifact = lock["quantized_artifact"]
         self.assertEqual(
