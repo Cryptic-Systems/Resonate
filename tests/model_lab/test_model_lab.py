@@ -151,6 +151,43 @@ class ModelLabToolTests(unittest.TestCase):
         self.assertIsNone(lock["quantized_artifact"]["conversion_source_weight_sha256"])
         self.assertIn("fc83a9e58479e4dd70054daa7afe5184c1bbe545", lock["quantized_artifact"]["quantizer_runtime_reference"])
 
+        baseline = lock["baseline_comparator"]
+        self.assertEqual(baseline["candidate"], "SmolLM2-135M-Instruct")
+        self.assertEqual(
+            baseline["status"],
+            "approved_for_comparative_experiment_only_not_production",
+        )
+        self.assertEqual(
+            baseline["quantized_artifact"]["revision"],
+            "bc0c9750aafd6018c0bf14262d2e6a58017bf500",
+        )
+        self.assertEqual(
+            baseline["quantized_artifact"]["file"],
+            "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+        )
+        self.assertEqual(
+            baseline["quantized_artifact"]["sha256"],
+            "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169",
+        )
+        self.assertEqual(
+            baseline["quantized_artifact"]["xet_hash"],
+            "4f2c8afe65b92497643dbee5024827d8fd18d3688a92e8dcdb7822e548d72948",
+        )
+        self.assertIsNone(baseline["quantized_artifact"]["exact_byte_size"])
+        self.assertEqual(
+            baseline["quantized_artifact"]["conversion_provenance_status"],
+            "incomplete_upstream_weight_blob_not_identified",
+        )
+        self.assertEqual(
+            baseline["comparison"]["approximate_artifact_size_reduction_percent"],
+            61.3,
+        )
+        self.assertEqual(
+            baseline["quantized_artifact"]["quantizer_runtime_reference"],
+            artifact["quantizer_runtime_reference"],
+        )
+
+
     def test_experiment_manifest_schema_enforces_offline_and_size_gates(self):
         schema_path = ROOT / "research/resonate_model_lab/experiment_manifest.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))

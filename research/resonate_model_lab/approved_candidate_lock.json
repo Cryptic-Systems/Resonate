@@ -54,5 +54,45 @@
     "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF",
     "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF/blob/b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338/SmolLM2-360M-Instruct-Q4_K_M.gguf",
     "llama_cpp_release": "https://github.com/ggml-org/llama.cpp/releases/tag/b3991"
+  },
+  "baseline_comparator": {
+    "candidate": "SmolLM2-135M-Instruct",
+    "status": "approved_for_comparative_experiment_only_not_production",
+    "upstream": {
+      "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+      "licence": "Apache-2.0",
+      "weight_revision": null,
+      "weight_revision_status": "not_identified_in_public_conversion_record",
+      "notes": [
+        "The quantised repository identifies HuggingFaceTB/SmolLM2-135M-Instruct as the source model, but the public conversion record does not identify the exact upstream weight commit or source weight SHA-256.",
+        "The pinned quantised repository revision identifies the exact third-party GGUF artifact; it does not prove the source weight blob used to create it."
+      ]
+    },
+    "quantized_artifact": {
+      "repository": "lmstudio-community/SmolLM2-135M-Instruct-GGUF",
+      "revision": "bc0c9750aafd6018c0bf14262d2e6a58017bf500",
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "quantisation": "Q4_K_M",
+      "publisher_reported_size": "105 MB",
+      "exact_byte_size": null,
+      "sha256": "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169",
+      "xet_hash": "4f2c8afe65b92497643dbee5024827d8fd18d3688a92e8dcdb7822e548d72948",
+      "quantizer": "bartowski",
+      "quantizer_runtime_reference": "llama.cpp release b3991 (commit fc83a9e58479e4dd70054daa7afe5184c1bbe545)",
+      "licence_metadata": "Apache-2.0",
+      "conversion_source_weight_revision": null,
+      "conversion_source_weight_sha256": null,
+      "conversion_provenance_status": "incomplete_upstream_weight_blob_not_identified"
+    },
+    "comparison": {
+      "primary_candidate": "SmolLM2-360M-Instruct",
+      "approximate_artifact_size_reduction_percent": 61.3,
+      "note": "105 MB versus 271 MB publisher-reported artifact sizes. This is a model-file comparison, not an audited installed-package or APK-size reduction."
+    },
+    "sources": {
+      "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct",
+      "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF",
+      "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF/blob/bc0c9750aafd6018c0bf14262d2e6a58017bf500/SmolLM2-135M-Instruct-Q4_K_M.gguf"
+    }
   }
 }

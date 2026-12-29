@@ -18,7 +18,7 @@ Select the smallest model that delivers useful, reliable music knowledge and Res
 
 ## Candidate ladder
 
-See [the preliminary candidate register](candidate_register.md). The first controlled comparison is now **SmolLM2-360M-Instruct Q4_K_M versus SmolLM2-135M-Instruct Q4_K_M**. SmolLM2-360M is approved as the primary experimental foundation, not for production. LFM2.5-350M is a secondary comparator only after legal review of its non-Apache LFM Open License. Qwen candidates remain reference comparators because common quantised files exceed the ceiling.
+See [the preliminary candidate register](candidate_register.md). The first controlled comparison is **SmolLM2-360M-Instruct Q4_K_M versus SmolLM2-135M-Instruct Q4_K_M**. SmolLM2-360M is approved as the primary experimental foundation and SmolLM2-135M as the lightweight comparison baseline; neither is approved for production. The 135M artifact is reported at 105 MB versus 271 MB for the 360M artifact, a roughly 61.3% reduction in weight-file size, not a measured APK/package reduction. LFM2.5-350M is a secondary comparator only after legal review of its non-Apache LFM Open License. Qwen candidates remain reference comparators because common quantised files exceed the ceiling.
 
 ## Musical specialisation and model slimming
 
@@ -50,7 +50,7 @@ A small LoRA adapter is not the installed model size. Always measure the complet
 
 ## First experiment
 
-1. Use the immutable upstream repository snapshot and quantised-artifact revision in `approved_candidate_lock.json`. The exact upstream weight blob used by the third-party conversion is not yet proven; resolve it or reproduce the conversion from a pinned source weight before treating provenance as complete.
+1. Use the exact immutable quantised-artifact revisions and SHA-256 values for both candidates in `approved_candidate_lock.json`. The exact upstream weight blobs used by the third-party conversions are not yet proven; resolve them or reproduce each conversion from pinned source weights before treating provenance as complete.
 2. Follow [`benchmark_protocol.md`](benchmark_protocol.md) to prepare the local CLI runner, fixed generation settings, blinded review and raw-output capture. Verify network access is disabled.
 3. Run the exact same benchmark prompts and generation settings for each candidate.
 4. Save raw outputs without editing them.
@@ -92,6 +92,6 @@ This lab does not select a final model, fetch weights, train or fine-tune automa
 
 ## Approved first experimental candidate (29 December 2026)
 
-The product owner has approved **SmolLM2-360M-Instruct Q4_K_M** as the primary experimental foundation. The upstream repository snapshot is pinned to `a10cc1512eabd3dde888204e902eca88bddb4951`, and the third-party quantised artifact is pinned separately below. The upstream pin identifies a repository snapshot; it does not by itself prove the exact weights used by the quantiser. This is the first candidate to benchmark, not a production selection or shipped dependency. The reported weight-file size is approximately 271 MB; the complete package must independently pass the 300,000,000-byte audit.
+The product owner has approved **SmolLM2-360M-Instruct Q4_K_M** as the primary experimental foundation and **SmolLM2-135M-Instruct Q4_K_M** as the lightweight comparison baseline. The upstream repository snapshot is pinned to `a10cc1512eabd3dde888204e902eca88bddb4951`, and the third-party quantised artifact is pinned separately below. The upstream pin identifies a repository snapshot; it does not by itself prove the exact weights used by the quantiser. This is the first candidate to benchmark, not a production selection or shipped dependency. The reported weight-file size is approximately 271 MB; the complete package must independently pass the 300,000,000-byte audit.
 
 The first comparison is SmolLM2-360M Q4_K_M versus SmolLM2-135M Q4_K_M under identical offline prompts and generation settings. LFM2.5-350M remains a secondary comparator only after legal review. No model weights are automatically fetched; model files must be separately provisioned for a controlled offline experiment. See the [candidate register](candidate_register.md) and the product-owner decision in [Companion Musical Intelligence](../../docs/COMPANION_MUSICAL_INTELLIGENCE.md#513-primary-experimental-foundation-approved-29-december-2026).

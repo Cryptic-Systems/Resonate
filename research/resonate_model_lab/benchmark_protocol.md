@@ -11,11 +11,11 @@ Compare the approved SmolLM2-360M-Instruct Q4_K_M candidate with the SmolLM2-135
 Before either model is loaded:
 
 1. Obtain the model file through a separately approved offline provisioning process. Do not fetch model weights from a script, app, CI job or benchmark runner.
-2. Verify the exact file SHA-256 against its lock record. For the 360M artifact, use `approved_candidate_lock.json`.
-3. Resolve the exact upstream weight blob used by the third-party conversion, or reproduce the GGUF conversion from a pinned upstream weight revision. The public conversion record currently identifies the model family, quantiser and llama.cpp release, but not the source weight revision/hash. Record this as an unresolved provenance blocker until resolved.
+2. Verify each exact file SHA-256 against its lock record in `approved_candidate_lock.json`: the 360M primary candidate and the 135M lightweight baseline. Both repository revisions are immutable pins.
+3. Resolve the exact upstream weight blob used by each third-party conversion, or reproduce each GGUF conversion from a pinned upstream weight revision. The public conversion records identify the model families, quantiser and llama.cpp release, but not the source weight revisions/hashes. Record both as unresolved provenance blockers until resolved.
 4. Run `audit_model_package.py` against the complete package. The package must be at most 300,000,000 bytes. Include every required tokenizer/configuration/metadata/licence file; do not count only the GGUF weights.
 5. Retain the applicable Apache-2.0 licence and notices with the package.
-6. Build the reference runner from the pinned llama.cpp release recorded in the candidate lock. Record the full source commit, build flags, compiler, target architecture and binary hash. Do not use a hosted inference provider or server.
+6. Build one reference runner from the pinned llama.cpp release recorded in the candidate lock and use the identical binary for both candidates. Record the full source commit, build flags, compiler, target architecture and binary hash. Do not use a hosted inference provider or server.
 
 ## Isolation and inference
 
@@ -44,4 +44,4 @@ The 300,000,000-byte package limit is a hard gate. Runtime libraries and applica
 
 ## Current stop conditions
 
-The benchmark cannot start until the artifact has been provisioned offline, its exact hash and complete package size have been verified, the conversion source-weight provenance gap has been resolved, and the local runner is built and network-isolated. No inference results or performance claims may be reported before then.
+The benchmark cannot start until both artifacts have been provisioned offline, each exact hash and complete package size have been verified, both conversion source-weight provenance gaps have been resolved, and the local runner is built and network-isolated. No inference results or performance claims may be reported before then.

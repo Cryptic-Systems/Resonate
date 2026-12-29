@@ -9,7 +9,7 @@ Research snapshot: 29 December 2026. **Decision update:** SmolLM2-360M-Instruct 
 | LiquidAI LFM2.5-350M | Q6_K GGUF | 293 MB | LFM Open License v1.0 | Technically close to the 300 MB decimal cap; insufficient packaging headroom until complete package is measured. |
 | SmolLM2-360M-Instruct | Q4_K_M GGUF | 271 MB | Apache 2.0 | **Approved primary experimental foundation**; complete package and target-device performance still need measurement. |
 | SmolLM2-360M-Instruct | Q3_K_L GGUF | 246 MB | Apache 2.0 | Smaller alternative; quantify quality loss against Q4_K_M. |
-| SmolLM2-135M-Instruct | Q4_K_M GGUF | about 105 MB | Apache 2.0 | Tiny baseline and potential fallback; likely capacity limitations must be tested rather than assumed. |
+| SmolLM2-135M-Instruct | Q4_K_M GGUF | 105 MB | Apache 2.0 | **Approved lightweight comparison baseline**; exact artifact revision and hashes pinned in the candidate lock. Source-weight conversion provenance and exact byte/package size remain to be verified. |
 | Qwen2.5-0.5B-Instruct | common Q4_K_M GGUF | about 491 MB | Apache 2.0 | Exceeds the package ceiling; retain only as a non-deployable reference if resources allow. |
 | Qwen3-0.6B | quantised variants | verify exact artefact | Apache 2.0 | Reference comparator; do not assume it can meet the package cap. |
 
@@ -27,7 +27,7 @@ The upstream SmolLM2 family is Apache 2.0 and intended for lightweight on-device
 
 ### SmolLM2-135M-Instruct
 
-A third-party GGUF listing reports a Q4_K_M file around 105 MB. Use it as a low-footprint baseline, not as the assumed winner. The smaller capacity may produce shallow explanations, poor multi-turn consistency or unreliable boundary handling.
+A third-party GGUF listing reports a Q4_K_M file around 105 MB. Use it as the approved low-footprint comparison baseline, not as the assumed winner. Its published 105 MB artifact is about 61.3% smaller than the 360M candidate's reported 271 MB file. This does not prove an equivalent reduction in installed APK size or complete package size. The smaller capacity may produce shallow explanations, poor multi-turn consistency or unreliable boundary handling. The exact GGUF revision and hashes are pinned in `approved_candidate_lock.json`; the source weight revision used for conversion remains unresolved.
 
 ### Qwen
 
@@ -45,7 +45,7 @@ The Qwen2.5-0.5B-Instruct GGUF listing reports Q4_K_M around 491 MB, above the 3
 
 ## Selection status
 
-No model is selected. First compare LFM2.5-350M Q4_K_M, SmolLM2-360M Q4_K_M and SmolLM2-135M Q4_K_M under the same offline musical benchmark. Keep LFM2.5 behind its legal gate. Test Q3/Q5/Q6 only as controlled compression variants. A model must pass the 300,000,000-byte complete-package gate, the music and Resonate rubric, all critical exclusion/privacy checks, and Android device measurements before selection.
+No production model is selected. The product owner approved SmolLM2-360M Q4_K_M as the primary experimental foundation and SmolLM2-135M Q4_K_M as the lightweight comparison baseline. Compare these two first under the same offline musical benchmark. Keep LFM2.5 behind its legal gate. Test Q3/Q5/Q6 only as controlled compression variants. A model must pass the 300,000,000-byte complete-package gate, the music and Resonate rubric, all critical exclusion/privacy checks, and Android device measurements before production selection.
 
 
 ## Product-owner decision — primary experimental candidate (29 December 2026)
