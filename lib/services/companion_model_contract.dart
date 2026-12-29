@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'companion_capability_registry.dart';
+import 'companion_capability_argument_schema.dart';
 
 /// Provider-neutral request contract. Implementations must not persist prompts
 /// or send context to a remote service without the separate consent/data-flow
@@ -184,6 +185,13 @@ class CompanionModelResponseDecoder {
       _validateJsonValue(arguments, depth: 0, nodes: () => ++nodes);
       if (nodes > maxArgumentNodes) {
         throw const FormatException('Action arguments exceed the complexity limit.');
+      }
+      final schemaError = CompanionCapabilityArgumentSchemas.validate(
+        capabilityId,
+        arguments,
+      );
+      if (schemaError != null) {
+        throw FormatException('Invalid action arguments: $schemaError');
       }
       proposal = CompanionModelActionProposal._(
         capabilityId: capabilityId,
