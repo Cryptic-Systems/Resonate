@@ -22,6 +22,29 @@ void main() {
       );
     });
 
+    test('covers verified playback automation and device settings without execution', () {
+      final focus = CompanionKnowledgeCatalog.byId('playback.audio_focus');
+      final bluetooth = CompanionKnowledgeCatalog.byId('playback.bluetooth_controls');
+      final speed = CompanionKnowledgeCatalog.byId('playback.speed_pitch');
+      final normalization = CompanionKnowledgeCatalog.byId('playback.normalization');
+      expect(focus, isNotNull);
+      expect(focus!.limitations, contains('call-specific'));
+      expect(bluetooth, isNotNull);
+      expect(bluetooth!.availability, CompanionKnowledgeAvailability.limited);
+      expect(speed!.sourceEvidence, contains('setSpeed'));
+      expect(normalization!.sourceEvidence, contains('setTargetLoudness'));
+    });
+
+    test('covers DJ transition preferences and advanced settings boundaries', () {
+      final dj = CompanionKnowledgeCatalog.byId('dj.mode_settings');
+      final settings = CompanionKnowledgeCatalog.byId('system.device_settings');
+      expect(dj, isNotNull);
+      expect(dj!.keywords, contains('harmonic mix'));
+      expect(dj.limitations, contains('must not change'));
+      expect(settings, isNotNull);
+      expect(settings!.limitations, contains('must not perform resets'));
+    });
+
     test('finds Psychic analysis and calibration separately', () {
       expect(
         CompanionKnowledgeCatalog.search('Psychic track analysis')
