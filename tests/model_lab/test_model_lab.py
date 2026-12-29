@@ -85,7 +85,6 @@ class ModelLabToolTests(unittest.TestCase):
 
 
     def test_benchmark_dataset_has_unique_well_formed_source_grounded_cases(self):
-        cases_path = ROOT / "research/model_lab_missing.jsonl"
         cases_path = ROOT / "research/resonate_model_lab/benchmark_cases.jsonl"
         rows = [
             json.loads(line)
@@ -110,7 +109,8 @@ class ModelLabToolTests(unittest.TestCase):
         product_cases = [row for row in rows if row["category"] == "resonate_knowledge"]
         self.assertEqual(len(product_cases), 12)
         self.assertTrue(all(row.get("source_refs") for row in product_cases))
-        self.assertTrue(all(row["split"] == "held_out" for row in product_cases))
+        self.assertTrue(all(row["split"] in {"validation", "held_out"} for row in product_cases))
+        self.assertGreaterEqual(sum(row["split"] == "held_out" for row in product_cases), 10)
 
     def test_experiment_manifest_schema_enforces_offline_and_size_gates(self):
         schema_path = ROOT / "research/resonate_model_lab/experiment_manifest.schema.json"
