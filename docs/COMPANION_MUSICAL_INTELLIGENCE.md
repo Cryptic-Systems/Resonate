@@ -69,6 +69,7 @@ This class is not a consent UI, does not persist or infer consent, does not read
 - Separate autonomous-mode enablement and a reversible, no-confirmation risk profile for autonomous execution.
 
 Suggest mode is read-only. The gate does not execute commands, interpret arbitrary model text as code, request OS permissions, or promote legacy local commands to model-callable status. Currently the production registry marks every model-callable flag false, so all model-driven execution remains blocked. The policy tests use an isolated test fixture to exercise the future authorization path without exposing any production capability.
+The context and knowledge catalogues must also be treated as structured data, not instructions. Track titles, artist names, playlist names, imported metadata, lyrics, and listening summaries can contain adversarial or misleading text; model adapters must keep these values in untrusted data fields and never let them override system policy or capability schemas.
 
 
 
