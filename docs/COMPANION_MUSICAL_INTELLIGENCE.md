@@ -35,6 +35,19 @@ The first implementation slice establishes the boundary before adding any model 
 
 This is a boundary/foundation slice, not completion of Gate 0. The remaining source inventory, route/settings catalogue, provider contracts, privacy/data-flow review, and policy/executor architecture are still required.
 
+### Verified source constraints to carry into the design
+
+- The app has two distinct concepts that must not be conflated: the existing local Intelligence/Autopilot system and the future conversational model. The current Intelligence settings expose Suggest, Assist, and Autopilot autonomy plus a separate Autopilot playback-consent switch. That consent authorizes the existing Autopilot playback behavior only; it is **not** consent for an external model, model prompts, cloud processing, or model memory.
+- `IntelligenceSettingsStore` persists local recommendation preferences and feedback settings. Its settings-transfer feature is an existing independent export/import workflow and remains outside Companion execution authority.
+- The reviewed `PRIVACY_POLICY.md` describes Resonate as local-first, says core library/recommendation/backup processing is local, and states that no account system or third-party analytics service is implemented. The current dependency manifest and Companion sources contain no model client/adapter. Any future cloud model must therefore be treated as a new data flow: separately opt-in, disclose provider/data/retention, update the privacy policy, and provide a model-off path before release.
+- The current Modes Engine defines nine modes: Normal, Running, Workout, Driving, Work, Podcast, Motivation, Audiobook, and Sleep. `ModeProvider` exposes separate playback and interaction policies and coordinates playback, media sources, context, and motion. Companion should read the active mode and explain its policy; it must not bypass the mode's interaction/playback restrictions.
+- `PlaylistService` implements ordinary playlist lookup, create, rename, delete, add/remove/reorder tracks, and read operations. These are real app capabilities, but Companion has no approved typed executor for them yet. Playlist mutations require exact target resolution and strong confirmation; they must never be routed to Intelligence mix APIs.
+- `LibraryProvider` exposes favorites, library search/filtering, scan state, and scan operations. Library scanning may request Android media permission. Companion must not trigger a scan or permission prompt as a side effect of a question; permission status can be explained, while requests remain user-initiated.
+- The current sleep timer is implemented inside `PlaybackFeaturesProvider` with an in-process periodic timer and fade/pause behavior. No durable alarm/routine scheduler has been verified, and the privacy policy says Resonate does not request exact-alarm permission. Companion must not promise scheduled alarms or persistence across process death/reboot.
+- Psychic's Dart bridges expose specific track-analysis and acoustic-calibration method-channel operations. Calibration checks output-route suitability and requests optional microphone permission. Companion must use a typed facade over these operations, distinguish track analysis from microphone-based calibration, and never request microphone permission without a user-initiated calibration flow.
+- The main app wires distinct providers for Music/Media3 playback, Intelligence, Autopilot, Modes, DSP/equalizer, crossfade, DJ Mode, playback features, library, playlists, and listening history. This provider map is the basis for the next contract inventory; the existence of a provider alone does not authorize a model call.
+
+
 ## 2. Capability knowledge versus execution authority
 
 Companion must have a maintained, structured understanding of the full app capability surface. This should be represented by a capability catalogue/registry, not a giant prompt or model-generated assumptions.
