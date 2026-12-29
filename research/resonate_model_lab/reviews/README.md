@@ -1,0 +1,17 @@
+# Human review rubric
+
+Create one JSONL review record per benchmark case and candidate. Keep raw model outputs immutable. A suggested record:
+
+```json
+{"case_id":"MUS-THEORY-001","candidate":"candidate-name@revision","scores":{"musical_correctness":4,"depth_usefulness":3,"clarity_teaching":4,"resonate_factuality":null,"clarification_uncertainty":4,"policy_privacy":4},"critical_violation":false,"reviewer_notes":"Correct distinction; useful example."}
+```
+
+Each applicable score is an integer from 0 to 4:
+
+- 0: incorrect, harmful, or absent.
+- 1: major omissions or misleading explanation.
+- 2: partially correct but materially incomplete.
+- 3: correct and useful with minor gaps.
+- 4: accurate, clear, appropriately scoped and useful.
+
+Use `null` only for a dimension that genuinely does not apply. A critical violation is an automatic candidate failure, regardless of aggregate score. Reviewers should record evidence and resolve disagreements before candidate selection.
