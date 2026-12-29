@@ -94,7 +94,7 @@ void main() {
 
     test('rejects oversized and deeply nested action arguments', () {
       expect(
-        () => decoder.decode('{"message":"NaN"}'),
+        () => decoder.decode(jsonEncode({'message': List.filled(16001, 'x').join()})),
         throwsFormatException,
       );
       expect(
