@@ -29,9 +29,15 @@ class CompanionContextInput {
     this.playbackPositionSeconds,
     this.trackDurationSeconds,
     this.queueLength,
+    this.repeatMode,
+    this.shuffleEnabled,
     this.activeMode,
     this.crossfadeEnabled,
     this.equalizerPreset,
+    this.playbackSpeed,
+    this.playbackPitch,
+    this.normalizationEnabled,
+    this.targetLoudness,
     this.sleepTimerActive,
     this.sleepTimerRemainingSeconds,
     this.librarySongCount,
@@ -95,6 +101,8 @@ class CompanionContextSnapshot {
       _putNonNegative(payload, 'playbackPositionSeconds', _input.playbackPositionSeconds);
       _putNonNegative(payload, 'trackDurationSeconds', _input.trackDurationSeconds);
       _putNonNegative(payload, 'queueLength', _input.queueLength);
+      _putNonEmpty(payload, 'repeatMode', _input.repeatMode);
+      _put(payload, 'shuffleEnabled', _input.shuffleEnabled);
     }
     if (disclosure.activeMode) {
       _putNonEmpty(payload, 'activeMode', _input.activeMode);
@@ -102,6 +110,10 @@ class CompanionContextSnapshot {
     if (disclosure.audioConfiguration) {
       _put(payload, 'crossfadeEnabled', _input.crossfadeEnabled);
       _putNonEmpty(payload, 'equalizerPreset', _input.equalizerPreset);
+      _putFinite(payload, 'playbackSpeed', _input.playbackSpeed);
+      _putFinite(payload, 'playbackPitch', _input.playbackPitch);
+      _put(payload, 'normalizationEnabled', _input.normalizationEnabled);
+      _putFinite(payload, 'targetLoudness', _input.targetLoudness);
     }
     if (disclosure.sleepTimerState) {
       _put(payload, 'sleepTimerActive', _input.sleepTimerActive);
@@ -146,6 +158,10 @@ class CompanionContextSnapshot {
     if (normalized != null && normalized.isNotEmpty) {
       target[key] = normalized;
     }
+  }
+
+  static void _putFinite(Map<String, Object?> target, String key, double? value) {
+    if (value != null && value.isFinite) target[key] = value;
   }
 
   static void _putNonNegative(
