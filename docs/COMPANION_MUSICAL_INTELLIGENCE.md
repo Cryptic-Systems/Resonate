@@ -11,7 +11,7 @@ Companion is Resonate's conversational musical-intelligence interface. It should
 
 It should not become a generic chatbot bolted onto a music player. The model interprets natural-language requests, reasons over trusted app context, explains available options, and proposes typed capability calls. Existing Resonate services remain the source of truth for app state and execution.
 
-The existing deterministic Companion parser and command executor are retained as useful foundations and as an offline/failure fallback. Model integration must extend them rather than bypass established providers and services.
+The existing deterministic Companion parser and command executor are the always-available offline foundation. Any future generative model must run locally on-device and extend this foundation without bypassing established providers and services.
 
 ### Explicitly excluded from Companion
 
@@ -86,13 +86,13 @@ The context and knowledge catalogues must also be treated as structured data, no
 
 
 
-This is a boundary/foundation slice, not completion of Gate 0. The remaining source inventory, route/settings catalogue, provider contracts, privacy/data-flow review, and policy/executor architecture are still required.
+This is a boundary/foundation slice, not completion of Gate 0. The remaining source inventory, route/settings catalogue, local-runtime evaluation, privacy/context review, and policy/executor architecture are still required.
 
 ### Verified source constraints to carry into the design
 
 - The app has two distinct concepts that must not be conflated: the existing local Intelligence/Autopilot system and the future conversational model. The current Intelligence settings expose Suggest, Assist, and Autopilot autonomy plus a separate Autopilot playback-consent switch. That consent authorizes the existing Autopilot playback behavior only; it is **not** consent for an external model, model prompts, cloud processing, or model memory.
 - `IntelligenceSettingsStore` persists local recommendation preferences and feedback settings. Its settings-transfer feature is an existing independent export/import workflow and remains outside Companion execution authority.
-- The reviewed `PRIVACY_POLICY.md` describes Resonate as local-first, says core library/recommendation/backup processing is local, and states that no account system or third-party analytics service is implemented. The current dependency manifest and Companion sources contain no model client/adapter. Any future cloud model must therefore be treated as a new data flow: separately opt-in, disclose provider/data/retention, update the privacy policy, and provide a model-off path before release.
+- The reviewed `PRIVACY_POLICY.md` describes Resonate as local-first, says core library/recommendation/backup processing is local, and states that no account system or third-party analytics service is implemented. The current dependency manifest and Companion sources contain no model client/adapter. Any future local conversational model still requires separate prompt/context consent, local data-handling controls, and a model-off path before release. Remote processing is prohibited.
 - The current Modes Engine defines nine modes: Normal, Running, Workout, Driving, Work, Podcast, Motivation, Audiobook, and Sleep. `ModeProvider` exposes separate playback and interaction policies and coordinates playback, media sources, context, and motion. Companion should read the active mode and explain its policy; it must not bypass the mode's interaction/playback restrictions.
 - `PlaylistService` implements ordinary playlist lookup, create, rename, delete, add/remove/reorder tracks, and read operations. These are real app capabilities, but Companion has no approved typed executor for them yet. Playlist mutations require exact target resolution and strong confirmation; they must never be routed to Intelligence mix APIs.
 - `LibraryProvider` exposes favorites, library search/filtering, scan state, and scan operations. Library scanning may request Android media permission. Companion must not trigger a scan or permission prompt as a side effect of a question; permission status can be explained, while requests remain user-initiated.
@@ -329,17 +329,17 @@ The policy gate must live outside the model and be tested independently. Model o
 
 ## 5. Model and runtime architecture
 
-1. **Conversation/model adapter:** provider-independent interface; provider selection remains an open decision. Keep secrets out of the app binary and disclose data flow before enabling cloud processing.
+1. **Conversation/model adapter:** narrow interface to a fully on-device inference runtime. No network transport, provider credentials, remote endpoints, or cloud processing.
 2. **Context assembler:** minimal, permission-filtered context for the current screen, playback state, library, profile, and relevant capability descriptions.
 3. **Capability catalogue and registry:** canonical definitions, typed schemas, versioning, availability, risk, permission, and fallback metadata.
 4. **Intent validator/planner:** converts model output into typed, schema-validated requests; asks clarifying questions when target or scope is ambiguous.
 5. **Policy gate:** checks consent, mode, action scope, risk, freshness, preconditions, and OS permissions; issues short-lived confirmation tokens where needed.
 6. **Capability executors:** call existing providers/services; do not duplicate playback, library, DSP, Psychic, or scheduling business logic.
 7. **Result interpreter:** converts actual service results/errors into grounded explanations; never invents success.
-8. **Local fallback:** deterministic parser and non-AI controls remain available when model access is disabled, offline, rate-limited, or failing.
+8. **Deterministic foundation:** parser, knowledge catalogue, and non-AI controls remain available when the local model is disabled, missing, incompatible, or failing.
 9. **Privacy and audit:** user-visible action history, provenance, retention controls, correction/reset, and redacted diagnostics.
 
-The model provider decision (local versus cloud, or hybrid) remains open until privacy, offline behavior, latency, cost, device constraints, and deterministic fallback are evaluated.
+The local runtime and model selection remain open until privacy, device compatibility, memory, thermal behavior, latency, licensing, offline provisioning, and deterministic fallback are evaluated. Cloud and hybrid inference are out of scope.
 
 ## 6. Delivery gates
 
@@ -351,7 +351,7 @@ The model provider decision (local versus cloud, or hybrid) remains open until p
 - No mix-generation or export capability is added.
 
 ### Gate 1 — Model-driven read-only Companion
-- Add provider-independent model adapter and structured response validation.
+- Add an on-device model adapter and structured response validation; no network dependency.
 - Provide screen/playback/library context through permission-filtered context assembly.
 - Answer questions, explain features, and provide grounded recommendations.
 - Retain local fallback and model-off behavior.
@@ -390,8 +390,9 @@ The model provider decision (local versus cloud, or hybrid) remains open until p
 
 ## 8. Open decisions before model implementation
 
-- Local, cloud, or hybrid model strategy and provider.
-- Exact data sent to any external model, retention, and opt-in wording.
+- On-device inference runtime and compatible model format.
+- Offline model-package provisioning, integrity, removal, and local storage behavior.
+- Exact local context categories and opt-in wording.
 - Voice input/output interaction and interruption behavior.
 - Psychic's cross-project API/versioning contract.
 - Exact action inventory for DJ controls and playlist editing.
@@ -462,8 +463,8 @@ existing Local Intelligence enablement and autonomy controls.
 The planned settings surface includes:
 
 - A model enable/disable control, disabled by default.
-- Provider and model selection only after local/cloud/hybrid options have been
-  evaluated and a provider-specific integration is approved.
+- Local runtime and model selection only after on-device compatibility, licensing,
+  offline provisioning, and device-performance evaluation are approved.
 - Connection, availability, and offline-fallback status.
 - Explicit, separately revocable data-disclosure permissions for context
   categories sent to a model.
@@ -500,7 +501,7 @@ capability's declared confirmation; Autonomous remains separately gated.
 ## 5.4 First read-only model conversation boundary
 
 `CompanionReadOnlyConversationService` defines the first model-facing
-conversation path without selecting or implementing a provider.
+conversation path without selecting or implementing an on-device runtime.
 
 - It requires the model to be explicitly enabled and model consent to be
   present before calling the adapter.
@@ -510,15 +511,15 @@ conversation path without selecting or implementing a provider.
 - The generated `CompanionModelRequest` always has an empty capability scope.
 - Text and clarification responses can be returned to the caller.
 - Any action proposal is rejected, even if its envelope is structurally valid.
-- Malformed model output is rejected. Adapter/network failures remain errors
-  for the caller to handle; no action fallback is attempted.
-- The service has no executor, provider implementation, credentials, network
-  transport, persistence, or Psychic access.
+- Malformed model output is rejected. Local runtime failures remain errors
+  for the caller to handle; no action fallback or network fallback is attempted.
+- The service has no executor, runtime implementation, network transport,
+  persistence, or Psychic access.
 
 This is an integration seam and testable policy boundary, not yet a user-facing
-model feature. A real adapter must not be added until provider selection,
-credential handling, privacy disclosures, retention, and offline behavior are
-reviewed and approved.
+model feature. A real local adapter must not be added until runtime selection, offline model
+provisioning, local data handling, device compatibility, and lifecycle behavior
+are reviewed and approved.
 
 
 ## 5.5 Offline-only model runtime decision (29 December 2026)
