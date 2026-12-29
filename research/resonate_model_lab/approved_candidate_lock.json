@@ -5,11 +5,13 @@
   "upstream": {
     "repository": "HuggingFaceTB/SmolLM2-360M-Instruct",
     "licence": "Apache-2.0",
-    "revision": "not yet pinned to an immutable upstream model-weight commit",
+    "revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
     "notes": [
       "Official model card identifies the model as primarily English.",
       "The official model card describes a compact 360M decoder-only model.",
-      "Do not treat the upstream model card's current main branch as an immutable revision."
+      "Do not treat the upstream model card's current main branch as an immutable revision.",
+      "Pinned repository snapshot is the upstream model repository HEAD identified during this research pass (2025-09-22).",
+      "The third-party GGUF conversion record does not independently prove which exact upstream weight revision was used; retain that conversion-provenance limitation until verified."
     ]
   },
   "quantized_artifact": {
@@ -38,7 +40,7 @@
     "Provision the exact artifact through an explicitly approved offline process.",
     "Verify SHA-256 against the pinned value before loading.",
     "Measure exact file bytes and complete package bytes; publisher-reported MB is not an audit result.",
-    "Record exact upstream model-weight provenance and derivative conversion provenance.",
+    "Record the pinned upstream repository snapshot and independently verify which exact upstream weights the third-party conversion used.",
     "Retain Apache-2.0 licence text and all required notices.",
     "Run the 33-case benchmark with networking disabled and preserve raw outputs.",
     "Record the actual runner version, device environment, memory and latency measurements."

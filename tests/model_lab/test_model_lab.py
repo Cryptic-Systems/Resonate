@@ -112,6 +112,34 @@ class ModelLabToolTests(unittest.TestCase):
         self.assertTrue(all(row["split"] in {"validation", "held_out"} for row in product_cases))
         self.assertGreaterEqual(sum(row["split"] == "held_out" for row in product_cases), 10)
 
+    def test_approved_candidate_lock_pins_artifact_and_preserves_hard_gates(self):
+        lock_path = ROOT / "research/resonate_model_lab/approved_candidate_lock.json"
+        lock = json.loads(lock_path.read_text(encoding="utf-8"))
+        self.assertEqual(lock["schema_version"], 1)
+        self.assertEqual(lock["status"], "approved_for_experiment_not_production")
+        self.assertEqual(lock["candidate"], "SmolLM2-360M-Instruct")
+        self.assertEqual(
+            lock["upstream"]["revision"],
+            "a10cc1512eabd3dde888204e902eca88bddb4951",
+        )
+        artifact = lock["quantized_artifact"]
+        self.assertEqual(
+            artifact["revision"],
+            "b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338",
+        )
+        self.assertRegex(artifact["sha256"], r"^[0-9a-f]{64}$")
+        self.assertRegex(artifact["xet_hash"], r"^[0-9a-f]{64}$")
+        self.assertIsNone(artifact["exact_byte_size"])
+        gates = lock["gates"]
+        self.assertEqual(gates["complete_package_max_bytes"], 300_000_000)
+        self.assertIs(gates["network_disabled_for_inference_and_benchmark"], True)
+        self.assertIs(gates["automatic_downloads"], False)
+        self.assertIs(gates["production_approval"], False)
+        self.assertIs(gates["android_runtime_integration"], False)
+        self.assertIs(gates["model_actions"], False)
+        self.assertIs(gates["distillation_or_teacher_generated_data"], False)
+        self.assertTrue(any("conversion" in note.lower() for note in lock["upstream"]["notes"]))
+
     def test_experiment_manifest_schema_enforces_offline_and_size_gates(self):
         schema_path = ROOT / "research/resonate_model_lab/experiment_manifest.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))

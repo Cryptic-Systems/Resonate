@@ -1,13 +1,13 @@
 # Preliminary compact candidate register
 
-Research snapshot: 29 December 2026. These are candidates for controlled local benchmarking, not selected or approved production models. All file sizes below are publisher/quantizer-reported reference sizes; the complete package must be measured locally with the lab audit tool.
+Research snapshot: 29 December 2026. **Decision update:** SmolLM2-360M-Instruct Q4_K_M is approved as the primary experimental foundation (research only, not production). SmolLM2-135M-Instruct Q4_K_M is the first baseline comparator. The remaining entries are research candidates, not approved dependencies. All file sizes below are publisher/quantizer-reported reference sizes; the complete package must be measured locally with the lab audit tool.
 
 | Candidate | Variant | Reported weight file | Licence | Initial assessment |
 |---|---|---:|---|---|
 | LiquidAI LFM2.5-350M | Q4_K_M GGUF | 229 MB | LFM Open License v1.0 | Strong edge-oriented, text-only candidate; licence requires legal review because commercial use by an entity at or above USD 10M annual revenue is not granted by this licence. |
 | LiquidAI LFM2.5-350M | Q5_K_M GGUF | 260 MB | LFM Open License v1.0 | Higher-precision alternative; same licence gate. |
 | LiquidAI LFM2.5-350M | Q6_K GGUF | 293 MB | LFM Open License v1.0 | Technically close to the 300 MB decimal cap; insufficient packaging headroom until complete package is measured. |
-| SmolLM2-360M-Instruct | Q4_K_M GGUF | 271 MB | Apache 2.0 | Strong primary candidate with permissive licensing; complete package and target-device performance still need measurement. |
+| SmolLM2-360M-Instruct | Q4_K_M GGUF | 271 MB | Apache 2.0 | **Approved primary experimental foundation**; complete package and target-device performance still need measurement. |
 | SmolLM2-360M-Instruct | Q3_K_L GGUF | 246 MB | Apache 2.0 | Smaller alternative; quantify quality loss against Q4_K_M. |
 | SmolLM2-135M-Instruct | Q4_K_M GGUF | about 105 MB | Apache 2.0 | Tiny baseline and potential fallback; likely capacity limitations must be tested rather than assumed. |
 | Qwen2.5-0.5B-Instruct | common Q4_K_M GGUF | about 491 MB | Apache 2.0 | Exceeds the package ceiling; retain only as a non-deployable reference if resources allow. |
