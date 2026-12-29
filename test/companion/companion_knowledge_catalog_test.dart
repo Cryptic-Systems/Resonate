@@ -16,7 +16,10 @@ void main() {
         results.first.availability,
         CompanionKnowledgeAvailability.limited,
       );
-      expect(results.first.limitations, contains('no reviewed model-facing'));
+      expect(
+        results.first.limitations,
+        contains('does not yet expose typed playlist actions'),
+      );
     });
 
     test('finds Psychic analysis and calibration separately', () {
