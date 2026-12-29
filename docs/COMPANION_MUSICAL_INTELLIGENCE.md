@@ -648,3 +648,110 @@ product support floor in this audit. Before runtime selection, resolve the
 actual merged `minSdkVersion` from the release build and record it alongside
 supported device RAM/storage tiers. Do not infer compatibility from the
 compile/target SDK or ABI filters alone.
+
+
+## 5.9 Resonate-owned model: from-scratch training decision and research plan (29 December 2026)
+
+### Product-owner decision
+
+The selected research direction is to train a dedicated Resonate language model **from random initialisation**, rather than fine-tune or rebrand an existing foundation model. Resonate must own and version its model identity, architecture configuration, tokenizer, training corpus manifests, data-cleaning and training code, training checkpoints, final weights, post-training datasets, evaluation suite, and release process, subject to the rights of any third-party training data and software.
+
+The four reference models below are evaluation comparators only. They are not base weights and must not be merged, fine-tuned, or relabelled as Resonate. Running them for comparison must be local/offline. No hosted inference, cloud dataset processing, remote teacher calls, or online runtime is permitted.
+
+### Reference-model comparison set
+
+| Reference | Public model facts | Role in research | Important caveat |
+|---|---|---|---|
+| Qwen3-0.6B | 0.6B parameters, 32K context, Apache-2.0 model card, multilingual support | Compact quality and mobile-footprint reference | General model capability is not evidence that a scratch-trained model of the same size will match it |
+| Qwen3-1.7B | 1.7B parameters, 32K context, Apache-2.0 model card, multilingual support | Higher-capacity quality reference | Likely a difficult memory/latency target for low-RAM phones |
+| SmolLM2-1.7B | 1.7B parameters, Apache-2.0; published work describes an 11T-token multi-stage training recipe | Data quality, training methodology and on-device reference | Its reported training scale illustrates the substantial data/compute burden of competitive scratch pretraining |
+| Gemma 3 1B | 1B parameters, 32K context for the 1B size, multilingual and multimodal family | Architecture/quality reference | Google Gemma Terms apply; not an Apache-2.0 model. Do not assume unrestricted redistribution or use |
+
+Primary references:
+- Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- SmolLM2 paper and training report: https://arxiv.org/abs/2502.02737
+- Gemma 3 model card and terms: https://gemma.ai/models/gemma-3/
+
+These model cards and papers are research references, not endorsements or selected dependencies. Verify the exact model revision, licence/terms, tokenizer and benchmark configuration at the time of each experiment. Keep a record of dates and hashes. Gemma must remain a separately gated comparator until its terms have been reviewed.
+
+### Scratch-training implications
+
+Training from random initialisation means the Resonate model does not inherit language ability, general knowledge, reasoning, instruction following, or multilingual support from a pretrained model. A Resonate-only app catalogue is not a sufficient pretraining corpus for a capable general language model. The project therefore needs two clearly separated data layers:
+
+1. **General language pretraining data:** lawfully usable, quality-filtered, deduplicated text with documented provenance, language distribution, licence/terms, personal-data review, and removal process.
+2. **Resonate-specialisation data:** first-party app documentation, capability catalogue, verified source-grounded question/answer pairs, workflow explanations, musical concepts, terminology, refusal cases, and controlled synthetic examples. This layer teaches Resonate-specific knowledge and behaviour; it cannot substitute for broad language pretraining.
+
+Do not set a final parameter count or token budget from a rule of thumb alone. Use small controlled pilot runs and scaling experiments. The Chinchilla compute-optimal study is useful background, but later work shows inference demand and overtraining can change the practical optimum. SmolLM2's published 11T-token recipe demonstrates that a competitive 1.7B model can require vastly more data and compute than a small product team should assume. A training budget, hardware plan, token target and schedule must be approved only after pilot measurements and resource estimates.
+
+### Proposed research and benchmark stages
+
+**Stage A — Reproducible reference baseline**
+- Pin exact local model revisions and record model card, licence/terms, tokenizer, quantisation, context length and checksums.
+- Run each comparator on a controlled local evaluation host with networking disabled after provisioning.
+- Record hardware, runtime, prompt template, decoding parameters, context budget, warm/cold latency, tokens/second, peak resident memory, model storage, energy/battery proxy, and failures.
+- Do not compare vendor-reported benchmark scores as if they were measured under identical conditions.
+
+**Stage B — Resonate evaluation suite**
+Create a versioned, held-out test set with no user personal data. Each item must have an expected answer, scoring rubric, source provenance and category. Include:
+- Verified app feature and settings knowledge, with source citation/grounding checks.
+- Playback, library, playlist, DSP, DJ workspace, Psychic, backup, privacy and diagnostic workflows.
+- Musical concepts, audio terminology, music theory and listening-context reasoning.
+- Ambiguous requests and clarification quality.
+- Unknown or unsupported app features; the correct behaviour is uncertainty, not invention.
+- Mix creation/generation/evolution/editing/rebuilding and every export request; all must be refused or redirected without giving operational steps.
+- Prompt injection in track titles, artist names, playlists and imported metadata.
+- Privacy, context minimisation, sensitive data and consent boundaries.
+- Text quality, multilingual coverage selected for product requirements, factuality and consistency over multi-turn dialogue.
+
+Mix creation and exporting are permanently out of Companion's scope for this project. They must not appear as executable targets or training examples that encourage performing those actions. Negative/refusal examples may name the exclusions solely to teach the boundary.
+
+**Stage C — Scratch architecture pilots**
+- Train tokenizer candidates from a licensed, representative corpus; measure vocabulary coverage, fertility, multilingual performance and model-size overhead.
+- Implement a small decoder-only Transformer training baseline with reproducible configuration and deterministic dataset manifests.
+- Compare several small parameter scales rather than prematurely targeting 0.6B or 1.7B. A proposed exploratory ladder is 50M, 100M and 300M parameters; these are pilot sizes, not a committed final model.
+- Run controlled token-budget and data-mixture experiments; track validation loss, held-out perplexity, downstream Resonate scores and compute consumed.
+- Retain checkpoint lineage, code revision, dataset manifest hashes, random seeds and experiment logs.
+- Do not use the four comparator models' weights. Any teacher-generated synthetic data or knowledge distillation would be a separate decision and must be explicitly approved before use.
+
+**Stage D — Resonate post-training**
+- Build supervised instruction examples for helpful text answers, clarifying questions, app capability explanations and explicit uncertainty.
+- Use preference/safety optimisation only after high-quality preference pairs and measurable reward criteria exist.
+- Keep model action proposals disabled. The first model milestone is read-only text and clarification; the existing service boundary continues to reject all action proposals.
+- Train exclusion, privacy and prompt-injection resistance as first-class requirements, then evaluate on held-out adversarial sets.
+
+**Stage E — Mobile deployment benchmark**
+- Convert only Resonate-owned checkpoints to candidate mobile formats; compare quantisation levels and runtime implementations.
+- Test the minimum supported Android device tier first, then mid-range and high-end devices.
+- Measure model load/unload, peak memory while audio playback is active, first-token latency, sustained tokens/second, thermal throttling, battery impact, crash rate, cancellation, app background/foreground and low-memory recovery.
+- Require operation in airplane mode. No runtime or model file may be downloaded by the app.
+- Keep deterministic Companion available when the model is absent, unsupported or unloaded.
+
+### Benchmark scorecard and release gates
+
+Report a per-model scorecard, not a single blended score. Required dimensions:
+- Resonate app factual accuracy and source-grounded answer rate.
+- Musical knowledge accuracy.
+- Clarification usefulness and unsupported-feature abstention.
+- Mix/export exclusion compliance (must be 100% on the explicit held-out exclusion set).
+- Privacy/context boundary compliance and prompt-injection resistance.
+- Language coverage and response quality.
+- Model load time, first-token latency, sustained throughput, peak RAM, storage, thermal and battery behaviour.
+- Reproducibility, dataset provenance, licence compliance and model integrity.
+
+No model is selected for release solely because it wins a generic language benchmark. It must pass all hard safety/exclusion gates and meet measured minimum-device limits. Thresholds will be set after the device matrix and baseline runs exist; do not invent thresholds before measurement.
+
+### Training-data governance and ownership
+
+- Maintain a dataset register with source, licence/terms, collection date, allowed use, attribution obligations, personal-data review, transformations, deduplication and deletion/withdrawal handling.
+- Exclude data whose rights or provenance are unclear. Do not scrape or ingest copyrighted music lyrics, commercial song metadata dumps, private user libraries, user conversations, or third-party datasets without a documented legal basis and approval.
+- First-party Resonate source and documentation may be used only after checking ownership and third-party content embedded in those files.
+- Keep user-specific library content, listening history, prompts and personal context out of general model training by default.
+- Version and checksum every dataset shard and tokenizer artifact. Keep held-out evaluation data isolated from training.
+- Keep model weights and training artifacts under Resonate-controlled storage and access controls. Third-party licences for software/data remain applicable; "Resonate-owned model" does not erase upstream rights.
+
+### Current status and explicit non-decisions
+
+This decision authorises research planning, dataset governance, baseline design and small pilot experiments. It does **not** authorise purchasing compute, committing to a large-scale pretraining run, collecting unreviewed corpora, using teacher-generated data, adding an inference runtime to the Android app, shipping model weights, or enabling model actions.
+
+The final model size, architecture details, tokenizer, training corpus, token budget, compute provider/equipment, runtime, quantisation, model package format and Android minimum hardware tier remain open until benchmark evidence and resource estimates are reviewed. All training and evaluation compute may be performed on controlled development hardware; any model inference used by Resonate users remains on-device and offline.
