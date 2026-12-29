@@ -451,3 +451,28 @@ These schemas are a contract baseline, not an authorization or execution
 bridge. Before a capability can be enabled for model use, its actual executor,
 preconditions, confirmation behavior, cancellation, idempotency, and result
 handling must be reviewed and tested separately.
+
+
+## 5.2 Companion model settings placement
+
+Companion model configuration belongs within **Intelligence Settings**, in a
+dedicated **Companion / AI Model** section. It must remain distinct from the
+existing Local Intelligence enablement and autonomy controls.
+
+The planned settings surface includes:
+
+- A model enable/disable control, disabled by default.
+- Provider and model selection only after local/cloud/hybrid options have been
+  evaluated and a provider-specific integration is approved.
+- Connection, availability, and offline-fallback status.
+- Explicit, separately revocable data-disclosure permissions for context
+  categories sent to a model.
+- Companion operating mode (Suggest, Assist, Autonomous), with capability
+  scope and autonomy authorization managed independently.
+- Learning and retained-context controls, separate from permission to execute
+  app actions.
+
+Enabling Local Intelligence must not enable a model, grant model-data
+disclosure, or authorize Companion actions. Disabling the model must leave the
+existing deterministic Companion path available. Provider credentials and
+secrets must never be embedded in the client application.
