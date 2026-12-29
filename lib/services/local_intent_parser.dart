@@ -39,6 +39,13 @@ class LocalIntentParser {
       return CompanionIntent(action: CompanionAction.excludedRequest, raw: input);
     }
 
+    // Playlist operations are not part of the legacy parser's executable
+    // contract yet. Do not let "play playlist" fall through to the generic
+    // play-top-recommendation command.
+    if (t.contains('playlist')) {
+      return CompanionIntent(action: CompanionAction.unknown, raw: input);
+    }
+
     if (_any(t, const [
       'avoid',
       'skip this artist',
