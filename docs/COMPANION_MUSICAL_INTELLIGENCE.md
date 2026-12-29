@@ -1,0 +1,343 @@
+# Companion Musical Intelligence: Capability Catalogue and Delivery Plan
+
+**Status:** Approved scope and architecture direction; implementation not yet started  
+**Source-of-truth baseline:** `Resonate-True-Apk`  
+**Feature branch:** `feature/companion-musical-intelligence`  
+**Scope note:** This document describes what Companion should understand and, where authorized, operate. A listed capability is not automatically an implementation claim or an authorization to execute it.
+
+## 1. Product direction
+
+Companion is Resonate's conversational musical-intelligence interface. It should understand the app as a whole: its screens, playback system, library, user preferences, audio processing, DJ tools, Psychic integration, settings, and supported workflows.
+
+It should not become a generic chatbot bolted onto a music player. The model interprets natural-language requests, reasons over trusted app context, explains available options, and proposes typed capability calls. Existing Resonate services remain the source of truth for app state and execution.
+
+The existing deterministic Companion parser and command executor are retained as useful foundations and as an offline/failure fallback. Model integration must extend them rather than bypass established providers and services.
+
+### Explicitly excluded from Companion
+
+The following are outside this project, including future phases unless separately approved:
+
+- **Intelligent mix creation, generation, evolution, editing, or rebuilding.** Companion must not create or evolve Resonate Intelligence mixes. Existing mix functionality remains an independent app subsystem.
+- **Exporting.** Companion must not initiate or perform exports of mixes, playlists, audio, library data, profiles, settings, backups, or other user data. It may explain where an existing export feature is located, but it must not execute an export workflow.
+
+These exclusions do not require removing or rewriting the existing mix engine or export features. They define the boundary of Companion's authority and model-facing capabilities. Do not expose existing create/evolve mix commands through the model.
+
+## 2. Capability knowledge versus execution authority
+
+Companion must have a maintained, structured understanding of the full app capability surface. This should be represented by a capability catalogue/registry, not a giant prompt or model-generated assumptions.
+
+Each capability entry should describe:
+
+- Stable capability ID and human-readable name.
+- Domain and concise explanation.
+- Supported intents, typed input schema, and typed result schema.
+- Required providers/services and app-state preconditions.
+- Whether it is read-only, reversible, persistent, destructive, or externally consequential.
+- Required consent, OS permissions, and confirmation level.
+- Whether it works offline and its deterministic fallback.
+- Error states, cancellation behavior, and whether undo is supported.
+- Availability/version flags and evidence that the capability is actually implemented.
+
+The model may only request registered capabilities. A policy layer outside the model validates arguments, current state, consent, permissions, risk, and freshness before execution. A capability being known or technically available never means it is automatically authorized.
+
+Maintain two related views:
+
+1. **App knowledge catalogue:** explains all user-facing app areas, settings, workflows, limitations, and troubleshooting.
+2. **Executable capability registry:** exposes only reviewed operations with validated contracts and policy metadata.
+
+The catalogue should distinguish **implemented**, **partially implemented**, **planned**, **unsupported**, and **excluded** items. Never tell a user an operation succeeded unless the underlying service confirms it.
+
+## 3. Capability domains Companion should understand
+
+The following is the proposed capability map. Existing code surfaces are identified where established by the initial source audit; proposed operations require a deeper implementation inventory and tests before being enabled.
+
+### 3.1 Music library and discovery
+
+Companion should understand:
+
+- Library contents and current scan/indexing state.
+- Search and filter tracks by title, artist, album, and other metadata actually indexed by Resonate.
+- Browse artists, albums, genres, folders, and available library groupings where supported.
+- Explain track metadata and identify when metadata is missing or uncertain.
+- Find similar tracks using Resonate's existing recommendation and analysis services.
+- Explain why a track or recommendation was surfaced, including evidence and confidence.
+- Use listening history, completion/skip signals, and explicit feedback according to privacy settings.
+- Explain library visibility restrictions and supported folder access limitations.
+- Explain scan, permission, and missing-file problems; request confirmation before any operation that changes library indexing or access.
+
+**Existing foundation:** library providers, local song database, listening history, recommendation/intelligence services, and Companion profile/pattern stores.
+
+**Guardrails:** only recommend tracks present in the accessible library unless a separately approved external catalogue is introduced. Do not invent metadata or claim that a scan has completed without provider confirmation.
+
+### 3.2 Playback and queue
+
+Companion should understand and, after policy validation, support appropriate requests involving:
+
+- Play, pause, resume, and stop.
+- Next and previous track.
+- Seek to a requested position or percentage.
+- Current track, artist, album, playback position, duration, and playback state.
+- Add a track to the queue; inspect, reorder, remove, or clear queue entries where supported.
+- Explain queue order and why a track is queued.
+- Repeat modes, including the distinction between Repeat One and crossfade behavior.
+- Shuffle state and supported shuffle behavior.
+- Playback speed and pitch.
+- Volume and supported output/route selection.
+- Crossfade settings and current transition behavior.
+- Explain playback interruptions, audio focus, and relevant system limitations.
+
+**Existing foundation:** MusicProvider/Media3 transport, queue state, playback features provider, and playback settings.
+
+**Guardrails:** never issue stale commands against a track or queue that has changed. Confirm disruptive batch actions such as clearing a queue. Respect audio focus, call interruptions, device routing, and Android restrictions.
+
+### 3.3 Favorites, playlists, and personal organization
+
+Companion should understand:
+
+- Like/favorite and unlike/unfavorite a track.
+- Check whether a track is already a favorite.
+- Browse and play existing playlists.
+- Explain playlist contents and available playlist controls.
+- Add or remove tracks from a user playlist, and create, rename, or delete ordinary user playlists only after confirming the exact existing service contracts and user intent.
+- Explain the difference between favorites, playlists, queues, and Intelligence mixes.
+
+**Existing foundation:** LibraryProvider favorite operations and PlaylistService.
+
+**Guardrails:** never confuse ordinary user playlists with generated Intelligence mixes. Deleting or bulk-editing a playlist requires explicit confirmation. Playlist creation/editing is not the same as mix generation; only expose it once verified in the actual service API.
+
+### 3.4 Listening intelligence and personalization
+
+Companion should understand and explain:
+
+- Listening patterns by time, artist, track, and completion/skip behavior where data exists.
+- Explicit likes and dislikes separately from inferred preferences.
+- Exploration preferences and available recommendation controls.
+- Recommendation confidence, evidence, and uncertainty.
+- How feedback affects future recommendations.
+- Sound/listening profile summaries and supported profile controls.
+- Why a recommendation may be unavailable or weakly supported.
+- How to correct an inference, reset a learned preference, or disable learning.
+
+**Existing foundation:** IntelligenceProvider, IntelligenceCompanionProfile, IntelligencePatternStore, recommendation models, decision/evidence services, and bounded decision logging.
+
+**Guardrails:** learning does not grant execution authority. Do not treat a skip as an explicit dislike, or infer sensitive personal traits. Provide provenance, correction, retention, and reset controls.
+
+### 3.5 Sound quality and DSP
+
+Companion should understand the available audio settings and explain their practical effects, including where implemented:
+
+- Equalizer enablement, presets, and supported band controls.
+- Bass/treble or other tone controls if exposed by the current DSP stack.
+- Volume normalization and target level.
+- Gain, clipping/headroom, and relevant meter readings.
+- Crossfade and transition-related audio settings.
+- Playback speed and pitch effects.
+- Output device and route-specific behavior.
+- DSP status, unavailable features, and device/backend limitations.
+- How to return to a known/default sound configuration.
+
+**Existing foundation:** DSP settings and profiles, equalizer screen, playback feature provider, audio-leveling services, and native DSP bridge.
+
+**Guardrails:** read current values before explaining them. Preview proposed changes and require confirmation for persistent or broad changes. Do not claim a setting is active if the current engine or output route cannot apply it.
+
+### 3.6 Psychic: acoustic and track intelligence
+
+Companion should eventually communicate with Psychic through a narrow, typed integration boundary.
+
+Candidate Psychic operations include:
+
+- Request supported analysis for the current track or a selected library track.
+- Explain returned loudness/RMS, frequency-band, bass, crest-factor, and dynamic characteristics when those metrics are present.
+- Read supported acoustic calibration/profile results for the active output route.
+- Explain confidence, measurement conditions, missing data, and device limitations.
+- Request a proposed adaptive EQ/calibration plan.
+- Present a before/after explanation and ask for approval before applying a supported change.
+- Report analysis/calibration failures without fabricating results.
+
+**Existing foundation:** Dart Psychic track-analysis and acoustic-calibration bridges with native Android method-channel operations.
+
+**Integration rule:** Companion must call a typed Psychic facade, not arbitrary native methods. Psychic remains authoritative for analysis and calibration. The exact cross-project contract, versioning, error model, and available operations must be verified before implementation.
+
+### 3.7 DJ workspace and performance tools
+
+Companion should know the DJ workspace well enough to explain and guide the user through its existing features, including where present:
+
+- DJ Console layout, decks, current deck state, and transport.
+- Deck tempo and pitch controls.
+- Cue, loop, and beat-related controls.
+- FX controls and available effect parameters.
+- Automatic transition preparation and transition monitoring.
+- Beat/tempo alignment, gain matching, EQ blending, and transition risk indicators.
+- Autopilot status, selected operating mode, and safety/consent state.
+- DJ mix settings and available configuration options.
+- Troubleshooting for unsupported controls, unavailable analysis, or device limitations.
+
+Companion may explain a proposed manual adjustment or navigate the user to a control. Any direct DJ control operation must be individually inventoried, typed, tested, and permission-gated.
+
+**Explicit boundary:** Companion does not create, evolve, edit, rebuild, or export Intelligence mixes or DJ mixes as part of this project.
+
+### 3.8 Sleep timer, alarms, and routines
+
+Companion should understand and eventually support:
+
+- Read the current sleep-timer state and remaining time.
+- Start, adjust, or cancel the existing sleep timer.
+- Explain the fade-out behavior and what happens when the timer expires.
+- Prepare a scheduled song or playlist routine if a durable scheduler and required playback behavior are implemented.
+- Configure recurrence, time zone, volume, fallback behavior, and cancellation for supported routines.
+- Explain Android alarm/scheduling permissions and restrictions.
+- Show pending routines and provide pause/cancel controls.
+
+**Existing foundation:** PlaybackFeaturesProvider has a sleep timer with a fade-out and pause path.
+
+**Not yet established:** a durable alarm/routine scheduler. This must be designed and device-tested before Companion promises alarm behavior.
+
+**Guardrails:** never promise playback when the device is powered off. Handle reboot, time-zone/DST changes, duplicate jobs, battery restrictions, permission revocation, and missed schedules explicitly.
+
+### 3.9 Navigation, education, and troubleshooting
+
+Companion should know:
+
+- Every major screen and its purpose.
+- Where settings and controls are located.
+- How related settings interact.
+- First-run guidance and feature explanations.
+- Supported accessibility and navigation behavior.
+- Common playback, library, permission, backup, and device troubleshooting steps.
+- Which features are unavailable on the current platform/device.
+
+A screen/route registry should provide validated destinations and descriptions. Navigation should use app routes or registered actions, never arbitrary model-generated widget taps.
+
+### 3.10 App state, privacy, and maintenance
+
+Companion should explain and, where safe, inspect:
+
+- Model/Companion operational mode and consent state.
+- Local Intelligence enablement separately from model enablement.
+- Permissions and why a feature needs them.
+- Offline/online availability and provider status.
+- Library scan and storage access status.
+- Backup/restore concepts, status, and limitations.
+- Learning history, data provenance, retention, correction, and reset options.
+- App version and feature availability.
+
+**Guardrails:** backup/restore, deletion, permission changes, data clearing, and account/provider changes remain user-controlled workflows. Companion may guide the user but must not silently perform them. Export workflows are explicitly excluded.
+
+## 4. Operational modes and policy
+
+### Suggest
+
+- Read only context that the user has permitted.
+- Explain app state, music, recommendations, settings, and possible actions.
+- No state-changing operations.
+
+### Assist
+
+- Prepare a typed action and explain its effect.
+- Require confirmation according to risk.
+- Execute only after policy validation.
+- Return a result and offer undo/cancellation when supported.
+
+### Autonomous
+
+- Explicit opt-in with a bounded capability allowlist, time window, and limits.
+- Permit only low-risk, reversible actions within the granted scope.
+- Confirm persistent schedules, destructive edits, broad settings changes, and other consequential actions.
+- Provide an action history, pause/stop control, and immediate revocation.
+- Learning or model confidence must never expand the permission scope.
+
+The policy gate must live outside the model and be tested independently. Model output is untrusted input. Imported metadata, filenames, lyrics, and other content must never be interpreted as system instructions.
+
+## 5. Model and runtime architecture
+
+1. **Conversation/model adapter:** provider-independent interface; provider selection remains an open decision. Keep secrets out of the app binary and disclose data flow before enabling cloud processing.
+2. **Context assembler:** minimal, permission-filtered context for the current screen, playback state, library, profile, and relevant capability descriptions.
+3. **Capability catalogue and registry:** canonical definitions, typed schemas, versioning, availability, risk, permission, and fallback metadata.
+4. **Intent validator/planner:** converts model output into typed, schema-validated requests; asks clarifying questions when target or scope is ambiguous.
+5. **Policy gate:** checks consent, mode, action scope, risk, freshness, preconditions, and OS permissions; issues short-lived confirmation tokens where needed.
+6. **Capability executors:** call existing providers/services; do not duplicate playback, library, DSP, Psychic, or scheduling business logic.
+7. **Result interpreter:** converts actual service results/errors into grounded explanations; never invents success.
+8. **Local fallback:** deterministic parser and non-AI controls remain available when model access is disabled, offline, rate-limited, or failing.
+9. **Privacy and audit:** user-visible action history, provenance, retention controls, correction/reset, and redacted diagnostics.
+
+The model provider decision (local versus cloud, or hybrid) remains open until privacy, offline behavior, latency, cost, device constraints, and deterministic fallback are evaluated.
+
+## 6. Delivery gates
+
+### Gate 0 — Foundation and inventory
+- Complete the capability inventory against current source code and service contracts.
+- Mark each capability implemented, partial, planned, unsupported, or excluded.
+- Define typed contracts, policy metadata, privacy boundaries, and Psychic integration requirements.
+- Preserve the existing Companion UI and deterministic parser.
+- No mix-generation or export capability is added.
+
+### Gate 1 — Model-driven read-only Companion
+- Add provider-independent model adapter and structured response validation.
+- Provide screen/playback/library context through permission-filtered context assembly.
+- Answer questions, explain features, and provide grounded recommendations.
+- Retain local fallback and model-off behavior.
+
+### Gate 2 — Confirmed reversible actions
+- Add selected playback, queue, favorites, playlist, sleep-timer, navigation, and profile actions after service/API verification.
+- Add previews, confirmations, cancellation, and undo where supported.
+- Test stale context, duplicate requests, failures, and permission denial.
+
+### Gate 3 — Psychic and DSP assistance
+- Introduce the typed Psychic facade.
+- Start with read-only analysis and explanations.
+- Add confirmed calibration/DSP application only after native contract and device validation.
+
+### Gate 4 — Routines and bounded autonomy
+- Build and validate durable scheduling independently.
+- Add scoped routines, action history, revocation, and physical-device tests.
+- Never claim powered-off alarm playback.
+
+### Gate 5 — Incremental learning and evaluation
+- Improve preference and musical relationship models using permitted signals.
+- Track usefulness, correction rate, false actions, action failures, latency, battery, and privacy outcomes.
+- Keep capability permissions independent from learning progress.
+
+## 7. Required test strategy
+
+- Catalogue schema and version compatibility tests.
+- Model response parsing, malformed output, prompt-injection, and unsupported-capability tests.
+- Policy tests for Suggest/Assist/Autonomous, consent, confirmation, permissions, stale state, and revocation.
+- Executor tests for each enabled capability, idempotency, cancellation, error propagation, and undo.
+- Offline/model-disabled fallback tests.
+- Privacy tests for data minimization, retention, deletion/reset, and redacted logs.
+- Psychic contract and native bridge tests, followed by physical-device calibration/analysis checks.
+- Scheduler tests for reboot, time-zone/DST, duplicate jobs, missed alarms, and battery/permission restrictions.
+- Regression tests ensuring excluded mix-generation and export operations are never exposed through Companion.
+
+## 8. Open decisions before model implementation
+
+- Local, cloud, or hybrid model strategy and provider.
+- Exact data sent to any external model, retention, and opt-in wording.
+- Voice input/output interaction and interruption behavior.
+- Psychic's cross-project API/versioning contract.
+- Exact action inventory for DJ controls and playlist editing.
+- Durable scheduler approach and Android-version behavior.
+- Capability registry ownership and how app releases keep the catalogue synchronized.
+
+## 9. Initial source audit references
+
+The initial audit of `Resonate-True-Apk` identified these existing foundations:
+
+- `lib/widgets/ask_resonate/ask_resonate_overlay.dart`
+- `lib/services/local_intent_parser.dart`
+- `lib/services/companion_command_executor.dart`
+- `lib/services/companion_decision_log.dart`
+- `lib/services/intelligence_companion_profile.dart`
+- `lib/providers/intelligence_provider.dart`
+- `lib/providers/intelligence_mix_controller.dart`
+- `lib/services/intelligence_pattern_store.dart`
+- `lib/providers/library_provider.dart`
+- `lib/providers/playback_features_provider.dart`
+- `lib/services/psychic_track_analysis_bridge.dart`
+- `lib/services/psychic_acoustic_calibration_bridge.dart`
+
+These references are an entry point, not a complete inventory. Each executable capability must be verified against its current implementation and tests before registration.
+
+---
+
+**Scope acceptance:** Companion may understand and explain the entire Resonate app, but it can execute only registered, authorized capabilities. Intelligent mix creation/evolution/editing and all export operations are excluded from this project.
