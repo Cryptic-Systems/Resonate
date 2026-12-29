@@ -1,6 +1,6 @@
 # Companion Musical Intelligence: Capability Catalogue and Delivery Plan
 
-**Status:** Approved scope and architecture direction; implementation not yet started  
+**Status:** Approved scope; Gate 0 foundation implementation in progress  
 **Source-of-truth baseline:** `Resonate-True-Apk`  
 **Feature branch:** `feature/companion-musical-intelligence`  
 **Scope note:** This document describes what Companion should understand and, where authorized, operate. A listed capability is not automatically an implementation claim or an authorization to execute it.
@@ -21,6 +21,19 @@ The following are outside this project, including future phases unless separatel
 - **Exporting.** Companion must not initiate or perform exports of mixes, playlists, audio, library data, profiles, settings, backups, or other user data. It may explain where an existing export feature is located, but it must not execute an export workflow.
 
 These exclusions do not require removing or rewriting the existing mix engine or export features. They define the boundary of Companion's authority and model-facing capabilities. Do not expose existing create/evolve mix commands through the model.
+
+## 1.1 Gate 0 implementation baseline
+
+The first implementation slice establishes the boundary before adding any model provider:
+
+- The legacy Ask Resonate quick-action surfaces no longer expose mix creation or mix evolution.
+- The deterministic parser classifies mix creation/generation/evolution/edit/rebuild and export requests as excluded rather than executable commands.
+- The command executor no longer depends on `IntelligenceMixController`; it cannot call the mix-generation or mix-evolution APIs.
+- Similar-track playback remains a queue of existing local recommendations and is described as such, not as creation of an Intelligence mix.
+- `CompanionCapabilityRegistry` separates the full capability knowledge inventory from legacy local actions and future model-callable operations. All model-callable flags remain false until the model adapter and independent policy gate exist.
+- Automated regression tests cover the exclusion boundary, supported legacy intents, unique capability IDs, and the empty model-callable set.
+
+This is a boundary/foundation slice, not completion of Gate 0. The remaining source inventory, route/settings catalogue, provider contracts, privacy/data-flow review, and policy/executor architecture are still required.
 
 ## 2. Capability knowledge versus execution authority
 
