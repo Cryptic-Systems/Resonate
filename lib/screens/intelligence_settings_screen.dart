@@ -8,6 +8,7 @@ import '../services/intelligence_pattern_store.dart';
 import '../services/intelligence_settings_store.dart';
 import 'intelligence_transfer_screen.dart';
 import '../services/companion_decision_log.dart';
+import 'companion_ai_model_settings_screen.dart';
 
 class IntelligenceSettingsScreen extends StatefulWidget {
   const IntelligenceSettingsScreen({super.key});
@@ -105,6 +106,19 @@ class _IntelligenceSettingsScreenState extends State<IntelligenceSettingsScreen>
                   ),
                 ],
               ],
+            ),
+          ),
+        ),
+        _header(context, 'Companion / AI Model', 'Separate model conversation controls. Local Intelligence remains independent.'),
+        ListTile(
+          leading: const Icon(Icons.auto_awesome_rounded),
+          title: const Text('Companion / AI Model'),
+          subtitle: const Text('Model availability, privacy disclosure and future conversation controls'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const CompanionAiModelSettingsScreen(),
             ),
           ),
         ),

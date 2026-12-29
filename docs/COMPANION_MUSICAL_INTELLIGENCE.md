@@ -628,3 +628,19 @@ Until then, continue with provider-neutral contracts and tests only. Keep the mo
 - [Google AI Edge LiteRT](https://developers.google.com/edge/litert)
 - [Google AI Edge LiteRT-LM overview](https://developers.google.com/edge/litert-lm/overview)
 - [Android guidance on insecure API usage and embedded static keys](https://developer.android.com/privacy-and-security/risks/insecure-api-usage)
+
+
+## 5.6 Companion / AI Model settings foundation
+
+The model controls live inside **Intelligence Settings**, in a dedicated **Companion / AI Model** section. They are separate from the existing Local Intelligence controls and must not be coupled to the Local Intelligence master switch, learning settings, or playback autonomy.
+
+The first UI foundation is intentionally unavailable/off:
+- Model enablement defaults to false. The UI keeps the switch disabled until a reviewed runtime and gateway exist.
+- Provider/model selection is not exposed until provider terms, data handling, backend ownership and authentication are approved.
+- Model-request consent and app-context disclosure are separate permissions. Context categories remain individually opt-in and default off.
+- Suggest is the only planned first model mode and is read-only. Assist and Autonomous remain unavailable; the current conversation service always sends an empty capability scope and rejects action proposals.
+- No provider credentials, API keys, gateway secrets or installation identity are stored in app preferences.
+- These preferences are stored separately from Local Intelligence settings and are deliberately excluded from Intelligence settings transfer and the app's backup-change tracking.
+- Revoking model consent must disable model use and clear all context-disclosure approval. Revoking context approval must clear each category.
+
+The current UI is a truthful configuration/status surface, not a working cloud connection. It does not make network requests. Do not enable the switch merely because Local Intelligence is enabled. Activation requires all provider, gateway, authentication, privacy, retention, deletion, cost and abuse-control gates in section 5.5.
