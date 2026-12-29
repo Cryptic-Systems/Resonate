@@ -25,7 +25,7 @@ class CompanionProposalAuthorization {
   const CompanionProposalAuthorization.allow()
       : this._(allowed: true);
 
-  const CompanionProposalAuthorization.validationDenied(
+  CompanionProposalAuthorization.validationDenied(
     CompanionProposalValidation validation,
   ) : this._(
           allowed: false,
@@ -34,7 +34,7 @@ class CompanionProposalAuthorization {
           detail: validation.detail,
         );
 
-  const CompanionProposalAuthorization.policyDenied(
+  CompanionProposalAuthorization.policyDenied(
     CompanionPolicyDecision decision,
   ) : this._(
           allowed: false,
