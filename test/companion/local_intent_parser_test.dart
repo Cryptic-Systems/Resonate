@@ -8,6 +8,10 @@ void main() {
     test('mix generation and evolution requests are explicitly excluded', () {
       for (final request in [
         'create a mix for me',
+        'create a mix like this',
+        'make a relaxing mix',
+        'evolve my DJ mix',
+        'rebuild the current mix',
         'make a mix',
         'generate a mix',
         'evolve mix',
