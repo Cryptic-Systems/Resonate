@@ -353,7 +353,7 @@ class CompanionKnowledgeCatalog {
       keywords: ['backup', 'restore', 'recovery', 'import backup', 'data migration'],
       screen: 'Backup Settings',
       availability: CompanionKnowledgeAvailability.limited,
-      limitations: 'Backup/restore changes user data and is outside Companion execution authority. Companion must not export or restore on the user's behalf.',
+      limitations: "Backup/restore changes user data and is outside Companion execution authority. Companion must not export or restore on the user's behalf.",
       sourceEvidence: 'ResonateBackupService and BackupSettingsScreen',
     ),
     CompanionKnowledgeEntry(
@@ -371,7 +371,7 @@ class CompanionKnowledgeCatalog {
       id: 'system.permissions_privacy',
       domain: 'app_state_privacy_and_maintenance',
       title: 'Permissions and privacy',
-      summary: 'Explain the app's permission status and the purpose of optional media, microphone, and notification access.',
+      summary: "Explain the app's permission status and the purpose of optional media, microphone, and notification access.",
       keywords: ['permission', 'privacy', 'microphone', 'notifications', 'media access', 'data'],
       screen: 'Settings',
       availability: CompanionKnowledgeAvailability.limited,
