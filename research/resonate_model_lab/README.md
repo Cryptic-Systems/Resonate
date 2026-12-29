@@ -41,9 +41,10 @@ A small LoRA adapter is not the installed model size. Always measure the complet
 
 ## Lab layout
 
-- `benchmark_cases.jsonl`: versioned evaluation cases (starter examples only).
+- `benchmark_cases.jsonl`: 32 versioned evaluation cases spanning musical competence, verified Resonate capabilities, clarification, privacy and hard exclusions. Twelve Resonate-specific cases are source-grounded in the Companion catalogue and design documentation; the set remains a starter benchmark, not a training corpus.
 - `benchmark_case.schema.json`: case format.
 - `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 manifest audit (decimal MB).\n- `candidate_register.md`: sourced candidate sizes, licence gates and preliminary shortlist.
+- `experiment_manifest.schema.json`: strict provenance and reproducibility record for each local experiment.
 - `tools/model_lab/score_benchmark.py`: validates model outputs and prepares a transparent review report.
 - `reviews/`: human rubric scores, one JSONL record per case and candidate.
 
