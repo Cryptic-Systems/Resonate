@@ -495,3 +495,27 @@ playback, library mutations, or Psychic. It is not an execution bridge and
 does not grant any production capability model-callable status. Suggest mode
 continues to reject action proposals; Assist actions continue to require the
 capability's declared confirmation; Autonomous remains separately gated.
+
+
+## 5.4 First read-only model conversation boundary
+
+`CompanionReadOnlyConversationService` defines the first model-facing
+conversation path without selecting or implementing a provider.
+
+- It requires the model to be explicitly enabled and model consent to be
+  present before calling the adapter.
+- It accepts a context snapshot and explicit per-category disclosure settings.
+  If any personal context category is requested, separate data-disclosure
+  approval is required.
+- The generated `CompanionModelRequest` always has an empty capability scope.
+- Text and clarification responses can be returned to the caller.
+- Any action proposal is rejected, even if its envelope is structurally valid.
+- Malformed model output is rejected. Adapter/network failures remain errors
+  for the caller to handle; no action fallback is attempted.
+- The service has no executor, provider implementation, credentials, network
+  transport, persistence, or Psychic access.
+
+This is an integration seam and testable policy boundary, not yet a user-facing
+model feature. A real adapter must not be added until provider selection,
+credential handling, privacy disclosures, retention, and offline behavior are
+reviewed and approved.
