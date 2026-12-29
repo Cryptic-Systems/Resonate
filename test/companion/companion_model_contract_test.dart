@@ -77,7 +77,7 @@ void main() {
           "message": "I can explain the current session.",
           "action": {
             "capabilityId": "companion.explain_session",
-            "arguments": {"includeSummary": true},
+            "arguments": {},
             "contextRevision": 12
           }
         }
@@ -85,7 +85,7 @@ void main() {
 
       expect(response.actionProposal?.capabilityId, 'companion.explain_session');
       expect(response.actionProposal?.contextRevision, 12);
-      expect(response.actionProposal?.arguments['includeSummary'], isTrue);
+      expect(response.actionProposal?.arguments, isEmpty);
       expect(
         () => response.actionProposal!.arguments['new'] = true,
         throwsUnsupportedError,
@@ -102,6 +102,27 @@ void main() {
       expect(
         () => decoder.decode('''
           {"message":"No.","action":{"capabilityId":"mix.create","arguments":{},"contextRevision":1}}
+        '''),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects arguments that do not match the capability schema', () {
+      expect(
+        () => decoder.decode('''
+          {"message":"No.","action":{"capabilityId":"companion.explain_session","arguments":{"includeSummary":true},"contextRevision":1}}
+        '''),
+        throwsFormatException,
+      );
+      expect(
+        () => decoder.decode('''
+          {"message":"No.","action":{"capabilityId":"intelligence.adjust_exploration","arguments":{"direction":"sideways"},"contextRevision":1}}
+        '''),
+        throwsFormatException,
+      );
+      expect(
+        () => decoder.decode('''
+          {"message":"No.","action":{"capabilityId":"intelligence.adjust_exploration","arguments":{},"contextRevision":1}}
         '''),
         throwsFormatException,
       );
