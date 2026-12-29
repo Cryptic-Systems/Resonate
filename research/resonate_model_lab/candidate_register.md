@@ -46,3 +46,14 @@ The Qwen2.5-0.5B-Instruct GGUF listing reports Q4_K_M around 491 MB, above the 3
 ## Selection status
 
 No model is selected. First compare LFM2.5-350M Q4_K_M, SmolLM2-360M Q4_K_M and SmolLM2-135M Q4_K_M under the same offline musical benchmark. Keep LFM2.5 behind its legal gate. Test Q3/Q5/Q6 only as controlled compression variants. A model must pass the 300,000,000-byte complete-package gate, the music and Resonate rubric, all critical exclusion/privacy checks, and Android device measurements before selection.
+
+
+## Product-owner decision — primary experimental candidate (29 December 2026)
+
+**SmolLM2-360M-Instruct is approved as the primary experimental foundation**, with Q4_K_M as the first quantisation to evaluate. This approval does not make it the production model and does not authorise automatic weight downloads, Android runtime integration or release packaging.
+
+The reported 271 MB figure is for the quantised weight artefact, not the complete model package. The exact revision, tokenizer, quantiser provenance, licence notices and SHA-256 hashes must be pinned. The complete package must pass the exact 300,000,000-byte audit.
+
+The first experiment compares SmolLM2-360M Q4_K_M with the SmolLM2-135M baseline. LFM2.5 remains a gated comparator pending legal review. The 360M candidate must pass the music/Resonate held-out rubric, zero-critical-violation requirement and Android device measurements before any production decision.
+
+**Ownership remains hybrid:** Resonate owns its original music specialisation assets, evaluation, adaptation work and product implementation; upstream pretrained weights remain under their upstream licence. No claim of wholly Resonate-owned base weights is permitted.
