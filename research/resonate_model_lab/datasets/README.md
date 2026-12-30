@@ -114,7 +114,7 @@ Validate with:
 python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/resonate_product_knowledge_pilot_6.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
 ```
 
-The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary track metadata, external teacher-generated or third-party model-generated data; the examples themselves were drafted with AI assistance. Automated validation checks structure and benchmark overlap; it does not verify product correctness or legal clearance.
+The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary track metadata, external teacher-generated or third-party model-generated data; the examples themselves were drafted with AI assistance. All 50 examples have scoped project-owner authorization for Resonate model training, evaluation, adaptation and distribution under RRUL 1.0, recorded in [the model-use authorization](../reviews/product_knowledge_model_use_authorization.md). Their `licence_review=approved` status records that rights authorization only; it does not grant technical training promotion or production approval. Automated validation checks structure and benchmark overlap; it does not verify product correctness.
 
 ## Musical pilots 1–5 quality-assurance status
 
