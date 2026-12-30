@@ -115,3 +115,7 @@ python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/
 ```
 
 The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary track metadata, teacher-generated data or model-generated data. Automated validation checks structure and benchmark overlap; it does not verify product correctness or legal clearance.
+
+## Musical pilots 1–5 quality-assurance status
+
+The first-pass internal desk review and row-level register are documented in [the musical corpus QA report](../reviews/musical_corpus_pilots_1_5_qa.md). It records three precision/clarity corrections (RHT-022, DJ-025 and DSP-009), coverage and editorial findings, and the outstanding specialist-review gates. This is not independent expert certification or legal clearance. All 167 examples in Pilots 1–5 remain `review_status=draft` and `licence_review=pending`; none is approved for training.
