@@ -177,6 +177,7 @@ jobs:
             "a27f638bd2831f5c3dea654a75838930f2b11fbe550c4d4e1d5d7bd07157b2ee  tokenizer_config.json" \
             "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79  vocab.json" \
             | sha256sum --check
+          cd "$GITHUB_WORKSPACE"
           python - <<'PY'
           import hashlib, json, pathlib
           root = pathlib.Path(".")
