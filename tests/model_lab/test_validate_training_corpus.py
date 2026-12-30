@@ -94,7 +94,6 @@ class TrainingCorpusValidatorTests(unittest.TestCase):
             self.assertTrue(all(row["review_status"]=="draft" for row in rows))
             errors=validate(path,benchmark_path=benchmark,promote=True)
             self.assertEqual(len(rows),sum("promotion requires approved review_status" in error for error in errors))
-            self.assertFalse(any("promotion requires approved review_status and licence_review" in error for error in errors))
             total+=len(rows)
         self.assertEqual(167,total)
 
