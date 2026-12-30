@@ -22,7 +22,7 @@ Select the smallest model that delivers useful, reliable music knowledge and Res
 
 ## Musical curriculum and data
 
-See [musical curriculum](musical_curriculum.md) and [training-example schema](training_example.schema.json). The draft datasets and validation workflow are documented in [datasets/README.md](datasets/README.md). Pilot 1 contains 12 original musical-foundations examples; Pilot 2 contains 36 original rhythm-and-time examples; Pilot 3 contains 44 original DJ-performance examples; Pilot 4 contains 50 original audio-engineering/DSP examples; Pilot 5 contains 25 original critical-listening and musical-vocabulary examples. Across all five pilots, 167 examples remain draft and rights-review pending. None is approved for training.
+See [musical curriculum](musical_curriculum.md) and [training-example schema](training_example.schema.json). The draft datasets and validation workflow are documented in [datasets/README.md](datasets/README.md). Pilot 1 contains 12 original musical-foundations examples; Pilot 2 contains 36 original rhythm-and-time examples; Pilot 3 contains 44 original DJ-performance examples; Pilot 4 contains 50 original audio-engineering/DSP examples; Pilot 5 contains 25 original critical-listening and musical-vocabulary examples. Across all six pilots, 217 examples remain draft and rights-review pending. None is approved for training. Pilot 6 adds 50 Resonate product-knowledge examples (40 train / 10 validation), each with repository path and commit provenance.
 
 ## Lab layout
 
