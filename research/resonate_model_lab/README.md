@@ -33,7 +33,11 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 - `musical_curriculum.md`: domains, teaching objectives, data governance and adaptation sequence.
 - `datasets/`: draft corpus pilots and review instructions.
 - `tools/model_lab/validate_training_corpus.py`: offline corpus integrity and promotion-gate validator.
-- `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 audit.\n- `tools/model_lab/package_model_artifact.py`: lossless chunking/reassembly with per-part and whole-file SHA-256 verification.\n- [Model artifact storage and offline APK packaging](model_artifact_storage_and_offline_packaging.md): repository limits and the bundled-model build plan.
+- `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 audit.
+- `tools/model_lab/audit_gguf_metadata.py`: read-only GGUF header and metadata validation; does not execute tokenization or inference.
+- `tools/model_lab/package_model_artifact.py`: lossless chunking/reassembly with per-part and whole-file SHA-256 verification.
+- [Model artifact storage and offline APK packaging](model_artifact_storage_and_offline_packaging.md): repository limits and the bundled-model build plan.
+- [Pinned llama.cpp reference-runner workflow](../../.github/workflows/model-reference-runner.yml): builds a local CLI from the pinned source revision without downloading model weights.
 - `tools/model_lab/score_benchmark.py`: validates model outputs and prepares a transparent review report.
 - `reviews/`: human rubric scores, one JSONL record per case and candidate.
 

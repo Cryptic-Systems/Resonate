@@ -35,6 +35,13 @@ jobs:
           path: llama.cpp
           persist-credentials: false
 
+      - name: Verify exact llama.cpp source revision
+        run: |
+          set -euo pipefail
+          actual="$(git -C llama.cpp rev-parse HEAD)"
+          test "$actual" = "fc83a9e58479e4dd70054daa7afe5184c1bbe545"
+          echo "Verified llama.cpp source: $actual"
+
       - name: Configure CPU-only CLI without server or curl
         run: |
           set -euo pipefail
