@@ -1,0 +1,52 @@
+name: Model Lab fast validation
+
+on:
+  push:
+    branches: [Resonate-True-Apk, 'feature/**', 'refactor/**', 'fix/**']
+    paths:
+      - "research/resonate_model_lab/**"
+      - "tools/model_lab/**"
+      - "tests/model_lab/**"
+      - ".github/workflows/model-reference-runner.yml"
+      - ".github/workflows/reproduce-model-quantization.yml"
+      - ".github/workflows/run-offline-model-baseline.yml"
+      - ".github/workflows/model-lab-validation.yml"
+  pull_request:
+    branches: [Resonate-True-Apk, 'feature/**', 'refactor/**', 'fix/**']
+    paths:
+      - "research/resonate_model_lab/**"
+      - "tools/model_lab/**"
+      - "tests/model_lab/**"
+      - ".github/workflows/model-reference-runner.yml"
+      - ".github/workflows/reproduce-model-quantization.yml"
+      - ".github/workflows/run-offline-model-baseline.yml"
+      - ".github/workflows/model-lab-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resonate-model-lab-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate offline model research tools and corpus
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.11"
+
+      - name: Compile model research tools
+        run: python3 -m py_compile tools/model_lab/*.py
+
+      - name: Run model research unit tests
+        run: python3 -m unittest discover -s tests/model_lab -p 'test_*.py' -v

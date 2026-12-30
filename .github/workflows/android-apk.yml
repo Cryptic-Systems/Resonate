@@ -3,8 +3,24 @@ name: Resonate CI
 on:
   push:
     branches: [Resonate-True-Apk, resonate-voice-audit, analyzer-scanner-hardening, dj-workspace-development, resonate-reliability-hardening, 'feature/**', 'refactor/**', 'fix/**']
+    paths-ignore:
+      - "research/resonate_model_lab/**"
+      - "tools/model_lab/**"
+      - "tests/model_lab/**"
+      - ".github/workflows/model-reference-runner.yml"
+      - ".github/workflows/reproduce-model-quantization.yml"
+      - ".github/workflows/run-offline-model-baseline.yml"
+      - ".github/workflows/model-lab-validation.yml"
   pull_request:
     branches: [Resonate-True-Apk, resonate-voice-audit, media3-remove-just-audio-resonate-voice-audit, dj-workspace-development, feature/resonate-phase6-discovery-playlist-mixes, resonate-phase1-integration]
+    paths-ignore:
+      - "research/resonate_model_lab/**"
+      - "tools/model_lab/**"
+      - "tests/model_lab/**"
+      - ".github/workflows/model-reference-runner.yml"
+      - ".github/workflows/reproduce-model-quantization.yml"
+      - ".github/workflows/run-offline-model-baseline.yml"
+      - ".github/workflows/model-lab-validation.yml"
   workflow_dispatch:
     inputs:
       build_play_aab:
