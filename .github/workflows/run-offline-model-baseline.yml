@@ -10,7 +10,6 @@ on:
       - "tools/model_lab/run_offline_baseline.py"
       - "research/resonate_model_lab/offline_inference.Dockerfile"
       - "research/resonate_model_lab/benchmark_cases.jsonl"
-      - "research/resonate_model_lab/benchmark_protocol.md"
 
 permissions:
   actions: read
@@ -18,7 +17,7 @@ permissions:
 
 concurrency:
   group: resonate-offline-smollm2-baseline
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   baseline:
