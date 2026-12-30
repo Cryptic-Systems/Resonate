@@ -22,7 +22,7 @@ Select the smallest model that delivers useful, reliable music knowledge and Res
 
 ## Musical curriculum and data
 
-See [musical curriculum](musical_curriculum.md) and [training-example schema](training_example.schema.json). The first draft dataset and validation workflow are documented in [datasets/README.md](datasets/README.md). Pilot 1 currently contains 12 original musical-foundations examples, all marked draft and rights-review pending. It is not approved for training.
+See [musical curriculum](musical_curriculum.md) and [training-example schema](training_example.schema.json). The draft datasets and validation workflow are documented in [datasets/README.md](datasets/README.md). Pilot 1 contains 12 original musical-foundations examples; Pilot 2 contains 36 original rhythm-and-time examples. Across both pilots, all 48 examples remain draft and rights-review pending. Neither pilot is approved for training.
 
 ## Lab layout
 
