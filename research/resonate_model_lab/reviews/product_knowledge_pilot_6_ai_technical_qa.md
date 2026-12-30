@@ -13,7 +13,7 @@ This was an AI-assisted internal technical and pedagogical desk review. It exami
 
 | Disposition | Count | Examples |
 |---|---:|---|
-| Pass without material correction | 47 | RPK001–RPK026, RPK028–RPK034, RPK037–RPK048, RPK050 |
+| Pass without material correction | 47 | RPK001–RPK026, RPK028–RPK035, RPK037–RPK048, RPK050 |
 | Minor clarification | 2 | RPK027, RPK036 |
 | Major correction | 1 | RPK049 |
 | Critical policy/privacy/product-boundary flags | 0 | — |

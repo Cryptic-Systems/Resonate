@@ -39,4 +39,40 @@ class TrainingCorpusValidatorTests(unittest.TestCase):
         row=example(); row["sources"]=[]
         self.assertTrue(any("sources must not be empty" in x for x in self.run_rows([row])))
 
+    def test_all_committed_pilots_pass_draft_validation(self):
+        root=Path(__file__).resolve().parents[2]
+        datasets=(
+            "musical_foundations_pilot_1.jsonl",
+            "rhythm_time_pilot_2.jsonl",
+            "dj_performance_pilot_3.jsonl",
+            "audio_engineering_dsp_pilot_4.jsonl",
+            "critical_listening_pilot_5.jsonl",
+            "resonate_product_knowledge_pilot_6.jsonl",
+        )
+        benchmark=root/"research/resonate_model_lab/benchmark_cases.jsonl"
+        total=0
+        splits={"train":0,"validation":0,"held_out":0}
+        for filename in datasets:
+            path=root/"research/resonate_model_lab/datasets"/filename
+            with self.subTest(dataset=filename):
+                self.assertTrue(path.is_file(),f"Missing corpus pilot: {path}")
+                self.assertEqual([],validate(path,benchmark_path=benchmark))
+                rows=[json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+                total+=len(rows)
+                for row in rows:
+                    splits[row["split"]]+=1
+        self.assertEqual(217,total)
+        self.assertEqual({"train":177,"validation":40,"held_out":0},splits)
+
+    def test_product_knowledge_rights_approval_does_not_bypass_technical_promotion(self):
+        root=Path(__file__).resolve().parents[2]
+        path=root/"research/resonate_model_lab/datasets/resonate_product_knowledge_pilot_6.jsonl"
+        benchmark=root/"research/resonate_model_lab/benchmark_cases.jsonl"
+        rows=[json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertTrue(all(row["licence_review"]=="approved" for row in rows))
+        self.assertTrue(all(row["review_status"]=="reviewed" for row in rows))
+        errors=validate(path,benchmark_path=benchmark,promote=True)
+        self.assertEqual(50,sum("promotion requires approved review_status" in error for error in errors))
+        self.assertFalse(any("held_out examples cannot be promoted" in error for error in errors))
+
 if __name__=="__main__": unittest.main()

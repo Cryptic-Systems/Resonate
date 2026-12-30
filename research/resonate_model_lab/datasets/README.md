@@ -2,7 +2,7 @@
 
 **Status: draft / pending review. Not approved for training.**
 
-This pilot contains 12 AI-assisted, AI-assisted, originally authored first-principles examples in the musical-foundations domain. Eleven are assigned to the train split and one to validation. No held-out examples are included. Each example has a unique duplicate group and explicit pending rights review.
+This pilot contains 12 AI-assisted, originally authored first-principles examples in the musical-foundations domain. Eleven are assigned to the train split and one to validation. No held-out examples are included. Each example has a unique duplicate group and explicit pending rights review.
 
 The content is intended as a small validator and review-workflow fixture, not as a claim that the musical content has passed expert review. Before promotion, reviewers must verify interval arithmetic, terminology, pedagogical quality, cultural scope, provenance and rights status. Do not mark a row approved merely to make the promotion command pass.
 
