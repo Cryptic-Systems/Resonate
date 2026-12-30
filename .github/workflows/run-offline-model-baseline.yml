@@ -10,6 +10,7 @@ on:
       - "tools/model_lab/run_offline_baseline.py"
       - "research/resonate_model_lab/offline_inference.Dockerfile"
       - "research/resonate_model_lab/benchmark_cases.jsonl"
+      - "research/resonate_model_lab/licenses/**"
 
 permissions:
   actions: read
@@ -61,6 +62,17 @@ jobs:
           test "$(sha256sum runner-artifact/llama-cli | cut -d' ' -f1)" = "d80ddb98eaf3c3f7534f1460741ed52993366b67a4d6fee9f11e614ee6e97584"
           grep -F "fc83a9e58479e4dd70054daa7afe5184c1bbe545" runner-artifact/BUILD-INFO.txt
 
+      - name: Assemble and audit the complete model package
+        run: |
+          set -euo pipefail
+          mkdir -p model-package baseline-output
+          cp model-artifact/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf model-package/
+          cp research/resonate_model_lab/licenses/Apache-2.0.txt model-package/LICENSE-APACHE-2.0.txt
+          cp research/resonate_model_lab/licenses/SMOLLM2-NOTICE.md model-package/NOTICE.md
+          python3 tools/model_lab/audit_model_package.py model-package \
+            --limit-mb 300 \
+            --manifest baseline-output/model-package-audit.json
+
       - name: Build isolated inference image
         run: docker build --pull -f research/resonate_model_lab/offline_inference.Dockerfile -t resonate-model-offline:baseline .
 
@@ -80,7 +92,7 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,size=128m \
             -e HOME=/tmp \
             -v "$GITHUB_WORKSPACE:/repo:ro" \
-            -v "$GITHUB_WORKSPACE/model-artifact:/model:ro" \
+            -v "$GITHUB_WORKSPACE/model-package:/model:ro" \
             -v "$GITHUB_WORKSPACE/runner-artifact:/runner:ro" \
             -v "$GITHUB_WORKSPACE/baseline-output:/output:rw" \
             resonate-model-offline:baseline \
