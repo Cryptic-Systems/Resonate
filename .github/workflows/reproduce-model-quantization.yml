@@ -81,23 +81,31 @@ jobs:
               assert asset["state"] == "uploaded", f"asset not fully uploaded: {name}"
           print("Draft release identity and all eight asset records verified.")
           PY
-          declare -A assets=(
-            [model.safetensors]=972190376
-            [config.json]=972181363
-            [generation_config.json]=972181426
-            [merges.txt]=972181516
-            [special_tokens_map.json]=972180942
-            [tokenizer.json]=972181083
-            [tokenizer_config.json]=972181019
-            [vocab.json]=972180575
-          )
-          for name in "${!assets[@]}"; do
-            curl --fail --location --silent --show-error \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/octet-stream" \
-              "https://api.github.com/repos/Cryptic-Systems/Resonate/releases/assets/${assets[$name]}" \
+          python - "$release_json" > "$RUNNER_TEMP/resonate-assets.tsv" <<'PY'
+          import json, sys
+          release = json.load(open(sys.argv[1]))
+          expected_names = [
+              "model.safetensors", "config.json", "generation_config.json",
+              "merges.txt", "special_tokens_map.json", "tokenizer.json",
+              "tokenizer_config.json", "vocab.json",
+          ]
+          assets = {a["name"]: a for a in release["assets"]}
+          for name in expected_names:
+              asset = assets[name]
+              url = asset["browser_download_url"]
+              from urllib.parse import urlparse
+              parsed = urlparse(url)
+              assert parsed.scheme == "https" and parsed.hostname == "github.com"
+              assert parsed.path.startswith("/Cryptic-Systems/Resonate/releases/download/")
+              print(f"{name}\t{url}")
+          PY
+          while IFS=$'\\t' read -r name url; do
+            echo "Downloading verified release asset: $name"
+            curl --fail --location --silent --show-error --retry 3 \\
+              -H "Authorization: Bearer $GH_TOKEN" \\
+              "$url" \\
               -o "$root/$name"
-          done
+          done < "$RUNNER_TEMP/resonate-assets.tsv"
           cd "$root"
           printf '%s\n' \
             "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c  model.safetensors" \
