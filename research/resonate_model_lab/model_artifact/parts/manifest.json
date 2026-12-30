@@ -1,0 +1,24 @@
+{
+  "artifact": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+  "format": "lossless_fixed_size_chunks",
+  "chunk_size_bytes": 36700160,
+  "original_size_bytes": 105454144,
+  "original_sha256": "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169",
+  "parts": [
+    {
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf.part000",
+      "size_bytes": 36700160,
+      "sha256": "d56e4cf8fd11c7396b323aa0415e7d50e4ed3e34d4b183637243e17bbf4c5a8e"
+    },
+    {
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf.part001",
+      "size_bytes": 36700160,
+      "sha256": "75f2b2a4dacb0a10039904647ad352e76d43c5486112e053751db406ca6dad57"
+    },
+    {
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf.part002",
+      "size_bytes": 32053824,
+      "sha256": "ebc94c00d1d183337d8f581983b5aee0e540e2f3c989d1729f6ac67bfb9db86c"
+    }
+  ]
+}
