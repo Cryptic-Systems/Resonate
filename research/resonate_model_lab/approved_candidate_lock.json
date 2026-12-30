@@ -125,9 +125,9 @@
     "eligible_for_packaging": false
   },
   "owner_provisioned_reproduction": {
-    "workflow_run_id": 52787223313,
-    "workflow_commit": "598c7d1668dfca38dfe1ba96e9eda3c1562029cb",
-    "artifact_id": 18256231405,
+    "workflow_run_id": 52789184967,
+    "workflow_commit": "f7222fde1db6a47ae80e73989222460fe75df39b",
+    "artifact_id": 18257930369,
     "artifact_name": "resonate-smollm2-135m-q4km-owner-provisioned",
     "file": "Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf",
     "exact_byte_size": 105453920,
@@ -145,6 +145,7 @@
     "source_provisioning_exception_approved": true,
     "eligible_for_benchmark_after_offline_runner_gate": true,
     "eligible_for_packaging": false,
-    "production_approval": false
+    "production_approval": false,
+    "artifact_archive_sha256": "295406eba394a0851e7a8d867e52bedc17b90c560a20c9860c8be8082f05afe9"
   }
 }
