@@ -2,7 +2,7 @@
 
 This directory is the only accepted input location for a reproducible conversion of the pinned SmolLM2-135M Instruct source checkpoint.
 
-**Do not download model weights from CI, the app, or a benchmark script.** The project owner must download the pinned source files separately, verify them locally, and upload the prepared snapshot to this directory.
+**The app and benchmark runner must never download model weights.** For the controlled reproduction workflow only, the project owner has approved CI retrieval of the exact assets from GitHub draft release `504012764` (`resonate-smollm2-source-2026-12-30`). The workflow pins the release ID, each asset ID, filename, size and SHA-256, checks that the release remains a draft, then independently verifies downloaded bytes. It has no Hugging Face or arbitrary-URL fallback. This is a narrow build-time provisioning exception; it does not permit runtime model downloads or network inference.
 
 ## Required upstream input
 
@@ -14,27 +14,21 @@ This directory is the only accepted input location for a reproducible conversion
 Also provide these files from the same immutable revision:
 `config.json`, `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`, `vocab.json`, and `merges.txt`. `generation_config.json` is optional.
 
-## Prepare the repository upload
+## Owner-provisioned draft release
 
-Place the downloaded source files in a local directory, for example `/path/to/SmolLM2-135M-Instruct`, then run:
+The source snapshot is provisioned in the owner-controlled draft release:
 
-```bash
-python3 tools/model_lab/prepare_source_model_snapshot.py \
-  --input-dir /path/to/SmolLM2-135M-Instruct \
-  --output-dir /path/to/source_model_artifact
-```
+- Release ID: `504012764`
+- Tag: `resonate-smollm2-source-2026-12-30`
+- Weight asset ID: `972190376`
+- Weight filename: `model.safetensors`
+- Expected weight size: `269060552` bytes
+- Expected weight SHA-256: `5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c`
 
-The helper refuses any weight file whose exact size or SHA-256 differs from the pinned source. It also checks the model architecture and tokenizer vocabulary/chat-template metadata. It splits the 269 MB weights into 20 MiB parts, records a manifest for every part, copies the tokenizer/configuration files and writes a snapshot manifest containing their SHA-256 hashes. It performs no downloads.
-
-Upload the generated contents, preserving paths, to:
-- `research/resonate_model_lab/source_model_artifact/parts/`
-- `research/resonate_model_lab/source_model_artifact/metadata/`
-- `research/resonate_model_lab/source_model_artifact/source_snapshot_manifest.json`
-
-The parts directory contains its own `manifest.json`. Do not rename, recompress or edit any part after the manifest is created.
+The release also contains the required configuration/tokenizer assets. Keep the release as a draft. Do not upload a partial `.part` file, rename an incomplete download, or replace assets without updating the pinned identity and checksums through review.
 
 ## Conversion workflow
 
-Once the owner-provisioned files are present, the workflow `.github/workflows/reproduce-model-quantization.yml` can be run manually or will start when source parts/metadata are updated. It checks out the pinned llama.cpp source and installs conversion dependencies, but it does **not** download model weights or tokenizer files. It assembles the pinned weights from the repository parts, verifies the full SHA-256, converts locally to BF16 GGUF and quantizes to Q4_K_M without an external imatrix corpus.
+The workflow `.github/workflows/reproduce-model-quantization.yml` is run manually. It checks that the exact owner-controlled draft release is still a draft and that all eight required assets match their pinned IDs, names, sizes and GitHub API digests. It retrieves those exact release assets, independently verifies each downloaded file with SHA-256, generates a source snapshot manifest, converts locally to BF16 GGUF and quantizes to Q4_K_M without an external imatrix corpus. It has no Hugging Face fallback. The model is downloaded only inside this controlled build workflow; it is never downloaded by the app or benchmark runner.
 
 The earlier CI-generated reproduction artifact is quarantined and is not an approved benchmark or packaging input because its source weights were downloaded by CI. Only a later owner-provisioned reproduction may be considered for promotion.
