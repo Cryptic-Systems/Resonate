@@ -180,7 +180,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           python - <<'PY'
           import hashlib, json, pathlib
-          root = pathlib.Path(".")
+          root = pathlib.Path("research/resonate_model_lab/source_model_artifact/metadata")
           names = ["config.json", "generation_config.json", "merges.txt", "special_tokens_map.json", "tokenizer.json", "tokenizer_config.json", "vocab.json"]
           manifest = {
             "upstream_repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
