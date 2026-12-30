@@ -39,7 +39,7 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 
 ## First experiment and approval gates
 
-The first model experiment remains an unmodified 135M baseline. It cannot begin until the exact artifact is provisioned and verified, conversion provenance is closed, a local runner is built, and network isolation is demonstrated. No model weights are downloaded by CI or application code.
+The first model experiment remains an unmodified 135M baseline. The six repository parts have been reassembled and independently checked against the manifest; the exact 105,454,144-byte artifact matches SHA-256 `bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169`. The baseline cannot begin until conversion-input provenance is closed, a local runner is built from the pinned llama.cpp source, and OS-level network isolation is demonstrated. No model weights are downloaded by CI or application code.
 
 No dataset is technically promoted for training. The 217 pilot examples were drafted with AI assistance in this Model Lab workflow; they are not an externally sourced teacher/model dataset. Pilot 6's 50 examples have scoped rights authorization for Resonate model use; Pilots 1–5 have project-owner rights authorization recorded in [the musical-pilots model-use authorization](reviews/musical_pilots_1_5_model_use_authorization.md). No fine-tuning method, training environment, compute plan, inference runtime or production integration has been approved. Teacher-generated synthetic data and distillation require separate explicit approval. Keep all product-specific examples grounded in verified repository implementation evidence.
 
