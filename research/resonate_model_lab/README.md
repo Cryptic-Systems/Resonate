@@ -36,6 +36,9 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 - `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 audit.
 - `tools/model_lab/audit_gguf_metadata.py`: read-only GGUF header and metadata validation; does not execute tokenization or inference.
 - `tools/model_lab/package_model_artifact.py`: lossless chunking/reassembly with per-part and whole-file SHA-256 verification.
+- `tools/model_lab/prepare_source_model_snapshot.py`: prepares an owner-provisioned pinned source snapshot without downloading model files.
+- [Source model provisioning](source_model_artifact/README.md): exact upstream source inputs, chunking and repository upload instructions.
+- [Reproducible quantization](reproducible_quantization.md): owner-provisioned conversion process and quarantined first attempt.
 - [Model artifact storage and offline APK packaging](model_artifact_storage_and_offline_packaging.md): repository limits and the bundled-model build plan.
 - [Pinned llama.cpp reference-runner workflow](../../.github/workflows/model-reference-runner.yml): builds a local CLI from the pinned source revision without downloading model weights.
 - `tools/model_lab/score_benchmark.py`: validates model outputs and prepares a transparent review report.
@@ -43,7 +46,7 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 
 ## First experiment and approval gates
 
-The first model experiment remains an unmodified 135M baseline. The six repository parts have been reassembled and independently checked against the manifest; the exact 105,454,144-byte artifact matches SHA-256 `bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169`. The baseline cannot begin until conversion-input provenance is closed, a local runner is built from the pinned llama.cpp source, and OS-level network isolation is demonstrated. No model weights are downloaded by CI or application code.
+The first model experiment remains an unmodified 135M baseline. The six repository parts have been reassembled and independently checked against the manifest; the exact 105,454,144-byte artifact matches SHA-256 `bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169`. The baseline cannot begin until the source weights are owner-provisioned, conversion-input provenance is closed using those local files, and the local runner executes inside a demonstrated OS/container network boundary. The first CI reproduction downloaded model weights and is quarantined; it is not an eligible candidate. No model weights are downloaded by CI or application code.
 
 No dataset is technically promoted for training. The 217 pilot examples were drafted with AI assistance in this Model Lab workflow; they are not an externally sourced teacher/model dataset. Pilot 6's 50 examples have scoped rights authorization for Resonate model use; Pilots 1–5 have project-owner rights authorization recorded in [the musical-pilots model-use authorization](reviews/musical_pilots_1_5_model_use_authorization.md). No fine-tuning method, training environment, compute plan, inference runtime or production integration has been approved. Teacher-generated synthetic data and distillation require separate explicit approval. Keep all product-specific examples grounded in verified repository implementation evidence.
 

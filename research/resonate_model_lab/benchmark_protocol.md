@@ -1,6 +1,6 @@
 # Controlled offline benchmark protocol
 
-Status: repository artifact reconstruction, exact-byte verification, pinned reference-runner build, and one exploratory runtime smoke test are complete. The smoke test is not a benchmark and did not satisfy the OS/container network-isolation gate. The controlled benchmark entry gates below remain mandatory.
+Status: repository artifact reconstruction, exact-byte verification, pinned reference-runner build, and one exploratory runtime smoke test are complete. The smoke test is not a benchmark and did not satisfy the OS/container network-isolation gate. A later CI quantization attempt used the pinned source SHA but downloaded model weights inside CI; its output is quarantined and cannot be used. The controlled benchmark entry gates below remain mandatory.
 
 ## Purpose
 
@@ -12,7 +12,7 @@ Before the selected 135M model is loaded:
 
 1. Reconstruct the model from the six project-owner-uploaded repository parts using `tools/model_lab/package_model_artifact.py assemble`. The assembled file must match the pinned SHA-256 and exact byte count. This repository reconstruction has been completed and verified locally; do not fetch model weights from a script, app, CI job or benchmark runner.
 2. Verify the exact 135M GGUF SHA-256 against its lock record in `approved_candidate_lock.json`.
-3. Verify whether the third-party quantiser consumed the exact pinned upstream reference weight blob. The public conversion record does not attest source-blob identity. Obtain a quantiser record tying the conversion to the pinned source SHA-256, or independently reproduce the GGUF from the pinned source weights and compare/replace the artifact under a separately reviewed lock update. Until then, conversion-input provenance remains unresolved.
+3. Do not use the third-party artifact for the controlled benchmark while conversion-input provenance is unresolved. The public conversion record does not attest source-blob identity. A Resonate reproduction was attempted from the pinned source SHA, but its workflow downloaded the source weights in CI and therefore violated the owner-provisioned input gate. Its output is quarantined. Close provenance only by using owner-provisioned repository parts and a local conversion workflow that performs no model-weight downloads.
 4. Run `audit_model_package.py` against the complete package. The package must be at most 300,000,000 bytes. Include every required tokenizer/configuration/metadata/licence file; do not count only the GGUF weights.
 5. Retain the applicable Apache-2.0 licence and notices with the package.
 6. Build a local reference runner from the pinned llama.cpp release. Record the full source commit, build flags, compiler, target architecture and binary hash. Do not use a hosted inference provider or server.

@@ -1,41 +1,33 @@
 # Reproducible SmolLM2-135M quantization
 
-## Why this exists
+## Current status
 
-The selected third-party Q4_K_M GGUF loads successfully, but its public conversion record does not bind the exact GGUF bytes to the pinned upstream weight-file SHA-256. The third-party record identifies llama.cpp b3991 and use of an imatrix calibration corpus, but not the exact source tensor digest or complete command. Resonate therefore reproduces its own Q4_K_M artifact from a pinned upstream checkpoint instead of treating the third-party artifact as provenance-closed.
+A first Resonate reproduction attempt converted the pinned upstream weights to BF16 GGUF and quantized them to Q4_K_M. It produced a 105,453,920-byte artifact with SHA-256 `6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a`. The source weight SHA matched the pinned upstream file.
 
-## Reproduction inputs
+However, that attempt downloaded the source weights inside GitHub Actions. This violates the Model Lab's owner-provisioned/no-CI-model-download rule. The artifact is **quarantined** and is not eligible for benchmark, training, or APK packaging. Its hash is retained in `approved_candidate_lock.json` for audit only.
+
+## Approved reproduction inputs
 
 - Upstream repository: `HuggingFaceTB/SmolLM2-135M-Instruct`
 - Immutable revision: `6b3d851cd28e23bd801765dc95ba124bdbc19d52`
 - Source file: `model.safetensors`
+- Required source size: `269060552` bytes
 - Required source SHA-256: `5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c`
+- Required local tokenizer/configuration files: `config.json`, `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`, `vocab.json`, `merges.txt`
 - Conversion/quantization source: llama.cpp commit `fc83a9e58479e4dd70054daa7afe5184c1bbe545` (release b3991)
 - Converter: `convert_hf_to_gguf.py`, output type BF16
 - Quantizer: `llama-quantize`, output type `Q4_K_M`
-- Importance matrix: none. This avoids silently inheriting the third-party calibration corpus, which is a mixed-domain corpus and not a Resonate music curriculum.
+- Importance matrix: none.
 
-The pinned upstream file is identified in the upstream repository history as a duplicate from the DPO-tuned `smollm2-135M-8k-lc100k-dpo-ultaf-ep2` checkpoint. The reproduction starts from that exact pinned Instruct repository file, not an assumed SFT-era checkpoint.
+## Owner-provisioned source snapshot
 
-## Workflow
+Follow [source model provisioning](source_model_artifact/README.md). The project owner downloads the exact pinned source snapshot outside CI and runs `tools/model_lab/prepare_source_model_snapshot.py`. The helper verifies the exact weight size/SHA, checks architecture and tokenizer metadata, splits weights into 20 MiB parts and records hashes for all supplied metadata files. The generated parts and metadata are then uploaded into `source_model_artifact/` in the repository.
 
-Run [Reproduce Resonate SmolLM2-135M quantization](../../.github/workflows/reproduce-model-quantization.yml) manually or by changing this workflow/documentation on the feature branch.
-
-The workflow:
-1. Checks out the exact llama.cpp commit and verifies its full SHA.
-2. Installs pinned Python conversion dependencies and records the resolved environment.
-3. Downloads only the model files from the immutable upstream revision.
-4. Verifies the exact `model.safetensors` SHA-256 before conversion.
-5. Converts to BF16 GGUF and quantizes locally to Q4_K_M, with no imatrix dataset.
-6. Audits GGUF metadata and enforces the 300,000,000-byte limit.
-7. Records input/output hashes, exact source revisions, conversion method and environment in `provenance.json`.
-8. Uploads the generated model as a short-lived research artifact.
-
-No user-facing app, model runner, or inference workflow downloads model weights. The workflow is a research-time conversion process only. The subsequent benchmark must run in a separately demonstrated network-isolated container.
+The replacement workflow `.github/workflows/reproduce-model-quantization.yml` runs only against those repository-provisioned parts. It checks out pinned llama.cpp source code and installs conversion dependencies, but never downloads model weights or tokenizer files. It assembles the weights locally from the committed parts, verifies their exact SHA-256, converts and quantizes.
 
 ## Promotion rules
 
-- The generated artifact is not automatically the selected lock artifact until its workflow completes, its output SHA/size are reviewed, and it passes metadata/runtime checks.
-- Keep the third-party artifact hash as a historical reference; do not claim that it was generated from the pinned upstream weight blob.
-- The Resonate-built artifact is a new quantization output. Its SHA-256 will differ from the third-party file and must be added to the candidate lock only after verification.
-- This is not model training or fine-tuning. No training data, validation data, held-out data, teacher output or private user data is used.
+- Do not use the quarantined CI-generated artifact for benchmark, training or packaging.
+- The third-party artifact remains a historical reference only; its conversion input remains unattested.
+- A new owner-provisioned conversion output is not selected automatically. Verify its exact hash, size, GGUF metadata and offline inference behaviour before updating the candidate lock.
+- This is quantization, not model training or fine-tuning. No training data, validation data, held-out data, teacher output or private user data is used.

@@ -170,8 +170,15 @@ class ModelLabToolTests(unittest.TestCase):
         self.assertEqual(artifact["sha256"], "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169")
         self.assertEqual(artifact["xet_hash"], "4f2c8afe65b92497643dbee5024827d8fd18d3688a92e8dcdb7822e548d72948")
         self.assertIsNone(artifact["exact_byte_size"])
-        self.assertEqual(artifact["conversion_provenance_status"], "reference_source_weight_pinned_conversion_input_not_attested")
+        self.assertEqual(artifact["conversion_provenance_status"], "third_party_input_unattested")
         self.assertIsNone(artifact["conversion_source_weight_sha256"])
+        quarantined = lock["quarantined_reproduction"]
+        self.assertEqual(quarantined["workflow_run_id"], 52746394918)
+        self.assertEqual(quarantined["exact_byte_size"], 105453920)
+        self.assertEqual(quarantined["sha256"], "6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a")
+        self.assertEqual(quarantined["status"], "quarantined_not_eligible")
+        self.assertIs(quarantined["eligible_for_benchmark"], False)
+        self.assertIs(quarantined["eligible_for_packaging"], False)
         self.assertIn("fc83a9e58479e4dd70054daa7afe5184c1bbe545", artifact["quantizer_runtime_reference"])
         gates = lock["gates"]
         self.assertEqual(gates["complete_package_max_bytes"], 300_000_000)

@@ -7,11 +7,12 @@
     "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
     "licence": "Apache-2.0",
     "weight_revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
-    "weight_revision_status": "reference_weight_blob_pinned; Resonate reproduction workflow added; third-party artifact remains unattested",
+    "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
     "notes": [
-      "The upstream reference model.safetensors blob is now pinned by immutable revision, SHA-256 and Xet hash.",
-      "The public third-party GGUF conversion record still does not attest that this exact source blob was consumed. The pinned upstream blob is a reproducible reference, not proof of conversion input identity.",
-      "To close provenance, obtain a quantiser record tying the conversion to this exact blob or independently reproduce the GGUF from this pinned source and compare/replace the artifact under a separately reviewed lock update."
+      "The upstream reference model.safetensors blob is pinned by immutable revision, exact byte count, SHA-256 and Xet hash.",
+      "The third-party GGUF conversion record identifies llama.cpp b3991 and an imatrix corpus but does not attest that this exact source blob was consumed.",
+      "A Resonate quantization attempt reproduced Q4_K_M from the pinned source SHA, but the workflow downloaded model weights inside CI. That violates the owner-provisioned/no-CI-model-download gate; the resulting artifact is quarantined and is not eligible for benchmark or packaging.",
+      "Only a reproduction using owner-provisioned repository parts and local conversion may close this gate."
     ],
     "reference_weight_artifact": {
       "file": "model.safetensors",
@@ -36,7 +37,7 @@
     "licence_metadata": "Apache-2.0",
     "conversion_source_weight_revision": null,
     "conversion_source_weight_sha256": null,
-    "conversion_provenance_status": "third_party_input_unattested; Resonate reproducible conversion pending"
+    "conversion_provenance_status": "third_party_input_unattested"
   },
   "gates": {
     "complete_package_max_bytes": 300000000,
@@ -48,10 +49,9 @@
     "distillation_or_teacher_generated_data": false
   },
   "required_before_benchmark": [
-    "Provision the exact 135M artifact through an explicitly approved offline process; do not fetch it from the app, CI or benchmark scripts.",
-    "Verify the exact GGUF SHA-256 against the pinned value before loading.",
-    "Measure exact file bytes and complete package bytes; publisher-reported 105 MB is not an audit result and the complete package must not exceed 300,000,000 bytes.",
-    "Obtain evidence that the quantiser used the pinned upstream reference weight blob, or independently reproduce the GGUF from the pinned upstream weights and verify artifact identity.",
+    "Provision the pinned upstream source weights and tokenizer/configuration files through the project owner; do not download model files in CI, app code, conversion scripts or benchmark scripts.",
+    "Verify the source model.safetensors exact byte count and SHA-256 against the pinned source lock before conversion.",
+    "Convert and quantize only from the owner-provisioned repository parts; verify the resulting GGUF hash and complete package size.",
     "Retain Apache-2.0 licence text and all required notices.",
     "Verify embedded tokenizer and chat-template metadata.",
     "Build and run the pinned local llama.cpp CLI with network disabled at the OS/container boundary; preserve raw benchmark outputs.",
@@ -107,5 +107,20 @@
       "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF/blob/b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338/SmolLM2-360M-Instruct-Q4_K_M.gguf",
       "llama_cpp_release": "https://github.com/ggml-org/llama.cpp/releases/tag/b3991"
     }
+  },
+  "quarantined_reproduction": {
+    "workflow_run_id": 52746394918,
+    "artifact_name": "resonate-smollm2-135m-q4km-reproduced",
+    "file": "Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf",
+    "exact_byte_size": 105453920,
+    "sha256": "6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a",
+    "upstream_weight_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+    "llama_cpp_commit": "fc83a9e58479e4dd70054daa7afe5184c1bbe545",
+    "quantisation": "Q4_K_M",
+    "imatrix": null,
+    "status": "quarantined_not_eligible",
+    "reason": "The CI workflow downloaded model weights instead of using owner-provisioned repository parts.",
+    "eligible_for_benchmark": false,
+    "eligible_for_packaging": false
   }
 }

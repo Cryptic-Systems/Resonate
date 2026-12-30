@@ -6,27 +6,27 @@ on:
     branches:
       - feature/companion-musical-intelligence
     paths:
-      - ".github/workflows/reproduce-model-quantization.yml"
-      - "research/resonate_model_lab/reproducible_quantization.md"
-      - "research/resonate_model_lab/benchmark_protocol.md"
+      - "research/resonate_model_lab/source_model_artifact/parts/**"
+      - "research/resonate_model_lab/source_model_artifact/metadata/**"
+      - "research/resonate_model_lab/source_model_artifact/source_snapshot_manifest.json"
 
 permissions:
   contents: read
 
 concurrency:
-  group: resonate-model-quantization-reproduction
+  group: resonate-owner-provisioned-model-quantization
   cancel-in-progress: true
 
 jobs:
   reproduce:
-    name: Convert pinned upstream weights and quantize locally
+    name: Convert owner-provisioned pinned weights and quantize locally
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - name: Checkout Resonate research configuration
+      - name: Checkout Resonate repository and owner-provisioned source parts
         uses: actions/checkout@v4
 
-      - name: Checkout pinned llama.cpp source
+      - name: Checkout pinned llama.cpp source code only
         uses: actions/checkout@v4
         with:
           repository: ggml-org/llama.cpp
@@ -41,11 +41,30 @@ jobs:
           test "$actual" = "fc83a9e58479e4dd70054daa7afe5184c1bbe545"
           echo "Verified llama.cpp source: $actual"
 
+      - name: Verify owner-provisioned source snapshot manifest
+        run: |
+          set -euo pipefail
+          test -s research/resonate_model_lab/source_model_artifact/parts/manifest.json
+          test -s research/resonate_model_lab/source_model_artifact/source_snapshot_manifest.json
+          python - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path("research/resonate_model_lab/source_model_artifact")
+          manifest = json.loads((root / "source_snapshot_manifest.json").read_text())
+          assert manifest["upstream_revision"] == "6b3d851cd28e23bd801765dc95ba124bdbc19d52"
+          assert manifest["weight_sha256"] == "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"
+          for name, expected in manifest["metadata_files"].items():
+              path = root / "metadata" / name
+              assert path.is_file(), f"missing owner-provisioned metadata: {name}"
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              assert digest == expected["sha256"], f"metadata SHA mismatch: {name}"
+              assert path.stat().st_size == expected["size_bytes"], f"metadata size mismatch: {name}"
+          print("Owner-provisioned source snapshot manifest verified.")
+          PY
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11.11"
-          cache: pip
 
       - name: Install pinned conversion dependencies
         run: |
@@ -58,32 +77,19 @@ jobs:
             transformers==4.45.2 \
             safetensors==0.5.3 \
             protobuf==4.25.5 \
-            huggingface_hub==0.27.1 \
             tokenizers==0.20.3 \
             tqdm==4.67.1 \
             pyyaml==6.0.2
 
-      - name: Download only the pinned upstream model files
-        env:
-          HF_HUB_DISABLE_TELEMETRY: "1"
-          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      - name: Assemble pinned source weights from repository parts
         run: |
           set -euo pipefail
-          python - <<'PY'
-          from huggingface_hub import snapshot_download
-          snapshot_download(
-              repo_id="HuggingFaceTB/SmolLM2-135M-Instruct",
-              revision="6b3d851cd28e23bd801765dc95ba124bdbc19d52",
-              local_dir="upstream-model",
-              allow_patterns=["model.safetensors", "*.json", "*.txt"],
-          )
-          PY
-          actual="$(sha256sum upstream-model/model.safetensors | cut -d ' ' -f1)"
-          test "$actual" = "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"
-          echo "Pinned upstream weight SHA-256 verified: $actual"
-          find upstream-model -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+          python tools/model_lab/package_model_artifact.py assemble \
+            --input-dir research/resonate_model_lab/source_model_artifact/parts \
+            --output research/resonate_model_lab/source_model_artifact/metadata/model.safetensors \
+            --expected-sha256 5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c
 
-      - name: Build pinned CPU-only converter and reference CLI
+      - name: Build CPU-only converter and quantizer
         run: |
           set -euo pipefail
           cmake -S llama.cpp -B build -G Ninja \
@@ -106,34 +112,35 @@ jobs:
             -DGGML_BUILD_EXAMPLES=OFF
           cmake --build build --target llama-cli llama-quantize --parallel 2
 
-      - name: Convert pinned safetensors to BF16 GGUF
+      - name: Convert owner-provisioned safetensors to BF16 GGUF
         run: |
           set -euo pipefail
-          python llama.cpp/convert_hf_to_gguf.py upstream-model \
+          python llama.cpp/convert_hf_to_gguf.py \
+            research/resonate_model_lab/source_model_artifact/metadata \
             --outfile source-bf16.gguf \
             --outtype bf16 \
             --model-name "Resonate SmolLM2-135M-Instruct"
 
-      - name: Quantize from pinned BF16 source without external imatrix data
+      - name: Quantize and audit the locally produced model
         run: |
           set -euo pipefail
           mkdir -p output
           build/bin/llama-quantize source-bf16.gguf output/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf Q4_K_M
-          test -s output/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf
           python tools/model_lab/audit_gguf_metadata.py output/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf --require-chat-template
           size="$(stat -c '%s' output/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf)"
           test "$size" -le 300000000
           sha256sum output/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf
 
-      - name: Record complete conversion and quantization provenance
+      - name: Record provenance and upload research artifact
         run: |
           set -euo pipefail
           mkdir -p artifact
           cp output/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf artifact/
+          cp research/resonate_model_lab/source_model_artifact/source_snapshot_manifest.json artifact/
           python -m pip freeze --all > artifact/python-dependencies.freeze.txt
           cp llama.cpp/LICENSE artifact/LLAMA_CPP_LICENSE
           python - <<'PY'
-          import hashlib, json, pathlib, platform, subprocess
+          import hashlib, json, pathlib, platform
           model = pathlib.Path("artifact/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf")
           def sha(path):
               h = hashlib.sha256()
@@ -141,39 +148,35 @@ jobs:
                   for block in iter(lambda: f.read(1024 * 1024), b""):
                       h.update(block)
               return h.hexdigest()
+          source = json.loads(pathlib.Path("artifact/source_snapshot_manifest.json").read_text())
           info = {
               "candidate": "SmolLM2-135M-Instruct",
               "artifact": model.name,
               "artifact_bytes": model.stat().st_size,
               "artifact_sha256": sha(model),
-              "upstream_repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
-              "upstream_revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
-              "upstream_weight_file": "model.safetensors",
-              "upstream_weight_bytes": pathlib.Path("upstream-model/model.safetensors").stat().st_size,
-              "upstream_weight_sha256": sha("upstream-model/model.safetensors"),
-              "upstream_license": "Apache-2.0 (upstream repository metadata)",
+              "upstream_repository": source["upstream_repository"],
+              "upstream_revision": source["upstream_revision"],
+              "upstream_weight_bytes": source["weight_bytes"],
+              "upstream_weight_sha256": source["weight_sha256"],
               "llama_cpp_commit": "fc83a9e58479e4dd70054daa7afe5184c1bbe545",
               "converter": "convert_hf_to_gguf.py --outtype bf16",
               "quantizer": "llama-quantize Q4_K_M",
               "imatrix": None,
-              "conversion_policy": "No third-party calibration corpus or imatrix was used; quantization was reproduced from the pinned source weights.",
+              "model_weight_downloaded_by_ci": False,
+              "source_weight_origin": "owner-provisioned repository parts",
               "python": platform.python_version(),
               "platform": platform.platform(),
               "pip_freeze_sha256": sha("artifact/python-dependencies.freeze.txt"),
           }
           pathlib.Path("artifact/provenance.json").write_text(json.dumps(info, indent=2) + "\n")
-          pathlib.Path("artifact/SHA256SUMS").write_text(
-              f"{info['artifact_sha256']}  {model.name}\n"
-          )
+          pathlib.Path("artifact/SHA256SUMS").write_text(f"{info['artifact_sha256']}  {model.name}\n")
           print(json.dumps(info, indent=2))
           PY
-          file artifact/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf
-          cat artifact/SHA256SUMS
 
       - name: Upload reproducible Resonate model artifact
         uses: actions/upload-artifact@v4
         with:
-          name: resonate-smollm2-135m-q4km-reproduced
+          name: resonate-smollm2-135m-q4km-owner-provisioned
           path: artifact/
           if-no-files-found: error
           retention-days: 14
