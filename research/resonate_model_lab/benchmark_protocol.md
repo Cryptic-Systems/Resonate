@@ -10,7 +10,7 @@ Evaluate the sole initial candidate, SmolLM2-135M-Instruct Q4_K_M, against the f
 
 Before the selected 135M model is loaded:
 
-1. Reconstruct the model from the six project-owner-uploaded repository parts using `tools/model_lab/package_model_artifact.py assemble`. The assembled file must match the pinned SHA-256 and exact byte count. This repository reconstruction has been completed and verified locally; do not fetch model weights from a script, app, CI job or benchmark runner.
+1. Use the owner-provisioned Resonate GGUF artifact from the exact successful conversion run and verify its pinned SHA-256 and exact byte count. Its source checkpoint was owner-uploaded to draft release 504012764 and retrieved by the explicitly approved conversion workflow using only pinned release asset IDs. No model weights may be fetched by the app, inference runner, or any other CI workflow.
 2. Verify the exact 135M GGUF SHA-256 against its lock record in `approved_candidate_lock.json`.
 3. Use only the owner-provisioned Resonate reproduction recorded in `approved_candidate_lock.json`. The third-party GGUF remains a historical reference because its conversion input is unattested. The owner-provisioned source checkpoint was uploaded to the exact pinned draft release and retrieved by CI under the project owner's explicit, narrow build-time exception; all source assets passed identity and byte-level verification. The resulting artifact is eligible to enter the remaining benchmark gates, but not automatically approved for training, packaging or production.
 4. Run `audit_model_package.py` against the complete package. The package must be at most 300,000,000 bytes. Include every required tokenizer/configuration/metadata/licence file; do not count only the GGUF weights.
