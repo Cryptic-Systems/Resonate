@@ -23,9 +23,9 @@ The quantizer reported that 180 of 210 tensors required fallback quantization. P
 
 ## Owner-provisioned source snapshot
 
-Follow [source model provisioning](source_model_artifact/README.md). The project owner downloads the exact pinned source snapshot outside CI and runs `tools/model_lab/prepare_source_model_snapshot.py`. The helper verifies the exact weight size/SHA, checks architecture and tokenizer metadata, splits weights into 20 MiB parts and records hashes for all supplied metadata files. The generated parts and metadata are then uploaded into `source_model_artifact/` in the repository.
+Follow [source model provisioning](source_model_artifact/README.md). The project owner provisioned the exact pinned source checkpoint and tokenizer/configuration files in owner-controlled draft release 504012764. The conversion workflow verifies the release remains a draft, checks the exact release ID and all eight pinned asset IDs, names, sizes and GitHub API digests, then retrieves only those assets. It independently verifies the downloaded bytes against the pinned SHA-256 values before generating the source snapshot manifest.
 
-The replacement workflow `.github/workflows/reproduce-model-quantization.yml` runs only against those repository-provisioned parts. It checks out pinned llama.cpp source code and installs conversion dependencies, but never downloads model weights or tokenizer files. It assembles the weights locally from the committed parts, verifies their exact SHA-256, converts and quantizes.
+This is an explicitly approved, narrow build-time CI retrieval exception for owner-provisioned assets. It does not permit Hugging Face fallback, arbitrary URLs, app/runtime downloads or benchmark-runner downloads. The pinned llama.cpp source is checked out separately; conversion and quantization then run locally on the CI worker using only the verified owner-provisioned files.
 
 ## Promotion rules
 
