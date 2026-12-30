@@ -123,3 +123,8 @@ The first-pass internal desk review and row-level register are documented in [th
 ## Specialist review preparation
 
 Reviewers should follow the [specialist review protocol](../reviews/specialist_review_protocol.md) and submit one evidence-backed record per example using the [review-record schema](../reviews/specialist_review_record.schema.json). The [record template](../reviews/specialist_review_record.template.json) is illustrative only. Independent specialist review and rights clearance are separate gates; no example is approved for training by completing a technical review alone.
+
+
+## Musical Intelligence editorial refinement
+
+The targeted editorial pass for Pilots 1–5 is recorded in [the editorial refinement report](../reviews/musical_intelligence_editorial_refinement.md). It removes repetitive prompt/objective templates from Pilot 4 (Audio Engineering and DSP) and Pilot 5 (Critical Listening) while preserving dataset counts, splits, IDs, duplicate groups, target responses, draft status and pending rights review. This is editorial work only, not specialist certification or training approval.

@@ -50,3 +50,8 @@ The first-pass desk review of Musical Foundations Pilots 1–5 (167 examples) is
 ## Specialist review preparation
 
 The structured review process for Musical Intelligence Pilots 1–5 is defined in [the specialist review protocol](reviews/specialist_review_protocol.md), with a machine-readable [review-record schema](reviews/specialist_review_record.schema.json) and [illustrative record template](reviews/specialist_review_record.template.json). Reviews are per-example, independent and evidence-backed. Specialist review is separate from rights clearance and does not itself approve training.
+
+
+## Musical Intelligence editorial refinement
+
+The editorial refinement of Pilots 1–5 is documented in [the editorial refinement report](reviews/musical_intelligence_editorial_refinement.md). Prompt and learning-objective templates were diversified in Pilots 4 and 5; corpus integrity and benchmark separation were rechecked. All 167 musical examples remain draft and rights-review pending.
