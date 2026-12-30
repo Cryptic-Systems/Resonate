@@ -1,6 +1,6 @@
 # Controlled offline benchmark protocol
 
-Status: repository artifact reconstruction and exact-byte verification are complete. No inference has been run. The remaining entry gates below are still mandatory.
+Status: repository artifact reconstruction, exact-byte verification, pinned reference-runner build, and one exploratory runtime smoke test are complete. The smoke test is not a benchmark and did not satisfy the OS/container network-isolation gate. The controlled benchmark entry gates below remain mandatory.
 
 ## Purpose
 

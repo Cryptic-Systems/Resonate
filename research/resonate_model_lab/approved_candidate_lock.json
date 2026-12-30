@@ -7,7 +7,7 @@
     "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
     "licence": "Apache-2.0",
     "weight_revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
-    "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
+    "weight_revision_status": "reference_weight_blob_pinned; Resonate reproduction workflow added; third-party artifact remains unattested",
     "notes": [
       "The upstream reference model.safetensors blob is now pinned by immutable revision, SHA-256 and Xet hash.",
       "The public third-party GGUF conversion record still does not attest that this exact source blob was consumed. The pinned upstream blob is a reproducible reference, not proof of conversion input identity.",
@@ -36,7 +36,7 @@
     "licence_metadata": "Apache-2.0",
     "conversion_source_weight_revision": null,
     "conversion_source_weight_sha256": null,
-    "conversion_provenance_status": "reference_source_weight_pinned_conversion_input_not_attested"
+    "conversion_provenance_status": "third_party_input_unattested; Resonate reproducible conversion pending"
   },
   "gates": {
     "complete_package_max_bytes": 300000000,
