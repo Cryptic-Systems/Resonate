@@ -43,8 +43,12 @@ class OfflineBaselineRunnerTests(unittest.TestCase):
             rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(len(rows), 33)
             self.assertEqual(rows[0], {"case_id": "CASE-00", "response": "Baseline response\n"})
-            self.assertEqual(run.call_count, 33)
-            command = run.call_args_list[0].args[0]
+            runner_calls = [
+                call for call in run.call_args_list
+                if call.args and call.args[0] and call.args[0][0] == str(runner)
+            ]
+            self.assertEqual(len(runner_calls), 33)
+            command = runner_calls[0].args[0]
             self.assertIn("--temp", command)
             self.assertIn("0.0", command)
             self.assertIn("--top-p", command)
