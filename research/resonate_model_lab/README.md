@@ -43,6 +43,7 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 - [Pinned llama.cpp reference-runner workflow](../../.github/workflows/model-reference-runner.yml): builds a local CLI from the pinned source revision without downloading model weights.
 - `tools/model_lab/score_benchmark.py`: validates model outputs and prepares a transparent review report.
 - `tools/model_lab/run_offline_baseline.py`: runs the fixed 33-case baseline through the pinned local CLI inside a network-isolated container.
+- `licenses/Apache-2.0.txt` and `licenses/SMOLLM2-NOTICE.md`: retain the model's upstream licence and attribution notice for complete-package auditing and future distribution.
 - `.github/workflows/run-offline-model-baseline.yml`: verifies exact model/runner artifacts, executes the baseline with Docker networking disabled and uploads raw outputs for human review.
 - `.github/workflows/model-lab-validation.yml`: fast Python syntax and model-lab unit-test workflow; research-only changes no longer need to rebuild the Android APK.
 - `reviews/`: human rubric scores, one JSONL record per case and candidate.
