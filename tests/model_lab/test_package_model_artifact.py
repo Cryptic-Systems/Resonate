@@ -22,6 +22,36 @@ class ModelArtifactPackagingTests(unittest.TestCase):
             self.assertEqual(payload, output.read_bytes())
             self.assertEqual(manifest["sha256"], result["sha256"])
 
+    def test_assembles_repository_owner_upload_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            parts = root / "parts"
+            parts.mkdir()
+            payloads = [b"resonate-model-" * 13, bytes(range(64)), b"final"]
+            records = []
+            import hashlib
+            for index, payload in enumerate(payloads):
+                name = f"artifact.gguf.part{index:03d}"
+                (parts / name).write_bytes(payload)
+                records.append({
+                    "file": name,
+                    "size_bytes": len(payload),
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                })
+            expected = b"".join(payloads)
+            manifest = {
+                "artifact": "artifact.gguf",
+                "format": "lossless_fixed_size_chunks",
+                "original_size_bytes": len(expected),
+                "original_sha256": hashlib.sha256(expected).hexdigest(),
+                "parts": records,
+            }
+            (parts / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            output = root / "rebuilt.gguf"
+            result = assemble_artifact(parts, output, manifest["original_sha256"])
+            self.assertEqual(expected, output.read_bytes())
+            self.assertEqual(len(expected), result["size_bytes"])
+
     def test_rejects_corrupted_part(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
