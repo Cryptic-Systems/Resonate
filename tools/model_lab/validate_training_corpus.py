@@ -28,12 +28,10 @@ def validate(path: Path, benchmark_path: Path | None = None, promote: bool = Fal
     rows=[]
     for line_no,line in enumerate(path.read_text(encoding="utf-8").splitlines(),1):
         if not line.strip():
-            errors.append(f"line {line_no}: blank JSONL line")
-            continue
+            errors.append(f"line {line_no}: blank JSONL line"); continue
         try: row=json.loads(line)
         except json.JSONDecodeError as exc:
-            errors.append(f"line {line_no}: invalid JSON: {exc.msg}")
-            continue
+            errors.append(f"line {line_no}: invalid JSON: {exc.msg}"); continue
         if not isinstance(row,dict):
             errors.append(f"line {line_no}: example must be an object"); continue
         missing=REQUIRED-row.keys()
@@ -41,39 +39,58 @@ def validate(path: Path, benchmark_path: Path | None = None, promote: bool = Fal
         if missing: errors.append(f"line {line_no}: missing fields {sorted(missing)}")
         if extra and schema.get("additionalProperties") is False: errors.append(f"line {line_no}: unknown fields {sorted(extra)}")
         for field,allowed in (("domain",DOMAINS),("difficulty",DIFFICULTIES),("split",SPLITS),("licence_review",LICENCE)):
-            if field in row and row[field] not in allowed: errors.append(f"line {line_no}: invalid {field} {row[field]!r}")
+            value=row.get(field)
+            if field in row and (not isinstance(value,str) or value not in allowed):
+                errors.append(f"line {line_no}: invalid {field} {value!r}")
         for field in ("example_id","prompt","target_response","learning_objective","duplicate_group"):
-            if field in row and (not isinstance(row[field],str) or not row[field].strip()): errors.append(f"line {line_no}: {field} must be a non-empty string")
+            if field in row and (not isinstance(row[field],str) or not row[field].strip()):
+                errors.append(f"line {line_no}: {field} must be a non-empty string")
         if isinstance(row.get("example_id"),str) and not re.fullmatch(r"[A-Z0-9][A-Z0-9._-]{2,79}",row["example_id"]):
             errors.append(f"line {line_no}: invalid example_id format")
-        if isinstance(row.get("sources"),list):
-            if not row["sources"]: errors.append(f"line {line_no}: sources must not be empty")
-            for source in row["sources"]:
-                if not isinstance(source,dict): errors.append(f"line {line_no}: each source must be an object"); continue
-                if set(source)!={"reference","source_type","accessed_or_reviewed","licence"}: errors.append(f"line {line_no}: source fields must be reference, source_type, accessed_or_reviewed, licence")
-                if source.get("source_type") not in SOURCE_TYPES: errors.append(f"line {line_no}: invalid source_type")
+        sources=row.get("sources")
+        if not isinstance(sources,list) or not sources:
+            errors.append(f"line {line_no}: sources must be a non-empty array")
+        else:
+            for source in sources:
+                if not isinstance(source,dict):
+                    errors.append(f"line {line_no}: each source must be an object"); continue
+                if set(source)!={"reference","source_type","accessed_or_reviewed","licence"}:
+                    errors.append(f"line {line_no}: source fields must be reference, source_type, accessed_or_reviewed, licence")
+                source_type=source.get("source_type")
+                if not isinstance(source_type,str) or source_type not in SOURCE_TYPES:
+                    errors.append(f"line {line_no}: invalid source_type")
                 try: date.fromisoformat(source.get("accessed_or_reviewed",""))
                 except (ValueError,TypeError): errors.append(f"line {line_no}: invalid source date")
-                if not isinstance(source.get("reference"),str) or not source["reference"].strip(): errors.append(f"line {line_no}: empty source reference")
-                if not isinstance(source.get("licence"),str) or not source["licence"].strip(): errors.append(f"line {line_no}: empty source licence")
-        if not isinstance(row.get("tags"),list) or not row["tags"] or any(not isinstance(x,str) or not x.strip() for x in row["tags"]): errors.append(f"line {line_no}: tags must be a non-empty string array")
-        if row.get("review_status") is not None and row["review_status"] not in REVIEW: errors.append(f"line {line_no}: invalid review_status")
-        if promote and (row.get("review_status")!="approved" or row.get("licence_review")!="approved"):
+                for field in ("reference","licence"):
+                    value=source.get(field)
+                    if not isinstance(value,str) or not value.strip():
+                        errors.append(f"line {line_no}: empty or invalid source {field}")
+        tags=row.get("tags")
+        if not isinstance(tags,list) or not tags or any(not isinstance(x,str) or not x.strip() for x in tags):
+            errors.append(f"line {line_no}: tags must be a non-empty string array")
+        review_status=row.get("review_status")
+        if review_status is not None and (not isinstance(review_status,str) or review_status not in REVIEW):
+            errors.append(f"line {line_no}: invalid review_status")
+        if promote and (review_status!="approved" or row.get("licence_review")!="approved"):
             errors.append(f"line {line_no}: promotion requires approved review_status and licence_review")
-        if row.get("split")=="held_out" and promote: errors.append(f"line {line_no}: held_out examples cannot be promoted into training corpus")
+        if row.get("split")=="held_out" and promote:
+            errors.append(f"line {line_no}: held_out examples cannot be promoted into training corpus")
         rows.append((line_no,row))
     ids={}
     groups=defaultdict(set)
     prompts={}
     for line_no,row in rows:
         eid=row.get("example_id")
-        if eid in ids: errors.append(f"line {line_no}: duplicate example_id {eid!r} (line {ids[eid]})")
-        else: ids[eid]=line_no
+        if isinstance(eid,str):
+            if eid in ids: errors.append(f"line {line_no}: duplicate example_id {eid!r} (line {ids[eid]})")
+            else: ids[eid]=line_no
         group=row.get("duplicate_group")
-        if group: groups[group].add(row.get("split"))
-        prompt=norm(row.get("prompt","")) if isinstance(row.get("prompt",""),str) else ""
-        if prompt in prompts: errors.append(f"line {line_no}: duplicate normalised prompt (line {prompts[prompt]})")
-        else: prompts[prompt]=line_no
+        if isinstance(group,str) and group: groups[group].add(row.get("split"))
+        prompt=row.get("prompt")
+        if isinstance(prompt,str):
+            key=norm(prompt)
+            if key in prompts: errors.append(f"line {line_no}: duplicate normalised prompt (line {prompts[key]})")
+            else: prompts[key]=line_no
     for group,splits in groups.items():
         if len(splits)>1: errors.append(f"duplicate_group {group!r} crosses dataset splits: {sorted(splits)}")
     if benchmark_path:
@@ -82,10 +99,12 @@ def validate(path: Path, benchmark_path: Path | None = None, promote: bool = Fal
             if not line.strip(): continue
             try: item=json.loads(line)
             except json.JSONDecodeError: errors.append(f"benchmark line {n}: invalid JSON"); continue
-            if isinstance(item,dict) and isinstance(item.get("prompt"),str): benchmark_prompts.add(norm(item["prompt"]))
+            if isinstance(item,dict) and isinstance(item.get("prompt"),str):
+                benchmark_prompts.add(norm(item["prompt"]))
         for line_no,row in rows:
-            prompt=row.get("prompt","")
-            if isinstance(prompt,str) and norm(prompt) in benchmark_prompts: errors.append(f"line {line_no}: prompt duplicates an existing benchmark case")
+            prompt=row.get("prompt")
+            if isinstance(prompt,str) and norm(prompt) in benchmark_prompts:
+                errors.append(f"line {line_no}: prompt duplicates an existing benchmark case")
     if not rows: errors.append("dataset contains no examples")
     return errors
 
