@@ -2,9 +2,11 @@
 
 ## Current status
 
-A first Resonate reproduction attempt converted the pinned upstream weights to BF16 GGUF and quantized them to Q4_K_M. It produced a 105,453,920-byte artifact with SHA-256 `6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a`. The source weight SHA matched the pinned upstream file.
+The owner-provisioned Resonate reproduction completed successfully in workflow run 52787223313. The project owner uploaded the exact pinned source checkpoint and tokenizer/configuration assets to draft release 504012764. The explicitly approved build-time workflow retrieved only those exact release assets, verified release identity, draft status, asset IDs, names, sizes and API digests, then independently verified the downloaded bytes before conversion.
 
-However, that attempt downloaded the source weights inside GitHub Actions. This violates the Model Lab's owner-provisioned/no-CI-model-download rule. The artifact is **quarantined** and is not eligible for benchmark, training, or APK packaging. Its hash is retained in `approved_candidate_lock.json` for audit only.
+The resulting Q4_K_M artifact is 105,453,920 bytes with SHA-256 `6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a`. It is recorded in `approved_candidate_lock.json` as the owner-provisioned reproduction. This closes source-input provenance under the owner's explicit build-time CI retrieval exception. It does not establish inference quality, network isolation, Android runtime compatibility or production eligibility.
+
+The quantizer reported that 180 of 210 tensors required fallback quantization. Preserve this warning in all evaluation reports; do not describe the artifact as every tensor using pure Q4_K blocks. The GGUF header/metadata audit passed, but it did not load tensors or execute inference.
 
 ## Approved reproduction inputs
 
