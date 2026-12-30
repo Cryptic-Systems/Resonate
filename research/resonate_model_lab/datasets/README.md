@@ -60,3 +60,20 @@ python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/
 ```
 
 It remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+
+
+## Audio engineering and DSP pilot 4
+
+**Status: draft / pending review. Not approved for training.**
+
+The audio-engineering/DSP pilot contains 50 originally authored first-principles examples: 40 train and 10 validation. It covers digital audio fundamentals (sample rate, bit depth, Nyquist, aliasing, quantisation and dither); metering, gain staging and headroom; filters and EQ; compression, limiting and dynamics; stereo, polarity, phase and comb filtering; reverb, delay and modulation; signal flow and troubleshooting; loudness, LUFS and true peak; oversampling and latency.
+
+All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and `licence_review=pending`. Independent audio-engineering/DSP reviewers must verify technical definitions, measurement conventions, processor-dependent qualifications, practical recommendations and provenance. These are text-only educational examples; they do not imply Resonate can inspect waveforms, measure audio, detect faults or apply processing automatically.
+
+Validate with:
+
+```bash
+python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/audio_engineering_dsp_pilot_4.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
+```
+
+The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
