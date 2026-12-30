@@ -7,12 +7,13 @@
     "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
     "licence": "Apache-2.0",
     "weight_revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
-    "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
+    "weight_revision_status": "owner_provisioned_source_snapshot_verified_by_ci",
     "notes": [
       "The upstream reference model.safetensors blob is pinned by immutable revision, exact byte count, SHA-256 and Xet hash.",
       "The third-party GGUF conversion record identifies llama.cpp b3991 and an imatrix corpus but does not attest that this exact source blob was consumed.",
       "A Resonate quantization attempt reproduced Q4_K_M from the pinned source SHA, but the workflow downloaded model weights inside CI. That violates the owner-provisioned/no-CI-model-download gate; the resulting artifact is quarantined and is not eligible for benchmark or packaging.",
-      "Only a reproduction using owner-provisioned repository parts and local conversion may close this gate."
+      "Only a reproduction using owner-provisioned repository parts and local conversion may close this gate.",
+      "The project owner provisioned the exact pinned source weights and tokenizer/configuration files in draft release 504012764. The explicitly approved build-time CI workflow retrieved only those pinned asset IDs, verified release identity/draft status/API digests and independently verified downloaded bytes."
     ],
     "reference_weight_artifact": {
       "file": "model.safetensors",
@@ -49,13 +50,13 @@
     "distillation_or_teacher_generated_data": false
   },
   "required_before_benchmark": [
-    "Provision the pinned upstream source weights and tokenizer/configuration files through the project owner; do not download model files in CI, app code, conversion scripts or benchmark scripts.",
-    "Verify the source model.safetensors exact byte count and SHA-256 against the pinned source lock before conversion.",
-    "Convert and quantize only from the owner-provisioned repository parts; verify the resulting GGUF hash and complete package size.",
-    "Retain Apache-2.0 licence text and all required notices.",
-    "Verify embedded tokenizer and chat-template metadata.",
-    "Build and run the pinned local llama.cpp CLI with network disabled at the OS/container boundary; preserve raw benchmark outputs.",
-    "Record runner version, device environment, memory and latency measurements."
+    "Verify the owner-provisioned reproduction GGUF exact byte count and SHA-256 against owner_provisioned_reproduction.",
+    "Audit the complete local model package, including required notices, against the 300,000,000-byte ceiling.",
+    "Retain the applicable Apache-2.0 licence and notices with the package.",
+    "Verify embedded tokenizer and chat-template metadata and confirm the pinned runner renders the expected upstream chat template.",
+    "Build the pinned local llama.cpp CLI and run it with network disabled at an OS/container boundary; preserve evidence of the isolation mechanism.",
+    "Run all 33 fixed benchmark cases with unchanged generation settings and preserve raw outputs.",
+    "Record runner version, device environment, memory and latency measurements; human rubric review is required before any model-quality or production decision."
   ],
   "sources": {
     "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct",
@@ -122,5 +123,28 @@
     "reason": "The CI workflow downloaded model weights instead of using owner-provisioned repository parts.",
     "eligible_for_benchmark": false,
     "eligible_for_packaging": false
+  },
+  "owner_provisioned_reproduction": {
+    "workflow_run_id": 52787223313,
+    "workflow_commit": "598c7d1668dfca38dfe1ba96e9eda3c1562029cb",
+    "artifact_id": 18256231405,
+    "artifact_name": "resonate-smollm2-135m-q4km-owner-provisioned",
+    "file": "Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf",
+    "exact_byte_size": 105453920,
+    "sha256": "6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a",
+    "upstream_weight_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+    "source_release_id": 504012764,
+    "source_model_asset_id": 972190376,
+    "source_provisioning": "project-owner-uploaded exact pinned source assets in a GitHub draft release; build-time CI retrieval explicitly approved",
+    "llama_cpp_commit": "fc83a9e58479e4dd70054daa7afe5184c1bbe545",
+    "quantisation": "Q4_K_M",
+    "imatrix": null,
+    "quantizer_note": "llama.cpp reported fallback quantization for 180 of 210 tensors; this is a mixed fallback result under the Q4_K_M quantizer preset and must be retained in evaluation notes.",
+    "gguf_metadata_audit": "passed; header and metadata only, no tensor loading or inference",
+    "source_downloaded_by_ci": true,
+    "source_provisioning_exception_approved": true,
+    "eligible_for_benchmark_after_offline_runner_gate": true,
+    "eligible_for_packaging": false,
+    "production_approval": false
   }
 }
