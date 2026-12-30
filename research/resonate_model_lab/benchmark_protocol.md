@@ -1,6 +1,6 @@
 # Controlled offline benchmark protocol
 
-Status: protocol specification only. No model weights have been provisioned and no inference has been run.
+Status: repository artifact reconstruction and exact-byte verification are complete. No inference has been run. The remaining entry gates below are still mandatory.
 
 ## Purpose
 
@@ -10,7 +10,7 @@ Evaluate the sole initial candidate, SmolLM2-135M-Instruct Q4_K_M, against the f
 
 Before the selected 135M model is loaded:
 
-1. Obtain the model file through a separately approved offline provisioning process. Do not fetch model weights from a script, app, CI job or benchmark runner.
+1. Reconstruct the model from the six project-owner-uploaded repository parts using `tools/model_lab/package_model_artifact.py assemble`. The assembled file must match the pinned SHA-256 and exact byte count. This repository reconstruction has been completed and verified locally; do not fetch model weights from a script, app, CI job or benchmark runner.
 2. Verify the exact 135M GGUF SHA-256 against its lock record in `approved_candidate_lock.json`.
 3. Verify whether the third-party quantiser consumed the exact pinned upstream reference weight blob. The public conversion record does not attest source-blob identity. Obtain a quantiser record tying the conversion to the pinned source SHA-256, or independently reproduce the GGUF from the pinned source weights and compare/replace the artifact under a separately reviewed lock update. Until then, conversion-input provenance remains unresolved.
 4. Run `audit_model_package.py` against the complete package. The package must be at most 300,000,000 bytes. Include every required tokenizer/configuration/metadata/licence file; do not count only the GGUF weights.
