@@ -64,14 +64,58 @@ def split_artifact(source: Path, output_dir: Path, part_bytes: int = DEFAULT_PAR
     return manifest
 
 
+def _manifest_layout(manifest: dict) -> tuple[list[dict], int, str]:
+    """Read either the helper's v1 manifest or the repository upload manifest."""
+    if manifest.get("format_version") == 1:
+        parts = manifest.get("parts")
+        total_size = manifest.get("source_size_bytes")
+        digest = manifest.get("sha256")
+        name_key = "name"
+    elif manifest.get("format") == "lossless_fixed_size_chunks":
+        parts = manifest.get("parts")
+        total_size = manifest.get("original_size_bytes")
+        digest = manifest.get("original_sha256")
+        name_key = "file"
+    else:
+        raise ValueError("unsupported model-part manifest format")
+
+    if not isinstance(parts, list) or not parts:
+        raise ValueError("manifest must contain a non-empty parts list")
+    if not isinstance(total_size, int) or total_size <= 0:
+        raise ValueError("manifest must contain a positive total byte size")
+    if not isinstance(digest, str) or len(digest) != 64:
+        raise ValueError("manifest must contain a SHA-256 digest")
+
+    normalized = []
+    seen = set()
+    for part in parts:
+        if not isinstance(part, dict):
+            raise ValueError("invalid part entry in manifest")
+        name = part.get(name_key)
+        size = part.get("size_bytes")
+        part_digest = part.get("sha256")
+        if not isinstance(name, str) or not name or Path(name).name != name:
+            raise ValueError("invalid model part filename in manifest")
+        if name in seen:
+            raise ValueError("duplicate model part filename in manifest")
+        seen.add(name)
+        if not isinstance(size, int) or size < 0:
+            raise ValueError(f"invalid model part size: {name}")
+        if not isinstance(part_digest, str) or len(part_digest) != 64:
+            raise ValueError(f"invalid model part SHA-256: {name}")
+        normalized.append({"name": name, "size_bytes": size, "sha256": part_digest})
+    return normalized, total_size, digest
+
+
 def assemble_artifact(input_dir: Path, output: Path, expected_sha256: str | None = None) -> dict:
     manifest_path = input_dir / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("format_version") != 1 or not isinstance(manifest.get("parts"), list):
-        raise ValueError("unsupported or malformed model-part manifest")
-    expected_digest = expected_sha256 or manifest.get("sha256")
+    parts, expected_size, manifest_digest = _manifest_layout(manifest)
+    expected_digest = expected_sha256 or manifest_digest
     if not isinstance(expected_digest, str) or len(expected_digest) != 64:
-        raise ValueError("manifest must contain a SHA-256 digest")
+        raise ValueError("expected SHA-256 must contain 64 hexadecimal characters")
+    if expected_digest.lower() != manifest_digest.lower():
+        raise ValueError("expected SHA-256 does not match manifest SHA-256")
 
     output.parent.mkdir(parents=True, exist_ok=True)
     full_digest = hashlib.sha256()
@@ -79,10 +123,8 @@ def assemble_artifact(input_dir: Path, output: Path, expected_sha256: str | None
     fd, temp_name = tempfile.mkstemp(prefix=output.name + ".", suffix=".tmp", dir=output.parent)
     try:
         with os.fdopen(fd, "wb") as target:
-            for part in manifest["parts"]:
-                name = part.get("name")
-                if not isinstance(name, str) or Path(name).name != name:
-                    raise ValueError("invalid model part filename in manifest")
+            for part in parts:
+                name = part["name"]
                 source = input_dir / name
                 if not source.is_file():
                     raise ValueError(f"missing model part: {name}")
@@ -94,15 +136,15 @@ def assemble_artifact(input_dir: Path, output: Path, expected_sha256: str | None
                         part_digest.update(block)
                         full_digest.update(block)
                         part_size += len(block)
-                if part_size != part.get("size_bytes"):
+                if part_size != part["size_bytes"]:
                     raise ValueError(f"model part size mismatch: {name}")
-                if part_digest.hexdigest() != part.get("sha256"):
+                if part_digest.hexdigest() != part["sha256"]:
                     raise ValueError(f"model part SHA-256 mismatch: {name}")
                 total_size += part_size
-        if total_size != manifest.get("source_size_bytes"):
+        if total_size != expected_size:
             raise ValueError("reassembled model size does not match manifest")
         actual_digest = full_digest.hexdigest()
-        if actual_digest != expected_digest:
+        if actual_digest != expected_digest.lower():
             raise ValueError("reassembled model SHA-256 does not match expected digest")
         os.replace(temp_name, output)
     except Exception:
