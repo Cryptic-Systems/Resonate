@@ -21,6 +21,14 @@ An independent, read-only GGUF header/metadata audit was run against the reconst
 
 The public conversion record has now been located in bartowski's `SmolLM2-135M-Instruct-GGUF` model card. It identifies the original Hugging Face model, llama.cpp release b3991, and use of the imatrix option with a linked calibration dataset. The LM Studio Community copy also identifies bartowski as quantizer and b3991 as the conversion release. This improves process provenance, but neither public record ties this exact GGUF byte stream to the pinned upstream `model.safetensors` SHA-256 or records the complete conversion command/configuration. Conversion-input identity therefore remains unresolved; do not describe the GGUF as independently reproducible. See the [bartowski conversion record](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/blob/main/README.md) and [LM Studio Community model record](https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF/blob/main/README.md).
 
+
+
+### Upstream checkpoint lineage clarification
+
+The pinned upstream Instruct repository revision is `6b3d851cd28e23bd801765dc95ba124bdbc19d52`; its `model.safetensors` has SHA-256 `5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c`. Repository history identifies that file as copied from the DPO-tuned `smollm2-135M-8k-lc100k-dpo-ultaf-ep2` checkpoint. The upstream model card describes supervised fine-tuning followed by DPO using UltraFeedback.
+
+The GGUF metadata's `general.name` and `general.finetune` strings retain an SFT-era identifier (`Smollm2 135M 8k Lc100K Mix1 Ep2`). This label is not, by itself, proof that the converter used the wrong checkpoint: metadata labels can be inherited from conversion inputs and do not cryptographically identify the source tensor file. The pinned DPO-derived Instruct weights are a plausible source for this conversion, but the public quantizer record still does not bind the exact GGUF bytes to the pinned source SHA-256 or publish the full conversion command/configuration. Therefore the provenance gap remains open; neither the metadata label nor the plausible lineage closes it.
+
 ## Repository storage: lossless chunks
 
 The exact model exceeds GitHub's regular Git single-file limit, so the project-owner supplied six lossless chunks of at most 20 MiB under `research/resonate_model_lab/model_artifact/parts/`. The adjacent `manifest.json` records each part's exact byte count and SHA-256 plus the complete artifact size and SHA-256.

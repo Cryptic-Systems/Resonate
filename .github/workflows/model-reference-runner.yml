@@ -1,0 +1,100 @@
+name: Build pinned llama.cpp reference CLI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/companion-musical-intelligence
+    paths:
+      - ".github/workflows/model-reference-runner.yml"
+      - "research/resonate_model_lab/benchmark_protocol.md"
+      - "research/resonate_model_lab/model_artifact_storage_and_offline_packaging.md"
+      - "tools/model_lab/audit_gguf_metadata.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resonate-model-reference-runner
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build local-only llama.cpp CLI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Resonate research configuration
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned llama.cpp source
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: fc83a9e58479e4dd70054daa7afe5184c1bbe545
+          path: llama.cpp
+          persist-credentials: false
+
+      - name: Configure CPU-only CLI without server or curl
+        run: |
+          set -euo pipefail
+          cmake -S llama.cpp -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DLLAMA_BUILD_SERVER=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=ON \
+            -DLLAMA_CURL=OFF \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_CUDA=OFF \
+            -DGGML_VULKAN=OFF \
+            -DGGML_METAL=OFF \
+            -DGGML_BLAS=OFF \
+            -DGGML_LLAMAFILE=OFF \
+            -DGGML_RPC=OFF \
+            -DGGML_BUILD_TESTS=OFF \
+            -DGGML_BUILD_EXAMPLES=OFF
+          cmake --build build --target llama-cli --parallel 2
+
+      - name: Assemble runner bundle and record build identity
+        run: |
+          set -euo pipefail
+          mkdir -p runner-bundle
+          test -x build/bin/llama-cli
+          cp build/bin/llama-cli runner-bundle/
+          cp llama.cpp/LICENSE runner-bundle/LLAMA_CPP_LICENSE
+          if [ -f llama.cpp/ggml/LICENSE ]; then
+            cp llama.cpp/ggml/LICENSE runner-bundle/GGML_LICENSE
+          fi
+          {
+            echo "llama_cpp_commit=fc83a9e58479e4dd70054daa7afe5184c1bbe545"
+            echo "target=ubuntu-24.04 x86_64"
+            echo "build_type=Release"
+            echo "shared_libraries=OFF"
+            echo "server=OFF"
+            echo "curl=OFF"
+            echo "cuda=OFF"
+            echo "vulkan=OFF"
+            echo "metal=OFF"
+            echo "blas=OFF"
+            echo "openmp=OFF"
+            echo
+            echo "[binary_sha256]"
+            sha256sum runner-bundle/llama-cli
+            echo
+            echo "[binary_file]"
+            file runner-bundle/llama-cli
+            echo
+            echo "[cli_version]"
+            runner-bundle/llama-cli --version
+          } > runner-bundle/BUILD-INFO.txt
+          cat runner-bundle/BUILD-INFO.txt
+
+      - name: Upload reference runner bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: resonate-llama-cli-b3991-linux-x86_64
+          path: runner-bundle/
+          if-no-files-found: error
+          retention-days: 14
