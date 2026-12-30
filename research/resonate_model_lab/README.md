@@ -22,7 +22,7 @@ Select the smallest model that delivers useful, reliable music knowledge and Res
 
 ## Musical curriculum and data
 
-See [musical curriculum](musical_curriculum.md) and [training-example schema](training_example.schema.json). The draft datasets and validation workflow are documented in [datasets/README.md](datasets/README.md). Pilot 1 contains 12 original musical-foundations examples; Pilot 2 contains 36 original rhythm-and-time examples; Pilot 3 contains 44 original DJ-performance examples; Pilot 4 contains 50 original audio-engineering/DSP examples; Pilot 5 contains 25 original critical-listening and musical-vocabulary examples. Across all six pilots, 217 examples exist: 167 examples in Pilots 1–5 remain draft and rights-review pending; Pilot 6 has 50 source-reviewed examples (40 train / 10 validation) with licence review still pending. No examples are approved for training. Pilot 6 records repository-path and pinned-commit provenance; see [its review record](reviews/product_knowledge_pilot_6_review.md).
+See [musical curriculum](musical_curriculum.md) and [training-example schema](training_example.schema.json). The draft datasets and validation workflow are documented in [datasets/README.md](datasets/README.md). Pilot 1 contains 12 original musical-foundations examples; Pilot 2 contains 36 original rhythm-and-time examples; Pilot 3 contains 44 original DJ-performance examples; Pilot 4 contains 50 original audio-engineering/DSP examples; Pilot 5 contains 25 original critical-listening and musical-vocabulary examples. Across all six pilots, 217 examples exist: 167 examples in Pilots 1–5 remain draft and rights-review pending; Pilot 6 has 50 AI-assisted, source-reviewed examples (40 train / 10 validation) with scoped project-owner authorization for Resonate model use under RRUL 1.0. That authorization is recorded in [the model-use authorization](reviews/product_knowledge_model_use_authorization.md). Rights authorization is separate from technical training promotion; no dataset is yet promoted for training.
 
 ## Lab layout
 
@@ -41,7 +41,7 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 
 The first model experiment remains an unmodified 135M baseline. It cannot begin until the exact artifact is provisioned and verified, conversion provenance is closed, a local runner is built, and network isolation is demonstrated. No model weights are downloaded by CI or application code.
 
-No dataset is approved for training. The 217 pilot examples were drafted with AI assistance in this Model Lab workflow; they are not an externally sourced teacher/model dataset. No fine-tuning method, training environment, compute plan, inference runtime or production integration has been approved. Teacher-generated synthetic data and distillation require separate explicit approval. Keep all product-specific examples grounded in verified repository implementation evidence.
+No dataset is technically promoted for training. The 217 pilot examples were drafted with AI assistance in this Model Lab workflow; they are not an externally sourced teacher/model dataset. Pilot 6's 50 examples have scoped rights authorization for Resonate model use; Pilots 1–5 remain rights-review pending. No fine-tuning method, training environment, compute plan, inference runtime or production integration has been approved. Teacher-generated synthetic data and distillation require separate explicit approval. Keep all product-specific examples grounded in verified repository implementation evidence.
 
 ## Musical corpus quality assurance
 
@@ -69,4 +69,4 @@ The six corrections identified in the AI-assisted internal review were checked a
 
 ## Corpus provenance and rights readiness
 
-The corpus-wide audit of all 217 pilot examples is recorded in [the provenance and rights-readiness report](reviews/corpus_provenance_rights_readiness_audit.md). It documents AI-assisted authorship, pinned source-code references for Product Knowledge Pilot 6, and the unresolved Resonate Restricted Use License permission question. All 217 examples remain rights-review pending and none is approved for training.
+The corpus-wide audit of all 217 pilot examples is recorded in [the provenance and rights-readiness report](reviews/corpus_provenance_rights_readiness_audit.md). It documents AI-assisted authorship, pinned source-code references, scoped owner authorization for Product Knowledge Pilot 6 under RRUL 1.0, and the continuing rights hold on Pilots 1–5. Rights authorization is not the same as technical training promotion.
