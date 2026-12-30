@@ -45,16 +45,37 @@ jobs:
       - name: Download and verify exact owner-provisioned draft release assets
         env:
           GH_TOKEN: ${{ secrets.RESONATE_RELEASE_READ_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           root="research/resonate_model_lab/source_model_artifact/metadata"
           mkdir -p "$root"
           release_json="$(mktemp)"
-          curl --fail --silent --show-error \
-            -H "Authorization: Bearer $GH_TOKEN" \
+          release_headers="$(mktemp)"
+          release_status="$(curl --silent --show-error -D "$release_headers" -o "$release_json" -w '%{http_code}' \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/Cryptic-Systems/Resonate/releases/504012764" \
-            -o "$release_json"
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/Cryptic-Systems/Resonate/releases/504012764")"
+          if [ "$release_status" != "200" ]; then
+            echo "Draft release metadata request failed (HTTP $release_status)." >&2
+            python - "$release_json" "$release_headers" <<'PY'
+          import json, sys
+          body, headers = sys.argv[1:]
+          try:
+              data = json.load(open(body))
+              print("GitHub API message:", data.get("message", "no message"))
+              if data.get("documentation_url"):
+                  print("GitHub documentation:", data["documentation_url"])
+          except Exception:
+              print("GitHub API returned a non-JSON error body.")
+          for line in open(headers, encoding="iso-8859-1"):
+              key = line.split(":", 1)[0].lower()
+              if key in {"x-github-request-id", "x-ratelimit-remaining", "www-authenticate"}:
+                  print(line.strip())
+          PY
+            exit 1
+          fi
           python - "$release_json" <<'PY'
           import json, sys
           release = json.load(open(sys.argv[1]))
