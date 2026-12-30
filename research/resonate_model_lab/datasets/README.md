@@ -133,3 +133,8 @@ The targeted editorial pass for Pilots 1–5 is recorded in [the editorial refin
 ## AI-assisted internal review
 
 The AI-assisted review of the first five musical pilots is documented in [the review report](../reviews/ai_assisted_internal_review_pilots_1_5.md), with one structured record per example in [the review JSONL](../reviews/ai_assisted_internal_review_pilots_1_5.jsonl). These records explicitly identify the reviewer as AI-assisted and non-independent. All examples remain draft and rights-review pending; the review is not a substitute for legal clearance or an independent specialist certification.
+
+
+## Source-backed technical verification
+
+The six corrected examples MUS-007, DSP-006, DSP-009, DSP-029, DSP-030 and DSP-039 were checked against external technical references. The evidence register and scope limitations are recorded in [the source-backed technical verification report](../reviews/source_backed_technical_verification_pilots_1_5.md). DSP-006 and DSP-039 received small wording refinements after the source check. These checks do not constitute independent specialist review or rights clearance. All 167 examples in Pilots 1–5 remain draft and licence-review pending; none is approved for training.

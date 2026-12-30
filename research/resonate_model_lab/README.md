@@ -60,3 +60,8 @@ The editorial refinement of Pilots 1–5 is documented in [the editorial refinem
 ## AI-assisted internal review
 
 A substantive AI-assisted desk review of all 167 examples in Pilots 1–5 is documented in [the review report](reviews/ai_assisted_internal_review_pilots_1_5.md), with per-example records in [the review JSONL](reviews/ai_assisted_internal_review_pilots_1_5.jsonl). Six corrections were identified and applied. The review is explicitly non-independent; no training approval or rights clearance is implied.
+
+
+## Source-backed technical verification
+
+The six corrections identified in the AI-assisted internal review were checked against external technical references in [the source-backed verification report](reviews/source_backed_technical_verification_pilots_1_5.md). Two small precision refinements were applied to DSP-006 (anti-alias filter transition band) and DSP-039 (T20/T30 estimation of RT60). This is a focused evidence check, not independent specialist certification or rights clearance. All 167 musical examples remain draft and rights-review pending; no dataset is approved for training.
