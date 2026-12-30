@@ -84,27 +84,75 @@ jobs:
           python - "$release_json" > "$RUNNER_TEMP/resonate-assets.tsv" <<'PY'
           import json, sys
           release = json.load(open(sys.argv[1]))
-          expected_names = [
-              "model.safetensors", "config.json", "generation_config.json",
-              "merges.txt", "special_tokens_map.json", "tokenizer.json",
-              "tokenizer_config.json", "vocab.json",
-          ]
+          expected = {
+              "model.safetensors": 972190376,
+              "config.json": 972181363,
+              "generation_config.json": 972181426,
+              "merges.txt": 972181516,
+              "special_tokens_map.json": 972180942,
+              "tokenizer.json": 972181083,
+              "tokenizer_config.json": 972181019,
+              "vocab.json": 972180575,
+          }
           assets = {a["name"]: a for a in release["assets"]}
-          for name in expected_names:
-              asset = assets[name]
-              url = asset["browser_download_url"]
-              from urllib.parse import urlparse
-              parsed = urlparse(url)
-              assert parsed.scheme == "https" and parsed.hostname == "github.com"
-              assert parsed.path.startswith("/Cryptic-Systems/Resonate/releases/download/")
-              print(f"{name}\t{url}")
+          for name, asset_id in expected.items():
+              assert assets[name]["id"] == asset_id
+              print(f"{asset_id}\\t{name}")
           PY
-          while read -r name url; do
-            echo "Downloading verified release asset: $name"
-            curl --fail --location --silent --show-error --retry 3 \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              "$url" \
-              -o "$root/$name"
+          while IFS=$'\\t' read -r asset_id name; do
+            echo "Downloading verified release asset through GitHub's asset API: $name"
+            headers="$(mktemp)"
+            response="$(mktemp)"
+            status="$(curl --silent --show-error --retry 3 \\
+              -D "$headers" -o "$response" -w '%{http_code}' \\
+              -H "Authorization: Bearer $GH_TOKEN" \\
+              -H "Accept: application/octet-stream" \\
+              -H "X-GitHub-Api-Version: 2022-11-28" \\
+              "https://api.github.com/repos/Cryptic-Systems/Resonate/releases/assets/$asset_id")"
+            case "$status" in
+              200)
+                mv "$response" "$root/$name"
+                ;;
+              301|302|303|307|308)
+                signed_url="$(python - "$headers" <<'PY'
+          import sys
+          from urllib.parse import urlparse
+          locations = []
+          for line in open(sys.argv[1], encoding="iso-8859-1"):
+              if line.lower().startswith("location:"):
+                  locations.append(line.split(":", 1)[1].strip())
+          assert locations, "GitHub asset API redirect did not include a Location header"
+          url = locations[-1]
+          parsed = urlparse(url)
+          assert parsed.scheme == "https" and parsed.hostname in {
+              "release-assets.githubusercontent.com",
+              "objects.githubusercontent.com",
+          }, "GitHub asset redirect host is not allowlisted"
+          assert not parsed.username and not parsed.password
+          print(url)
+          PY
+                )"
+                # The signed redirect is fetched without forwarding the repository token.
+                curl --fail --location --silent --show-error --retry 3 \\
+                  "$signed_url" -o "$root/$name"
+                rm -f "$response"
+                ;;
+              *)
+                echo "GitHub asset API request failed for $name (HTTP $status)." >&2
+                if [ -s "$response" ]; then
+                  python - "$response" <<'PY'
+          import json, sys
+          try:
+              data = json.load(open(sys.argv[1]))
+              print("GitHub API message:", data.get("message", "no message"))
+          except Exception:
+              print("GitHub API returned a non-JSON error body.")
+          PY
+                fi
+                exit 1
+                ;;
+            esac
+            rm -f "$headers" "$response"
           done < "$RUNNER_TEMP/resonate-assets.tsv"
           cd "$root"
           printf '%s\n' \
