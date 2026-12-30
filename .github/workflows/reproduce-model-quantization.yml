@@ -99,10 +99,10 @@ jobs:
               assert parsed.path.startswith("/Cryptic-Systems/Resonate/releases/download/")
               print(f"{name}\t{url}")
           PY
-          while IFS= read -r name url; do
+          while read -r name url; do
             echo "Downloading verified release asset: $name"
             curl --fail --location --silent --show-error --retry 3 \
-              -H "Authorization: Bearer $GH_TOKEN" \\
+              -H "Authorization: Bearer $GH_TOKEN" \
               "$url" \
               -o "$root/$name"
           done < "$RUNNER_TEMP/resonate-assets.tsv"
