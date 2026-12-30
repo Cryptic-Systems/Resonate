@@ -50,7 +50,7 @@ No model download is performed by this command. Do not commit a placeholder, a G
 
 A future local/offline build step may assemble the GGUF from checked-in parts, verify the exact hash and size, and package it as a local app asset alongside the required runtime libraries and licence notices. Android runtime integration is not yet present. The model must remain disabled in the app until the local runtime, quality and device-performance gates are passed.
 
-The APK's compressed size, installed footprint, ABI-specific native runtime size, peak RAM and startup latency must be measured separately. The 300,000,000-byte ceiling applies to the complete installed model package, not just GGUF weights. CI must never fetch model weights from Hugging Face, Git LFS, a release URL or another remote source.
+The APK's compressed size, installed footprint, ABI-specific native runtime size, peak RAM and startup latency must be measured separately. The 300,000,000-byte ceiling applies to the complete installed model package, not just GGUF weights. The app and benchmark runner must never fetch model weights. A narrow owner-approved exception permits the controlled reproduction workflow to retrieve only the exact pinned assets from draft GitHub release `504012764`; release identity, draft status, asset IDs, names, sizes, API digests and downloaded byte-level SHA-256 values are checked. No Hugging Face fallback or arbitrary URL is permitted.
 
 ## Current status
 
@@ -58,9 +58,14 @@ The APK's compressed size, installed footprint, ABI-specific native runtime size
 - Repository-side assembly has been exercised against the owner-uploaded manifest; the reconstructed file matches the pinned exact byte count and SHA-256.
 - The helper and tests support both the original helper manifest and the repository upload manifest.
 - Conversion-input provenance remains unresolved for the third-party GGUF. The first CI-generated Resonate quantization is quarantined because it downloaded model weights in CI.
-- The next reproduction must use owner-provisioned source model parts and local tokenizer/configuration files; CI may not fetch model files from Hugging Face or any other remote model host.
+- The next reproduction uses the exact owner-provisioned assets in draft GitHub release `504012764`; CI retrieves only those pinned assets and verifies their downloaded bytes. This is a build-time exception and does not authorize app/runtime downloads or network inference.
 - The read-only GGUF header/metadata audit passes. Pinned llama.cpp build, tokenizer execution/chat-template validation, OS-level network isolation and the untouched 33-case baseline have not yet been completed.
 - No fine-tuning, Android runtime integration or production inference has occurred.
 - The project owner has authorized all 217 curriculum examples for Resonate model work; technical promotion gates remain separate.
 
 This is repository artifact preparation, not permission to enable model inference or introduce network model access.
+
+
+## Owner-provisioned source checkpoint reproduction
+
+The owner-approved source checkpoint is stored in draft GitHub release ID `504012764`, tag `resonate-smollm2-source-2026-12-30`. The controlled workflow pins the release ID and eight asset IDs (the weights plus seven configuration/tokenizer files), verifies the release remains a draft, checks each asset's exact filename, byte count and GitHub SHA-256 metadata, downloads only those asset IDs, and independently verifies the bytes with `sha256sum`. It generates a reproducible source manifest before conversion. There is no Hugging Face fallback and no user-facing download. The exception is restricted to the build-time conversion workflow; Resonate itself remains offline and must bundle its final quantized artifact before user testing.
