@@ -1,24 +1,39 @@
 {
   "artifact": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
   "format": "lossless_fixed_size_chunks",
-  "chunk_size_bytes": 36700160,
+  "chunk_size_bytes": 20971520,
   "original_size_bytes": 105454144,
   "original_sha256": "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169",
   "parts": [
     {
       "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf.part000",
-      "size_bytes": 36700160,
-      "sha256": "d56e4cf8fd11c7396b323aa0415e7d50e4ed3e34d4b183637243e17bbf4c5a8e"
+      "size_bytes": 20971520,
+      "sha256": "2344962f8c4d3f7b83d92af441176cfd9f48c3503bf36dca3c100fe12458098d"
     },
     {
       "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf.part001",
-      "size_bytes": 36700160,
-      "sha256": "75f2b2a4dacb0a10039904647ad352e76d43c5486112e053751db406ca6dad57"
+      "size_bytes": 20971520,
+      "sha256": "bef2aa4f1b54054588fe10a7109b2fe00cd3a2f78aa4d98478f2ff1929701d30"
     },
     {
       "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf.part002",
-      "size_bytes": 32053824,
-      "sha256": "ebc94c00d1d183337d8f581983b5aee0e540e2f3c989d1729f6ac67bfb9db86c"
+      "size_bytes": 20971520,
+      "sha256": "e4977d919d377eb03c69973c78f5c65835895b3f285ea7dd870635beba19f70a"
+    },
+    {
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf.part003",
+      "size_bytes": 20971520,
+      "sha256": "6db8a61d418c7f1a4da067abd9341a6932fdf98a44eee95dfb408e51b18b83da"
+    },
+    {
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf.part004",
+      "size_bytes": 20971520,
+      "sha256": "8aa793f10a22a8bb16b3013680f7a9544ef544cdbc05df1f87becfdd5f15355d"
+    },
+    {
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf.part005",
+      "size_bytes": 596544,
+      "sha256": "61d39de19e733958380a053a5420e343119ff3cf64dcb4a44b6961e3947588d4"
     }
   ]
 }
