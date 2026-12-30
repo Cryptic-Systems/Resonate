@@ -97,9 +97,9 @@ jobs:
           assets = {a["name"]: a for a in release["assets"]}
           for name, asset_id in expected.items():
               assert assets[name]["id"] == asset_id
-              print(f"{asset_id}\\t{name}")
+              print(f"{asset_id}|{name}")
           PY
-          while IFS=$'\\t' read -r asset_id name; do
+          while IFS='|' read -r asset_id name; do
             echo "Downloading verified release asset through GitHub's asset API: $name"
             headers="$(mktemp)"
             response="$(mktemp)"
