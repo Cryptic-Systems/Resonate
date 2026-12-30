@@ -96,3 +96,22 @@ python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/
 ```
 
 The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+
+
+## Resonate product knowledge pilot 6
+
+**Status: draft / pending review. Not approved for training.**
+
+The Resonate product-knowledge pilot contains 50 independently authored examples grounded in repository implementation evidence: 40 train and 10 validation. Topics include app overview, local library scanning and folder scope, search/sort/filter, possible duplicates, queues and resume, playlists and smart playlists, playback/crossfade/audio focus, DSP and acoustic calibration, DJ Mode and transition planning, Intelligence consent, Companion's current model-unavailable state and read-only boundary, diagnostics, Android permissions, and encrypted backup/restore.
+
+Each source reference records a repository path and the reviewed commit SHA. All rows remain `review_status=draft` and `licence_review=pending`. Reviewers must re-check each claim against the referenced implementation and current branch, especially Android/platform-dependent behaviour, permission requirements, backup progress-consent semantics, and any feature whose implementation may change. The corpus is product documentation for the model, not a claim that all listed functionality is available on every device.
+
+The examples deliberately distinguish shipped UI from platform-dependent behaviour and from Companion restrictions. They exclude Companion mix creation, editing, rebuilding and export. They do not grant model actions, network inference, model provisioning or runtime integration.
+
+Validate with:
+
+```bash
+python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/resonate_product_knowledge_pilot_6.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
+```
+
+The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary track metadata, teacher-generated data or model-generated data. Automated validation checks structure and benchmark overlap; it does not verify product correctness or legal clearance.
