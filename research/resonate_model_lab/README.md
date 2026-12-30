@@ -41,7 +41,7 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 
 The first model experiment remains an unmodified 135M baseline. It cannot begin until the exact artifact is provisioned and verified, conversion provenance is closed, a local runner is built, and network isolation is demonstrated. No model weights are downloaded by CI or application code.
 
-No dataset is approved for training. No fine-tuning method, training environment, compute plan, inference runtime or production integration has been approved. Teacher-generated synthetic data and distillation require separate explicit approval. Keep all product-specific examples grounded in verified repository implementation evidence.
+No dataset is approved for training. The 217 pilot examples were drafted with AI assistance in this Model Lab workflow; they are not an externally sourced teacher/model dataset. No fine-tuning method, training environment, compute plan, inference runtime or production integration has been approved. Teacher-generated synthetic data and distillation require separate explicit approval. Keep all product-specific examples grounded in verified repository implementation evidence.
 
 ## Musical corpus quality assurance
 
@@ -65,3 +65,8 @@ A substantive AI-assisted desk review of all 167 examples in Pilots 1–5 is doc
 ## Source-backed technical verification
 
 The six corrections identified in the AI-assisted internal review were checked against external technical references in [the source-backed verification report](reviews/source_backed_technical_verification_pilots_1_5.md). Two small precision refinements were applied to DSP-006 (anti-alias filter transition band) and DSP-039 (T20/T30 estimation of RT60). This is a focused evidence check, not independent specialist certification or rights clearance. All 167 musical examples remain draft and rights-review pending; no dataset is approved for training.
+
+
+## Corpus provenance and rights readiness
+
+The corpus-wide audit of all 217 pilot examples is recorded in [the provenance and rights-readiness report](reviews/corpus_provenance_rights_readiness_audit.md). It documents AI-assisted authorship, pinned source-code references for Product Knowledge Pilot 6, and the unresolved Resonate Restricted Use License permission question. All 217 examples remain rights-review pending and none is approved for training.

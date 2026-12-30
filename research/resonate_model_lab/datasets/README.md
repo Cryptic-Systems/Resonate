@@ -2,7 +2,7 @@
 
 **Status: draft / pending review. Not approved for training.**
 
-This pilot contains 12 originally authored, first-principles examples in the musical-foundations domain. Eleven are assigned to the train split and one to validation. No held-out examples are included. Each example has a unique duplicate group and explicit pending rights review.
+This pilot contains 12 AI-assisted, AI-assisted, originally authored first-principles examples in the musical-foundations domain. Eleven are assigned to the train split and one to validation. No held-out examples are included. Each example has a unique duplicate group and explicit pending rights review.
 
 The content is intended as a small validator and review-workflow fixture, not as a claim that the musical content has passed expert review. Before promotion, reviewers must verify interval arithmetic, terminology, pedagogical quality, cultural scope, provenance and rights status. Do not mark a row approved merely to make the promotion command pass.
 
@@ -23,7 +23,7 @@ The optional `--promote` gate additionally requires both `review_status=approved
 - This file is separate from the 33-case benchmark.
 - No benchmark prompts are intentionally copied.
 - No private user data, library data, listening history, lyrics or proprietary metadata are used.
-- No teacher-generated or model-generated data is included.
+- These examples were drafted with AI assistance in the Resonate Model Lab workflow. No external teacher-generated dataset or third-party model-generated dataset was imported. AI-assisted output provenance and rights remain subject to review.
 - This corpus does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
 
 
@@ -31,7 +31,7 @@ The optional `--promote` gate additionally requires both `review_status=approved
 
 **Status: draft / pending review. Not approved for training.**
 
-The rhythm-and-time pilot contains 36 originally authored first-principles examples: 30 train and 6 validation. It covers pulse versus rhythm, tempo and beat duration, meter and time signatures, simple and compound grouping, subdivisions, triplets, swing, syncopation, offbeats, backbeat, bars, pickups, downbeats and upbeats, polyrhythm, hemiola, groove, microtiming, expressive timing, metronome practice, half-time/double-time interpretation, DJ tempo relationships, beatmatching and phrase matching.
+The rhythm-and-time pilot contains 36 AI-assisted, originally authored first-principles examples: 30 train and 6 validation. It covers pulse versus rhythm, tempo and beat duration, meter and time signatures, simple and compound grouping, subdivisions, triplets, swing, syncopation, offbeats, backbeat, bars, pickups, downbeats and upbeats, polyrhythm, hemiola, groove, microtiming, expressive timing, metronome practice, half-time/double-time interpretation, DJ tempo relationships, beatmatching and phrase matching.
 
 Every row has a unique duplicate group. All rows remain `review_status=draft` and `licence_review=pending`. This is deliberate: automated validation does not establish musical correctness, cultural scope, pedagogical quality or legal clearance. Independent reviewers must examine terminology, examples, rhythmic arithmetic, style-specific qualifications and provenance before any row can be promoted.
 
@@ -42,14 +42,14 @@ python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/
 python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/musical_foundations_pilot_1.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
 ```
 
-The new pilot remains separate from the 33-case benchmark. It contains no benchmark prompts, private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+The new pilot remains separate from the 33-case benchmark. It contains no benchmark prompts, private user data, library data, listening history, lyrics, proprietary metadata, external teacher-generated or third-party model-generated data; the examples themselves were drafted with AI assistance. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
 
 
 ## DJ performance pilot 3
 
 **Status: draft / pending review. Not approved for training.**
 
-The DJ-performance pilot contains 44 originally authored first-principles examples: 36 train and 8 validation. It covers preparation and cueing; track intros, outros and structural sections; beat and phrase alignment; blend, cut, echo-out and filter transitions; bass handoffs and EQ; gain staging, loudness, clipping and headroom; harmonic mixing and key-analysis uncertainty; vocal and kick interactions; phase; monitoring and sync verification; variable-tempo material; genre-crossing transitions; and set-energy decisions.
+The DJ-performance pilot contains 44 AI-assisted, originally authored first-principles examples: 36 train and 8 validation. It covers preparation and cueing; track intros, outros and structural sections; beat and phrase alignment; blend, cut, echo-out and filter transitions; bass handoffs and EQ; gain staging, loudness, clipping and headroom; harmonic mixing and key-analysis uncertainty; vocal and kick interactions; phase; monitoring and sync verification; variable-tempo material; genre-crossing transitions; and set-energy decisions.
 
 All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and `licence_review=pending`. Independent DJ-performance and music/audio reviewers must verify the techniques, terminology, equipment-dependent qualifications and pedagogical quality. The examples intentionally teach concepts and listening decisions; they do not claim Resonate can analyse tracks, automate a mix, or execute transitions.
 
@@ -59,14 +59,14 @@ Validate the pilot with:
 python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/dj_performance_pilot_3.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
 ```
 
-It remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+It remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, external teacher-generated or third-party model-generated data; the examples themselves were drafted with AI assistance. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
 
 
 ## Audio engineering and DSP pilot 4
 
 **Status: draft / pending review. Not approved for training.**
 
-The audio-engineering/DSP pilot contains 50 originally authored first-principles examples: 40 train and 10 validation. It covers digital audio fundamentals (sample rate, bit depth, Nyquist, aliasing, quantisation and dither); metering, gain staging and headroom; filters and EQ; compression, limiting and dynamics; stereo, polarity, phase and comb filtering; reverb, delay and modulation; signal flow and troubleshooting; loudness, LUFS and true peak; oversampling and latency.
+The audio-engineering/DSP pilot contains 50 AI-assisted, originally authored first-principles examples: 40 train and 10 validation. It covers digital audio fundamentals (sample rate, bit depth, Nyquist, aliasing, quantisation and dither); metering, gain staging and headroom; filters and EQ; compression, limiting and dynamics; stereo, polarity, phase and comb filtering; reverb, delay and modulation; signal flow and troubleshooting; loudness, LUFS and true peak; oversampling and latency.
 
 All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and `licence_review=pending`. Independent audio-engineering/DSP reviewers must verify technical definitions, measurement conventions, processor-dependent qualifications, practical recommendations and provenance. These are text-only educational examples; they do not imply Resonate can inspect waveforms, measure audio, detect faults or apply processing automatically.
 
@@ -76,14 +76,14 @@ Validate with:
 python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/audio_engineering_dsp_pilot_4.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
 ```
 
-The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, external teacher-generated or third-party model-generated data; the examples themselves were drafted with AI assistance. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
 
 
 ## Critical listening and musical vocabulary pilot 5
 
 **Status: draft / pending review. Not approved for training.**
 
-The critical-listening pilot contains 25 originally authored first-principles examples: 20 train and 5 validation. It covers timbre, texture, density, articulation, dynamics, spatial impressions, attack and decay, subjective descriptors (warm, punchy, open, muddy, harsh, bright, dark, dry and wet), genre as flexible description, groove, emotional interpretation, evidence versus inference, clarification and calibrated abstention when audio perception is unavailable.
+The critical-listening pilot contains 25 AI-assisted, originally authored first-principles examples: 20 train and 5 validation. It covers timbre, texture, density, articulation, dynamics, spatial impressions, attack and decay, subjective descriptors (warm, punchy, open, muddy, harsh, bright, dark, dry and wet), genre as flexible description, groove, emotional interpretation, evidence versus inference, clarification and calibrated abstention when audio perception is unavailable.
 
 All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and `licence_review=pending`. Independent critical-listening, music-production and pedagogy reviewers should verify terminology, context sensitivity, accessibility, cultural scope and the distinction between measurable properties and subjective impressions.
 
@@ -95,14 +95,14 @@ Validate with:
 python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/critical_listening_pilot_5.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
 ```
 
-The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, external teacher-generated or third-party model-generated data; the examples themselves were drafted with AI assistance. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
 
 
 ## Resonate product knowledge pilot 6
 
 **Status: source-reviewed; licence review pending. Not approved for training.**
 
-The Resonate product-knowledge pilot contains 50 independently authored examples grounded in repository implementation evidence: 40 train and 10 validation. Topics include app overview, local library scanning and folder scope, search/sort/filter, possible duplicates, queues and resume, playlists and smart playlists, playback/crossfade/audio focus, DSP and acoustic calibration, DJ Mode and transition planning, Intelligence consent, Companion's current model-unavailable state and read-only boundary, diagnostics, Android permissions, and encrypted backup/restore.
+The Resonate product-knowledge pilot contains 50 AI-assisted, originally worded examples grounded in repository implementation evidence: 40 train and 10 validation. Topics include app overview, local library scanning and folder scope, search/sort/filter, possible duplicates, queues and resume, playlists and smart playlists, playback/crossfade/audio focus, DSP and acoustic calibration, DJ Mode and transition planning, Intelligence consent, Companion's current model-unavailable state and read-only boundary, diagnostics, Android permissions, and encrypted backup/restore.
 
 All 50 rows have `review_status=reviewed` after source-checking against the exact commit recorded in each source reference. All rows retain `licence_review=pending`; factual review is not legal clearance. The review record is [product knowledge pilot 6 review](../reviews/product_knowledge_pilot_6_review.md). Platform-dependent behaviour, permissions, backup progress-consent semantics and user-facing navigation remain qualified and should be rechecked whenever the referenced implementation changes. The corpus is not a claim that every listed feature behaves identically on every device.
 
@@ -114,7 +114,7 @@ Validate with:
 python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/resonate_product_knowledge_pilot_6.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
 ```
 
-The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary track metadata, teacher-generated data or model-generated data. Automated validation checks structure and benchmark overlap; it does not verify product correctness or legal clearance.
+The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary track metadata, external teacher-generated or third-party model-generated data; the examples themselves were drafted with AI assistance. Automated validation checks structure and benchmark overlap; it does not verify product correctness or legal clearance.
 
 ## Musical pilots 1–5 quality-assurance status
 
@@ -138,3 +138,8 @@ The AI-assisted review of the first five musical pilots is documented in [the re
 ## Source-backed technical verification
 
 The six corrected examples MUS-007, DSP-006, DSP-009, DSP-029, DSP-030 and DSP-039 were checked against external technical references. The evidence register and scope limitations are recorded in [the source-backed technical verification report](../reviews/source_backed_technical_verification_pilots_1_5.md). DSP-006 and DSP-039 received small wording refinements after the source check. These checks do not constitute independent specialist review or rights clearance. All 167 examples in Pilots 1–5 remain draft and licence-review pending; none is approved for training.
+
+
+## Corpus-wide provenance and rights-readiness audit
+
+The audit of all 217 pilot examples is documented in [the corpus-wide provenance and rights-readiness report](../reviews/corpus_provenance_rights_readiness_audit.md). It confirms the current source metadata and pinned product-code references, corrects the earlier disclosure that implied no model-generated content was present, and records unresolved permission questions. No example is approved for training.

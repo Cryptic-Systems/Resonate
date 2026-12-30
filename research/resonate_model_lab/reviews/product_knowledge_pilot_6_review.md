@@ -5,9 +5,13 @@
 **Evidence revision:** `b08acc6d90b4f528aecf9916971373932644a937`  
 **Corpus review commit:** `b01d47a74bc1d2349e908b37750255587936b5d6`
 
+## Review method and limits
+
+This was an AI-assisted internal source review. It is not an independent human product-owner review, legal opinion, licence clearance or approval for model training. The examples were drafted with AI assistance and checked against repository implementation evidence; the target text is newly worded, but that does not itself resolve permission to use source-derived facts in model training.
+
 ## Disposition
 
-- 50/50 examples source-checked against the pinned repository revision.
+- 50/50 examples source-checked by AI assistance against the pinned repository revision; all 52 distinct referenced source-file paths exist in that commit.
 - 40 train / 10 validation; no held-out rows.
 - All 50 rows now have `review_status=reviewed`.
 - All 50 rows retain `licence_review=pending`.
