@@ -100,13 +100,13 @@ The pilot remains separate from the 33-case benchmark and contains no private us
 
 ## Resonate product knowledge pilot 6
 
-**Status: draft / pending review. Not approved for training.**
+**Status: source-reviewed; licence review pending. Not approved for training.**
 
 The Resonate product-knowledge pilot contains 50 independently authored examples grounded in repository implementation evidence: 40 train and 10 validation. Topics include app overview, local library scanning and folder scope, search/sort/filter, possible duplicates, queues and resume, playlists and smart playlists, playback/crossfade/audio focus, DSP and acoustic calibration, DJ Mode and transition planning, Intelligence consent, Companion's current model-unavailable state and read-only boundary, diagnostics, Android permissions, and encrypted backup/restore.
 
-Each source reference records a repository path and the reviewed commit SHA. All rows remain `review_status=draft` and `licence_review=pending`. Reviewers must re-check each claim against the referenced implementation and current branch, especially Android/platform-dependent behaviour, permission requirements, backup progress-consent semantics, and any feature whose implementation may change. The corpus is product documentation for the model, not a claim that all listed functionality is available on every device.
+All 50 rows have `review_status=reviewed` after source-checking against the exact commit recorded in each source reference. All rows retain `licence_review=pending`; factual review is not legal clearance. The review record is [product knowledge pilot 6 review](../reviews/product_knowledge_pilot_6_review.md). Platform-dependent behaviour, permissions, backup progress-consent semantics and user-facing navigation remain qualified and should be rechecked whenever the referenced implementation changes. The corpus is not a claim that every listed feature behaves identically on every device.
 
-The examples deliberately distinguish shipped UI from platform-dependent behaviour and from Companion restrictions. They exclude Companion mix creation, editing, rebuilding and export. They do not grant model actions, network inference, model provisioning or runtime integration.
+The examples distinguish app functionality from Companion authority. They exclude Companion mix creation, editing, rebuilding and export. They do not grant model actions, network inference, model provisioning or runtime integration.
 
 Validate with:
 
