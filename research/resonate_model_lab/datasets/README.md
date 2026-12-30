@@ -25,3 +25,21 @@ The optional `--promote` gate additionally requires both `review_status=approved
 - No private user data, library data, listening history, lyrics or proprietary metadata are used.
 - No teacher-generated or model-generated data is included.
 - This corpus does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+
+
+## Rhythm and time pilot 2
+
+**Status: draft / pending review. Not approved for training.**
+
+The rhythm-and-time pilot contains 36 originally authored first-principles examples: 30 train and 6 validation. It covers pulse versus rhythm, tempo and beat duration, meter and time signatures, simple and compound grouping, subdivisions, triplets, swing, syncopation, offbeats, backbeat, bars, pickups, downbeats and upbeats, polyrhythm, hemiola, groove, microtiming, expressive timing, metronome practice, half-time/double-time interpretation, DJ tempo relationships, beatmatching and phrase matching.
+
+Every row has a unique duplicate group. All rows remain `review_status=draft` and `licence_review=pending`. This is deliberate: automated validation does not establish musical correctness, cultural scope, pedagogical quality or legal clearance. Independent reviewers must examine terminology, examples, rhythmic arithmetic, style-specific qualifications and provenance before any row can be promoted.
+
+Validate both pilots independently:
+
+```bash
+python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/rhythm_time_pilot_2.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
+python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/musical_foundations_pilot_1.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
+```
+
+The new pilot remains separate from the 33-case benchmark. It contains no benchmark prompts, private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
