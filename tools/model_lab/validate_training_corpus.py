@@ -48,8 +48,10 @@ def validate(path: Path, benchmark_path: Path | None = None, promote: bool = Fal
         if isinstance(row.get("example_id"),str) and not re.fullmatch(r"[A-Z0-9][A-Z0-9._-]{2,79}",row["example_id"]):
             errors.append(f"line {line_no}: invalid example_id format")
         sources=row.get("sources")
-        if not isinstance(sources,list) or not sources:
-            errors.append(f"line {line_no}: sources must be a non-empty array")
+        if not isinstance(sources,list):
+            errors.append(f"line {line_no}: sources must be an array")
+        elif not sources:
+            errors.append(f"line {line_no}: sources must not be empty")
         else:
             for source in sources:
                 if not isinstance(source,dict):
