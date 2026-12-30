@@ -49,7 +49,7 @@ The benchmark cannot start until the 135M artifact has been provisioned offline,
 
 ## Automated first-baseline harness
 
-The first controlled run is implemented by `.github/workflows/run-offline-model-baseline.yml` and `tools/model_lab/run_offline_baseline.py`. It retrieves only the pinned model artifact and pinned local CLI artifacts from their exact successful workflow runs, verifies both SHA-256 values, then executes the model inside a Docker container launched with `--network none`. The inference container has no non-loopback interface or route, and the harness probes that an external TCP connection is blocked before loading the model. The host may download the already-produced artifacts and build the container image before inference; neither operation occurs inside the inference container.
+The first controlled run is implemented by `.github/workflows/run-offline-model-baseline.yml` and `tools/model_lab/run_offline_baseline.py`. It retrieves only the pinned model artifact and pinned local CLI artifacts from their exact successful workflow runs, verifies both SHA-256 values, assembles the installable model package with the retained Apache-2.0 licence and model attribution notice, and audits the complete package against the 300,000,000-byte ceiling. It then executes the model inside a Docker container launched with `--network none`. The inference container has no non-loopback interface or route, and the harness probes that an external TCP connection is blocked before loading the model. The host may download the already-produced artifacts and build the container image before inference; neither operation occurs inside the inference container.
 
 The fixed system instruction is:
 
