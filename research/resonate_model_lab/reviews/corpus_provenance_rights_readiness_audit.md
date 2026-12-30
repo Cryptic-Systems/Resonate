@@ -6,9 +6,9 @@
 
 ## Executive finding
 
-All 217 examples have populated source metadata. The 167 musical examples in Pilots 1–5 remain rights-review pending. Product Knowledge Pilot 6 (50 examples) now has scoped project-owner authorization for Resonate model training, evaluation, adaptation and distribution under RRUL 1.0, recorded in [the model-use authorization](product_knowledge_model_use_authorization.md). The audit also corrects the earlier disclosure that implied no model-generated content was present: all pilots were drafted with AI assistance.
+All 217 examples have populated source metadata. The 167 musical examples in Pilots 1–5 now have project-owner authorization. Product Knowledge Pilot 6 (50 examples) also has scoped project-owner authorization for Resonate model training, evaluation, adaptation and distribution under RRUL 1.0, recorded in [the model-use authorization](product_knowledge_model_use_authorization.md). The audit also corrects the earlier disclosure that implied no model-generated content was present: all pilots were drafted with AI assistance.
 
-**Disposition: PARTIAL RIGHTS CLEARANCE — Pilot 6 is rights-authorized for the stated Resonate use; Pilots 1–5 remain on rights hold. No dataset is thereby technically promoted for training.**
+**Disposition: PROJECT-OWNER RIGHTS AUTHORIZATION — all 217 examples are authorized for the stated Resonate model use. No dataset is thereby technically promoted for training.**
 
 ## Corpus inventory
 
@@ -26,9 +26,9 @@ Structural observations:
 - 217 records; all six JSONL files parsed successfully.
 - 217/217 records contain a non-empty `sources` array.
 - 289 source entries in total: 167 original-authoring entries and 122 source-code entries.
-- 167/167 musical examples have `licence_review=pending`; 50/50 Product Knowledge Pilot 6 examples have `licence_review=approved` under the scoped project-owner authorization.
+- 217/217 examples have `licence_review=approved` under project-owner authorization: 167 musical examples under [the musical-pilots authorization](musical_pilots_1_5_model_use_authorization.md), and 50 Product Knowledge examples under [the Pilot 6 authorization](product_knowledge_model_use_authorization.md).
 - 167 musical examples remain `review_status=draft`; 50 product-knowledge examples are `review_status=reviewed` following AI-assisted source checking.
-- The 50 Pilot 6 records are rights-authorized for the defined Resonate model use. This does not mark them technically approved for training.
+- All 217 records are rights-authorized for the defined Resonate model use. This does not mark them technically approved for training.
 - Existing train/validation split counts are unchanged. No held-out examples are present.
 
 ## Finding 1 — AI-assisted authorship disclosure
@@ -62,24 +62,24 @@ This permission does not extend to third-party code/assets/model weights, other 
 
 ## Finding 4 — Musical pilots 1–5
 
-The 167 musical examples use a generic original-authoring source entry, rather than external reference citations. This is consistent with the declared first-principles drafting approach, but the previous record did not disclose AI assistance. Metadata now records AI-assisted original authoring and explicitly leaves authorship and rights review pending.
+The 167 musical examples use a generic original-authoring source entry, rather than external reference citations. Metadata records AI-assisted original authoring. The project owner expressly authorized their use in Resonate's own model work on 2026-12-30; the authorization is recorded in [the musical-pilots model-use authorization](musical_pilots_1_5_model_use_authorization.md).
 
 No external reference passages are claimed to have been reproduced. This is a provenance statement, not proof that every formulation is novel or that all outputs are eligible for training. The separate 33-case benchmark remains outside the corpus.
 
 ## Review status and promotion gates
 
-- The 167 musical examples have received an AI-assisted internal content review and a focused source-backed check of six corrections. They have not received independent human specialist review.
+- The 167 musical examples have received an AI-assisted internal content review and a focused source-backed check of six corrections. They have not received independent human specialist review. The project owner has separately authorized their Resonate model use.
 - The 50 product examples received an AI-assisted source check against the pinned commit. Their `review_status=reviewed` status records that internal check only; it is not human sign-off.
-- The 167 musical examples remain licence-review pending; the 50 Product Knowledge Pilot 6 examples have scoped rights authorization.
-- No training, fine-tuning, distillation, model provisioning or inference has been performed or approved.
+- All 217 examples have project-owner rights authorization recorded; technical review and promotion remain separate.
+- No training, fine-tuning, distillation, model provisioning or inference has been performed. Rights approval does not constitute technical training approval.
 - The corpus validator and CI can validate structure and repository/build integrity; neither establishes legal rights, human expertise or training suitability.
 
 ## Required next gates
 
 1. Preserve the scoped owner authorization for Product Knowledge Pilot 6 and re-check source references whenever implementation changes.
-2. Confirm the legal/contractual treatment and provenance requirements for AI-assisted original examples.
+2. Preserve the explicit project-owner authorization and provenance record for all 217 AI-assisted examples; this record is not an external legal opinion.
 3. Obtain human product-owner review for the 50 Resonate feature descriptions against current implementation and UI.
-4. Obtain independent specialist review where the project requires it; AI-assisted review must not be represented as independent.
+4. Continue technical quality review and benchmark evaluation; AI-assisted review must not be represented as independent specialist review.
 5. Add line-level source anchors for product-knowledge references during the next source refresh.
 6. Only after the above, run the full corpus validator, benchmark-overlap checks and documented promotion review. Do not promote rows merely to satisfy a validator.
 
