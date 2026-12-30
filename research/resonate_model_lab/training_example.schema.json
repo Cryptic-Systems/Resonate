@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resonate.invalid/schemas/model-lab-training-example.schema.json",
+  "title": "Resonate Musical Intelligence supervised training example",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "example_id",
+    "domain",
+    "prompt",
+    "target_response",
+    "learning_objective",
+    "difficulty",
+    "sources",
+    "licence_review",
+    "split",
+    "duplicate_group",
+    "tags"
+  ],
+  "properties": {
+    "example_id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{2,79}$"
+    },
+    "domain": {
+      "enum": [
+        "musical_foundations",
+        "rhythm_time",
+        "dj_performance",
+        "audio_engineering_dsp",
+        "critical_listening",
+        "resonate_product_knowledge"
+      ]
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 12000
+    },
+    "target_response": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "learning_objective": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "difficulty": {
+      "enum": [
+        "beginner",
+        "intermediate",
+        "advanced"
+      ]
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reference",
+          "source_type",
+          "accessed_or_reviewed",
+          "licence"
+        ],
+        "properties": {
+          "reference": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_type": {
+            "enum": [
+              "official_documentation",
+              "source_code",
+              "open_licensed_reference",
+              "original_authoring",
+              "verified_first_principles"
+            ]
+          },
+          "accessed_or_reviewed": {
+            "type": "string",
+            "format": "date"
+          },
+          "licence": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "licence_review": {
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ]
+    },
+    "split": {
+      "enum": [
+        "train",
+        "validation",
+        "held_out"
+      ]
+    },
+    "duplicate_group": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tags": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "review_status": {
+      "enum": [
+        "draft",
+        "reviewed",
+        "approved",
+        "rejected"
+      ]
+    },
+    "review_notes": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  }
+}

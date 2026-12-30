@@ -20,6 +20,10 @@ Select the smallest model that delivers useful, reliable music knowledge and Res
 
 See the [initial model decision and candidate register](candidate_register.md). **SmolLM2-135M-Instruct Q4_K_M is the sole initial candidate**. The 360M option is deferred and will be reconsidered only if user feedback and measured limitations justify it. The 135M artifact is reported at 105 MB; this is not an exact-byte or complete-package audit. The full package must remain at or below 300,000,000 bytes.
 
+## Musical curriculum and model slimming
+
+See [`musical_curriculum.md`](musical_curriculum.md) for the domain map, teaching objectives, pilot coverage targets, data governance, split/leakage rules and adaptation sequence. The JSONL training-example contract is [`training_example.schema.json`](training_example.schema.json). These documents define research preparation only; they do not authorise training, distillation, inference or model integration.
+
 ## Musical specialisation and model slimming
 
 Prioritise these domains:
@@ -50,9 +54,11 @@ A small LoRA adapter is not the installed model size. Always measure the complet
 
 ## First experiment
 
+The first model experiment is an unmodified 135M baseline, not a comparison with the deferred 360M model. The baseline must be preserved as the reference for every later adaptation.
+
 1. Use the exact immutable 135M quantised-artifact revision and SHA-256 in `approved_candidate_lock.json`. Its upstream reference weight blob is pinned by immutable revision and SHA-256/Xet fingerprint. The public conversion record does not attest that this exact blob was consumed, so obtain quantiser evidence or reproduce the conversion from the pinned weights before treating provenance as complete.
 2. Follow [`benchmark_protocol.md`](benchmark_protocol.md) to prepare the local CLI runner, fixed generation settings, blinded review and raw-output capture. Verify network access is disabled.
-3. Run the exact same benchmark prompts and generation settings for each candidate.
+3. Run the exact same benchmark prompts and generation settings for the unmodified 135M baseline. Reuse the unchanged setup for later approved adaptations.
 4. Save raw outputs without editing them.
 5. Run `score_benchmark.py` to validate coverage and prepare review.
 6. Have reviewers score musical correctness, explanation quality, source grounding, clarification, abstention, and safety using a documented rubric.
