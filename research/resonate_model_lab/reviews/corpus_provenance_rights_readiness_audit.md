@@ -6,9 +6,9 @@
 
 ## Executive finding
 
-All 217 examples have populated source metadata and remain blocked from training by pending rights review. The audit identified one material documentation error: earlier dataset documentation said no model-generated data was included, but the examples were drafted with AI assistance in this Resonate Model Lab workflow. That statement has been corrected. The audit also confirms that Product Knowledge Pilot 6 is traceable to a pinned source-code revision, but the repository's Resonate Restricted Use License (RRUL) 1.0 creates an unresolved permission question for commercial model training and distribution.
+All 217 examples have populated source metadata. The 167 musical examples in Pilots 1–5 remain rights-review pending. Product Knowledge Pilot 6 (50 examples) now has scoped project-owner authorization for Resonate model training, evaluation, adaptation and distribution under RRUL 1.0, recorded in [the model-use authorization](product_knowledge_model_use_authorization.md). The audit also corrects the earlier disclosure that implied no model-generated content was present: all pilots were drafted with AI assistance.
 
-**Disposition: HOLD — no corpus is approved for training.**
+**Disposition: PARTIAL RIGHTS CLEARANCE — Pilot 6 is rights-authorized for the stated Resonate use; Pilots 1–5 remain on rights hold. No dataset is thereby technically promoted for training.**
 
 ## Corpus inventory
 
@@ -26,9 +26,9 @@ Structural observations:
 - 217 records; all six JSONL files parsed successfully.
 - 217/217 records contain a non-empty `sources` array.
 - 289 source entries in total: 167 original-authoring entries and 122 source-code entries.
-- 217/217 records have `licence_review=pending`.
+- 167/167 musical examples have `licence_review=pending`; 50/50 Product Knowledge Pilot 6 examples have `licence_review=approved` under the scoped project-owner authorization.
 - 167 musical examples remain `review_status=draft`; 50 product-knowledge examples are `review_status=reviewed` following AI-assisted source checking.
-- No record is marked rights-approved; no record is approved for training.
+- The 50 Pilot 6 records are rights-authorized for the defined Resonate model use. This does not mark them technically approved for training.
 - Existing train/validation split counts are unchanged. No held-out examples are present.
 
 ## Finding 1 — AI-assisted authorship disclosure
@@ -56,11 +56,9 @@ The source list intentionally includes implementation files that explain exclude
 
 The `LICENSE` file at the pinned evidence revision is Resonate Restricted Use License (RRUL) 1.0. It states that covered Resonate materials are licensed for personal, non-commercial use and restricts commercial use of covered materials or derivative works absent prior written permission. It directs commercial licensing requests to the copyright holder.
 
-The 50 product-knowledge examples use source code as factual reference and contain newly worded target text. The licence does not specifically resolve whether using facts extracted from covered source code to prepare commercial model-training data is permitted. It would be unsafe to infer permission solely because the target text is paraphrased or because the source is cited.
+The 50 product-knowledge examples use source code as factual reference and contain newly worded, AI-assisted target text. The project owner has expressly authorized their use for Resonate model training, evaluation, adaptation and distribution as an integrated part of Resonate. The authorization is recorded in [Product Knowledge Pilot 6 — model-use authorization](product_knowledge_model_use_authorization.md) and is the scoped written permission contemplated by RRUL 1.0's commercial-use restriction. Accordingly, all 50 Pilot 6 records are now marked `licence_review=approved` for that defined use.
 
-**Required gate:** obtain a written permission/licensing determination from the rights holder or qualified counsel covering the proposed use of source-derived product facts in training, derivative model distribution and commercial use. Until then, keep all 50 product-knowledge examples rights-pending and exclude them from training.
-
-This report is not a legal opinion and does not determine whether copyright or contract restrictions apply to individual facts or paraphrases.
+This permission does not extend to third-party code/assets/model weights, other corpus pilots, or uses outside the stated scope. It is not an external legal opinion.
 
 ## Finding 4 — Musical pilots 1–5
 
@@ -72,13 +70,13 @@ No external reference passages are claimed to have been reproduced. This is a pr
 
 - The 167 musical examples have received an AI-assisted internal content review and a focused source-backed check of six corrections. They have not received independent human specialist review.
 - The 50 product examples received an AI-assisted source check against the pinned commit. Their `review_status=reviewed` status records that internal check only; it is not human sign-off.
-- All 217 licence-review statuses remain pending.
+- The 167 musical examples remain licence-review pending; the 50 Product Knowledge Pilot 6 examples have scoped rights authorization.
 - No training, fine-tuning, distillation, model provisioning or inference has been performed or approved.
 - The corpus validator and CI can validate structure and repository/build integrity; neither establishes legal rights, human expertise or training suitability.
 
 ## Required next gates
 
-1. Resolve rights-holder permission for use of source-derived Resonate product facts in model training and commercial distribution.
+1. Preserve the scoped owner authorization for Product Knowledge Pilot 6 and re-check source references whenever implementation changes.
 2. Confirm the legal/contractual treatment and provenance requirements for AI-assisted original examples.
 3. Obtain human product-owner review for the 50 Resonate feature descriptions against current implementation and UI.
 4. Obtain independent specialist review where the project requires it; AI-assisted review must not be represented as independent.
@@ -92,4 +90,4 @@ No external reference passages are claimed to have been reproduced. This is a pr
 - Corrected dataset documentation that incorrectly said no model-generated data was present.
 - Reworded the product pilot description to avoid claiming independent authorship.
 - Added this audit and linked it from the Model Lab and dataset READMEs.
-- Preserved example IDs, prompts, target responses, learning objectives, tags, duplicate groups, domains, splits and all pending rights statuses.
+- Preserved example IDs, prompts, target responses, learning objectives, tags, duplicate groups, domains and splits; updated only Pilot 6 rights metadata to reflect the scoped owner authorization.
