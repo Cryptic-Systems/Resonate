@@ -17,7 +17,7 @@ The selected model must ship inside Resonate. A user must not need to download m
 
 The project-owner-uploaded artifact has been reassembled from the six repository parts. Every part's byte count and SHA-256 matched the committed manifest. The resulting GGUF is exactly 105,454,144 bytes and its SHA-256 matches the pinned publisher hash above. This verifies byte integrity of the repository upload; it does not establish conversion-input provenance or validate runtime/tokenizer behaviour.
 
-Prior local metadata inspection found GGUF version 3, 272 tensors, 33 metadata entries, a 49,152-token tokenizer vocabulary, tokenizer model `gpt2`, pre-tokenizer `smollm`, and an embedded chat template. These metadata observations still require validation with the pinned llama.cpp runtime before inference.
+An independent, read-only GGUF header/metadata audit was run against the reconstructed file. It parsed GGUF v3, 272 tensors, 33 metadata entries, architecture `llama`, context length 8,192, a 49,152-token vocabulary, tokenizer model `gpt2`, pre-tokenizer `smollm`, and a 368-character embedded chat template containing the expected SmolLM message delimiters. The audit does not load tensor data, execute the tokenizer, validate the template in llama.cpp, or perform inference. The reusable checker is `tools/model_lab/audit_gguf_metadata.py`.
 
 The public conversion record has now been located in bartowski's `SmolLM2-135M-Instruct-GGUF` model card. It identifies the original Hugging Face model, llama.cpp release b3991, and use of the imatrix option with a linked calibration dataset. The LM Studio Community copy also identifies bartowski as quantizer and b3991 as the conversion release. This improves process provenance, but neither public record ties this exact GGUF byte stream to the pinned upstream `model.safetensors` SHA-256 or records the complete conversion command/configuration. Conversion-input identity therefore remains unresolved; do not describe the GGUF as independently reproducible. See the [bartowski conversion record](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/blob/main/README.md) and [LM Studio Community model record](https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF/blob/main/README.md).
 
@@ -50,7 +50,7 @@ The APK's compressed size, installed footprint, ABI-specific native runtime size
 - Repository-side assembly has been exercised against the owner-uploaded manifest; the reconstructed file matches the pinned exact byte count and SHA-256.
 - The helper and tests support both the original helper manifest and the repository upload manifest.
 - Conversion-input provenance remains unresolved.
-- Pinned llama.cpp build, tokenizer/chat-template validation, OS-level network isolation and the untouched 33-case baseline have not yet been completed.
+- The read-only GGUF header/metadata audit passes. Pinned llama.cpp build, tokenizer execution/chat-template validation, OS-level network isolation and the untouched 33-case baseline have not yet been completed.
 - No fine-tuning, Android runtime integration or production inference has occurred.
 - The project owner has authorized all 217 curriculum examples for Resonate model work; technical promotion gates remain separate.
 
