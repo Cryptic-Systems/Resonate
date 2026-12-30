@@ -84,7 +84,7 @@ jobs:
           assert release["tag_name"] == "resonate-smollm2-source-2026-12-30"
           expected = {
             "model.safetensors": (972190376, 269060552, "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"),
-            "config.json": (972181363, 861, "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a"),
+            "config.json": (972562405, 861, "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a"),
             "generation_config.json": (972181426, 132, "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013"),
             "merges.txt": (972181516, 466391, "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510"),
             "special_tokens_map.json": (972180942, 655, "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52"),
@@ -107,7 +107,7 @@ jobs:
           release = json.load(open(sys.argv[1]))
           expected = {
               "model.safetensors": 972190376,
-              "config.json": 972181363,
+              "config.json": 972562405,
               "generation_config.json": 972181426,
               "merges.txt": 972181516,
               "special_tokens_map.json": 972180942,
