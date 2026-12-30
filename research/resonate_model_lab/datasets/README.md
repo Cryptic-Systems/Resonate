@@ -24,7 +24,7 @@ The optional `--promote` gate additionally requires both `review_status=approved
 - No benchmark prompts are intentionally copied.
 - No private user data, library data, listening history, lyrics or proprietary metadata are used.
 - These examples were drafted with AI assistance in the Resonate Model Lab workflow. No external teacher-generated dataset or third-party model-generated dataset was imported. AI-assisted output provenance and rights remain subject to review.
-- This corpus does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+- The project-owner rights authorization does not by itself approve technical training promotion, inference, model provisioning or Android integration.
 
 
 ## Rhythm and time pilot 2
@@ -51,7 +51,7 @@ The new pilot remains separate from the 33-case benchmark. It contains no benchm
 
 The DJ-performance pilot contains 44 AI-assisted, originally authored first-principles examples: 36 train and 8 validation. It covers preparation and cueing; track intros, outros and structural sections; beat and phrase alignment; blend, cut, echo-out and filter transitions; bass handoffs and EQ; gain staging, loudness, clipping and headroom; harmonic mixing and key-analysis uncertainty; vocal and kick interactions; phase; monitoring and sync verification; variable-tempo material; genre-crossing transitions; and set-energy decisions.
 
-All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and `licence_review=pending`. Independent DJ-performance and music/audio reviewers must verify the techniques, terminology, equipment-dependent qualifications and pedagogical quality. The examples intentionally teach concepts and listening decisions; they do not claim Resonate can analyse tracks, automate a mix, or execute transitions.
+All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and has `licence_review=approved` under the project-owner authorization recorded in [the musical-pilots model-use authorization](../reviews/musical_pilots_1_5_model_use_authorization.md). Independent DJ-performance and music/audio reviewers must verify the techniques, terminology, equipment-dependent qualifications and pedagogical quality. The examples intentionally teach concepts and listening decisions; they do not claim Resonate can analyse tracks, automate a mix, or execute transitions.
 
 Validate the pilot with:
 
@@ -68,7 +68,7 @@ It remains separate from the 33-case benchmark and contains no private user data
 
 The audio-engineering/DSP pilot contains 50 AI-assisted, originally authored first-principles examples: 40 train and 10 validation. It covers digital audio fundamentals (sample rate, bit depth, Nyquist, aliasing, quantisation and dither); metering, gain staging and headroom; filters and EQ; compression, limiting and dynamics; stereo, polarity, phase and comb filtering; reverb, delay and modulation; signal flow and troubleshooting; loudness, LUFS and true peak; oversampling and latency.
 
-All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and `licence_review=pending`. Independent audio-engineering/DSP reviewers must verify technical definitions, measurement conventions, processor-dependent qualifications, practical recommendations and provenance. These are text-only educational examples; they do not imply Resonate can inspect waveforms, measure audio, detect faults or apply processing automatically.
+All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and has `licence_review=approved` under the project-owner authorization recorded in [the musical-pilots model-use authorization](../reviews/musical_pilots_1_5_model_use_authorization.md). Independent audio-engineering/DSP reviewers must verify technical definitions, measurement conventions, processor-dependent qualifications, practical recommendations and provenance. These are text-only educational examples; they do not imply Resonate can inspect waveforms, measure audio, detect faults or apply processing automatically.
 
 Validate with:
 
@@ -85,7 +85,7 @@ The pilot remains separate from the 33-case benchmark and contains no private us
 
 The critical-listening pilot contains 25 AI-assisted, originally authored first-principles examples: 20 train and 5 validation. It covers timbre, texture, density, articulation, dynamics, spatial impressions, attack and decay, subjective descriptors (warm, punchy, open, muddy, harsh, bright, dark, dry and wet), genre as flexible description, groove, emotional interpretation, evidence versus inference, clarification and calibrated abstention when audio perception is unavailable.
 
-All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and `licence_review=pending`. Independent critical-listening, music-production and pedagogy reviewers should verify terminology, context sensitivity, accessibility, cultural scope and the distinction between measurable properties and subjective impressions.
+All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and has `licence_review=approved` under the project-owner authorization recorded in [the musical-pilots model-use authorization](../reviews/musical_pilots_1_5_model_use_authorization.md). Independent critical-listening, music-production and pedagogy reviewers should verify terminology, context sensitivity, accessibility, cultural scope and the distinction between measurable properties and subjective impressions.
 
 This pilot explicitly teaches that the initial Companion is text-only: it must not claim to hear, inspect, classify or measure user audio. It can reason from information the user supplies, label interpretation as interpretation, and ask a targeted clarification when wording is ambiguous.
 
@@ -118,7 +118,7 @@ The pilot remains separate from the 33-case benchmark and contains no private us
 
 ## Musical pilots 1–5 quality-assurance status
 
-The first-pass internal desk review and row-level register are documented in [the musical corpus QA report](../reviews/musical_corpus_pilots_1_5_qa.md). It records three precision/clarity corrections (RHT-022, DJ-025 and DSP-009), coverage and editorial findings, and the outstanding specialist-review gates. This is not independent expert certification or legal clearance. All 167 examples in Pilots 1–5 remain `review_status=draft` and `licence_review=pending`; none is approved for training.
+The first-pass internal desk review and row-level register are documented in [the musical corpus QA report](../reviews/musical_corpus_pilots_1_5_qa.md). It records three precision/clarity corrections (RHT-022, DJ-025 and DSP-009), coverage and editorial findings, and the outstanding specialist-review gates. This is not independent expert certification or legal clearance. All 167 examples in Pilots 1–5 remain `review_status=draft` and have `licence_review=approved`; none is technically approved for training.
 
 ## Specialist review preparation
 
@@ -127,12 +127,12 @@ Reviewers should follow the [specialist review protocol](../reviews/specialist_r
 
 ## Musical Intelligence editorial refinement
 
-The targeted editorial pass for Pilots 1–5 is recorded in [the editorial refinement report](../reviews/musical_intelligence_editorial_refinement.md). It removes repetitive prompt/objective templates from Pilot 4 (Audio Engineering and DSP) and Pilot 5 (Critical Listening) while preserving dataset counts, splits, IDs, duplicate groups, target responses, draft status and pending rights review. This is editorial work only, not specialist certification or training approval.
+The targeted editorial pass for Pilots 1–5 is recorded in [the editorial refinement report](../reviews/musical_intelligence_editorial_refinement.md). It removes repetitive prompt/objective templates from Pilot 4 (Audio Engineering and DSP) and Pilot 5 (Critical Listening) while preserving dataset counts, splits, IDs, duplicate groups, target responses and draft technical-review status; project-owner rights authorization was recorded separately. This is editorial work only, not specialist certification or training approval.
 
 
 ## AI-assisted internal review
 
-The AI-assisted review of the first five musical pilots is documented in [the review report](../reviews/ai_assisted_internal_review_pilots_1_5.md), with one structured record per example in [the review JSONL](../reviews/ai_assisted_internal_review_pilots_1_5.jsonl). These records explicitly identify the reviewer as AI-assisted and non-independent. All examples remain draft and rights-review pending; the review is not a substitute for legal clearance or an independent specialist certification.
+The AI-assisted review of the first five musical pilots is documented in [the review report](../reviews/ai_assisted_internal_review_pilots_1_5.md), with one structured record per example in [the review JSONL](../reviews/ai_assisted_internal_review_pilots_1_5.jsonl). These records explicitly identify the reviewer as AI-assisted and non-independent. All examples remain draft for technical promotion with project-owner rights authorization approved; the review is not independent specialist certification.
 
 
 ## Source-backed technical verification
