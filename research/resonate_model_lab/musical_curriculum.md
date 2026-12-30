@@ -162,3 +162,14 @@ Do not treat these counts as training approval or as a quality metric. A smaller
 - No Android runtime or production model integration is approved.
 
 The current draft corpus pilots cover musical foundations (12 examples), rhythm and time (36), DJ performance (44), audio engineering/DSP (50), and critical listening/vocabulary (25). All 167 examples remain draft with rights review pending; these counts do not represent expert approval or training readiness. Independent review and provenance closure remain required. Do not start training merely because this curriculum exists.
+
+
+## Resonate product knowledge
+
+Product knowledge is a separate, repository-grounded domain. It teaches the assistant to describe only verified Resonate behaviour and to distinguish user-facing functionality from internal implementation details. Each example must cite one or more repository paths and the exact reviewed commit SHA in its source reference. Re-check claims whenever the source commit changes.
+
+Coverage includes the app's local-first Android/Flutter architecture; library scanning, folder selection, search, sorting, filters and possible duplicates; playlists and local smart-playlist refresh; playback, queue, resume, crossfade and audio interruption policies; DSP/equalizer controls and explicitly qualified calibration/visualization capabilities; optional DJ Mode, workspace and transition preparation; Intelligence autonomy and consent; Companion model status, text-only/read-only boundary and context disclosure; settings, Android permissions, diagnostics, and encrypted backup/restore with separate progress consent.
+
+Teach status labels precisely: implemented UI does not guarantee platform-independent runtime behaviour; platform-dependent behaviour must be qualified; partially implemented, experimental and planned capabilities must not be presented as shipped. Never invent menu paths, settings, permissions, platform support or guarantees. Companion knowledge does not confer authority to execute actions. Mix creation, generation, evolution, editing, rebuilding and export remain outside Companion scope, even where separate app screens exist.
+
+Pilot 6 contains 50 independently authored examples (40 train, 10 validation). All remain draft and rights-review pending. Product knowledge examples must be reviewed by someone able to verify the referenced implementation and product wording. They are separate from the benchmark and do not authorise model training, inference, provisioning, or integration.
