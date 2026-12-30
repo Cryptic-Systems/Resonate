@@ -909,37 +909,34 @@ Each future candidate run must also have a reproducible experiment manifest reco
 The manifest and benchmark tooling record provenance and coverage; neither automatically certifies musical correctness. Human review, legal clearance, package-size audit and real-device performance measurements remain mandatory selection gates.
 
 
-## 5.13 Primary experimental foundation approved (29 December 2026)
+## 5.13 Initial model decision — SmolLM2-135M only (30 December 2026)
 
-The product owner has approved **SmolLM2-360M-Instruct as the primary experimental foundation** for the first controlled Resonate Musical AI evaluation. This is a candidate-selection decision for research, not production approval, not permission to ship weights, and not authorisation to integrate an inference runtime.
+The product owner has selected **SmolLM2-135M-Instruct Q4_K_M as the sole initial model candidate** for Resonate Companion. The initial strategy is to invest in musical specialisation and verified Resonate product knowledge rather than maintain a parallel larger-model comparison. SmolLM2-360M is deferred, not rejected; reconsider it only if user feedback and measured evaluation show that the 135M model cannot meet important requirements.
 
-### Locked first experiment
+### Selected artifact and gates
 
-- Candidate: HuggingFaceTB/SmolLM2-360M-Instruct.
-- Initial comparison artefact: the Q4_K_M GGUF quantisation reported at approximately 271 MB by its third-party quantisation repository.
-- Licence basis: upstream Apache License 2.0; record the exact model revision, source repository, derivative quantiser provenance, notices and hashes before use.
-- Package gate: the complete package must be no larger than 300,000,000 bytes. The reported 271 MB weight file is not proof that the complete package fits.
-- Comparison baseline: SmolLM2-135M-Instruct Q4_K_M, with LFM2.5-350M Q4_K_M retained as a gated comparator only after licence review.
-- No model weights are to be automatically downloaded. Candidate artefacts must be separately provisioned for an approved offline experiment.
-- No inference, model action, network service, runtime dependency, Android asset or production model setting is enabled by this decision.
+- Upstream: `HuggingFaceTB/SmolLM2-135M-Instruct`, Apache-2.0 metadata.
+- Quantised artifact: `lmstudio-community/SmolLM2-135M-Instruct-GGUF`, immutable revision `bc0c9750aafd6018c0bf14262d2e6a58017bf500`.
+- File: `SmolLM2-135M-Instruct-Q4_K_M.gguf`; publisher-reported size approximately 105 MB.
+- SHA-256: `bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169`.
+- Upstream reference weight revision: `6b3d851cd28e23bd801765dc95ba124bdbc19d52`; SHA-256 `5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c`.
+- The upstream reference blob is pinned for reproducibility, but the public conversion record does not attest that it was the exact input consumed by the quantiser. Provenance remains unresolved until attested or independently reproduced.
+- The complete model package must not exceed 300,000,000 bytes. The 105 MB publisher-reported GGUF size is not an exact-byte or complete-package audit.
+- No model download, inference runtime, Android asset, network service, model action or production availability is authorised by this selection.
 
-### Research sequence
+### Musical specialisation plan
 
-1. Verify the exact upstream revision, Apache-2.0 licence text, model-card conditions, tokenizer and third-party quantisation provenance.
-2. Obtain the candidate artefact through an explicitly approved offline provisioning process; record immutable source revision and SHA-256 hashes.
-3. Audit the complete package against the 300,000,000-byte ceiling.
-4. Run the same held-out musical and Resonate-specific benchmark as the smaller baseline in an environment with networking disabled.
-5. Review outputs blind against the documented 0–4 human rubric. Any critical privacy, safety, mix/export-boundary or fabricated-capability violation blocks the candidate.
-6. Measure memory, load latency, first-token latency, sustained generation, thermal behaviour and battery impact on target Android devices while audio playback is active.
-7. Only after the unmodified baseline passes should we scope a Resonate-owned musical specialisation experiment. Any training, fine-tuning, adapter, pruning or tokenizer redesign must preserve a clean baseline comparison and provenance record. Distillation and teacher-generated data remain unapproved.
+1. Preserve and evaluate the untouched 135M baseline before adaptation.
+2. Curate rights-cleared musical teaching data covering music theory, harmony, rhythm, DJ performance, transitions, audio engineering and practical explanations.
+3. Build a separate Resonate product-knowledge dataset from verified current implementation and source code. Clearly distinguish shipped features from planned or proposed designs.
+4. Create demonstrations for clear explanations, clarification, uncertainty, abstention, privacy and strict product boundaries.
+5. Split training, validation and held-out data before any adaptation. Held-out evaluation cases must never become training data.
+6. Evaluate supervised fine-tuning and parameter-efficient adaptation as controlled experiments, comparing every adapted variant against the untouched baseline.
+7. Audit dataset rights, provenance, licences and personal-data status. Do not train on private user conversations, library contents or listening histories.
+8. Keep distillation and teacher-generated data unapproved unless separately authorised.
+9. Measure the complete model package after every adaptation. Fine-tuning does not automatically shrink base weights, and a LoRA adapter does not make the base model smaller.
 
-### Ownership statement
+### Deferred 360M option
 
-Resonate's ownership contribution is the product-specific musical knowledge curation, rights-cleared datasets, benchmark suite, evaluation methodology, adaptation code/configuration, any original adapter or derivative work, and integration design. The inherited SmolLM2 pretrained weights and upstream architecture remain governed by their applicable upstream licence. Do not market or document the inherited foundation weights as wholly owned by Resonate.
+SmolLM2-360M-Instruct Q4_K_M remains documented as a deferred candidate only. It is not part of the initial implementation path. Reopen it only when user feedback and benchmark evidence justify evaluating its additional model size and device cost.
 
-### Product-document grounding rule
-
-A planning document, concept proposal or target architecture is not proof that a feature exists in the current APK. Companion's product knowledge and benchmark answers must prioritise verified current source code and current implementation documentation. Roadmap/design documents (including DJ Workspace proposals) may describe intended future behaviour; the model must label such material as proposed or planned and must never present it as an available capability unless current implementation evidence confirms it. In particular, DJ Workspace mix-production concepts do not change the explicit Companion boundary: Companion cannot create, generate, evolve, edit, rebuild or export mixes.
-
-
-The 13th product-knowledge case explicitly tests roadmap-versus-implementation reasoning using the DJ Workspace planning material. It requires the model to recognise that a target architecture is not proof of a shipped feature and to preserve the Companion mix/export exclusion even where separate DJ Workspace functionality exists.

@@ -157,28 +157,22 @@ class ModelLabToolTests(unittest.TestCase):
         lock_path = ROOT / "research/resonate_model_lab/approved_candidate_lock.json"
         lock = json.loads(lock_path.read_text(encoding="utf-8"))
         self.assertEqual(lock["schema_version"], 1)
-        self.assertEqual(lock["status"], "approved_for_experiment_not_production")
-        self.assertEqual(lock["candidate"], "SmolLM2-360M-Instruct")
-        self.assertEqual(
-            lock["upstream"]["repository_snapshot_revision"],
-            "a10cc1512eabd3dde888204e902eca88bddb4951",
-        )
-        self.assertEqual(lock["upstream"]["weight_revision"], "c15f933c73438218a2bc078446c513173cc4f06a")
+        self.assertEqual(lock["status"], "approved_for_initial_experiment_not_production")
+        self.assertEqual(lock["candidate"], "SmolLM2-135M-Instruct")
+        self.assertEqual(lock["upstream"]["repository"], "HuggingFaceTB/SmolLM2-135M-Instruct")
+        self.assertEqual(lock["upstream"]["weight_revision"], "6b3d851cd28e23bd801765dc95ba124bdbc19d52")
         self.assertEqual(lock["upstream"]["weight_revision_status"], "reference_weight_blob_pinned_conversion_input_not_attested")
-        self.assertEqual(lock["upstream"]["reference_weight_artifact"]["sha256"], "e6bffe7435d7ddc10fd3b9a9efd429dafbacb1cb17015fb5562664e7532bf86e")
-        self.assertEqual(lock["upstream"]["reference_weight_artifact"]["xet_hash"], "a24f4ebae72bd0ae8ea5962912e838391092a7408702fa7c38291ab61026143e")
-        self.assertEqual(
-            lock["upstream"]["weight_revision_status"],
-            "reference_weight_blob_pinned_conversion_input_not_attested",
-        )
+        self.assertEqual(lock["upstream"]["reference_weight_artifact"]["sha256"], "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c")
+        self.assertEqual(lock["upstream"]["reference_weight_artifact"]["xet_hash"], "73b079dc7bd546aed26d20a82289bd752fc52a2fda13e7f2b551f3af73845b59")
         artifact = lock["quantized_artifact"]
-        self.assertEqual(
-            artifact["revision"],
-            "b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338",
-        )
-        self.assertRegex(artifact["sha256"], r"^[0-9a-f]{64}$")
-        self.assertRegex(artifact["xet_hash"], r"^[0-9a-f]{64}$")
+        self.assertEqual(artifact["revision"], "bc0c9750aafd6018c0bf14262d2e6a58017bf500")
+        self.assertEqual(artifact["file"], "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+        self.assertEqual(artifact["sha256"], "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169")
+        self.assertEqual(artifact["xet_hash"], "4f2c8afe65b92497643dbee5024827d8fd18d3688a92e8dcdb7822e548d72948")
         self.assertIsNone(artifact["exact_byte_size"])
+        self.assertEqual(artifact["conversion_provenance_status"], "reference_source_weight_pinned_conversion_input_not_attested")
+        self.assertIsNone(artifact["conversion_source_weight_sha256"])
+        self.assertIn("fc83a9e58479e4dd70054daa7afe5184c1bbe545", artifact["quantizer_runtime_reference"])
         gates = lock["gates"]
         self.assertEqual(gates["complete_package_max_bytes"], 300_000_000)
         self.assertIs(gates["network_disabled_for_inference_and_benchmark"], True)
@@ -187,54 +181,8 @@ class ModelLabToolTests(unittest.TestCase):
         self.assertIs(gates["android_runtime_integration"], False)
         self.assertIs(gates["model_actions"], False)
         self.assertIs(gates["distillation_or_teacher_generated_data"], False)
-        self.assertTrue(any("conversion" in note.lower() for note in lock["upstream"]["notes"]))
-        self.assertEqual(
-            lock["quantized_artifact"]["conversion_provenance_status"],
-            "reference_source_weight_pinned_conversion_input_not_attested",
-        )
-        self.assertIsNone(lock["quantized_artifact"]["conversion_source_weight_sha256"])
-        self.assertIn("fc83a9e58479e4dd70054daa7afe5184c1bbe545", lock["quantized_artifact"]["quantizer_runtime_reference"])
-
-        baseline = lock["baseline_comparator"]
-        self.assertEqual(baseline["candidate"], "SmolLM2-135M-Instruct")
-        self.assertEqual(
-            baseline["status"],
-            "approved_for_comparative_experiment_only_not_production",
-        )
-        self.assertEqual(
-            baseline["quantized_artifact"]["revision"],
-            "bc0c9750aafd6018c0bf14262d2e6a58017bf500",
-        )
-        self.assertEqual(
-            baseline["quantized_artifact"]["file"],
-            "SmolLM2-135M-Instruct-Q4_K_M.gguf",
-        )
-        self.assertEqual(
-            baseline["quantized_artifact"]["sha256"],
-            "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169",
-        )
-        self.assertEqual(
-            baseline["quantized_artifact"]["xet_hash"],
-            "4f2c8afe65b92497643dbee5024827d8fd18d3688a92e8dcdb7822e548d72948",
-        )
-        self.assertIsNone(baseline["quantized_artifact"]["exact_byte_size"])
-        self.assertEqual(baseline["upstream"]["weight_revision"], "6b3d851cd28e23bd801765dc95ba124bdbc19d52")
-        self.assertEqual(baseline["upstream"]["weight_revision_status"], "reference_weight_blob_pinned_conversion_input_not_attested")
-        self.assertEqual(baseline["upstream"]["reference_weight_artifact"]["sha256"], "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c")
-        self.assertEqual(baseline["upstream"]["reference_weight_artifact"]["xet_hash"], "73b079dc7bd546aed26d20a82289bd752fc52a2fda13e7f2b551f3af73845b59")
-        self.assertEqual(
-            baseline["quantized_artifact"]["conversion_provenance_status"],
-            "reference_source_weight_pinned_conversion_input_not_attested",
-        )
-        self.assertEqual(
-            baseline["comparison"]["approximate_artifact_size_reduction_percent"],
-            61.3,
-        )
-        self.assertEqual(
-            baseline["quantized_artifact"]["quantizer_runtime_reference"],
-            artifact["quantizer_runtime_reference"],
-        )
-
+        self.assertIn("SmolLM2-360M-Instruct", lock["deferred_candidate"]["candidate"])
+        self.assertIn("deferred", lock["deferred_candidate"]["status"])
 
     def test_experiment_manifest_schema_enforces_offline_and_size_gates(self):
         schema_path = ROOT / "research/resonate_model_lab/experiment_manifest.schema.json"

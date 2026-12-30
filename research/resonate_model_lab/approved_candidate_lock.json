@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "status": "approved_for_experiment_not_production",
-  "candidate": "SmolLM2-360M-Instruct",
+  "status": "approved_for_initial_experiment_not_production",
+  "candidate": "SmolLM2-135M-Instruct",
+  "selection_rationale": "Product-owner decision on 30 December 2026: use SmolLM2-135M alone for the initial Companion model; invest in Resonate-specific musical specialisation and evaluate user feedback before reconsidering a larger model.",
   "upstream": {
-    "repository": "HuggingFaceTB/SmolLM2-360M-Instruct",
+    "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
     "licence": "Apache-2.0",
+    "weight_revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
+    "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
     "notes": [
       "The upstream reference model.safetensors blob is now pinned by immutable revision, SHA-256 and Xet hash.",
       "The public third-party GGUF conversion record still does not attest that this exact source blob was consumed. The pinned upstream blob is a reproducible reference, not proof of conversion input identity.",
       "To close provenance, obtain a quantiser record tying the conversion to this exact blob or independently reproduce the GGUF from this pinned source and compare/replace the artifact under a separately reviewed lock update."
     ],
-    "repository_snapshot_revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
-    "weight_revision": "c15f933c73438218a2bc078446c513173cc4f06a",
-    "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
     "reference_weight_artifact": {
       "file": "model.safetensors",
-      "revision": "c15f933c73438218a2bc078446c513173cc4f06a",
-      "sha256": "e6bffe7435d7ddc10fd3b9a9efd429dafbacb1cb17015fb5562664e7532bf86e",
-      "xet_hash": "a24f4ebae72bd0ae8ea5962912e838391092a7408702fa7c38291ab61026143e",
-      "publisher_reported_size": "724 MB",
-      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/blob/c15f933c73438218a2bc078446c513173cc4f06a/model.safetensors"
+      "revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
+      "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+      "xet_hash": "73b079dc7bd546aed26d20a82289bd752fc52a2fda13e7f2b551f3af73845b59",
+      "publisher_reported_size": "269 MB",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/blob/6b3d851cd28e23bd801765dc95ba124bdbc19d52/model.safetensors"
     }
   },
   "quantized_artifact": {
-    "repository": "lmstudio-community/SmolLM2-360M-Instruct-GGUF",
-    "revision": "b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338",
-    "file": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+    "repository": "lmstudio-community/SmolLM2-135M-Instruct-GGUF",
+    "revision": "bc0c9750aafd6018c0bf14262d2e6a58017bf500",
+    "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
     "quantisation": "Q4_K_M",
-    "publisher_reported_size": "271 MB",
+    "publisher_reported_size": "105 MB",
     "exact_byte_size": null,
-    "sha256": "e55c2a5df7f8f6eed1a843ff709fa8008dbce65d82e57c5c06dec5ee8d060415",
-    "xet_hash": "f4d368dd3ba803db0cecdb48aa0d2ed564d229add7801bde5607f642fc9de371",
+    "sha256": "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169",
+    "xet_hash": "4f2c8afe65b92497643dbee5024827d8fd18d3688a92e8dcdb7822e548d72948",
     "quantizer": "bartowski",
     "quantizer_runtime_reference": "llama.cpp release b3991 (commit fc83a9e58479e4dd70054daa7afe5184c1bbe545)",
     "licence_metadata": "Apache-2.0",
@@ -48,51 +48,52 @@
     "distillation_or_teacher_generated_data": false
   },
   "required_before_benchmark": [
-    "Provision the exact artifact through an explicitly approved offline process.",
-    "Verify SHA-256 against the pinned value before loading.",
-    "Measure exact file bytes and complete package bytes; publisher-reported MB is not an audit result.",
-    "Obtain evidence that the quantiser used the pinned upstream reference weight blob, or independently reproduce each GGUF conversion from its pinned upstream weight artifact and verify the resulting artifact identity.",
+    "Provision the exact 135M artifact through an explicitly approved offline process; do not fetch it from the app, CI or benchmark scripts.",
+    "Verify the exact GGUF SHA-256 against the pinned value before loading.",
+    "Measure exact file bytes and complete package bytes; publisher-reported 105 MB is not an audit result and the complete package must not exceed 300,000,000 bytes.",
+    "Obtain evidence that the quantiser used the pinned upstream reference weight blob, or independently reproduce the GGUF from the pinned upstream weights and verify artifact identity.",
     "Retain Apache-2.0 licence text and all required notices.",
-    "Run the benchmark protocol with networking disabled and preserve raw outputs.",
-    "Record the actual runner version, device environment, memory and latency measurements."
+    "Verify embedded tokenizer and chat-template metadata.",
+    "Build and run the pinned local llama.cpp CLI with network disabled at the OS/container boundary; preserve raw benchmark outputs.",
+    "Record runner version, device environment, memory and latency measurements."
   ],
   "sources": {
-    "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
-    "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF",
-    "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF/blob/b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338/SmolLM2-360M-Instruct-Q4_K_M.gguf",
-    "llama_cpp_release": "https://github.com/ggml-org/llama.cpp/releases/tag/b3991"
+    "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct",
+    "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF",
+    "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF/blob/bc0c9750aafd6018c0bf14262d2e6a58017bf500/SmolLM2-135M-Instruct-Q4_K_M.gguf"
   },
-  "baseline_comparator": {
-    "candidate": "SmolLM2-135M-Instruct",
-    "status": "approved_for_comparative_experiment_only_not_production",
+  "deferred_candidate": {
+    "candidate": "SmolLM2-360M-Instruct",
+    "status": "deferred_not_in_initial_scope_revisit_only_if_user_feedback_and_135m_evaluation_justify",
     "upstream": {
-      "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+      "repository": "HuggingFaceTB/SmolLM2-360M-Instruct",
       "licence": "Apache-2.0",
-      "weight_revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
-      "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
       "notes": [
         "The upstream reference model.safetensors blob is now pinned by immutable revision, SHA-256 and Xet hash.",
         "The public third-party GGUF conversion record still does not attest that this exact source blob was consumed. The pinned upstream blob is a reproducible reference, not proof of conversion input identity.",
         "To close provenance, obtain a quantiser record tying the conversion to this exact blob or independently reproduce the GGUF from this pinned source and compare/replace the artifact under a separately reviewed lock update."
       ],
+      "repository_snapshot_revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
+      "weight_revision": "c15f933c73438218a2bc078446c513173cc4f06a",
+      "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
       "reference_weight_artifact": {
         "file": "model.safetensors",
-        "revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
-        "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
-        "xet_hash": "73b079dc7bd546aed26d20a82289bd752fc52a2fda13e7f2b551f3af73845b59",
-        "publisher_reported_size": "269 MB",
-        "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/blob/6b3d851cd28e23bd801765dc95ba124bdbc19d52/model.safetensors"
+        "revision": "c15f933c73438218a2bc078446c513173cc4f06a",
+        "sha256": "e6bffe7435d7ddc10fd3b9a9efd429dafbacb1cb17015fb5562664e7532bf86e",
+        "xet_hash": "a24f4ebae72bd0ae8ea5962912e838391092a7408702fa7c38291ab61026143e",
+        "publisher_reported_size": "724 MB",
+        "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/blob/c15f933c73438218a2bc078446c513173cc4f06a/model.safetensors"
       }
     },
     "quantized_artifact": {
-      "repository": "lmstudio-community/SmolLM2-135M-Instruct-GGUF",
-      "revision": "bc0c9750aafd6018c0bf14262d2e6a58017bf500",
-      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "repository": "lmstudio-community/SmolLM2-360M-Instruct-GGUF",
+      "revision": "b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338",
+      "file": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
       "quantisation": "Q4_K_M",
-      "publisher_reported_size": "105 MB",
+      "publisher_reported_size": "271 MB",
       "exact_byte_size": null,
-      "sha256": "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169",
-      "xet_hash": "4f2c8afe65b92497643dbee5024827d8fd18d3688a92e8dcdb7822e548d72948",
+      "sha256": "e55c2a5df7f8f6eed1a843ff709fa8008dbce65d82e57c5c06dec5ee8d060415",
+      "xet_hash": "f4d368dd3ba803db0cecdb48aa0d2ed564d229add7801bde5607f642fc9de371",
       "quantizer": "bartowski",
       "quantizer_runtime_reference": "llama.cpp release b3991 (commit fc83a9e58479e4dd70054daa7afe5184c1bbe545)",
       "licence_metadata": "Apache-2.0",
@@ -100,15 +101,11 @@
       "conversion_source_weight_sha256": null,
       "conversion_provenance_status": "reference_source_weight_pinned_conversion_input_not_attested"
     },
-    "comparison": {
-      "primary_candidate": "SmolLM2-360M-Instruct",
-      "approximate_artifact_size_reduction_percent": 61.3,
-      "note": "105 MB versus 271 MB publisher-reported artifact sizes. This is a model-file comparison, not an audited installed-package or APK-size reduction."
-    },
     "sources": {
-      "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct",
-      "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF",
-      "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF/blob/bc0c9750aafd6018c0bf14262d2e6a58017bf500/SmolLM2-135M-Instruct-Q4_K_M.gguf"
+      "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
+      "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF",
+      "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF/blob/b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+      "llama_cpp_release": "https://github.com/ggml-org/llama.cpp/releases/tag/b3991"
     }
   }
 }

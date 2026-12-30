@@ -18,7 +18,7 @@ Select the smallest model that delivers useful, reliable music knowledge and Res
 
 ## Candidate ladder
 
-See [the preliminary candidate register](candidate_register.md). The first controlled comparison is **SmolLM2-360M-Instruct Q4_K_M versus SmolLM2-135M-Instruct Q4_K_M**. SmolLM2-360M is approved as the primary experimental foundation and SmolLM2-135M as the lightweight comparison baseline; neither is approved for production. The 135M artifact is reported at 105 MB versus 271 MB for the 360M artifact, a roughly 61.3% reduction in weight-file size, not a measured APK/package reduction. LFM2.5-350M is a secondary comparator only after legal review of its non-Apache LFM Open License. Qwen candidates remain reference comparators because common quantised files exceed the ceiling.
+See the [initial model decision and candidate register](candidate_register.md). **SmolLM2-135M-Instruct Q4_K_M is the sole initial candidate**. The 360M option is deferred and will be reconsidered only if user feedback and measured limitations justify it. The 135M artifact is reported at 105 MB; this is not an exact-byte or complete-package audit. The full package must remain at or below 300,000,000 bytes.
 
 ## Musical specialisation and model slimming
 
@@ -50,7 +50,7 @@ A small LoRA adapter is not the installed model size. Always measure the complet
 
 ## First experiment
 
-1. Use the exact immutable quantised-artifact revisions and SHA-256 values for both candidates in `approved_candidate_lock.json`. Both upstream reference weight blobs are now pinned by immutable revisions and SHA-256/Xet fingerprints. The public conversion records do not attest that these exact blobs were consumed, so obtain quantiser evidence or reproduce each conversion from these pinned weights before treating provenance as complete.
+1. Use the exact immutable 135M quantised-artifact revision and SHA-256 in `approved_candidate_lock.json`. Its upstream reference weight blob is pinned by immutable revision and SHA-256/Xet fingerprint. The public conversion record does not attest that this exact blob was consumed, so obtain quantiser evidence or reproduce the conversion from the pinned weights before treating provenance as complete.
 2. Follow [`benchmark_protocol.md`](benchmark_protocol.md) to prepare the local CLI runner, fixed generation settings, blinded review and raw-output capture. Verify network access is disabled.
 3. Run the exact same benchmark prompts and generation settings for each candidate.
 4. Save raw outputs without editing them.
@@ -63,7 +63,7 @@ Example commands (after an approved local runner has produced JSONL outputs):
 
 ```bash
 python3 tools/model_lab/audit_model_package.py /path/to/complete-model-package
-python3 tools/model_lab/audit_model_package.py /path/to/SmolLM2-360M-Instruct-Q4_K_M.gguf --expected-sha256 e55c2a5df7f8f6eed1a843ff709fa8008dbce65d82e57c5c06dec5ee8d060415
+python3 tools/model_lab/audit_model_package.py /path/to/SmolLM2-135M-Instruct-Q4_K_M.gguf --expected-sha256 bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169
 python3 tools/model_lab/score_benchmark.py benchmark_cases.jsonl /path/to/model_outputs.jsonl --report /path/to/report.json
 ```
 
@@ -91,8 +91,6 @@ Use only rights-cleared, provenance-recorded sources. Keep source URL/title, lic
 This lab does not select a final model, fetch weights, train or fine-tune automatically, purchase compute, add an Android runtime, ship model files, or enable model actions. Teacher-generated synthetic data, distillation, a package-size exception, network access, and model actions each require separate explicit product-owner approval.
 
 
-## Approved first experimental candidate (29 December 2026)
+## Initial model decision (30 December 2026)
 
-The product owner has approved **SmolLM2-360M-Instruct Q4_K_M** as the primary experimental foundation and **SmolLM2-135M-Instruct Q4_K_M** as the lightweight comparison baseline. The upstream 360M reference weight blob is pinned to `c15f933c73438218a2bc078446c513173cc4f06a` with SHA-256 `e6bffe7435d7ddc10fd3b9a9efd429dafbacb1cb17015fb5562664e7532bf86e`; the 135M reference blob is pinned to `6b3d851cd28e23bd801765dc95ba124bdbc19d52` with SHA-256 `5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c`. These are immutable reference weights for reproducibility, not proof that the third-party quantisers consumed those exact blobs. This is the first candidate to benchmark, not a production selection or shipped dependency. The reported weight-file size is approximately 271 MB; the complete package must independently pass the 300,000,000-byte audit.
-
-The first comparison is SmolLM2-360M Q4_K_M versus SmolLM2-135M Q4_K_M under identical offline prompts and generation settings. LFM2.5-350M remains a secondary comparator only after legal review. No model weights are automatically fetched; model files must be separately provisioned for a controlled offline experiment. See the [candidate register](candidate_register.md) and the product-owner decision in [Companion Musical Intelligence](../../docs/COMPANION_MUSICAL_INTELLIGENCE.md#513-primary-experimental-foundation-approved-29-december-2026).
+The product owner has selected **SmolLM2-135M-Instruct Q4_K_M as the sole initial model**. Its upstream reference weights are pinned to `6b3d851cd28e23bd801765dc95ba124bdbc19d52` with SHA-256 `5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c`. This reference blob does not prove that the third-party quantiser consumed it; conversion provenance remains unresolved. The reported weight-file size is approximately 105 MB, and the complete package must independently pass the 300,000,000-byte audit. SmolLM2-360M is deferred and should be reconsidered only if user feedback and measured shortcomings justify it. See the [candidate register](candidate_register.md) and [Companion Musical Intelligence](../../docs/COMPANION_MUSICAL_INTELLIGENCE.md).
