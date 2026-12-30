@@ -11,8 +11,8 @@
     "notes": [
       "The upstream reference model.safetensors blob is pinned by immutable revision, exact byte count, SHA-256 and Xet hash.",
       "The third-party GGUF conversion record identifies llama.cpp b3991 and an imatrix corpus but does not attest that this exact source blob was consumed.",
-      "A Resonate quantization attempt reproduced Q4_K_M from the pinned source SHA, but the workflow downloaded model weights inside CI. That violates the owner-provisioned/no-CI-model-download gate; the resulting artifact is quarantined and is not eligible for benchmark or packaging.",
-      "Only a reproduction using owner-provisioned repository parts and local conversion may close this gate.",
+      "An earlier CI reproduction fetched source weights directly rather than retrieving the exact owner-provisioned draft-release assets; that output is quarantined and ineligible. A later approved reproduction used the owner-provisioned draft release and independently verified every downloaded byte.",
+      "The owner-provisioned source snapshot and the approved exact-asset build-time CI retrieval exception close source-input provenance for the Resonate reproduction; app/runtime and benchmark-runner model downloads remain prohibited.",
       "The project owner provisioned the exact pinned source weights and tokenizer/configuration files in draft release 504012764. The explicitly approved build-time CI workflow retrieved only those pinned asset IDs, verified release identity/draft status/API digests and independently verified downloaded bytes."
     ],
     "reference_weight_artifact": {
@@ -120,7 +120,7 @@
     "quantisation": "Q4_K_M",
     "imatrix": null,
     "status": "quarantined_not_eligible",
-    "reason": "The CI workflow downloaded model weights instead of using owner-provisioned repository parts.",
+    "reason": "The earlier CI workflow fetched source weights directly instead of using the exact owner-provisioned draft-release assets; that earlier output remains quarantined.",
     "eligible_for_benchmark": false,
     "eligible_for_packaging": false
   },
