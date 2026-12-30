@@ -22,7 +22,7 @@ Select the smallest model that delivers useful, reliable music knowledge and Res
 
 ## Musical curriculum and data
 
-See [musical curriculum](musical_curriculum.md) and [training-example schema](training_example.schema.json). The draft datasets and validation workflow are documented in [datasets/README.md](datasets/README.md). Pilot 1 contains 12 original musical-foundations examples; Pilot 2 contains 36 original rhythm-and-time examples; Pilot 3 contains 44 original DJ-performance examples; Pilot 4 contains 50 original audio-engineering/DSP examples; Pilot 5 contains 25 original critical-listening and musical-vocabulary examples. Across all six pilots, 217 examples exist: 167 examples in Pilots 1–5 remain draft and rights-review pending; Pilot 6 has 50 AI-assisted, source-reviewed examples (40 train / 10 validation) with scoped project-owner authorization for Resonate model use under RRUL 1.0. That authorization is recorded in [the model-use authorization](reviews/product_knowledge_model_use_authorization.md). Rights authorization is separate from technical training promotion; no dataset is yet promoted for training.
+See [musical curriculum](musical_curriculum.md) and [training-example schema](training_example.schema.json). The draft datasets and validation workflow are documented in [datasets/README.md](datasets/README.md). Pilot 1 contains 12 original musical-foundations examples; Pilot 2 contains 36 original rhythm-and-time examples; Pilot 3 contains 44 original DJ-performance examples; Pilot 4 contains 50 original audio-engineering/DSP examples; Pilot 5 contains 25 original critical-listening and musical-vocabulary examples. Across all six pilots, 217 examples exist: 167 examples in Pilots 1–5 remain draft with project-owner rights authorization approved; Pilot 6 has 50 AI-assisted, source-reviewed examples (40 train / 10 validation) with scoped project-owner authorization for Resonate model use under RRUL 1.0. That authorization is recorded in [the model-use authorization](reviews/product_knowledge_model_use_authorization.md). Rights authorization is separate from technical training promotion; no dataset is yet promoted for training.
 
 ## Lab layout
 
@@ -41,11 +41,11 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 
 The first model experiment remains an unmodified 135M baseline. It cannot begin until the exact artifact is provisioned and verified, conversion provenance is closed, a local runner is built, and network isolation is demonstrated. No model weights are downloaded by CI or application code.
 
-No dataset is technically promoted for training. The 217 pilot examples were drafted with AI assistance in this Model Lab workflow; they are not an externally sourced teacher/model dataset. Pilot 6's 50 examples have scoped rights authorization for Resonate model use; Pilots 1–5 remain rights-review pending. No fine-tuning method, training environment, compute plan, inference runtime or production integration has been approved. Teacher-generated synthetic data and distillation require separate explicit approval. Keep all product-specific examples grounded in verified repository implementation evidence.
+No dataset is technically promoted for training. The 217 pilot examples were drafted with AI assistance in this Model Lab workflow; they are not an externally sourced teacher/model dataset. Pilot 6's 50 examples have scoped rights authorization for Resonate model use; Pilots 1–5 have project-owner rights authorization recorded in [the musical-pilots model-use authorization](reviews/musical_pilots_1_5_model_use_authorization.md). No fine-tuning method, training environment, compute plan, inference runtime or production integration has been approved. Teacher-generated synthetic data and distillation require separate explicit approval. Keep all product-specific examples grounded in verified repository implementation evidence.
 
 ## Musical corpus quality assurance
 
-The first-pass desk review of Musical Foundations Pilots 1–5 (167 examples) is recorded in [the musical corpus QA report](reviews/musical_corpus_pilots_1_5_qa.md). Three wording refinements were made to RHT-022, DJ-025 and DSP-009. All 167 examples remain draft and rights-review pending; this review is not specialist certification or training approval. The 33-case benchmark remains separate and unchanged.
+The first-pass desk review of Musical Foundations Pilots 1–5 (167 examples) is recorded in [the musical corpus QA report](reviews/musical_corpus_pilots_1_5_qa.md). Three wording refinements were made to RHT-022, DJ-025 and DSP-009. All 167 examples remain draft; project-owner rights authorization is recorded separately from technical promotion. This review is not independent specialist certification or training approval. The 33-case benchmark remains separate and unchanged.
 
 ## Specialist review preparation
 
@@ -54,7 +54,7 @@ The structured review process for Musical Intelligence Pilots 1–5 is defined i
 
 ## Musical Intelligence editorial refinement
 
-The editorial refinement of Pilots 1–5 is documented in [the editorial refinement report](reviews/musical_intelligence_editorial_refinement.md). Prompt and learning-objective templates were diversified in Pilots 4 and 5; corpus integrity and benchmark separation were rechecked. All 167 musical examples remain draft and rights-review pending.
+The editorial refinement of Pilots 1–5 is documented in [the editorial refinement report](reviews/musical_intelligence_editorial_refinement.md). Prompt and learning-objective templates were diversified in Pilots 4 and 5; corpus integrity and benchmark separation were rechecked. All 167 musical examples remain draft with project-owner rights authorization approved.
 
 
 ## AI-assisted internal review
