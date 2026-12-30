@@ -46,3 +46,7 @@ No dataset is approved for training. No fine-tuning method, training environment
 ## Musical corpus quality assurance
 
 The first-pass desk review of Musical Foundations Pilots 1–5 (167 examples) is recorded in [the musical corpus QA report](reviews/musical_corpus_pilots_1_5_qa.md). Three wording refinements were made to RHT-022, DJ-025 and DSP-009. All 167 examples remain draft and rights-review pending; this review is not specialist certification or training approval. The 33-case benchmark remains separate and unchanged.
+
+## Specialist review preparation
+
+The structured review process for Musical Intelligence Pilots 1–5 is defined in [the specialist review protocol](reviews/specialist_review_protocol.md), with a machine-readable [review-record schema](reviews/specialist_review_record.schema.json) and [illustrative record template](reviews/specialist_review_record.template.json). Reviews are per-example, independent and evidence-backed. Specialist review is separate from rights clearance and does not itself approve training.

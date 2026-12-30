@@ -1,0 +1,26 @@
+{
+  "review_id": "REVIEW-EXAMPLE-REVIEWER-01",
+  "example_id": "REPLACE_WITH_EXAMPLE_ID",
+  "dataset_path": "research/resonate_model_lab/datasets/REPLACE_WITH_DATASET.jsonl",
+  "dataset_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "reviewed_commit": "0000000000000000000000000000000000000000",
+  "domain": "musical_foundations",
+  "reviewer_role_id": "REPLACE_WITH_PROJECT_ROLE_ID",
+  "independent_review": true,
+  "review_date": "2026-12-30",
+  "technical_verdict": "not_reviewed",
+  "scores": {
+    "technical_accuracy": 0,
+    "completeness_scope": 0,
+    "teaching_quality": 0,
+    "clarity": 0,
+    "uncertainty_context": 0,
+    "product_safety_boundaries": 0
+  },
+  "critical_flags": [],
+  "findings": [],
+  "required_corrections": [],
+  "rights_assessment": "not_assessed",
+  "promotion_recommendation": "hold",
+  "reviewer_notes": "Template only. Replace every placeholder; do not treat this as an actual review."
+}

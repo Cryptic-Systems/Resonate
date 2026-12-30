@@ -119,3 +119,7 @@ The pilot remains separate from the 33-case benchmark and contains no private us
 ## Musical pilots 1–5 quality-assurance status
 
 The first-pass internal desk review and row-level register are documented in [the musical corpus QA report](../reviews/musical_corpus_pilots_1_5_qa.md). It records three precision/clarity corrections (RHT-022, DJ-025 and DSP-009), coverage and editorial findings, and the outstanding specialist-review gates. This is not independent expert certification or legal clearance. All 167 examples in Pilots 1–5 remain `review_status=draft` and `licence_review=pending`; none is approved for training.
+
+## Specialist review preparation
+
+Reviewers should follow the [specialist review protocol](../reviews/specialist_review_protocol.md) and submit one evidence-backed record per example using the [review-record schema](../reviews/specialist_review_record.schema.json). The [record template](../reviews/specialist_review_record.template.json) is illustrative only. Independent specialist review and rights clearance are separate gates; no example is approved for training by completing a technical review alone.
