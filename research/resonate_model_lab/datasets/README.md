@@ -43,3 +43,20 @@ python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/
 ```
 
 The new pilot remains separate from the 33-case benchmark. It contains no benchmark prompts, private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+
+
+## DJ performance pilot 3
+
+**Status: draft / pending review. Not approved for training.**
+
+The DJ-performance pilot contains 44 originally authored first-principles examples: 36 train and 8 validation. It covers preparation and cueing; track intros, outros and structural sections; beat and phrase alignment; blend, cut, echo-out and filter transitions; bass handoffs and EQ; gain staging, loudness, clipping and headroom; harmonic mixing and key-analysis uncertainty; vocal and kick interactions; phase; monitoring and sync verification; variable-tempo material; genre-crossing transitions; and set-energy decisions.
+
+All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and `licence_review=pending`. Independent DJ-performance and music/audio reviewers must verify the techniques, terminology, equipment-dependent qualifications and pedagogical quality. The examples intentionally teach concepts and listening decisions; they do not claim Resonate can analyse tracks, automate a mix, or execute transitions.
+
+Validate the pilot with:
+
+```bash
+python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/dj_performance_pilot_3.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
+```
+
+It remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
