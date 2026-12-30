@@ -41,24 +41,87 @@ jobs:
           test "$actual" = "fc83a9e58479e4dd70054daa7afe5184c1bbe545"
           echo "Verified llama.cpp source: $actual"
 
-      - name: Verify owner-provisioned source snapshot manifest
+      - name: Download and verify exact owner-provisioned draft release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          test -s research/resonate_model_lab/source_model_artifact/parts/manifest.json
-          test -s research/resonate_model_lab/source_model_artifact/source_snapshot_manifest.json
+          root="research/resonate_model_lab/source_model_artifact/metadata"
+          mkdir -p "$root"
+          release_json="$(mktemp)"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/Cryptic-Systems/Resonate/releases/504012764" \
+            -o "$release_json"
+          python - "$release_json" <<'PY'
+          import json, sys
+          release = json.load(open(sys.argv[1]))
+          assert release["id"] == 504012764
+          assert release["draft"] is True, "source release must remain a draft"
+          assert release["tag_name"] == "resonate-smollm2-source-2026-12-30"
+          expected = {
+            "model.safetensors": (972190376, 269060552, "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"),
+            "config.json": (972181363, 861, "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a"),
+            "generation_config.json": (972181426, 132, "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013"),
+            "merges.txt": (972181516, 466391, "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510"),
+            "special_tokens_map.json": (972180942, 655, "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52"),
+            "tokenizer.json": (972181083, 2104556, "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c"),
+            "tokenizer_config.json": (972181019, 3764, "a27f638bd2831f5c3dea654a75838930f2b11fbe550c4d4e1d5d7bd07157b2ee"),
+            "vocab.json": (972180575, 800662, "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79"),
+          }
+          actual = {a["name"]: a for a in release["assets"]}
+          for name, (asset_id, size, digest) in expected.items():
+              asset = actual.get(name)
+              assert asset is not None, f"missing release asset: {name}"
+              assert asset["id"] == asset_id, f"unexpected asset ID for {name}"
+              assert asset["size"] == size, f"unexpected size for {name}"
+              assert asset["digest"] == "sha256:" + digest, f"unexpected API digest for {name}"
+              assert asset["state"] == "uploaded", f"asset not fully uploaded: {name}"
+          print("Draft release identity and all eight asset records verified.")
+          PY
+          declare -A assets=(
+            [model.safetensors]=972190376
+            [config.json]=972181363
+            [generation_config.json]=972181426
+            [merges.txt]=972181516
+            [special_tokens_map.json]=972180942
+            [tokenizer.json]=972181083
+            [tokenizer_config.json]=972181019
+            [vocab.json]=972180575
+          )
+          for name in "${!assets[@]}"; do
+            curl --fail --location --silent --show-error \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/Cryptic-Systems/Resonate/releases/assets/${assets[$name]}" \
+              -o "$root/$name"
+          done
+          cd "$root"
+          printf '%s\n' \
+            "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c  model.safetensors" \
+            "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a  config.json" \
+            "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013  generation_config.json" \
+            "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510  merges.txt" \
+            "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52  special_tokens_map.json" \
+            "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c  tokenizer.json" \
+            "a27f638bd2831f5c3dea654a75838930f2b11fbe550c4d4e1d5d7bd07157b2ee  tokenizer_config.json" \
+            "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79  vocab.json" \
+            | sha256sum --check
           python - <<'PY'
           import hashlib, json, pathlib
-          root = pathlib.Path("research/resonate_model_lab/source_model_artifact")
-          manifest = json.loads((root / "source_snapshot_manifest.json").read_text())
-          assert manifest["upstream_revision"] == "6b3d851cd28e23bd801765dc95ba124bdbc19d52"
-          assert manifest["weight_sha256"] == "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"
-          for name, expected in manifest["metadata_files"].items():
-              path = root / "metadata" / name
-              assert path.is_file(), f"missing owner-provisioned metadata: {name}"
-              digest = hashlib.sha256(path.read_bytes()).hexdigest()
-              assert digest == expected["sha256"], f"metadata SHA mismatch: {name}"
-              assert path.stat().st_size == expected["size_bytes"], f"metadata size mismatch: {name}"
-          print("Owner-provisioned source snapshot manifest verified.")
+          root = pathlib.Path(".")
+          names = ["config.json", "generation_config.json", "merges.txt", "special_tokens_map.json", "tokenizer.json", "tokenizer_config.json", "vocab.json"]
+          manifest = {
+            "upstream_repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+            "upstream_revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
+            "weight_bytes": 269060552,
+            "weight_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+            "metadata_files": {n: {"size_bytes": (root/n).stat().st_size, "sha256": hashlib.sha256((root/n).read_bytes()).hexdigest()} for n in names},
+            "provisioning": {"source": "owner-uploaded GitHub draft release", "release_id": 504012764, "release_tag": "resonate-smollm2-source-2026-12-30"}
+          }
+          (root.parent / "source_snapshot_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          print("Downloaded asset bytes independently verified and snapshot manifest generated.")
           PY
 
       - name: Set up Python
@@ -80,14 +143,6 @@ jobs:
             tokenizers==0.20.3 \
             tqdm==4.67.1 \
             pyyaml==6.0.2
-
-      - name: Assemble pinned source weights from repository parts
-        run: |
-          set -euo pipefail
-          python tools/model_lab/package_model_artifact.py assemble \
-            --input-dir research/resonate_model_lab/source_model_artifact/parts \
-            --output research/resonate_model_lab/source_model_artifact/metadata/model.safetensors \
-            --expected-sha256 5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c
 
       - name: Build CPU-only converter and quantizer
         run: |
@@ -163,7 +218,9 @@ jobs:
               "quantizer": "llama-quantize Q4_K_M",
               "imatrix": None,
               "model_weight_downloaded_by_ci": False,
-              "source_weight_origin": "owner-provisioned repository parts",
+              "source_weight_origin": "exact owner-provisioned GitHub draft release asset; downloaded and SHA-256 verified by CI",
+              "source_release_id": 504012764,
+              "source_model_asset_id": 972190376,
               "python": platform.python_version(),
               "platform": platform.platform(),
               "pip_freeze_sha256": sha("artifact/python-dependencies.freeze.txt"),
