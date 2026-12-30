@@ -69,4 +69,4 @@ The six corrections identified in the AI-assisted internal review were checked a
 
 ## Corpus provenance and rights readiness
 
-The corpus-wide audit of all 217 pilot examples is recorded in [the provenance and rights-readiness report](reviews/corpus_provenance_rights_readiness_audit.md). It documents AI-assisted authorship, pinned source-code references, scoped owner authorization for Product Knowledge Pilot 6 under RRUL 1.0, and the continuing rights hold on Pilots 1–5. Rights authorization is not the same as technical training promotion.
+The corpus-wide audit of all 217 pilot examples is recorded in [the provenance and rights-readiness report](reviews/corpus_provenance_rights_readiness_audit.md). It documents AI-assisted authorship, pinned source-code references, scoped owner authorization for Product Knowledge Pilot 6 under RRUL 1.0, and the continuing rights hold on Pilots 1–5. The subsequent AI-assisted technical QA of all 50 Product Knowledge examples is recorded in [the Pilot 6 technical QA report](reviews/product_knowledge_pilot_6_ai_technical_qa.md). Rights authorization and AI-assisted review are not the same as technical training promotion.

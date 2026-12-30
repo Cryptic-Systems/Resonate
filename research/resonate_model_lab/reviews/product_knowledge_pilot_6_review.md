@@ -13,9 +13,9 @@ This was an AI-assisted internal source review. It is not an independent human p
 
 - 50/50 examples source-checked by AI assistance against the pinned repository revision; all 52 distinct referenced source-file paths exist in that commit.
 - 40 train / 10 validation; no held-out rows.
-- All 50 rows now have `review_status=reviewed`.
-- All 50 rows retain `licence_review=pending`.
-- **Not approved for training.** Product-claim review does not grant copyright/licence clearance, data-use approval, training approval, model integration approval or authority to execute app actions.
+- All 50 rows have `review_status=reviewed`.
+- All 50 rows have `licence_review=approved` under the scoped project-owner authorization in [product_knowledge_model_use_authorization.md](product_knowledge_model_use_authorization.md).
+- **Not technically promoted for training.** Rights authorization and AI-assisted source review do not establish independent specialist approval, model quality, training readiness, model integration approval or authority to execute app actions.
 
 ## Review coverage
 
@@ -30,7 +30,7 @@ This was an AI-assisted internal source review. It is not an independent human p
 | RPK035–RPK041 | Intelligence, autonomy, local learning and Companion | Checked Intelligence settings/provider/store, Companion model settings, context contract/assembler and read-only conversation service. Explicitly separated app Intelligence authority from model conversation; context categories default off and actions are rejected. |
 | RPK042–RPK043 | Diagnostics and report handling | Checked Diagnostics UI and service. Reports remain local until user export; problem reporting opens an email app; no automatic upload is claimed. |
 | RPK044–RPK046 | Android permissions, notifications and microphone-dependent features | Checked permission service, Library and DSP/visualization flows. Media access is core; microphone and notifications are separate optional capabilities and must not gate playback. |
-| RPK047–RPK050 | Backup, encryption, progress consent and restore | Checked backup service, crypto implementation and settings UI. Kept local destination, AES-256-GCM, Keystore passphrase protection, separate progress consent and exact-passphrase requirements. |
+| RPK047–RPK050 | Backup, encryption, progress consent and restore | Checked backup service, crypto implementation and settings UI. Kept local destination, AES-256-GCM, Keystore passphrase protection, separate progress consent and exact-passphrase requirements. Follow-up QA corrected RPK049 to state the Android SQLite capability gate for progress snapshots. |
 
 ## Corrections and qualifications made during review
 
@@ -40,11 +40,11 @@ This was an AI-assisted internal source review. It is not an independent human p
 
 ## Residual gates
 
-1. Independent product-owner review of wording and current UI navigation.
-2. Legal/licence review for every row and source-use classification.
+1. Independent human product-specialist review remains unavailable; this report is an AI-assisted internal review and must not be represented as independent specialist certification.
+2. Scoped project-owner rights authorization for the 50 examples is recorded separately; third-party materials and model weights remain governed by their own licences.
 3. Re-check evidence if any referenced implementation changes from the pinned commit.
 4. Run the repository validator and retain its output.
 5. Keep benchmark cases separate; do not use this pilot as benchmark or held-out material.
-6. Do not train until the separate dataset-rights and training approval gates are explicitly passed.
+6. Do not train until technical promotion, benchmark, model-artifact, offline-runner and other Model Lab gates are explicitly passed.
 
 Automated CI success validates repository checks/builds; it does not replace this factual review or the remaining legal and product-owner gates.
