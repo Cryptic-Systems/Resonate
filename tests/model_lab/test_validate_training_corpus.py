@@ -75,4 +75,27 @@ class TrainingCorpusValidatorTests(unittest.TestCase):
         self.assertEqual(50,sum("promotion requires approved review_status" in error for error in errors))
         self.assertFalse(any("held_out examples cannot be promoted" in error for error in errors))
 
+
+    def test_musical_pilot_rights_approval_does_not_bypass_technical_promotion(self):
+        root=Path(__file__).resolve().parents[2]
+        filenames=(
+            "musical_foundations_pilot_1.jsonl",
+            "rhythm_time_pilot_2.jsonl",
+            "dj_performance_pilot_3.jsonl",
+            "audio_engineering_dsp_pilot_4.jsonl",
+            "critical_listening_pilot_5.jsonl",
+        )
+        benchmark=root/"research/resonate_model_lab/benchmark_cases.jsonl"
+        total=0
+        for filename in filenames:
+            path=root/"research/resonate_model_lab/datasets"/filename
+            rows=[json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertTrue(all(row["licence_review"]=="approved" for row in rows))
+            self.assertTrue(all(row["review_status"]=="draft" for row in rows))
+            errors=validate(path,benchmark_path=benchmark,promote=True)
+            self.assertEqual(len(rows),sum("promotion requires approved review_status" in error for error in errors))
+            self.assertFalse(any("promotion requires approved review_status and licence_review" in error for error in errors))
+            total+=len(rows)
+        self.assertEqual(167,total)
+
 if __name__=="__main__": unittest.main()
