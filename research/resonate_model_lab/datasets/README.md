@@ -100,7 +100,7 @@ The pilot remains separate from the 33-case benchmark and contains no private us
 
 ## Resonate product knowledge pilot 6
 
-**Status: source-reviewed; licence review pending. Not approved for training.**
+**Status: source-reviewed; scoped rights authorization approved. Technical training promotion remains pending.**
 
 The Resonate product-knowledge pilot contains 50 AI-assisted, originally worded examples grounded in repository implementation evidence: 40 train and 10 validation. Topics include app overview, local library scanning and folder scope, search/sort/filter, possible duplicates, queues and resume, playlists and smart playlists, playback/crossfade/audio focus, DSP and acoustic calibration, DJ Mode and transition planning, Intelligence consent, Companion's current model-unavailable state and read-only boundary, diagnostics, Android permissions, and encrypted backup/restore.
 
