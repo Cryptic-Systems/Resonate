@@ -146,6 +146,9 @@
     "eligible_for_benchmark_after_offline_runner_gate": true,
     "eligible_for_packaging": false,
     "production_approval": false,
-    "artifact_archive_sha256": "295406eba394a0851e7a8d867e52bedc17b90c560a20c9860c8be8082f05afe9"
+    "artifact_archive_sha256": "295406eba394a0851e7a8d867e52bedc17b90c560a20c9860c8be8082f05afe9",
+    "model_license": "Apache-2.0",
+    "model_license_file": "research/resonate_model_lab/licenses/Apache-2.0.txt",
+    "model_notice_file": "research/resonate_model_lab/licenses/SMOLLM2-NOTICE.md"
   }
 }
