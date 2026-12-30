@@ -33,7 +33,7 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 - `musical_curriculum.md`: domains, teaching objectives, data governance and adaptation sequence.
 - `datasets/`: draft corpus pilots and review instructions.
 - `tools/model_lab/validate_training_corpus.py`: offline corpus integrity and promotion-gate validator.
-- `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 audit.
+- `tools/model_lab/audit_model_package.py`: deterministic complete-package size and SHA-256 audit.\n- `tools/model_lab/package_model_artifact.py`: lossless chunking/reassembly with per-part and whole-file SHA-256 verification.\n- [Model artifact storage and offline APK packaging](model_artifact_storage_and_offline_packaging.md): repository limits and the bundled-model build plan.
 - `tools/model_lab/score_benchmark.py`: validates model outputs and prepares a transparent review report.
 - `reviews/`: human rubric scores, one JSONL record per case and candidate.
 
@@ -64,9 +64,9 @@ A substantive AI-assisted desk review of all 167 examples in Pilots 1–5 is doc
 
 ## Source-backed technical verification
 
-The six corrections identified in the AI-assisted internal review were checked against external technical references in [the source-backed verification report](reviews/source_backed_technical_verification_pilots_1_5.md). Two small precision refinements were applied to DSP-006 (anti-alias filter transition band) and DSP-039 (T20/T30 estimation of RT60). This is a focused evidence check, not independent specialist certification or rights clearance. All 167 musical examples remain draft and rights-review pending; no dataset is approved for training.
+The six corrections identified in the AI-assisted internal review were checked against external technical references in [the source-backed verification report](reviews/source_backed_technical_verification_pilots_1_5.md). Two small precision refinements were applied to DSP-006 (anti-alias filter transition band) and DSP-039 (T20/T30 estimation of RT60). This is a focused evidence check, not independent specialist certification or rights clearance. All 167 musical examples remain draft with project-owner rights authorization approved; no dataset is technically approved for training.
 
 
 ## Corpus provenance and rights readiness
 
-The corpus-wide audit of all 217 pilot examples is recorded in [the provenance and rights-readiness report](reviews/corpus_provenance_rights_readiness_audit.md). It documents AI-assisted authorship, pinned source-code references, scoped owner authorization for Product Knowledge Pilot 6 under RRUL 1.0, and the continuing rights hold on Pilots 1–5. The subsequent AI-assisted technical QA of all 50 Product Knowledge examples is recorded in [the Pilot 6 technical QA report](reviews/product_knowledge_pilot_6_ai_technical_qa.md). Rights authorization and AI-assisted review are not the same as technical training promotion.
+The corpus-wide audit of all 217 pilot examples is recorded in [the provenance and rights-readiness report](reviews/corpus_provenance_rights_readiness_audit.md). It documents AI-assisted authorship, pinned source-code references, and project-owner authorization for all 217 examples under RRUL 1.0. The subsequent AI-assisted technical QA of all 50 Product Knowledge examples is recorded in [the Pilot 6 technical QA report](reviews/product_knowledge_pilot_6_ai_technical_qa.md). Rights authorization and AI-assisted review are not the same as technical training promotion.
