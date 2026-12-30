@@ -19,7 +19,7 @@ The project-owner-uploaded artifact has been reassembled from the six repository
 
 Prior local metadata inspection found GGUF version 3, 272 tensors, 33 metadata entries, a 49,152-token tokenizer vocabulary, tokenizer model `gpt2`, pre-tokenizer `smollm`, and an embedded chat template. These metadata observations still require validation with the pinned llama.cpp runtime before inference.
 
-The publisher's conversion has not yet been independently reproduced or attested as consuming the pinned upstream safetensors blob. Conversion-input provenance remains unresolved; do not describe the GGUF as independently reproducible.
+The public conversion record has now been located in bartowski's `SmolLM2-135M-Instruct-GGUF` model card. It identifies the original Hugging Face model, llama.cpp release b3991, and use of the imatrix option with a linked calibration dataset. The LM Studio Community copy also identifies bartowski as quantizer and b3991 as the conversion release. This improves process provenance, but neither public record ties this exact GGUF byte stream to the pinned upstream `model.safetensors` SHA-256 or records the complete conversion command/configuration. Conversion-input identity therefore remains unresolved; do not describe the GGUF as independently reproducible. See the [bartowski conversion record](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/blob/main/README.md) and [LM Studio Community model record](https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF/blob/main/README.md).
 
 ## Repository storage: lossless chunks
 
