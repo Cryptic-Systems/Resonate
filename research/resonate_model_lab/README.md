@@ -55,3 +55,8 @@ The structured review process for Musical Intelligence Pilots 1–5 is defined i
 ## Musical Intelligence editorial refinement
 
 The editorial refinement of Pilots 1–5 is documented in [the editorial refinement report](reviews/musical_intelligence_editorial_refinement.md). Prompt and learning-objective templates were diversified in Pilots 4 and 5; corpus integrity and benchmark separation were rechecked. All 167 musical examples remain draft and rights-review pending.
+
+
+## AI-assisted internal review
+
+A substantive AI-assisted desk review of all 167 examples in Pilots 1–5 is documented in [the review report](reviews/ai_assisted_internal_review_pilots_1_5.md), with per-example records in [the review JSONL](reviews/ai_assisted_internal_review_pilots_1_5.jsonl). Six corrections were identified and applied. The review is explicitly non-independent; no training approval or rights clearance is implied.

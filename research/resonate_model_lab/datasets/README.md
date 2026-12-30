@@ -128,3 +128,8 @@ Reviewers should follow the [specialist review protocol](../reviews/specialist_r
 ## Musical Intelligence editorial refinement
 
 The targeted editorial pass for Pilots 1–5 is recorded in [the editorial refinement report](../reviews/musical_intelligence_editorial_refinement.md). It removes repetitive prompt/objective templates from Pilot 4 (Audio Engineering and DSP) and Pilot 5 (Critical Listening) while preserving dataset counts, splits, IDs, duplicate groups, target responses, draft status and pending rights review. This is editorial work only, not specialist certification or training approval.
+
+
+## AI-assisted internal review
+
+The AI-assisted review of the first five musical pilots is documented in [the review report](../reviews/ai_assisted_internal_review_pilots_1_5.md), with one structured record per example in [the review JSONL](../reviews/ai_assisted_internal_review_pilots_1_5.jsonl). These records explicitly identify the reviewer as AI-assisted and non-independent. All examples remain draft and rights-review pending; the review is not a substitute for legal clearance or an independent specialist certification.
