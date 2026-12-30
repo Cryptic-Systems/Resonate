@@ -77,3 +77,22 @@ python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/
 ```
 
 The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.
+
+
+## Critical listening and musical vocabulary pilot 5
+
+**Status: draft / pending review. Not approved for training.**
+
+The critical-listening pilot contains 25 originally authored first-principles examples: 20 train and 5 validation. It covers timbre, texture, density, articulation, dynamics, spatial impressions, attack and decay, subjective descriptors (warm, punchy, open, muddy, harsh, bright, dark, dry and wet), genre as flexible description, groove, emotional interpretation, evidence versus inference, clarification and calibrated abstention when audio perception is unavailable.
+
+All rows have unique IDs and duplicate groups. Every row remains `review_status=draft` and `licence_review=pending`. Independent critical-listening, music-production and pedagogy reviewers should verify terminology, context sensitivity, accessibility, cultural scope and the distinction between measurable properties and subjective impressions.
+
+This pilot explicitly teaches that the initial Companion is text-only: it must not claim to hear, inspect, classify or measure user audio. It can reason from information the user supplies, label interpretation as interpretation, and ask a targeted clarification when wording is ambiguous.
+
+Validate with:
+
+```bash
+python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/critical_listening_pilot_5.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
+```
+
+The pilot remains separate from the 33-case benchmark and contains no private user data, library data, listening history, lyrics, proprietary metadata, teacher-generated data or model-generated data. It does not authorise training, fine-tuning, distillation, inference, model provisioning or Android integration.

@@ -161,4 +161,4 @@ Do not treat these counts as training approval or as a quality metric. A smaller
 - No fine-tuning method, training environment or compute plan has been approved.
 - No Android runtime or production model integration is approved.
 
-The current draft corpus pilots cover musical foundations (12 examples), rhythm and time (36), DJ performance (44), and audio engineering/DSP (50). All 142 examples remain draft with rights review pending; these counts do not represent expert approval or training readiness. Independent review and provenance closure remain required. Do not start training merely because this curriculum exists.
+The current draft corpus pilots cover musical foundations (12 examples), rhythm and time (36), DJ performance (44), audio engineering/DSP (50), and critical listening/vocabulary (25). All 167 examples remain draft with rights review pending; these counts do not represent expert approval or training readiness. Independent review and provenance closure remain required. Do not start training merely because this curriculum exists.
