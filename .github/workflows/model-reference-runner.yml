@@ -7,9 +7,6 @@ on:
       - feature/companion-musical-intelligence
     paths:
       - ".github/workflows/model-reference-runner.yml"
-      - "research/resonate_model_lab/benchmark_protocol.md"
-      - "research/resonate_model_lab/model_artifact_storage_and_offline_packaging.md"
-      - "tools/model_lab/audit_gguf_metadata.py"
 
 permissions:
   contents: read
