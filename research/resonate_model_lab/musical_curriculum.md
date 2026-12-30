@@ -143,7 +143,7 @@ These are planning targets, not a mandate to manufacture low-quality examples. I
 |---|---:|---|
 | Musical foundations | 50 | Definitions, worked examples, misconceptions, explanation levels |
 | Rhythm and time | 35 | Meter, subdivision, syncopation, tempo relationships |
-| DJ performance | 40 | Beat/phrase matching, transitions, harmonic mixing caveats |
+| DJ performance | 50 | Beat/phrase matching, cueing, transition choices, EQ/gain, harmonic caveats, monitoring, set energy |
 | Audio engineering/DSP | 50 | Signal flow, dynamics, EQ, clipping, stereo, loudness |
 | Critical listening/vocabulary | 25 | Ambiguity, subjective vs measurable, clarification |
 | Resonate product knowledge | 50 | Verified workflows, limitations, troubleshooting, exclusions |
@@ -161,4 +161,4 @@ Do not treat these counts as training approval or as a quality metric. A smaller
 - No fine-tuning method, training environment or compute plan has been approved.
 - No Android runtime or production model integration is approved.
 
-The next research activity after the artifact and provenance gates are addressed is to audit the existing 33-case baseline suite and build the rights/provenance-controlled pilot corpus. Do not start training merely because this curriculum exists.
+The current draft corpus pilots cover musical foundations (12 examples), rhythm and time (36), and DJ performance (44). All 92 examples remain draft with rights review pending; these counts do not represent expert approval or training readiness. The next curriculum expansion is audio engineering/DSP, while independent review and provenance closure remain required. Do not start training merely because this curriculum exists.
