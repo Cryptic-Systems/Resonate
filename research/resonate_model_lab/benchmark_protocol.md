@@ -1,6 +1,6 @@
 # Controlled offline benchmark protocol
 
-Status: repository artifact reconstruction, exact-byte verification, pinned reference-runner build, and one exploratory runtime smoke test are complete. The smoke test is not a benchmark and did not satisfy the OS/container network-isolation gate. A later CI quantization attempt used the pinned source SHA but downloaded model weights inside CI; its output is quarantined and cannot be used. The controlled benchmark entry gates below remain mandatory.
+Status: the owner-provisioned source checkpoint has been reproduced successfully using the explicitly approved, exact-asset GitHub draft-release workflow. The resulting GGUF is recorded in `approved_candidate_lock.json` with exact size and SHA-256. The pinned reference CLI has been built. Controlled inference has not yet been run: the OS/container network-isolation gate, chat-template execution check, complete package audit and 33-case baseline remain mandatory. The quantizer's fallback warning (180 of 210 tensors) must accompany all evaluation records.
 
 ## Purpose
 
@@ -12,7 +12,7 @@ Before the selected 135M model is loaded:
 
 1. Reconstruct the model from the six project-owner-uploaded repository parts using `tools/model_lab/package_model_artifact.py assemble`. The assembled file must match the pinned SHA-256 and exact byte count. This repository reconstruction has been completed and verified locally; do not fetch model weights from a script, app, CI job or benchmark runner.
 2. Verify the exact 135M GGUF SHA-256 against its lock record in `approved_candidate_lock.json`.
-3. Do not use the third-party artifact for the controlled benchmark while conversion-input provenance is unresolved. The public conversion record does not attest source-blob identity. A Resonate reproduction was attempted from the pinned source SHA, but its workflow downloaded the source weights in CI and therefore violated the owner-provisioned input gate. Its output is quarantined. Close provenance only by using owner-provisioned repository parts and a local conversion workflow that performs no model-weight downloads.
+3. Use only the owner-provisioned Resonate reproduction recorded in `approved_candidate_lock.json`. The third-party GGUF remains a historical reference because its conversion input is unattested. The owner-provisioned source checkpoint was uploaded to the exact pinned draft release and retrieved by CI under the project owner's explicit, narrow build-time exception; all source assets passed identity and byte-level verification. The resulting artifact is eligible to enter the remaining benchmark gates, but not automatically approved for training, packaging or production.
 4. Run `audit_model_package.py` against the complete package. The package must be at most 300,000,000 bytes. Include every required tokenizer/configuration/metadata/licence file; do not count only the GGUF weights.
 5. Retain the applicable Apache-2.0 licence and notices with the package.
 6. Build a local reference runner from the pinned llama.cpp release. Record the full source commit, build flags, compiler, target architecture and binary hash. Do not use a hosted inference provider or server.
