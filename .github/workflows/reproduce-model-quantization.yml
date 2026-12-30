@@ -9,6 +9,7 @@ on:
       - "research/resonate_model_lab/source_model_artifact/parts/**"
       - "research/resonate_model_lab/source_model_artifact/metadata/**"
       - "research/resonate_model_lab/source_model_artifact/source_snapshot_manifest.json"
+      - ".github/workflows/reproduce-model-quantization.yml"
 
 permissions:
   contents: read
