@@ -175,6 +175,9 @@ class ModelLabToolTests(unittest.TestCase):
         self.assertIs(reproduction["eligible_for_packaging"], False)
         self.assertIs(reproduction["production_approval"], False)
         self.assertIn("180 of 210", reproduction["quantizer_note"])
+        self.assertEqual(reproduction["model_license"], "Apache-2.0")
+        self.assertEqual(reproduction["model_license_file"], "research/resonate_model_lab/licenses/Apache-2.0.txt")
+        self.assertEqual(reproduction["model_notice_file"], "research/resonate_model_lab/licenses/SMOLLM2-NOTICE.md")
         artifact = lock["quantized_artifact"]
         self.assertEqual(artifact["revision"], "bc0c9750aafd6018c0bf14262d2e6a58017bf500")
         self.assertEqual(artifact["file"], "SmolLM2-135M-Instruct-Q4_K_M.gguf")
