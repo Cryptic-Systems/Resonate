@@ -42,3 +42,7 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 The first model experiment remains an unmodified 135M baseline. It cannot begin until the exact artifact is provisioned and verified, conversion provenance is closed, a local runner is built, and network isolation is demonstrated. No model weights are downloaded by CI or application code.
 
 No dataset is approved for training. No fine-tuning method, training environment, compute plan, inference runtime or production integration has been approved. Teacher-generated synthetic data and distillation require separate explicit approval. Keep all product-specific examples grounded in verified repository implementation evidence.
+
+## Musical corpus quality assurance
+
+The first-pass desk review of Musical Foundations Pilots 1–5 (167 examples) is recorded in [the musical corpus QA report](reviews/musical_corpus_pilots_1_5_qa.md). Three wording refinements were made to RHT-022, DJ-025 and DSP-009. All 167 examples remain draft and rights-review pending; this review is not specialist certification or training approval. The 33-case benchmark remains separate and unchanged.
