@@ -451,3 +451,24 @@
 | SENNHEISER-IEM-GUIDE | The in-ear monitoring guide | https://assets.sennheiser.com/global-downloads/file/22584/The_Sennheiser_IEM_Guide.pdf | PA-IEM-SIGNAL-CHAIN-MODES-001, PA-IEM-FIT-AMBIENCE-001 |
 | YAMAHA-MONITOR-SYSTEM-GUIDE | Understanding Basic Audio — Monitors | https://www.yamaha.com/US/houseofworship/downloadables/Audio-System-How-to-Guides/Understanding-Basic-Audio.pdf | PA-MONITOR-BUS-ROUTING-001 |
 
+
+
+## SR-LIVE-FOH — Front-of-house mixing and audience-facing outputs
+
+- Sources: Roland's live-sound mixing guide; Yamaha Pro Audio guidance on subgroup routing and solo monitoring; Allen & Heath SQ documentation on mix buses and matrix routing; and ProSoundWeb practitioner guidance on separate FOH and livestream mixes.
+- Scope: representative FOH listening position; mono/stereo audience-mix decisions; matrix buses for fills, zones and programme outputs; independent livestream/recording mixes; audio subgroup routing; and PFL/AFL/CUE/SIP monitoring behaviour.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 8. Console-specific bus counts, routing, tap points and solo behaviour must not be generalised across manufacturers.
+- Rights: Roland, Yamaha, Allen & Heath and ProSoundWeb retain their respective rights. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: venue geometry and loudspeaker deployment determine the useful FOH reference and mono/stereo strategy. Matrix and subgroup functions are console-dependent. Confirm solo mode and routing before use during a live performance.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| ROLAND-BASICS-MIXING | Basics of Mixing — Application: Mixing Live Sound | https://cdn.roland.com/assets/media/pdf/basics_of_mixing.pdf | PA-FOH-MIX-POSITION-001, PA-LIVE-MONO-STEREO-001 |
+| YAMAHA-GROUPING-LIVE | Grouping In Live Sound | https://hub.yamaha.com/proaudio/livesound/grouping/ | PA-FOH-MIX-POSITION-001, PA-LIVE-MONO-STEREO-001, PA-FOH-GROUP-ROUTING-001 |
+| AH-SQ-MIX-BUSES | SQ. Working with mix buses | https://support.allen-heath.com/hc/en-gb/articles/4402946074897-SQ-Working-with-mix-buses | PA-MATRIX-OUTPUTS-001, PA-FOH-GROUP-ROUTING-001 |
+| AH-SQ-ROUTING-MATRIX | SQ. Routing — Matrices | https://support.allen-heath.com/hc/en-gb/articles/45946654916753-SQ-Routing | PA-MATRIX-OUTPUTS-001, PA-LIVE-MULTIDESTINATION-001 |
+| PROSOUNDWEB-FOH-STREAM-MATRIX | Multiple Destinations: Three Common Problems With Livestreaming From The FOH Console & How To Solve Them | https://www.prosoundweb.com/4-multiple-destinations-three-common-problems-with-livestreaming-from-the-foh-console-how-to-solve-them/ | PA-LIVE-MULTIDESTINATION-001 |
+| YAMAHA-USING-SOLO | Using Solo During Live Mixing | https://hub.yamaha.com/proaudio/livesound/using-solo/ | PA-LIVE-SOLO-MONITORING-001 |
