@@ -103,3 +103,11 @@
 | SERATO-TEMPOSYNC | Tempo Sync | https://support.serato.com/hc/en-us/articles/227627168-Tempo-Sync | DJ-BEATMATCH-001 |
 | NI-PHRASEMIXING | Phrase mixing in DJing: how to blend tracks seamlessly | https://www.native-instruments.com/blogs/blog/phrase-mixing | DJ-PHRASE-001 |
 | SERATO-CUEPOINTS | Cue Points | https://support.serato.com/hc/en-us/articles/360000067696-Cue-Points | DJ-CUE-001 |
+
+| NI-DJ-TRANSITIONS | 5 basic DJ transitions to keep your music in the flow | https://www.native-instruments.com/blogs/blog/dj-transitions | DJ-TRANSITIONS-001, DJ-EQ-BASS-001 |
+| NI-DJ-EFFECTS | The best DJ effects: a complete list for beginners and pros | https://www.native-instruments.com/blogs/blog/best-dj-effects | DJ-TRANSITIONS-001, DJ-EQ-BASS-001 |
+| ALPHATHETA-XDJA-CROSSFADER | XDJ-AZ Instruction Manual — Setting the crossfader | https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Audio_output/Audio_output.htm?rhtocid=_23 | DJ-CROSSFADER-001 |
+| AUDACITY-FADE-CROSSFADE | Fade and Crossfade | https://manual.audacityteam.org/man/fade_and_crossfade.html | DJ-CROSSFADER-001 |
+| SERATO-GAIN-STRUCTURE | Gain Structure for DJs | https://support.serato.com/hc/en-us/articles/202538480-Gain-Structure-for-DJs | DJ-GAIN-MONITORING-001 |
+| ALPHATHETA-XDJA-AUDIO-OUTPUT | XDJ-AZ Instruction Manual — Audio output | https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Audio_output/Audio_output.htm?rhtocid=_23 | DJ-GAIN-MONITORING-001 |
+| ALPHATHETA-XDJA-HEADPHONES | XDJ-AZ Instruction Manual — Monitoring sound | https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Monitoring_sound/Monitoring_sound.htm?rhtocid=_24 | DJ-GAIN-MONITORING-001 |
