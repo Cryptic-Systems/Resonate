@@ -1,0 +1,39 @@
+name: musical-knowledge-validation
+
+on:
+  push:
+    branches:
+      - research/musical-knowledge-foundation
+    paths:
+      - "research/musical_knowledge/**"
+      - ".github/workflows/musical-knowledge-validation.yml"
+  pull_request:
+    branches:
+      - research/musical-knowledge-foundation
+    paths:
+      - "research/musical_knowledge/**"
+      - ".github/workflows/musical-knowledge-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-knowledge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned validator dependency
+        run: python -m pip install -r research/musical_knowledge/tools/requirements.txt
+      - name: Validate JSONL corpus and source registry
+        run: >-
+          python research/musical_knowledge/tools/validate_knowledge.py
+          --schema research/musical_knowledge/knowledge_record.schema.json
+          --records research/musical_knowledge/records/musical_foundations_pilot_1.jsonl
+          --sources research/musical_knowledge/sources.json
+      - name: Run validator unit tests
+        run: python -m unittest discover -s research/musical_knowledge/tests -v
