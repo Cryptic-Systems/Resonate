@@ -145,3 +145,8 @@ Studio Production and Sound Design Pilot 3 adds source-backed draft coverage of 
 ## 13. Wavetable, additive, granular and sampling acquisition boundary
 
 Studio Production and Sound Design Pilot 4 adds source-backed draft coverage of wavetable frames and table scanning; additive synthesis and partial control; granular synthesis and grain parameters; sampling-based instruments and multisampling; sample playback regions, loop modes, crossfades and interpolation; and the distinction between creative DAW resampling and technical sample-rate conversion. Ableton and Apple instrument controls are examples rather than universal specifications. Sample-rate conversion is not assumed to be transparent, and interpolation quality does not repair source or loop defects. These records remain unreviewed drafts and do not imply Resonate contains a sampler, synthesizer, DAW or audio-rendering workflow. The CI corpus must include all studio pilots, not only Pilots 1 and 2.
+
+
+## 14. Drum programming, groove and sample-based beat acquisition boundary
+
+Studio Production and Sound Design Pilot 5 adds source-backed draft coverage of drum-pattern roles and layered parts; step sequencing and subdivisions; groove, swing and microtiming; MIDI velocity, accents and ghost notes; probability and controlled pattern variation; and sample-based beat construction, chopping, pad mapping and choke groups. The material distinguishes musical concepts from Ableton-specific implementation and does not universalise genre conventions. Sample use rights remain separate from technical sampling capability. These records remain unreviewed drafts and do not imply Resonate includes a DAW, drum sequencer, sampler or beat-production feature.
