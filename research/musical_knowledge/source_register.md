@@ -885,3 +885,30 @@
 | RESONATE-MIX-EXPORT-RENDER-PLAN | Offline mix export render plan | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_render_plan.dart | Resonate Product / DJ Workspace Pilot 1 |
 | RESONATE-DJW-PHASE2-IMPLEMENTATION-DOC | DJ Workspace Phase 1 follow-ups and Phase 2 plan | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/docs/DJ_WORKSPACE_PHASE1_FOLLOWUPS_AND_PHASE2_PLAN.md | Resonate Product / DJ Workspace Pilot 1 |
 | RESONATE-DJW-MANUAL-ACCEPTANCE-TEST | Manual mix acceptance test | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_acceptance_test.dart | Resonate Product / DJ Workspace Pilot 1 |
+
+## SR-RESONATE-PLAYBACK-LIBRARY — Resonate playback, library and playlist implementation evidence
+
+- Scope: implementation-grounded product knowledge for playback authority/runtime, queue persistence, local library scanning and visibility, playlist management, intelligent queue planning, Mode-aware ordering and resume checkpoints.
+- Primary authority: source code and tests on `Resonate-True-Apk`, pinned at commit `703395d822219c8b1678e0b26eafcc9c8b69e68a`. Source code is the authority for current implementation; UI labels and architectural intentions alone are not proof of runtime behaviour.
+- Resonate use: Resonate Product / Playback and Library Pilot 2. Preserve the boundaries between queue and playlist, planning and playback, visibility and deletion, and explicit versus implicit resume.
+- Limitations: this is a branch snapshot. Native media provider behaviour and permission availability vary by platform/device. Unit tests do not replace device-level audio, storage, interruption and lifecycle verification.
+- Rights: repository code is cited as evidence only; records are original paraphrases and do not reproduce source code.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| RESONATE-PLAYBACK-MUSIC-PROVIDER | MusicProvider playback authority | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-PLAYBACK-MEDIA3-RUNTIME | Media3 playback runtime | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_playback_runtime.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-PLAYBACK-AUTHORITY | Playback authority | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_authority.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-PLAYBACK-QUEUE-STORE | Queue store | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-LIBRARY-SCAN-PROVIDER | Library scan provider | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/library_provider.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-LIBRARY-VISIBILITY | Library visibility store | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/library_visibility_store.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-PLAYLIST-SERVICE | Playlist service | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playlist_service.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-INTELLIGENT-QUEUE-PLANNER | Intelligent queue planner | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligent_queue_planner.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-MODE-AWARE-QUEUE-PLANNER | Mode-aware queue planner | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mode_aware_queue_planner.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-RESUME-POSITION-STORE | Resume position store | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/resume_position_store.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-MEDIA3-RUNTIME-TEST | Media3 runtime tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_runtime_test.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-QUEUE-STORE-TEST | Queue persistence tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/queue_store_persistence_test.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-LIBRARY-METADATA-TEST | Library scan metadata refresh tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/library_scan_metadata_refresh_test.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-RESUME-POSITION-TEST | Resume position policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/resume_position_store_test.dart | Resonate Product / Playback and Library Pilot 2 |
+| RESONATE-INTELLIGENT-QUEUE-TEST | Intelligent queue planner tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/intelligent_queue_planner_test.dart | Resonate Product / Playback and Library Pilot 2 |
