@@ -680,3 +680,20 @@
 | STUDIO-APPLE-ALCHEMY-SYNTHESIS | Sample Alchemy in Logic Pro for Mac | https://support.apple.com/en-lb/guide/logicpro/lgcp4bad5787/mac | STUDIO-SYNTH-WAVETABLE-001; STUDIO-SYNTH-ADDITIVE-001; STUDIO-SYNTH-GRANULAR-001 |
 | STUDIO-CMU-ADDITIVE | Additive Synthesis — CMU Introduction to Computer Music | https://www.cs.cmu.edu/~15322/book/ch03/index.html | STUDIO-SYNTH-ADDITIVE-001 |
 | STUDIO-NI-GRANULAR | Granular synthesis: a beginner’s guide | https://www.native-instruments.com/blogs/blog/granular-synthesis | STUDIO-SYNTH-GRANULAR-001; STUDIO-SAMPLING-MULTISAMPLING-001 |
+
+
+## SR-STUDIO-DRUM-PROGRAMMING — Drum sequencing, groove and sample-based beat construction
+
+- Sources: Ableton Live 12 Reference Manual sections on Using Grooves, Editing MIDI, MIDI Tools, and Instrument/Drum/Effect Racks.
+- Scope: rhythmic roles and pattern construction; step sequencing and subdivision; groove, swing and microtiming; velocity, accents and ghost notes; probability and controlled pattern variation; sample-based beat construction, chopping, pad mapping and choke groups.
+- Resonate use: Studio Production and Sound Design Pilot 5. Records separate broad musical principles from Ableton-specific controls and avoid treating one genre's drum conventions as universal.
+- Limitations: Ableton documentation describes one DAW implementation. Groove templates, chance controls, step sequencer features, velocity mappings, drum-pad routing and choke behaviour vary across products. Pattern examples are not universal prescriptions for genres or musical cultures.
+- Rights: Ableton retains all rights. References only; no manual prose, diagrams, screenshots, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-ABLETON-GROOVES | Using Grooves — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/using-grooves/ | STUDIO-DRUM-GROOVE-SWING-001; STUDIO-DRUM-VELOCITY-ACCENTS-001 |
+| STUDIO-ABLETON-MIDI-EDITING | Editing MIDI — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/editing-midi/ | STUDIO-DRUM-PATTERN-FOUNDATIONS-001; STUDIO-DRUM-STEP-SEQUENCING-001; STUDIO-DRUM-VELOCITY-ACCENTS-001; STUDIO-DRUM-PROBABILITY-VARIATION-001 |
+| STUDIO-ABLETON-MIDI-TOOLS | MIDI Tools — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/midi-tools/ | STUDIO-DRUM-STEP-SEQUENCING-001; STUDIO-DRUM-PROBABILITY-VARIATION-001 |
+| STUDIO-ABLETON-DRUM-RACKS | Instrument, Drum and Effect Racks — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/ | STUDIO-DRUM-PATTERN-FOUNDATIONS-001; STUDIO-DRUM-SAMPLE-BEAT-CONSTRUCTION-001 |
