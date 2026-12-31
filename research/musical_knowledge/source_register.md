@@ -344,3 +344,23 @@
 | SHURE-ANTENNA-DIVERSITY | Eliminating Wireless Mic Interference with Antenna Diversity | https://www.shure.com/en-US/insights/eliminating-wireless-microphone-interference-with-antenna-diversity | PA-RF-DIVERSITY-001 |
 | SENNHEISER-MULTICHANNEL | EW G3/G4 Multichannel systems | https://help.sennheiser.com/hc/en-us/articles/30314044496274-EW-G3-G4-Multichannel-systems | PA-RF-COORDINATION-001 |
 | SENNHEISER-ANTENNA-DISTRO | Wireless microphones — antenna distribution systems | https://help.sennheiser.com/hc/en-us/articles/25424311361938-Wireless-microphones-antenna-distribution-systems | PA-RF-ANTENNA-DISTRO-001 |
+
+
+## SR-LIVE-PRODUCTION — Live sound production planning, patching and soundcheck
+
+- Sources: Yamaha Pro Audio guidance on input lists, stage plots and soundcheck preparation; Sound On Sound practical line-check and soundcheck guidance; University of Wisconsin–Stevens Point event-planning handout on stage plots and input lists; Allen & Heath SQ+ documentation on physical input-to-channel patching; and Yamaha soundcheck/rehearsal routine guidance.
+- Scope: pre-event production advance; stage plots; input lists; physical socket, stagebox and console patch mapping; line checks; and the distinction between soundcheck and rehearsal.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 3. Manufacturer-specific patching screens are examples, not universal console instructions.
+- Rights: Yamaha, Sound On Sound, UW–Stevens Point and Allen & Heath materials remain subject to their respective copyright and terms. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: production documents and procedures vary with venue, console, show scale and local safety requirements. A documented patch is not proof of a functioning signal path; verify the actual setup.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| YAMAHA-SOUND-CHECK-PREP | Seven Ways to Ensure a Smooth Sound Check | https://hub.yamaha.com/proaudio/livesound/seven-ways-to-ensure-a-smooth-sound-check/ | PA-SHOW-ADVANCE-001, PA-STAGE-PLOT-001, PA-INPUT-LIST-001, PA-SOUNDCHECK-WORKFLOW-001 |
+| SOS-EFFECTIVE-SOUNDCHECK | Effective Soundchecking | https://www.soundonsound.com/techniques/effective-soundchecking | PA-LINE-CHECK-001 |
+| UWSP-STAGE-PLOT-INPUT-LIST | What is a stage plot & input list? | https://www.uwsp.edu/centers/event-planning/Documents/What%20is%20a%20stage%20plot.pdf | PA-STAGE-PLOT-001, PA-INPUT-LIST-001 |
+| ALLENHEATH-SQ-PATCHING | SQ+. Connections and Patching | https://support.allen-heath.com/hc/en-gb/articles/46600482318353-SQ-Connections-and-Patching | PA-PATCH-DOCUMENTATION-001 |
+| YAMAHA-SOUNDCHECK-ROUTINES | Ready, Set, Go! Soundcheck and Rehearsal Routines | https://www.yamaha.com/US/houseofworship/downloadables/Audio-System-How-to-Guides/Ready-Set-Go-Soundcheck-and-Rehearsal-Routines.pdf | PA-LINE-CHECK-001, PA-SOUNDCHECK-WORKFLOW-001 |
