@@ -858,6 +858,42 @@
       "title": "Ready, Set, Go! Soundcheck and Rehearsal Routines",
       "url": "https://www.yamaha.com/US/houseofworship/downloadables/Audio-System-How-to-Guides/Ready-Set-Go-Soundcheck-and-Rehearsal-Routines.pdf",
       "source_register_section": "SR-LIVE-PRODUCTION"
+    },
+    {
+      "source_id": "AH-SQ-SCENES-SHOWS",
+      "title": "SQ. Saving and Recalling Shows/Scenes/Libraries",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/45946971277201-SQ-Saving-and-Recalling-Shows-Scenes-Libraries",
+      "source_register_section": "SR-LIVE-CONSOLE"
+    },
+    {
+      "source_id": "YAMAHA-CL-RECALL-SAFE",
+      "title": "CL5/CL3/CL1 Reference Manual — Scene Memory and Recall Safe",
+      "url": "https://ru.yamaha.com/files/download/other_assets/8/329238/cl5_en_rm_c0.pdf",
+      "source_register_section": "SR-LIVE-CONSOLE"
+    },
+    {
+      "source_id": "SOS-VCA-GROUP",
+      "title": "VCA Group",
+      "url": "https://www.soundonsound.com/glossary/vca-group",
+      "source_register_section": "SR-LIVE-CONSOLE"
+    },
+    {
+      "source_id": "AH-CQ-MUTE-DCA",
+      "title": "CQ. How to… — Setup and use Mute Groups and DCAs",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/48456861200017-CQ-How-to",
+      "source_register_section": "SR-LIVE-CONSOLE"
+    },
+    {
+      "source_id": "AH-QU-TALKBACK",
+      "title": "Qu. Mixer Setup — Talkback",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/48350696072593-Qu-Mixer-Setup",
+      "source_register_section": "SR-LIVE-CONSOLE"
+    },
+    {
+      "source_id": "AH-SQ-VIRTUAL-SOUNDCHECK",
+      "title": "SQ. Virtual Soundcheck using the USB B connection",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/4402941921553-SQ-Virtual-Soundcheck-using-the-USB-B-connection",
+      "source_register_section": "SR-LIVE-CONSOLE"
     }
   ]
 }
