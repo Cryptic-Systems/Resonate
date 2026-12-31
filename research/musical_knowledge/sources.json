@@ -1014,6 +1014,42 @@
       "title": "Understanding Basic Audio — Monitors",
       "url": "https://www.yamaha.com/US/houseofworship/downloadables/Audio-System-How-to-Guides/Understanding-Basic-Audio.pdf",
       "source_register_section": "SR-LIVE-MONITORING"
+    },
+    {
+      "source_id": "ROLAND-BASICS-MIXING",
+      "title": "Basics of Mixing — Application: Mixing Live Sound",
+      "url": "https://cdn.roland.com/assets/media/pdf/basics_of_mixing.pdf",
+      "source_register_section": "SR-LIVE-FOH"
+    },
+    {
+      "source_id": "YAMAHA-GROUPING-LIVE",
+      "title": "Grouping In Live Sound",
+      "url": "https://hub.yamaha.com/proaudio/livesound/grouping/",
+      "source_register_section": "SR-LIVE-FOH"
+    },
+    {
+      "source_id": "AH-SQ-MIX-BUSES",
+      "title": "SQ. Working with mix buses",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/4402946074897-SQ-Working-with-mix-buses",
+      "source_register_section": "SR-LIVE-FOH"
+    },
+    {
+      "source_id": "AH-SQ-ROUTING-MATRIX",
+      "title": "SQ. Routing — Matrices",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/45946654916753-SQ-Routing",
+      "source_register_section": "SR-LIVE-FOH"
+    },
+    {
+      "source_id": "PROSOUNDWEB-FOH-STREAM-MATRIX",
+      "title": "Multiple Destinations: Three Common Problems With Livestreaming From The FOH Console & How To Solve Them",
+      "url": "https://www.prosoundweb.com/4-multiple-destinations-three-common-problems-with-livestreaming-from-the-foh-console-how-to-solve-them/",
+      "source_register_section": "SR-LIVE-FOH"
+    },
+    {
+      "source_id": "YAMAHA-USING-SOLO",
+      "title": "Using Solo During Live Mixing",
+      "url": "https://hub.yamaha.com/proaudio/livesound/using-solo/",
+      "source_register_section": "SR-LIVE-FOH"
     }
   ]
 }
