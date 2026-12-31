@@ -750,3 +750,21 @@
 | STUDIO-ABLETON-ROUTING-MONITORING | Routing and I/O — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/routing-and-i-o/ | STUDIO-RECORDING-INPUT-CHAIN-001; STUDIO-RECORDING-MONITORING-LATENCY-001 |
 | STUDIO-SHURE-MIC-TECHNIQUES | Microphone Techniques for Recording | https://www.shure.com/en-US/docs/education/microphone-techniques-for-recording | STUDIO-RECORDING-MICROPHONE-CAPTURE-001 |
 | STUDIO-SHURE-VOCAL-RECORDING | How to Record and Mix Vocals | https://www.shure.com/en-US/insights/how-to-record-and-mix-vocals | STUDIO-RECORDING-MICROPHONE-CAPTURE-001; STUDIO-RECORDING-OVERDUB-SESSION-QC-001 |
+
+## SR-STUDIO-MIXING — Studio mixing, balance, processing and translation
+
+- Scope: static balance and musical priorities; frequency masking and listening-led diagnosis; corrective and creative EQ; compressor threshold, ratio, attack, release and musical gain reduction; group buses, shared effects and parallel paths; mono compatibility, reference listening and mix translation.
+- Sources: Ableton Live 12 Reference Manual (Mixing); iZotope educational articles on frequency masking, corrective EQ, mono/stereo compatibility and reference tracks; FabFilter Learn (Basic Compressor Controls).
+- Resonate use: Studio Production and Sound Design Pilot 9. Records explain general mix-engineering principles while marking DAW-specific routing as an implementation example, not a Resonate capability.
+- Limitations: no universal EQ frequencies, compressor settings, bus-processing recipe, reference target or monitoring system is prescribed. Results depend on source material, arrangement, processor design, routing, playback system and creative intent.
+- Rights: publishers retain all rights. References only; no manual prose, article text, screenshots, diagrams, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-ABLETON-MIXING | Mixing — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/mixing/ | STUDIO-MIX-STATIC-BALANCE-001; STUDIO-MIX-BUS-PROCESSING-001; STUDIO-MIX-TRANSLATION-REFERENCE-001 |
+| STUDIO-IZOTOPE-MASKING | What Is Frequency Masking? | https://izotope.com/community/blog/what-is-frequency-masking | STUDIO-MIX-MASKING-DIAGNOSIS-001; STUDIO-MIX-EQ-CORRECTIVE-CREATIVE-001 |
+| STUDIO-IZOTOPE-EQ | EQ Tips: When to Boost and When to Cut | https://izotope.com/community/blog/eq-tips-when-to-boost-when-to-cut | STUDIO-MIX-EQ-CORRECTIVE-CREATIVE-001 |
+| STUDIO-FABFILTER-COMPRESSOR | Compression — Basic Compressor Controls | https://www.fabfilter.com/learn/compression/basic-compressor-controls | STUDIO-MIX-COMPRESSION-MUSICAL-001 |
+| STUDIO-IZOTOPE-MONO | Mono vs. Stereo in Audio Mixing | https://izotope.com/community/blog/mono-vs-stereo | STUDIO-MIX-TRANSLATION-REFERENCE-001 |
+| STUDIO-IZOTOPE-REFERENCE | How to Use Reference Tracks When Mixing | https://izotope.com/community/blog/13-tips-for-using-references-while-mixing | STUDIO-MIX-TRANSLATION-REFERENCE-001 |
