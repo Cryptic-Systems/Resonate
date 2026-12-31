@@ -420,6 +420,36 @@
       "title": "How to Prepare a DJ Set: Step-by-Step Guide",
       "url": "https://dj.studio/blog/dj-set-preparation",
       "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-BEATGRIDS",
+      "title": "Beatgrids",
+      "url": "https://support.serato.com/hc/en-us/articles/18047547231247-Beatgrids",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-EDITING-BEATGRIDS",
+      "title": "Editing Beatgrids",
+      "url": "https://support.serato.com/hc/en-us/articles/227626988-Editing-Beatgrids",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "TRAKTOR-MANUAL-BEATMATCH",
+      "title": "TRAKTOR PRO 2 Manual — Manual Beatmatching",
+      "url": "https://docs.native-instruments.com/pdf-guides/traktor/traktor_pro_2_manual_english.pdf",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "ALPHATHETA-XDJA-MIC",
+      "title": "XDJ-AZ Instruction Manual — Microphone",
+      "url": "https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Microphone/Microphone.htm",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "ALPHATHETA-XDJA-MONITOR",
+      "title": "XDJ-AZ Instruction Manual — Monitoring sound",
+      "url": "https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Monitoring_sound/Monitoring_sound.htm",
+      "source_register_section": "SR-DJ-DOCS"
     }
   ]
 }
