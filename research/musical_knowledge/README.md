@@ -31,7 +31,11 @@ This is a research design milestone. It does not add an Android runtime, alter t
 
 - Architecture and governance: architecture_and_governance.md
 - Knowledge record schema: knowledge_record.schema.json
-- Source register: source_register.md
+- Human-readable source register: source_register.md
+- Machine-readable source registry: sources.json
+- Deterministic validator: tools/validate_knowledge.py (JSON Schema, source identity/URL, citation locator/support and promotion-gate checks)
+- Validator tests: tests/test_validate_knowledge.py
+- CI: .github/workflows/musical-knowledge-validation.yml (branch/path-scoped)
 - Musical Foundations Pilot 1: records/musical_foundations_pilot_1.jsonl (8 draft records covering pitch, intervals, major scales, triads, tempo, pulse, simple meter and compound meter).
 
 ## Promotion states
@@ -42,4 +46,4 @@ A record may also be rejected or superseded. Only approved records may enter a p
 
 ## Current boundary
 
-The initial source register and Musical Foundations Pilot 1 are now present. All eight records remain draft and not reviewed; they are not approved for retrieval packaging or training. The next work is technical and specialist review, then expansion into additional musical foundations. Do not begin model training or runtime integration as part of this milestone.
+The initial source register and Musical Foundations Pilot 1 are present. All eight records remain draft and not reviewed; they are not approved for retrieval packaging or training. A deterministic validator now checks JSON Schema conformance, unique record IDs, source-registry membership and URL agreement, citation locators/support claims, and review/promotion gates. CI runs the validator and unit tests on scoped changes to this branch. Passing structural validation does not establish musical correctness or specialist approval. Do not begin model training or runtime integration as part of this milestone.
