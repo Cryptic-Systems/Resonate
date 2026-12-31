@@ -841,3 +841,24 @@
 | STUDIO-NI-REESE-BASS | How to create the signature Reese bass sound | https://www.native-instruments.com/blogs/blog/reese-bass | STUDIO-INSTRUMENT-BASS-SOUND-DESIGN-001 |
 | STUDIO-SOS-GRANULAR | Granular Synthesis: How It Works & Ways To Use It | https://www.soundonsound.com/techniques/granular-synthesis | STUDIO-INSTRUMENT-GRANULAR-TEXTURE-001; STUDIO-INSTRUMENT-EVOLVING-SOUNDSCAPES-001 |
 
+
+
+## SR-STUDIO-ADVANCED-SYNTHESIS — Advanced instrument production and sound design
+
+- Scope: physical-modelling synthesis; spectral analysis and resynthesis; vocoder and cross-synthesis architecture; creative effects-chain order and routing; rhythmic gating and stutter; designed transition effects.
+- Sources: Audio Engineering Society, *Review Papers — Procedural Audio* (Journal of the AES, Vol. 71, No. 12, 2023); Apple, *Logic Pro Instruments for Mac* (resynthesis section); Sound On Sound, *Expanding Your Effects Horizons, Part 1*; CMT Text, *Synthesis Chapter Four: Phase Vocoding*; Ableton Live 12 Live Instrument and Live Audio Effect references; Native Instruments sound-design primer; iZotope transition-production guide.
+- Resonate use: Studio Production and Sound Design Pilot 14. The records distinguish general synthesis and signal-processing concepts from specific vendor implementations. They do not claim these instruments or workflows are implemented in Resonate.
+- Limitations: physical-modelling architectures, spectral algorithms, vocoder band structures, effect routing, gate synchronisation and transition techniques differ among tools and source material. No universal parameter values or processor order are prescribed.
+- Rights: publishers retain all rights. References only; no manual prose, article text, screenshots, diagrams, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-AES-PROCEDURAL-AUDIO-REVIEW | Review Papers — Procedural Audio | https://www.aes.org/publications/elibrary-page/22346.pdf | STUDIO-INSTRUMENT-PHYSICAL-MODELLING-001 |
+| STUDIO-APPLE-LOGIC-RESYNTHESIS | Logic Pro Instruments for Mac — Resynthesis | https://help.apple.com/pdf/logicpromac-instruments/en_US/logic-pro-mac-instruments-user-guide.pdf | STUDIO-INSTRUMENT-SPECTRAL-RESYNTHESIS-001 |
+| STUDIO-SOS-VOCODER | Expanding Your Effects Horizons, Part 1 | https://www.soundonsound.com/techniques/expanding-your-effects-horizons-part-1 | STUDIO-INSTRUMENT-VOCODER-CROSS-SYNTHESIS-001 |
+| STUDIO-CMTEXT-PHASEVOCODER | Synthesis Chapter Four: Phase Vocoding | https://cmtext.com/synthesis/chapter4_pv.php | STUDIO-INSTRUMENT-SPECTRAL-RESYNTHESIS-001; STUDIO-INSTRUMENT-VOCODER-CROSS-SYNTHESIS-001 |
+| STUDIO-ABLETON-DRUMBUSS | Live Audio Effect Reference — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/live-audio-effect-reference/ | STUDIO-INSTRUMENT-EFFECT-CHAIN-DESIGN-001; STUDIO-INSTRUMENT-RHYTHMIC-GATING-STUTTER-001 |
+| STUDIO-NI-SOUND-DESIGN-101 | Sound design 101: How to make sounds | https://www.native-instruments.com/blogs/blog/sound-design | STUDIO-INSTRUMENT-EFFECT-CHAIN-DESIGN-001; STUDIO-INSTRUMENT-TRANSITION-FX-DESIGN-001 |
+| STUDIO-IZOTOPE-TRANSITIONS | How to Create Better Transitions in Your Mix | https://izotope.com/community/blog/how-to-create-better-transitions-in-your-mix | STUDIO-INSTRUMENT-RHYTHMIC-GATING-STUTTER-001; STUDIO-INSTRUMENT-TRANSITION-FX-DESIGN-001 |
+
