@@ -34,6 +34,18 @@ class KnowledgeValidatorTests(unittest.TestCase):
     def test_valid_draft_passes(self):
         self.assertEqual(self.run_records([json.dumps(valid_record())]), [])
 
+
+    def test_studio_production_domain_is_valid(self):
+        record = valid_record()
+        record["domain"] = "studio_production_sound_design"
+        self.assertEqual(self.run_records([json.dumps(record)]), [])
+
+    def test_unknown_domain_is_rejected(self):
+        record = valid_record()
+        record["domain"] = "made_up_domain"
+        errors = self.run_records([json.dumps(record)])
+        self.assertTrue(any("made_up_domain" in error for error in errors))
+
     def test_malformed_json_fails_with_line(self):
         errors = self.run_records(["{broken"])
         self.assertTrue(any(":1: malformed JSON" in error for error in errors))
