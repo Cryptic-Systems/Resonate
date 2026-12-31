@@ -1050,6 +1050,36 @@
       "title": "Using Solo During Live Mixing",
       "url": "https://hub.yamaha.com/proaudio/livesound/using-solo/",
       "source_register_section": "SR-LIVE-FOH"
+    },
+    {
+      "source_id": "AUDINATE-NETWORK-ADMIN",
+      "title": "Dante Information for Network Administrators",
+      "url": "https://assets.audinate.com/wp-content/uploads/2022/03/dante-information-for-network-admins.pdf",
+      "source_register_section": "SR-LIVE-AOIP"
+    },
+    {
+      "source_id": "AES-AES67-2023",
+      "title": "AES67-2023 — High-performance streaming audio-over-IP interoperability",
+      "url": "https://www.aes.org/publications/standards/preview.cfm?ID=96",
+      "source_register_section": "SR-LIVE-AOIP"
+    },
+    {
+      "source_id": "QSYS-NETWORK-SWITCHES",
+      "title": "Network Switches & Infrastructure",
+      "url": "https://help.qsys.com/Content/Networking/Switches_Infrastructure.htm",
+      "source_register_section": "SR-LIVE-AOIP"
+    },
+    {
+      "source_id": "QSYS-NETWORKING-SOLUTIONS",
+      "title": "Q-SYS Networking Solutions",
+      "url": "https://www.qsys.com/products-solutions/q-sys/networking/q-sys-networking-solutions/",
+      "source_register_section": "SR-LIVE-AOIP"
+    },
+    {
+      "source_id": "AUDINATE-DANTE-MULTICAST",
+      "title": "Dante Controller User Guide — Advanced Routing: Using Multicast",
+      "url": "https://dev.audinate.com/GA/dante-controller/userguide/pdf/latest/AUD-MAN-DanteController-4.18.x-v1.0.pdf",
+      "source_register_section": "SR-LIVE-AOIP"
     }
   ]
 }
