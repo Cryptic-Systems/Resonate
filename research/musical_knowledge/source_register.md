@@ -162,3 +162,27 @@
 - Limitations: cited controls and features are product-specific. Beatgrid support differs between fixed-tempo and tempo-varying material. No universal microphone EQ, gain or feedback settings are asserted.
 - Rights: vendor manuals and support articles are references only. Records contain original synthesis; no screenshots, manual text or media are bundled.
 - Accessed: 2026-12-31.
+
+
+## SR-AUDIO-ENG — Audio engineering and digital signal processing references
+
+- Sources: Berklee Online and Avid educational material; Yamaha and Ableton technical documentation; and the Audacity manual.
+- Scope: signal flow, gain staging, headroom, equalisation and filters, dynamic-range processing, digital sampling, bit depth and clipping.
+- Resonate use: fact-checking and original paraphrased explanations for Audio Engineering and DSP Pilot 1. These sources describe general concepts alongside product-specific controls and workflows; product examples must not be generalized without qualification.
+- Rights: publisher and vendor materials remain subject to their respective copyright and licence terms. Use as references only; do not copy their text, screenshots, diagrams or media into Resonate assets without a separate licence/permission review.
+- Limitations: recommended levels and settings depend on the source, signal path, equipment, software and delivery format. No universal EQ, compressor, recording-level or sample-format preset is asserted.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| AUDIO-BERKLEE-GAIN | Basic Gain Staging Overview | https://online.berklee.edu/help/en_US/audio-technologies/1763860-basic-gain-staging-overview | AE-SIGNALFLOW-001 |
+| AUDIO-AVID-GAIN | Guide to Gain Staging in Audio Production | https://www.avid.com/resource-center/gain-staging-guide | AE-SIGNALFLOW-001 |
+| AUDIO-AUDACITY-EQ | EQ and Filters | https://www.audacityteam.org/manual/effects/eq-and-filters/ | AE-EQ-FILTER-001 |
+| AUDIO-YAMAHA-DYNAMICS | Better Sound for Commercial Installations — Dynamics | https://usa.yamaha.com/business/audio/resources/self-training/better-sound/part3-03.html | AE-DYNAMICS-001 |
+| AUDIO-ABLETON-COMPRESSOR | Live Audio Effect Reference — Compressor | https://www.ableton.com/en/manual/live-audio-effect-reference/ | AE-DYNAMICS-001 |
+| AUDIO-AUDACITY-SAMPLERATE | Sample Rates | https://manual.audacityteam.org/man/sample_rates.html | AE-DIGITAL-AUDIO-001 |
+| AUDIO-AUDACITY-BITDEPTH | Sample Format — Bit Depth | https://manual.audacityteam.org/man/sample_format_bit_depth.html | AE-DIGITAL-AUDIO-001 |
+| AUDIO-AUDACITY-DIGITAL | Digital Audio Fundamentals | https://manual.audacityteam.org/man/digital_audio.html | AE-DIGITAL-AUDIO-001 |
+
