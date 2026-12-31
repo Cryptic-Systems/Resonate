@@ -662,3 +662,21 @@
 | STUDIO-ABLETON-OPERATOR | Live Instrument Reference — Ableton Live 12 Reference Manual, Operator | https://www.ableton.com/en/live-manual/12/live-instrument-reference/ | STUDIO-SYNTH-FM-OPERATORS-001; STUDIO-SYNTH-RINGMOD-001; STUDIO-SYNTH-OSCSYNC-001; STUDIO-SYNTH-PM-FM-DISTINCTION-001; STUDIO-SYNTH-ALIASING-001 |
 | STUDIO-APPLE-FM | Frequency modulation (FM) synthesis — Logic Pro User Guide | https://support.apple.com/en-mz/guide/logicpro/lgsife418213/mac | STUDIO-SYNTH-FM-FUNDAMENTALS-001; STUDIO-SYNTH-PM-FM-DISTINCTION-001 |
 | STUDIO-SOS-SYNTH-SCHOOL-2 | Synth School, Part 2: Ring Modulation and Oscillator Sync | https://www.soundonsound.com/techniques/synth-school-part-2 | STUDIO-SYNTH-RINGMOD-001; STUDIO-SYNTH-OSCSYNC-001 |
+
+
+## SR-STUDIO-SAMPLE-SYNTHESIS — Wavetable, additive, granular and sample-based synthesis
+
+- Sources: Ableton Live 12 Instrument Reference (Wavetable, Sampler, Simpler and interpolation/loop controls); Ableton Live 12 Audio Fact Sheet (sample-rate conversion and transposition); Apple Logic Pro Sample Alchemy guide; Carnegie Mellon University Introduction to Computer Music additive-synthesis chapter; Native Instruments granular-synthesis guide.
+- Scope: wavetable frames and scanning; additive partial construction and envelopes; granular source scanning and grain parameters; sampling and multisampling; sample playback regions, looping, crossfades and interpolation; and resampling versus sample-rate conversion.
+- Resonate use: Studio Production and Sound Design Pilot 4. Records distinguish synthesis principles from instrument-specific implementation and distinguish creative DAW resampling from technical sample-rate conversion.
+- Limitations: Ableton and Apple documentation describes their own instruments and algorithms. Native Instruments is a specialist educational overview. CMU material establishes additive-synthesis principles. Grain ranges, loop modes, interpolation quality and sampler mapping features vary across implementations.
+- Rights: publishers retain all rights. References only; no manual prose, course content, diagrams, screenshots, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-ABLETON-LIVE-INSTRUMENTS | Live Instrument Reference — Ableton Live 12 Reference Manual | https://www.ableton.com/en/manual/live-instrument-reference/ | STUDIO-SYNTH-WAVETABLE-001; STUDIO-SAMPLING-MULTISAMPLING-001; STUDIO-SAMPLE-LOOPING-INTERPOLATION-001; STUDIO-SAMPLE-RESAMPLING-001 |
+| STUDIO-ABLETON-AUDIO-FACTSHEET | Audio Fact Sheet — Ableton Live 12 Reference Manual | https://www.ableton.com/en/manual/audio-fact-sheet/ | STUDIO-SAMPLE-RESAMPLING-001 |
+| STUDIO-APPLE-ALCHEMY-SYNTHESIS | Sample Alchemy in Logic Pro for Mac | https://support.apple.com/en-lb/guide/logicpro/lgcp4bad5787/mac | STUDIO-SYNTH-WAVETABLE-001; STUDIO-SYNTH-ADDITIVE-001; STUDIO-SYNTH-GRANULAR-001 |
+| STUDIO-CMU-ADDITIVE | Additive Synthesis — CMU Introduction to Computer Music | https://www.cs.cmu.edu/~15322/book/ch03/index.html | STUDIO-SYNTH-ADDITIVE-001 |
+| STUDIO-NI-GRANULAR | Granular synthesis: a beginner’s guide | https://www.native-instruments.com/blogs/blog/granular-synthesis | STUDIO-SYNTH-GRANULAR-001; STUDIO-SAMPLING-MULTISAMPLING-001 |
