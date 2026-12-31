@@ -88,3 +88,8 @@ The corpus-wide audit of all 217 pilot examples is recorded in [the provenance a
 ## Baseline run 1 — quality gate
 
 The first 33-case offline execution completed and passed artifact, isolation and output-coverage checks. Its preliminary AI-assisted failure triage is documented in [offline baseline run 1](reviews/offline_baseline_run_1_ai_triage.md). The raw run artifact is preserved unchanged; this is an execution baseline, not a passing model-quality result. The candidate is blocked from Android integration and training pending qualified rubric review and separate approvals. The next diagnostic varies repeat penalty and output budget on validation cases only; held-out cases remain excluded from tuning.
+
+
+## Decoding diagnostic 1 — no candidate promotion
+
+The validation-only comparison completed successfully (12 validation cases × 2 settings; all 21 held-out cases excluded). Neither repeat penalty 1.1 nor a 512-token budget corrected the model's factuality, repetition or Resonate product-grounding failures. The longer budget amplified verbosity and degeneration in several outputs. The raw artifact is preserved unchanged; see [decoding diagnostic 1 triage](reviews/decoding_diagnostic_1_ai_triage.md). SmolLM2-135M remains blocked from APK integration and user-facing generative use. This diagnostic is not a substitute for independent specialist review or separate approval of any adaptation.
