@@ -5,6 +5,7 @@ on:
     branches:
       - research/musical-knowledge-foundation
     paths:
+      # Validate the entire corpus after any knowledge record, source, schema or documentation change.
       - "research/musical_knowledge/**"
       - ".github/workflows/musical-knowledge-validation.yml"
   pull_request:
