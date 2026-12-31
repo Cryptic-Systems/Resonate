@@ -1620,6 +1620,30 @@
       "title": "Vocal Production",
       "url": "https://www.soundonsound.com/techniques/vocal-production",
       "source_register_section": "SR-STUDIO-VOCAL-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-BOUNCE-AUDIO",
+      "title": "Bounce to Audio — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/manual/bounce-to-audio/",
+      "source_register_section": "SR-STUDIO-INSTRUMENT-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-NI-SOUND-DESIGN-101",
+      "title": "Sound design 101: How to make sounds",
+      "url": "https://www.native-instruments.com/blogs/blog/sound-design",
+      "source_register_section": "SR-STUDIO-INSTRUMENT-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-NI-REESE-BASS",
+      "title": "How to create the signature Reese bass sound",
+      "url": "https://www.native-instruments.com/blogs/blog/reese-bass",
+      "source_register_section": "SR-STUDIO-INSTRUMENT-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-SOS-GRANULAR",
+      "title": "Granular Synthesis: How It Works & Ways To Use It",
+      "url": "https://www.soundonsound.com/techniques/granular-synthesis",
+      "source_register_section": "SR-STUDIO-INSTRUMENT-SOUNDDESIGN"
     }
   ]
 }
