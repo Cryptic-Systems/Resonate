@@ -804,3 +804,20 @@
 | STUDIO-FABFILTER-LIMITER-WORKFLOW | FabFilter Pro-L 2 Help — Recommended Workflow | https://www.fabfilter.com/help/pro-l/using/recommendedworkflow | STUDIO-MASTERING-LIMITER-DYNAMICS-001 |
 | STUDIO-SOS-DITHER | Pro Tools Mastering Limiter Shootout: Part 2 — What Is Dither? | https://www.soundonsound.com/techniques/pro-tools-mastering-limiter-shootout-part-2 | STUDIO-MASTERING-DITHER-BITDEPTH-001 |
 | STUDIO-APPLE-AUDIO-ASSET-GUIDE | Apple Video and Audio Asset Guide | https://help.apple.com/itc/videoaudioassetguide/en.lproj/static.html | STUDIO-MASTERING-DELIVERY-QC-001 |
+
+
+## SR-STUDIO-VOCAL-PRODUCTION — Vocal production and mixing
+
+- Scope: vocal doubling and layering; backing-vocal and harmony-stack roles; sibilance and de-essing; vocal EQ, compression and automation; reverb/delay sends; lead-vocal placement in dense arrangements.
+- Sources: Shure, How to Record and Mix Vocals; iZotope Learn, Mixing Vocals: 8 Steps to a Pro Vocal Sound; iZotope Learn, Essential Tips for Using Reverb on Vocals; Sound On Sound, Vocal Production (Mike Senior).
+- Resonate use: Studio Production and Sound Design Pilot 12. These records describe production techniques, not claims about built-in Resonate vocal-processing capabilities.
+- Limitations: processing choices depend on the singer, performance, arrangement, genre, recording and processor. No universal EQ curve, de-essing frequency, compressor setting, reverb time or layer count is prescribed.
+- Rights: publishers retain all rights. References only; no article prose, manuals, screenshots, diagrams, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-SHURE-VOCAL-RECORDING | How to Record and Mix Vocals | https://www.shure.com/en-US/insights/how-to-record-and-mix-vocals | STUDIO-VOCAL-LAYERING-DOUBLES-001; STUDIO-VOCAL-HARMONIES-ARRANGEMENT-001; STUDIO-VOCAL-DEESSING-SIBILANCE-001; STUDIO-VOCAL-EQ-COMPRESSION-001; STUDIO-VOCAL-SPACE-EFFECTS-001 |
+| STUDIO-IZOTOPE-VOCAL-MIXING | Mixing Vocals: 8 Steps to a Pro Vocal Sound | https://izotope.com/community/blog/mixing-vocals-what-makes-a-professional-vocal-sound | STUDIO-VOCAL-EQ-COMPRESSION-001; STUDIO-VOCAL-MIX-PLACEMENT-AUTOMATION-001 |
+| STUDIO-IZOTOPE-VOCAL-REVERB | Essential Tips for Using Reverb on Vocals | https://izotope.com/community/blog/essential-tips-for-using-reverb-on-vocals | STUDIO-VOCAL-SPACE-EFFECTS-001 |
+| STUDIO-SOS-VOCAL-PRODUCTION | Vocal Production | https://www.soundonsound.com/techniques/vocal-production | STUDIO-VOCAL-LAYERING-DOUBLES-001; STUDIO-VOCAL-HARMONIES-ARRANGEMENT-001; STUDIO-VOCAL-DEESSING-SIBILANCE-001; STUDIO-VOCAL-MIX-PLACEMENT-AUTOMATION-001 |
