@@ -1302,6 +1302,36 @@
       "title": "Music Production Analysis",
       "url": "https://online.berklee.edu/courses/music-production-analysis",
       "source_register_section": "SR-STUDIO-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-NI-SYNTH101",
+      "title": "Sound synthesis 101",
+      "url": "https://www.native-instruments.com/blogs/blog/music-synthesis-101",
+      "source_register_section": "SR-STUDIO-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-INSTRUMENTS",
+      "title": "Live Instrument Reference — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/manual/live-instrument-reference/",
+      "source_register_section": "SR-STUDIO-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-LEARNING-SYNTHS",
+      "title": "Learning Synths — Recipes: Get to know this synth",
+      "url": "https://learningsynths.ableton.com/en/recipes/get-to-know-this-synth",
+      "source_register_section": "SR-STUDIO-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-BERKLEE-SYNTH",
+      "title": "Sound Design for the Electronic Musician",
+      "url": "https://online.berklee.edu/courses/sound-design-for-the-electronic-musician",
+      "source_register_section": "SR-STUDIO-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-BERKLEE-MODULAR",
+      "title": "Modular Functions and Signal Flow",
+      "url": "https://college.berklee.edu/courses/ep-223",
+      "source_register_section": "SR-STUDIO-SYNTHESIS"
     }
   ]
 }
