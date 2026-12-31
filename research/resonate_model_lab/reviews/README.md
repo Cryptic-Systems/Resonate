@@ -25,3 +25,8 @@ The preliminary AI-assisted triage of the first unmodified SmolLM2-135M baseline
 ## Validation-only decoding diagnostic 1
 
 The AI-assisted triage of the validation-only decoding comparison is recorded in [decoding_diagnostic_1_ai_triage.md](decoding_diagnostic_1_ai_triage.md). Neither tested setting resolves the baseline's factuality, repetition or product-grounding failures. The diagnostic excludes all held-out cases and does not clear the candidate for integration. It is not independent specialist review.
+
+
+## Model failure analysis and adaptation readiness
+
+The combined baseline/decoding failure taxonomy, explicitly unproven root-cause hypotheses, independent-review requirements and proposed adaptation gates are recorded in [model_failure_analysis_and_adaptation_readiness.md](model_failure_analysis_and_adaptation_readiness.md). This is an AI-assisted research decision framework, not independent expert review or training approval. The model remains blocked.
