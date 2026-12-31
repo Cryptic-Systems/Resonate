@@ -472,3 +472,23 @@
 | AH-SQ-ROUTING-MATRIX | SQ. Routing — Matrices | https://support.allen-heath.com/hc/en-gb/articles/45946654916753-SQ-Routing | PA-MATRIX-OUTPUTS-001, PA-LIVE-MULTIDESTINATION-001 |
 | PROSOUNDWEB-FOH-STREAM-MATRIX | Multiple Destinations: Three Common Problems With Livestreaming From The FOH Console & How To Solve Them | https://www.prosoundweb.com/4-multiple-destinations-three-common-problems-with-livestreaming-from-the-foh-console-how-to-solve-them/ | PA-LIVE-MULTIDESTINATION-001 |
 | YAMAHA-USING-SOLO | Using Solo During Live Mixing | https://hub.yamaha.com/proaudio/livesound/using-solo/ | PA-LIVE-SOLO-MONITORING-001 |
+
+
+## SR-LIVE-AOIP — Audio-over-IP networking and interoperability
+
+- Sources: Audinate's Dante network-administrator guide; the Audio Engineering Society's AES67-2023 standard preview; and Q-SYS network infrastructure and networking guidance.
+- Scope: AoIP media/control architecture; Layer-2/Layer-3 topology and VLAN planning; multicast, IGMP snooping and querier behaviour; QoS and DSCP traffic classification; AES67 interoperability; and layered diagnosis of network-audio faults.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 9. Distinguish protocol-specific requirements from general Ethernet/IP concepts; never transfer a vendor's numeric thresholds or DSCP values to another protocol without evidence.
+- Rights: Audinate, AES and Q-SYS retain their respective rights. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: network design is protocol-, switch-, topology- and firmware-dependent. Production network changes and packet analysis should be undertaken by competent personnel with an approved maintenance plan.
+- Accessed: 2026-12-31.
+
+### Referenced articles and standards
+
+| Source ID | Article / standard | URL | Initial record use |
+|---|---|---|---|
+| AUDINATE-NETWORK-ADMIN | Dante Information for Network Administrators | https://assets.audinate.com/wp-content/uploads/2022/03/dante-information-for-network-admins.pdf | PA-AOIP-ARCHITECTURE-001, PA-AOIP-MULTICAST-IGMP-001, PA-AOIP-QOS-001, PA-AOIP-DIAGNOSTICS-001 |
+| AES-AES67-2023 | AES67-2023 — High-performance streaming audio-over-IP interoperability | https://www.aes.org/publications/standards/preview.cfm?ID=96 | PA-AOIP-ARCHITECTURE-001, PA-AES67-INTEROP-001 |
+| QSYS-NETWORK-SWITCHES | Network Switches & Infrastructure | https://help.qsys.com/Content/Networking/Switches_Infrastructure.htm | PA-AOIP-TOPOLOGY-VLAN-001, PA-AOIP-QOS-001, PA-AOIP-DIAGNOSTICS-001 |
+| QSYS-NETWORKING-SOLUTIONS | Q-SYS Networking Solutions | https://www.qsys.com/products-solutions/q-sys/networking/q-sys-networking-solutions/ | PA-AOIP-TOPOLOGY-VLAN-001, PA-AOIP-MULTICAST-IGMP-001 |
+| AUDINATE-DANTE-MULTICAST | Dante Controller User Guide — Advanced Routing: Using Multicast | https://dev.audinate.com/GA/dante-controller/userguide/pdf/latest/AUD-MAN-DanteController-4.18.x-v1.0.pdf | Background reference for multicast flow behaviour |
