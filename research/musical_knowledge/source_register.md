@@ -570,3 +570,19 @@
 | DB-ARRAYCALC | ArrayCalc | https://www.dbaudio.com/global/en/products/software/arraycalc/ | PA-LINE-SOURCE-PRINCIPLES-001, PA-ARRAY-INTERACTION-001, PA-ARRAY-GEOMETRY-SPLAY-001, PA-ARRAY-COVERAGE-OPTIMIZATION-001, PA-ARRAY-PREDICTION-001, PA-ARRAY-RIGGING-DEPLOYMENT-001 |
 | LACOUSTICS-SOUNDVISION | Soundvision: 3D Sound Design Tool | https://www.l-acoustics.com/products/soundvision/ | PA-ARRAY-PREDICTION-001, PA-ARRAY-RIGGING-DEPLOYMENT-001 |
 | PROSOUNDWEB-ARRAY-COVERAGE | Beyond Coverage Angle: Key Parameters For Optimizing Coverage For Specific Audience Geometries | https://www.prosoundweb.com/beyond-coverage-angle-key-parameters-for-optimizing-coverage-for-specific-audience-geometries/ | PA-ARRAY-GEOMETRY-SPLAY-001, PA-ARRAY-COVERAGE-OPTIMIZATION-001 |
+
+
+## SR-LIVE-POWER — Temporary event power distribution and electrical safety
+
+- Sources: UK Health and Safety Executive event electrical-safety guidance; Live Performance Australia's Safety Guidelines for the Live Entertainment and Events Industries, Part 3 Hazard Guide 02 (Version 2, September 2024); and the Institution of Engineering and Technology's Temporary Power Distribution webinar Q&A.
+- Scope: production load schedules; venue-supply and equipment compatibility; temporary distribution and protective-system responsibilities; cable selection, routing and environmental protection; inspection, fault reporting and safe isolation; and generator integration and event power coordination.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 14. This pilot addresses the electrical infrastructure supplying an event, not audio signal distribution or redundancy already covered in Pilot 6.
+- Rights: HSE material is published under the Open Government Licence v3.0 unless otherwise stated. Live Performance Australia and IET retain their respective rights; those sources are references only. No source prose, diagrams, screenshots or media are bundled.
+- Limitations: HSE guidance reflects UK law and the LPA guide reflects the Australian WHS/OHS framework. The IET discussion is grounded in UK wiring-regulation practice. None is a substitute for the applicable local law, utility requirements, current electrical standards, venue rules or competent local electrical design. No wiring, earthing, protection-device ratings, generator connection or live-work instructions are provided.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| HSE-EVENT-ELECTRICAL-SAFETY | Electrical safety | https://www.hse.gov.uk/event-safety/electrical-safety.htm | PA-POWER-LOAD-PLAN-001, PA-POWER-SUPPLY-COMPAT-001, PA-POWER-DISTRIBUTION-PROTECTION-001, PA-POWER-CABLE-ROUTING-001, PA-POWER-INSPECTION-ISOLATION-001, PA-POWER-GENERATOR-OPS-001 |
+| LPA-HG02-ELECTRICITY | Safety Guidelines for the Live Entertainment and Events Industries — Part 3, Hazard Guide 02: Electricity | https://liveperformance.com.au/wp-content/uploads/2019/02/HG02-Electricity-September-2024.pdf | PA-POWER-SUPPLY-COMPAT-001, PA-POWER-DISTRIBUTION-PROTECTION-001, PA-POWER-CABLE-ROUTING-001, PA-POWER-INSPECTION-ISOLATION-001, PA-POWER-GENERATOR-OPS-001 |
+| IET-TEMPORARY-POWER-DISTRIBUTION | Temporary Power Distribution webinar — questions and answers | https://electrical.theiet.org/bs-7671-18th-edition-wiring-regulations/faqs/webinar-questions-and-answers/temporary-power-distribution-webinar/ | PA-POWER-LOAD-PLAN-001, PA-POWER-GENERATOR-OPS-001 |
