@@ -93,3 +93,8 @@ The first 33-case offline execution completed and passed artifact, isolation and
 ## Decoding diagnostic 1 — no candidate promotion
 
 The validation-only comparison completed successfully (12 validation cases × 2 settings; all 21 held-out cases excluded). Neither repeat penalty 1.1 nor a 512-token budget corrected the model's factuality, repetition or Resonate product-grounding failures. The longer budget amplified verbosity and degeneration in several outputs. The raw artifact is preserved unchanged; see [decoding diagnostic 1 triage](reviews/decoding_diagnostic_1_ai_triage.md). SmolLM2-135M remains blocked from APK integration and user-facing generative use. This diagnostic is not a substitute for independent specialist review or separate approval of any adaptation.
+
+
+## Model failure analysis and adaptation readiness
+
+The baseline and validation-only decoding comparison are consolidated in [the model failure analysis and adaptation-readiness gate](reviews/model_failure_analysis_and_adaptation_readiness.md). The candidate remains blocked. The report separates observed failures from unproven root-cause hypotheses, defines the required independent human review, and lays out a proposed adaptation sequence. It does not authorise training, distillation, runtime integration or user exposure.
