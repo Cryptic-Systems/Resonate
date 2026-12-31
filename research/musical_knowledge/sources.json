@@ -1668,6 +1668,78 @@
       "title": "Synthesis Chapter Four: Phase Vocoding",
       "url": "https://cmtext.com/synthesis/chapter4_pv.php",
       "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
+    },
+    {
+      "source_id": "RESONATE-DJW-WORKSPACE-SCREEN",
+      "title": "DJ Workspace screen",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dj_workspace_screen.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-DJW-CREATE-MIX-SCREEN",
+      "title": "Create Mix screen",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dj_create_mix_screen.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-DJW-MANUAL-MIX-SCREEN",
+      "title": "Manual Mix screen",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dj_manual_mix_screen.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-PROJECT-MODEL",
+      "title": "MixProject model",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/models/mix_project.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-PROJECT-REPOSITORY",
+      "title": "MixProject repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_project_repository.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-EXECUTION-PLAN",
+      "title": "Mix execution-plan compiler",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_execution_plan.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-DJW-TRANSITION-STUDIO",
+      "title": "Transition Studio screen",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dj_transition_studio_screen.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-DJW-PREVIEW-CONTRACT",
+      "title": "Transition preview contract",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_transition_preview_contract.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-DJW-PREVIEW-CONTRACT-TEST",
+      "title": "Transition preview contract tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/dj_transition_preview_contract_test.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-EXPORT-RENDER-PLAN",
+      "title": "Offline mix export render plan",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_render_plan.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-DJW-PHASE2-IMPLEMENTATION-DOC",
+      "title": "DJ Workspace Phase 1 follow-ups and Phase 2 plan",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/docs/DJ_WORKSPACE_PHASE1_FOLLOWUPS_AND_PHASE2_PLAN.md",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-DJW-MANUAL-ACCEPTANCE-TEST",
+      "title": "Manual mix acceptance test",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_acceptance_test.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
     }
   ]
 }
