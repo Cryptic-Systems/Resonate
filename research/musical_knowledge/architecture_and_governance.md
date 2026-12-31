@@ -104,7 +104,7 @@ Keep retrieval metrics distinct from answer-quality judgements. Correct retrieva
 
 ## 7. Initial pilot scope
 
-Initial pilots have expanded into a larger draft acquisition programme spanning musical foundations, DJ performance, audio engineering/DSP, live sound reinforcement and studio production/sound design. Future expansion should be driven by a documented coverage-gap audit rather than arbitrary record quotas. Priority gaps include studio production and sound design, advanced and culturally diverse musical practices, acoustics/psychoacoustics, and implementation-grounded Resonate product and DJ Workspace knowledge.
+Initial pilots have expanded into a larger draft acquisition programme spanning musical foundations, DJ performance, audio engineering/DSP, live sound reinforcement and studio production/sound design. Future expansion should be driven by a documented coverage-gap audit rather than arbitrary record quotas. Priority gaps include advanced studio production and sound design, advanced and culturally diverse musical practices, acoustics/psychoacoustics, and implementation-grounded Resonate product and DJ Workspace knowledge.
 
 Each new area must define its own source hierarchy and review rubric. Keep at least one explicit uncertainty/conflict case and negative product-capability records where relevant. Prefer multiple independent authoritative references for important claims where practical; explain when only one authoritative source exists. Correctness and traceability take priority over volume.
 
@@ -130,3 +130,8 @@ The 300,000,000-byte model-package ceiling remains a separate existing requireme
 ## 10. Explicit non-approvals
 
 This design does not approve a vector database, embedding model, retrieval library, indexing algorithm, training method, corpus, teacher model, distillation process, Android runtime, model integration, APK packaging, user-facing generative feature, release, or any change to Companion permissions/product boundaries.
+
+
+## 11. Studio synthesis acquisition boundary
+
+Studio Production and Sound Design Pilot 2 adds source-backed draft coverage of oscillator waveforms and harmonic content, subtractive synthesis, filter behaviour, ADSR envelopes, LFO modulation, and synthesizer signal routing/voice allocation. These records distinguish general synthesis principles from instrument-specific examples. They remain unreviewed drafts and do not imply that Resonate itself provides a synthesizer, DAW, patch editor, sound generator or production workflow. Later acquisition should separately cover FM, wavetable, additive and granular synthesis, sampling, drum programming, sound design practice and production workflows. Technical claims about a particular synthesizer must be checked against that instrument's own documentation.
