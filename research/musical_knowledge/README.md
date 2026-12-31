@@ -40,7 +40,8 @@ This is a research design milestone. It does not add an Android runtime, alter t
 - Musical Foundations Pilot 2: records/musical_foundations_pilot_2.jsonl (4 draft records covering minor scales and key relationships, seventh chords, inversions, Roman-numeral analysis and basic harmonic function).
 - Musical Foundations Pilot 3: records/musical_foundations_pilot_3.jsonl (4 draft records covering diatonic modes, consonance and dissonance, cadence types and phrase endings, and voice leading).
 - Musical Foundations Pilot 4: records/musical_foundations_pilot_4.jsonl (4 draft records covering harmonic progressions and function, secondary dominants and tonicization, non-chord tones, and melodic contour/motivic development).
-- Musical Foundations Pilot 5: records/musical_foundations_pilot_5.jsonl (4 draft records covering chord extensions and added notes, modal mixture, modulation and pivot chords, and blues harmony/melody).\n- DJ Performance Pilot 1: records/dj_performance_pilot_1.jsonl (4 draft records covering tempo versus pitch/key control, beatmatching and phase alignment, phrase matching, and cue points).
+- Musical Foundations Pilot 5: records/musical_foundations_pilot_5.jsonl (4 draft records covering chord extensions and added notes, modal mixture, modulation and pivot chords, and blues harmony/melody).
+- DJ Performance Pilot 1: records/dj_performance_pilot_1.jsonl (4 draft records covering tempo versus pitch/key control, beatmatching and phase alignment, phrase matching, and cue points).
 
 ## Promotion states
 
