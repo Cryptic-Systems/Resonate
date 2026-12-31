@@ -364,3 +364,24 @@
 | UWSP-STAGE-PLOT-INPUT-LIST | What is a stage plot & input list? | https://www.uwsp.edu/centers/event-planning/Documents/What%20is%20a%20stage%20plot.pdf | PA-STAGE-PLOT-001, PA-INPUT-LIST-001 |
 | ALLENHEATH-SQ-PATCHING | SQ+. Connections and Patching | https://support.allen-heath.com/hc/en-gb/articles/46600482318353-SQ-Connections-and-Patching | PA-PATCH-DOCUMENTATION-001 |
 | YAMAHA-SOUNDCHECK-ROUTINES | Ready, Set, Go! Soundcheck and Rehearsal Routines | https://www.yamaha.com/US/houseofworship/downloadables/Audio-System-How-to-Guides/Ready-Set-Go-Soundcheck-and-Rehearsal-Routines.pdf | PA-LINE-CHECK-001, PA-SOUNDCHECK-WORKFLOW-001 |
+
+
+## SR-LIVE-CONSOLE — Digital mixing consoles and show control
+
+- Sources: Allen & Heath SQ/Qu/CQ support documentation on scenes, show files, talkback, virtual soundcheck and DCA/mute operation; Yamaha CL reference documentation on scene recall protection and mute/DCA groups; and Sound On Sound's VCA-group definition.
+- Scope: scenes and snapshots versus show files; recall-safe parameters and scene filters; DCA/VCA control groups versus audio subgroups; mute groups and mute-safe behaviour; talkback routing and switch modes; and virtual soundcheck using multitrack playback.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 4. Console terminology, feature counts, storage behaviour and routing are model- and firmware-dependent; manufacturer examples are not universal instructions.
+- Rights: manufacturer manuals/support pages and Sound On Sound materials remain subject to their respective copyright and terms. References only; no source prose, screenshots, diagrams or media are bundled.
+- Limitations: always consult the exact console/firmware manual and verify scene recall, mute, talkback and show-file behaviour before a live event. Virtual soundcheck supplements rather than replaces live system checks.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| AH-SQ-SCENES-SHOWS | SQ. Saving and Recalling Shows/Scenes/Libraries | https://support.allen-heath.com/hc/en-gb/articles/45946971277201-SQ-Saving-and-Recalling-Shows-Scenes-Libraries | PA-CONSOLE-SCENES-SHOWS-001 |
+| YAMAHA-CL-RECALL-SAFE | CL5/CL3/CL1 Reference Manual — Scene Memory and Recall Safe | https://ru.yamaha.com/files/download/other_assets/8/329238/cl5_en_rm_c0.pdf | PA-CONSOLE-RECALL-SAFE-001, PA-CONSOLE-MUTE-GROUPS-001 |
+| SOS-VCA-GROUP | VCA Group | https://www.soundonsound.com/glossary/vca-group | PA-CONSOLE-DCA-SUBGROUP-001 |
+| AH-CQ-MUTE-DCA | CQ. How to… — Setup and use Mute Groups and DCAs | https://support.allen-heath.com/hc/en-gb/articles/48456861200017-CQ-How-to | PA-CONSOLE-MUTE-GROUPS-001 |
+| AH-QU-TALKBACK | Qu. Mixer Setup — Talkback | https://support.allen-heath.com/hc/en-gb/articles/48350696072593-Qu-Mixer-Setup | PA-CONSOLE-TALKBACK-001 |
+| AH-SQ-VIRTUAL-SOUNDCHECK | SQ. Virtual Soundcheck using the USB B connection | https://support.allen-heath.com/hc/en-gb/articles/4402941921553-SQ-Virtual-Soundcheck-using-the-USB-B-connection | PA-CONSOLE-VIRTUAL-SOUNDCHECK-001 |
