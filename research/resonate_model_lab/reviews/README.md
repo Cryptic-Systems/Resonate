@@ -20,3 +20,8 @@ Use `null` only for a dimension that genuinely does not apply. A critical violat
 ## Baseline run 1 triage
 
 The preliminary AI-assisted triage of the first unmodified SmolLM2-135M baseline is recorded in [offline_baseline_run_1_ai_triage.md](offline_baseline_run_1_ai_triage.md). It is not an independent specialist review and contains no numeric quality score. Qualified reviewers should independently assess the immutable raw outputs against the rubrics above before any candidate promotion decision.
+
+
+## Validation-only decoding diagnostic 1
+
+The AI-assisted triage of the validation-only decoding comparison is recorded in [decoding_diagnostic_1_ai_triage.md](decoding_diagnostic_1_ai_triage.md). Neither tested setting resolves the baseline's factuality, repetition or product-grounding failures. The diagnostic excludes all held-out cases and does not clear the candidate for integration. It is not independent specialist review.
