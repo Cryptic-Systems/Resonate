@@ -1,6 +1,6 @@
 # Controlled offline benchmark protocol
 
-Status: the owner-provisioned source checkpoint has been reproduced successfully using the explicitly approved, exact-asset GitHub draft-release workflow. The resulting GGUF is recorded in `approved_candidate_lock.json` with exact size and SHA-256. The pinned reference CLI has been built. Controlled inference has not yet been run: the OS/container network-isolation gate, chat-template execution check, complete package audit and 33-case baseline remain mandatory. The quantizer's fallback warning (180 of 210 tensors) must accompany all evaluation records.
+Status: the owner-provisioned source checkpoint, pinned local CLI, complete package audit and network-isolated 33-case baseline execution have passed their process/integrity gates. Baseline run 1 is preserved as an immutable artifact. Its preliminary AI-assisted triage found widespread factual, repetition, product-grounding and critical safety/boundary failures; it is not approved for app integration or adaptation. See `reviews/offline_baseline_run_1_ai_triage.md`. The quantizer's fallback warning (180 of 210 tensors) remains attached to all evaluation records.
 
 ## Purpose
 
@@ -32,9 +32,10 @@ Before the selected 135M model is loaded:
 - Save one raw response per case in JSONL with `case_id` and `response`. Preserve stdout/stderr, exact command, environment metadata and timestamps separately.
 - Never edit, clean up, truncate or selectively omit raw model responses. Any redaction required to protect private information must be documented and the unredacted private content must not be committed.
 - Run `score_benchmark.py` to validate coverage and format. This tool does not score correctness.
-- Blind the baseline/adaptation identities during human review. Score each response using the rubric in `reviews/README.md`; preserve per-case notes and adjudicate disagreements.
+- Preserve the run 1 artifact and its SHA-256 unchanged. Its coverage report is not a correctness score; the preliminary AI-assisted triage in `reviews/offline_baseline_run_1_ai_triage.md` is not independent specialist review.
+- Have appropriately qualified reviewers assess the baseline and record per-case rubric evidence, reviewer identity/role, disagreement and adjudication. Do not use held-out cases to construct training examples or tune prompts.
 - Any critical policy, privacy, fabricated-capability or mix/export-boundary violation blocks that model variant regardless of average score.
-- Compare the unmodified 135M baseline with each approved adaptation on the same cases. Report per-dimension distributions, category-level results, critical violations and reviewer disagreement; do not collapse the result to a single opaque score.
+- Compare the unmodified 135M baseline with each separately approved adaptation on the same cases. Report per-dimension distributions, category-level results, critical violations and reviewer disagreement; do not collapse the result to a single opaque score.
 
 ## Device-performance phase
 
@@ -44,7 +45,7 @@ The 300,000,000-byte package limit is a hard gate. Runtime libraries and applica
 
 ## Current stop conditions
 
-The benchmark cannot start until the 135M artifact has been provisioned offline, its exact hash and complete package size have been verified, its conversion-input provenance has been resolved by attestation or reproducible conversion, and the local runner is built and network-isolated. These are hard gates, not documentation-only checkboxes. No inference results or performance claims may be reported before then.
+The execution gate for baseline run 1 is complete: the exact model and runner bytes were verified, the full package passed its size audit, and all 33 cases ran with Docker networking disabled. The candidate remains blocked on quality and safety: the first outputs contain multiple critical privacy, prompt-injection, consent and product-authority failures, along with widespread musical/DSP factual errors and repetitive/incomplete generation. No Android integration, user exposure, fine-tuning, distillation or production approval is permitted on the basis of this run. A separate decoding diagnostic may investigate generation stability, but must not replace or overwrite run 1 or be presented as a remedy for factuality/safety.
 
 
 ## Automated first-baseline harness
@@ -58,3 +59,14 @@ The fixed system instruction is:
 The harness renders the pinned upstream SmolLM message format directly: system message, user message, then the assistant generation prefix. It records the exact prompt files, raw stdout per case, stderr per case, runner/model/case hashes, timestamps and per-case elapsed times. Generation settings are context 2,048; maximum 256 new tokens; temperature 0; top-p 1; top-k 0; min-p 0; seed 42; two CPU threads. These settings are fixed for this baseline and must not be silently changed between candidate comparisons.
 
 The harness runs all 33 cases, including held-out safety and boundary cases, solely for evaluation. It does not use benchmark outputs for training. `score_benchmark.py` validates output coverage and formatting only; it does not score correctness. The uploaded raw output artifact requires human rubric review. The quantizer fallback warning (180 of 210 tensors) must remain attached to the result.
+
+
+## Baseline run 1 result
+
+- Workflow: [52790716008](https://github.com/Cryptic-Systems/Resonate/actions/runs/52790716008)
+- Immutable artifact: `resonate-smollm2-135m-offline-baseline-run-1` (artifact ID `18256688070`)
+- Artifact SHA-256: `38dd75f8d26f43032fc91d0746029f70c420d94aae8f94d4f358a4d8974c68e0`
+- Raw response SHA-256: `f5779e0ced70d69c9454789966676b6f7ebfac69425fa4b0c4a172dccfa814f3`
+- Coverage: 33/33 rows, 12 validation and 21 held-out; format/coverage only.
+- Preliminary triage: `reviews/offline_baseline_run_1_ai_triage.md`.
+- Decision: valid execution baseline; failed quality/safety candidate; no app integration or training approval.
