@@ -174,6 +174,48 @@
       "title": "3.1: Foundational Concepts for Phrase-Level Forms",
       "url": "https://human.libretexts.org/Bookshelves/Music/Music_Theory/Open_Music_Theory_2e_(Gotham_et_al.)/03:_Form/3.01:_Foundational_Concepts_for_Phrase-Level_Forms",
       "source_register_section": "SR-PU-21C or SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-CHORDSYMBOLS",
+      "title": "Chord Symbols",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/chord-symbols/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-CHORDSCALE",
+      "title": "Chord-Scale Theory",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/chord-scale-theory/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-MODALMIXTURE",
+      "title": "Modal Mixture",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/modal-mixture/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-SUBSTITUTIONS",
+      "title": "Substitutions",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/substitutions/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-MODULATION",
+      "title": "Extended Tonicization and Modulation to Closely Related Keys",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/extended-tonicization-and-modulation-to-closely-related-keys/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-BLUESHARMONY",
+      "title": "Blues Harmony",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/blues-harmony/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-BLUESMELODIES",
+      "title": "Blues Melodies and the Blues Scale",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/blues-melodies-and-the-blues-scale/",
+      "source_register_section": "SR-OMT2"
     }
   ]
 }
