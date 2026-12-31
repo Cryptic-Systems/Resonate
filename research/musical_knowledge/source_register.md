@@ -206,3 +206,29 @@
 | AUDIO-SOS-COMB | Q. What exactly is comb filtering? | https://www.soundonsound.com/sound-advice/q-what-exactly-comb-filtering | AE-PHASE-POLARITY-001 |
 | AUDIO-ABLETON-REF12 | Live Audio Effect Reference — Ableton Live 12 | https://www.ableton.com/en/manual/live-audio-effect-reference/ | AE-DELAY-001, AE-REVERB-001, AE-MODULATION-001, AE-DISTORTION-001 |
 | AUDIO-SONIBLE-STEREO | true:balance Manual — Width & Correlation | https://www.sonible.com/wp-content/uploads/2023/03/manual-sonible-truebalance_EN.pdf | AE-STEREO-001 |
+
+
+## SR-AUDIO-DSP-ADV — Sampling, spectral analysis, metering and system performance
+
+- Sources: Analog Devices sampled-data and anti-aliasing guidance; SciPy signal-processing reference documentation; Audacity analysis documentation; Ableton Live 12 effect reference; EBU R 128; Genelec technical glossary; Focusrite support and Ardour manual.
+- Scope: sampling, aliasing, oversampling and sample-rate conversion; FFT and spectrogram analysis; crossover bands and filter slopes; peak/RMS/LUFS/true-peak metering; noise floor and SNR; audio latency, buffering and compensation.
+- Resonate use: original explanations and technical fact-checking for Audio Engineering and DSP Pilot 3. Product-specific controls and broadcast recommendations must not be generalized to all audio tools, music masters or distribution platforms.
+- Rights: publisher and vendor materials remain subject to their own copyright/licence. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: measurement results depend on bandwidth, weighting, windowing, implementation, signal path and delivery context. No universal sample rate, crossover setting, LUFS target, SNR threshold or buffer size is asserted.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| AUDIO-ADI-ANTIALIAS | Filter Basics: Anti-Aliasing | https://www.analog.com/en/resources/technical-articles/guide-to-antialiasing-filter-basics.html | AE-SAMPLING-RESAMPLING-001 |
+| AUDIO-SCIPY-RESAMPLE | scipy.signal.resample_poly | https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample_poly.html | AE-SAMPLING-RESAMPLING-001 |
+| AUDIO-AUDACITY-FFT | Plot Spectrum | https://manual.audacityteam.org/man/plot_spectrum.html | AE-FFT-SPECTRAL-001 |
+| AUDIO-AUDACITY-SPECTROGRAM | Spectrogram Settings | https://manual.audacityteam.org/man/spectrogram_settings.html | AE-FFT-SPECTRAL-001 |
+| AUDIO-ABLETON-CROSSOVER | Live Audio Effect Reference — Ableton Live 12 | https://www.ableton.com/en/manual/live-audio-effect-reference/ | AE-CROSSOVER-SLOPE-001 |
+| AUDIO-EBU-R128 | EBU R 128 — Audio loudness normalisation & permitted maximum level | https://tech.ebu.ch/files/live/sites/tech/files/shared/r/r128v5_0.pdf | AE-LOUDNESS-001 |
+| AUDIO-EBU-LOUDNESS | Loudness — EBU Technology & Innovation | https://tech.ebu.ch/loudness | AE-LOUDNESS-001 |
+| AUDIO-GENELEC-SNR | Technical Glossary | https://www.genelec.com/en/technical-glossary | AE-NOISE-SNR-001 |
+| AUDIO-AUDACITY-GLOSSARY | Glossary — Audacity Manual | https://manual.audacityteam.org/man/glossary.html | AE-NOISE-SNR-001 |
+| AUDIO-FOCUSRITE-LATENCY | What is latency in audio? | https://support.focusrite.com/hc/en-gb/articles/207546885-What-is-latency-in-audio | AE-LATENCY-BUFFER-001 |
+| AUDIO-ARDOUR-LATENCY | Latency and Latency-Compensation | https://manual.ardour.org/synchronization/latency-and-latency-compensation/ | AE-LATENCY-BUFFER-001 |
