@@ -1542,6 +1542,30 @@
       "title": "How to Use Reference Tracks When Mixing",
       "url": "https://izotope.com/community/blog/13-tips-for-using-references-while-mixing",
       "source_register_section": "SR-STUDIO-MIXING"
+    },
+    {
+      "source_id": "STUDIO-FABFILTER-DYNAMIC-EQ",
+      "title": "FabFilter Pro-Q 3 Help — Dynamic EQ",
+      "url": "https://www.fabfilter.com/downloads/pdf/help/ffproq3-manual.pdf",
+      "source_register_section": "SR-STUDIO-MIXING"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-SIDECHAIN",
+      "title": "Live Audio Effect Reference — Sidechain Parameters",
+      "url": "https://www.ableton.com/en/manual/live-audio-effect-reference/",
+      "source_register_section": "SR-STUDIO-MIXING"
+    },
+    {
+      "source_id": "STUDIO-SOS-PARALLEL-COMPRESSION",
+      "title": "Q. For parallel compression, should I use different tracks or a compressor’s wet/dry control?",
+      "url": "https://www.soundonsound.com/sound-advice/q-parallel-compression-should-use-different-tracks-or-compressors-wetdry-control",
+      "source_register_section": "SR-STUDIO-MIXING"
+    },
+    {
+      "source_id": "STUDIO-NZAMP-SESSION-LAYOUT",
+      "title": "Mix session layout and suggested naming conventions",
+      "url": "https://www.nzamp.org/mix-session-layout-and-suggested-naming-conventions/",
+      "source_register_section": "SR-STUDIO-MIXING"
     }
   ]
 }
