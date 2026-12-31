@@ -31,6 +31,8 @@ This is a research design milestone. It does not add an Android runtime, alter t
 
 - Architecture and governance: architecture_and_governance.md
 - Knowledge record schema: knowledge_record.schema.json
+- Source register: source_register.md
+- Musical Foundations Pilot 1: records/musical_foundations_pilot_1.jsonl (8 draft records covering pitch, intervals, major scales, triads, tempo, pulse, simple meter and compound meter).
 
 ## Promotion states
 
@@ -40,4 +42,4 @@ A record may also be rejected or superseded. Only approved records may enter a p
 
 ## Current boundary
 
-No factual knowledge content is approved by this document. The next work is to establish the source register and create a small, source-backed pilot. Do not begin model training or runtime integration as part of this milestone.
+The initial source register and Musical Foundations Pilot 1 are now present. All eight records remain draft and not reviewed; they are not approved for retrieval packaging or training. The next work is technical and specialist review, then expansion into additional musical foundations. Do not begin model training or runtime integration as part of this milestone.
