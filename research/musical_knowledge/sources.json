@@ -1644,6 +1644,30 @@
       "title": "Granular Synthesis: How It Works & Ways To Use It",
       "url": "https://www.soundonsound.com/techniques/granular-synthesis",
       "source_register_section": "SR-STUDIO-INSTRUMENT-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-AES-PROCEDURAL-AUDIO-REVIEW",
+      "title": "Review Papers — Procedural Audio",
+      "url": "https://www.aes.org/publications/elibrary-page/22346.pdf",
+      "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-APPLE-LOGIC-RESYNTHESIS",
+      "title": "Logic Pro Instruments for Mac — Resynthesis",
+      "url": "https://help.apple.com/pdf/logicpromac-instruments/en_US/logic-pro-mac-instruments-user-guide.pdf",
+      "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-SOS-VOCODER",
+      "title": "Expanding Your Effects Horizons, Part 1",
+      "url": "https://www.soundonsound.com/techniques/expanding-your-effects-horizons-part-1",
+      "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-CMTEXT-PHASEVOCODER",
+      "title": "Synthesis Chapter Four: Phase Vocoding",
+      "url": "https://cmtext.com/synthesis/chapter4_pv.php",
+      "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
     }
   ]
 }
