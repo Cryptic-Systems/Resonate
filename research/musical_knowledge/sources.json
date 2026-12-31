@@ -2718,6 +2718,114 @@
       "title": "Resonate diagnostics tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-P6-FOCUS",
+      "title": "Audio focus interruption runtime",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/focus_interruption_runtime.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-TFOCUS",
+      "title": "Audio focus interruption tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/focus_interruption_runtime_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-AUTHORITY",
+      "title": "Playback authority and user-command generations",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_authority.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-TAUTHORITY",
+      "title": "Playback authority tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback_authority_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-ARBITER",
+      "title": "Playback control arbiter",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/playback_control_arbiter.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-TARBITER",
+      "title": "Playback control arbiter tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/playback_control_arbiter_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-COMPLETION-OWNERSHIP",
+      "title": "Completion ownership policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/completion_ownership_policy.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-TCOMPLETION-OWNERSHIP",
+      "title": "Completion ownership tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/completion_ownership_policy_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-COMPLETION-RECOVERY",
+      "title": "Completion recovery policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/completion_recovery_policy.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-TCOMPLETION-RECOVERY",
+      "title": "Completion recovery tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/completion_recovery_policy_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-LISTENING-HISTORY",
+      "title": "Playback listening-history lifecycle",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-LISTENING-EVENT",
+      "title": "Listening event data model",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/models/listening_event.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-RESUME-STORE",
+      "title": "Per-song resume position store",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/resume_position_store.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-TRESUME-STORE",
+      "title": "Resume position store tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/resume_position_store_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-HISTORY-SESSION",
+      "title": "Playback history session",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/playback_history_session.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-THISTORY-SESSION",
+      "title": "Playback history session tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback_history_session_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-PLAYBACK-COORDINATOR",
+      "title": "Playback coordinator",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_coordinator.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P6-TPLAYBACK-COORDINATOR",
+      "title": "Playback coordinator tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/playback_coordinator_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
     }
   ]
 }
