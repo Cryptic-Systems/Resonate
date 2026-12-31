@@ -23,6 +23,12 @@
 | OMT2-SIMPLEMETER | Simple Meter and Time Signatures | https://viva.pressbooks.pub/openmusictheory/chapter/simple-meter-and-time-signatures/ | RH-PULSE-001, RH-METER-001 |
 | OMT2-COMPOUNDMETER | Compound Meter and Time Signatures | https://viva.pressbooks.pub/openmusictheory/chapter/compound-meters-and-time-signatures/ | RH-METER-002 |
 | OMT2-TEMPO | Other Aspects of Notation — Tempo | https://viva.pressbooks.pub/openmusictheory/chapter/other-aspects-of-notation/ | MF-PITCH-001, RH-PULSE-001, MF-TEMPO-001 |
+| OMT2-MINORSCALES | Minor Scales, Scale Degrees, and Key Signatures | https://viva.pressbooks.pub/openmusictheory/chapter/minor-scales/ | MF-MINOR-001 |
+| OMT2-SEVENTHCHORDS | Seventh Chords | https://viva.pressbooks.pub/openmusictheory/chapter/seventh-chords/ | MF-SEVENTH-001 |
+| OMT2-INVERSION | Inversion | https://viva.pressbooks.pub/openmusictheory/chapter/inversion/ | MF-INVERSION-001 |
+| OMT2-ROMAN | Roman Numerals | https://viva.pressbooks.pub/openmusictheory/chapter/roman-numerals/ | MF-HARMONY-001 |
+| OMT2-HARMONYINTRO | Introduction to Harmony, Cadences, and Phrase Endings | https://viva.pressbooks.pub/openmusictheory/chapter/intro-to-harmony/ | MF-HARMONY-001 |
+| OMT2-V7 | Strengthening Endings with V⁷ | https://viva.pressbooks.pub/openmusictheory/chapter/strengthening-endings-with-v7/ | MF-HARMONY-001 |
 
 ## SR-OU-INTRO — The Open University's introductory music theory course
 
