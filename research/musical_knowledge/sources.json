@@ -300,6 +300,90 @@
       "title": "XDJ-AZ Instruction Manual — Monitoring sound",
       "url": "https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Monitoring_sound/Monitoring_sound.htm?rhtocid=_24",
       "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "PIONEER-TURNTABLISM-HISTORY",
+      "title": "The most important events in turntablism history",
+      "url": "https://blog.pioneerdj.com/dj-culture/the-most-important-events-in-turntablism-history/",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "TTM-BACKSPIN-JUGGLING",
+      "title": "TTM 2.0 — Backspin",
+      "url": "https://www.ttm-dj.com/ttm-chp-2-backspin/",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-LOOPING",
+      "title": "Looping",
+      "url": "https://support.serato.com/hc/en-us/articles/226513188-Looping",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-CUE-LOOPS",
+      "title": "Cue Loops",
+      "url": "https://support.serato.com/hc/en-us/articles/18050017443087-Cue-Loops",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "TTM-BASIC-SCRATCHES",
+      "title": "TTM 2.0 — Basic Scratches",
+      "url": "https://www.ttm-dj.com/ttm-01-01-basics/",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "HERCULES-SCRATCH-BASICS",
+      "title": "So you want to learn how to scratch?",
+      "url": "https://www.hercules.com/en-us/so-you-want-to-learn-how-to-scratch/",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "ORTOFON-DJ-SCHOOL",
+      "title": "DJ School — Scratch and Beat Juggling tutorials",
+      "url": "https://ortofon.us/pages/learn-how-to-dj",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-USING-DJ-FX",
+      "title": "Using DJ-FX",
+      "url": "https://support.serato.com/hc/en-us/articles/18086963250191-Using-DJ-FX",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-DJ-FX",
+      "title": "DJ-FX",
+      "url": "https://support.serato.com/hc/en-us/articles/360000067836-DJ-FX",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "ALPHATHETA-XDJA-BEATFX",
+      "title": "XDJ-AZ Instruction Manual — Beat FX",
+      "url": "https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Beat_FX/Beat_FX.htm",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-LIBRARY-ORGANIZATION",
+      "title": "The Most Professional Way to Organize and Manage your Music Library with Serato DJ",
+      "url": "https://support.serato.com/hc/en-us/articles/202538530-The-Most-Professional-Way-to-Organize-and-Manage-your-Music-Library-with-Serato-DJ",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "BPM-SUPREME-DJ-EMERGENCIES",
+      "title": "How to Be Ready for Gear Malfunctions and DJ Booth Disasters",
+      "url": "https://blog.bpmmusic.io/news/how-to-be-ready-for-gear-malfunctions-and-dj-booth-disasters/",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "DJTECHTOOLS-RECOVERY",
+      "title": "When Things Go Wrong: How to Recover from Your Worst DJ Fails",
+      "url": "https://djtechtools.com/2019/11/18/when-things-go-wrong-how-to-recover-from-your-worst-dj-fails/",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "DJSTUDIO-RELIABILITY-PLAYBOOK",
+      "title": "Reliability Playbook for Beginner DJs",
+      "url": "https://dj.studio/blog/reliability-playbook-beginner-djs-setup",
+      "source_register_section": "SR-DJ-DOCS"
     }
   ]
 }
