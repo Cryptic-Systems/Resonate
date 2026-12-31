@@ -1212,6 +1212,24 @@
       "title": "Beyond Coverage Angle: Key Parameters For Optimizing Coverage For Specific Audience Geometries",
       "url": "https://www.prosoundweb.com/beyond-coverage-angle-key-parameters-for-optimizing-coverage-for-specific-audience-geometries/",
       "source_register_section": "SR-LIVE-LINE-ARRAY"
+    },
+    {
+      "source_id": "HSE-EVENT-ELECTRICAL-SAFETY",
+      "title": "Electrical safety",
+      "url": "https://www.hse.gov.uk/event-safety/electrical-safety.htm",
+      "source_register_section": "SR-LIVE-POWER"
+    },
+    {
+      "source_id": "LPA-HG02-ELECTRICITY",
+      "title": "Safety Guidelines for the Live Entertainment and Events Industries — Part 3, Hazard Guide 02: Electricity",
+      "url": "https://liveperformance.com.au/wp-content/uploads/2019/02/HG02-Electricity-September-2024.pdf",
+      "source_register_section": "SR-LIVE-POWER"
+    },
+    {
+      "source_id": "IET-TEMPORARY-POWER-DISTRIBUTION",
+      "title": "Temporary Power Distribution webinar — questions and answers",
+      "url": "https://electrical.theiet.org/bs-7671-18th-edition-wiring-regulations/faqs/webinar-questions-and-answers/temporary-power-distribution-webinar/",
+      "source_register_section": "SR-LIVE-POWER"
     }
   ]
 }
