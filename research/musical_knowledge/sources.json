@@ -216,6 +216,48 @@
       "title": "Blues Melodies and the Blues Scale",
       "url": "https://viva.pressbooks.pub/openmusictheory/chapter/blues-melodies-and-the-blues-scale/",
       "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "SERATO-GETTING-TIME",
+      "title": "Getting the Tracks in Time",
+      "url": "https://support.serato.com/hc/en-us/articles/235191007-Getting-the-Tracks-in-Time",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-KEYLOCK",
+      "title": "Keylock",
+      "url": "https://support.serato.com/hc/en-us/articles/234962528-Keylock",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "PIONEER-XDJA-MASTERTEMPO",
+      "title": "XDJ-AZ Instruction Manual — Master Tempo and Tempo Control",
+      "url": "https://assets.pioneerdjhub.com/DRI1936B_EN.pdf",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-SYNC",
+      "title": "Sync",
+      "url": "https://support.serato.com/hc/en-us/articles/360000067735-Sync",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-TEMPOSYNC",
+      "title": "Tempo Sync",
+      "url": "https://support.serato.com/hc/en-us/articles/227627168-Tempo-Sync",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "NI-PHRASEMIXING",
+      "title": "Phrase mixing in DJing: how to blend tracks seamlessly",
+      "url": "https://www.native-instruments.com/blogs/blog/phrase-mixing",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-CUEPOINTS",
+      "title": "Cue Points",
+      "url": "https://support.serato.com/hc/en-us/articles/360000067696-Cue-Points",
+      "source_register_section": "SR-DJ-DOCS"
     }
   ]
 }
