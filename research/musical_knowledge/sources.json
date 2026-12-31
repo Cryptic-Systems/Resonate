@@ -54,6 +54,42 @@
       "title": "Music Theory for the 21st-Century Classroom",
       "url": "https://musictheory.pugetsound.edu/mt21c/",
       "source_register_section": "SR-PU-21C"
+    },
+    {
+      "source_id": "OMT2-MINORSCALES",
+      "title": "Minor Scales, Scale Degrees, and Key Signatures",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/minor-scales/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-SEVENTHCHORDS",
+      "title": "Seventh Chords",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/seventh-chords/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-INVERSION",
+      "title": "Inversion",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/inversion/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-ROMAN",
+      "title": "Roman Numerals",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/roman-numerals/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-HARMONYINTRO",
+      "title": "Introduction to Harmony, Cadences, and Phrase Endings",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/intro-to-harmony/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-V7",
+      "title": "Strengthening Endings with V⁷",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/strengthening-endings-with-v7/",
+      "source_register_section": "SR-OMT2"
     }
   ]
 }
