@@ -13,7 +13,7 @@ This is a research design milestone. It does not add an Android runtime, alter t
 1. Knowledge before generation: facts and product claims need inspectable sources independent of model output.
 2. Offline by construction: no runtime web search, cloud retrieval, telemetry or remote teacher.
 3. Evidence attached to every claim: source identity, locator, version/date where applicable, reviewer status and provenance.
-4. Separate domains: music theory, rhythm, DJ practice, audio engineering/DSP and Resonate product behaviour have distinct evidence requirements.
+4. Separate domains: music theory, rhythm, DJ practice, audio engineering/DSP, studio production/sound design and Resonate product behaviour have distinct evidence requirements.
 5. No silent inference: unsupported gaps, conflicts and uncertainty remain visible.
 6. Model as explainer, not authority: it may summarise retrieved material but cannot invent evidence, controls, capabilities or measurements.
 7. Deterministic boundaries: privacy, consent, capability and action restrictions are enforced outside the model.
@@ -25,6 +25,7 @@ This is a research design milestone. It does not add an Android runtime, alter t
 - Rhythm and meter: pulse, beat, subdivision, tempo, meter, time signatures, syncopation, swing and polyrhythm.
 - DJ performance: beatmatching, tempo matching, beat-phase alignment, phrasing, transitions, cueing, gain staging and monitoring.
 - Audio engineering and DSP: signal flow, filters, equalisation, dynamics, compression, clipping, headroom, stereo, effects, sampling and digital audio.
+- Studio production and sound design: DAW sessions, audio/MIDI, recording, sequencing, editing, arrangement, synthesis, sampling, sound design and production workflows.
 - Resonate product knowledge: implemented features, platform-dependent behaviour, settings, permissions, limitations, privacy, troubleshooting and explicit non-capabilities.
 
 ## Documents
@@ -67,6 +68,7 @@ This is a research design milestone. It does not add an Android runtime, alter t
 - Live Sound Reinforcement Pilot 13: records/live_sound_reinforcement_pilot_13.jsonl (6 draft records covering finite line-source behaviour, element coupling/interference, array length and splay geometry, near-to-far coverage optimization, prediction-software limitations, and safe mechanical/rigging design boundaries).
 - Live Sound Reinforcement Pilot 14: records/live_sound_reinforcement_pilot_14.jsonl (6 draft records covering production electrical load schedules, venue-supply compatibility, temporary distribution/protection responsibilities, cable routing/environmental protection, inspection and safe isolation, and generator coordination).
 - Live Sound Reinforcement Pilot 15: records/live_sound_reinforcement_pilot_15.jsonl (6 draft records covering amplifier output-rating conditions, loudspeaker impedance/load behaviour, series/parallel/bridge configurations, amplifier-to-speaker matching, thermal/mechanical protection and limiting, and amplifier status diagnostics).
+- Studio Production and Sound Design Pilot 1: records/studio_production_sound_design_pilot_1.jsonl (6 draft records covering DAW project/session organisation, audio versus MIDI, MIDI sequencing, audio recording/input/monitoring, clip-based non-destructive editing, and musical arrangement).
 
 ## Promotion states
 
@@ -76,4 +78,4 @@ A record may also be rejected or superseded. Only approved records may enter a p
 
 ## Current boundary
 
-The source register, Musical Foundations Pilots 1–5, DJ Performance Pilots 1–5, Audio Engineering and DSP Pilots 1–6, and Live Sound Reinforcement Pilots 1–15 are present. All 168 records across 31 corpus files, supported by 211 registered sources, remain draft and not reviewed; they are not approved for retrieval packaging or training. A deterministic validator checks JSON Schema conformance across all corpus files, unique record IDs across the combined corpus, source-registry membership and URL agreement, citation locators/support claims, and review/promotion gates. CI runs the validator and unit tests on scoped changes to this branch, including the complete 168-record corpus. Passing structural validation does not establish musical or technical correctness or specialist approval. Do not begin model training or runtime integration as part of this milestone.
+The source register, Musical Foundations Pilots 1–5, DJ Performance Pilots 1–5, Audio Engineering and DSP Pilots 1–6, and Live Sound Reinforcement Pilots 1–15 are present. All 174 records across 32 corpus files, supported by 217 registered sources, remain draft and not reviewed; they are not approved for retrieval packaging or training. A deterministic validator checks JSON Schema conformance across all corpus files, unique record IDs across the combined corpus, source-registry membership and URL agreement, citation locators/support claims, and review/promotion gates. CI runs the validator and unit tests on scoped changes to this branch, including the complete 174-record corpus. Passing structural validation does not establish musical or technical correctness or specialist approval. Do not begin model training or runtime integration as part of this milestone.
