@@ -1362,6 +1362,36 @@
       "title": "Synth School, Part 2: Ring Modulation and Oscillator Sync",
       "url": "https://www.soundonsound.com/techniques/synth-school-part-2",
       "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-LIVE-INSTRUMENTS",
+      "title": "Live Instrument Reference — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/manual/live-instrument-reference/",
+      "source_register_section": "SR-STUDIO-SAMPLE-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-AUDIO-FACTSHEET",
+      "title": "Audio Fact Sheet — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/manual/audio-fact-sheet/",
+      "source_register_section": "SR-STUDIO-SAMPLE-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-APPLE-ALCHEMY-SYNTHESIS",
+      "title": "Sample Alchemy in Logic Pro for Mac",
+      "url": "https://support.apple.com/en-lb/guide/logicpro/lgcp4bad5787/mac",
+      "source_register_section": "SR-STUDIO-SAMPLE-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-CMU-ADDITIVE",
+      "title": "Additive Synthesis — CMU Introduction to Computer Music",
+      "url": "https://www.cs.cmu.edu/~15322/book/ch03/index.html",
+      "source_register_section": "SR-STUDIO-SAMPLE-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-NI-GRANULAR",
+      "title": "Granular synthesis: a beginner’s guide",
+      "url": "https://www.native-instruments.com/blogs/blog/granular-synthesis",
+      "source_register_section": "SR-STUDIO-SAMPLE-SYNTHESIS"
     }
   ]
 }
