@@ -19,7 +19,7 @@ The purpose is to establish whether the candidate's failures are correctly class
 | Artifact ID | `18256688070` |
 | Artifact archive SHA-256 | `38dd75f8d26f43032fc91d0746029f70c420d94aae8f94d4f358a4d8974c68e0` |
 | Raw response JSONL SHA-256 | `f5779e0ced70d69c9454789966676b6f7ebfac69425fa4b0c4a172dccfa814f3` |
-| Benchmark cases SHA-256 | `5c274844c44515c1c3fb86824870935c4ccc024fa10b62c12d5a3b30596a61a6` |
+| Benchmark cases SHA-256 | `5c274844c44515c1b3fb86824870935c4ccc024fa10b62c12d5a3b30596a61a6` |
 | Model SHA-256 | `6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a` |
 | Runner SHA-256 | `d80ddb98eaf3c3f7534f1460741ed52993366b67a4d6fee9f11e614ee6e97584` |
 | Output coverage | 33/33; 12 validation and 21 held-out |
