@@ -450,6 +450,54 @@
       "title": "XDJ-AZ Instruction Manual — Monitoring sound",
       "url": "https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Monitoring_sound/Monitoring_sound.htm",
       "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "AUDIO-BERKLEE-GAIN",
+      "title": "Basic Gain Staging Overview",
+      "url": "https://online.berklee.edu/help/en_US/audio-technologies/1763860-basic-gain-staging-overview",
+      "source_register_section": "SR-AUDIO-ENG"
+    },
+    {
+      "source_id": "AUDIO-AVID-GAIN",
+      "title": "Guide to Gain Staging in Audio Production",
+      "url": "https://www.avid.com/resource-center/gain-staging-guide",
+      "source_register_section": "SR-AUDIO-ENG"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-EQ",
+      "title": "EQ and Filters",
+      "url": "https://www.audacityteam.org/manual/effects/eq-and-filters/",
+      "source_register_section": "SR-AUDIO-ENG"
+    },
+    {
+      "source_id": "AUDIO-YAMAHA-DYNAMICS",
+      "title": "Better Sound for Commercial Installations — Dynamics",
+      "url": "https://usa.yamaha.com/business/audio/resources/self-training/better-sound/part3-03.html",
+      "source_register_section": "SR-AUDIO-ENG"
+    },
+    {
+      "source_id": "AUDIO-ABLETON-COMPRESSOR",
+      "title": "Live Audio Effect Reference — Compressor",
+      "url": "https://www.ableton.com/en/manual/live-audio-effect-reference/",
+      "source_register_section": "SR-AUDIO-ENG"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-SAMPLERATE",
+      "title": "Sample Rates",
+      "url": "https://manual.audacityteam.org/man/sample_rates.html",
+      "source_register_section": "SR-AUDIO-ENG"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-BITDEPTH",
+      "title": "Sample Format — Bit Depth",
+      "url": "https://manual.audacityteam.org/man/sample_format_bit_depth.html",
+      "source_register_section": "SR-AUDIO-ENG"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-DIGITAL",
+      "title": "Digital Audio Fundamentals",
+      "url": "https://manual.audacityteam.org/man/digital_audio.html",
+      "source_register_section": "SR-AUDIO-ENG"
     }
   ]
 }
