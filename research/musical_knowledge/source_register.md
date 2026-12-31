@@ -129,3 +129,20 @@
 | BPM-SUPREME-DJ-EMERGENCIES | How to Be Ready for Gear Malfunctions and DJ Booth Disasters | https://blog.bpmmusic.io/news/how-to-be-ready-for-gear-malfunctions-and-dj-booth-disasters/ | DJ-SET-RESILIENCE-001 |
 | DJTECHTOOLS-RECOVERY | When Things Go Wrong: How to Recover from Your Worst DJ Fails | https://djtechtools.com/2019/11/18/when-things-go-wrong-how-to-recover-from-your-worst-dj-fails/ | DJ-SET-RESILIENCE-001 |
 | DJSTUDIO-RELIABILITY-PLAYBOOK | Reliability Playbook for Beginner DJs | https://dj.studio/blog/reliability-playbook-beginner-djs-setup | DJ-SET-RESILIENCE-001 |
+
+
+### Additional references — DJ Performance Pilot 4
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| SERATO-ANALYZING-FILES | Analyzing Files | https://support.serato.com/hc/en-us/articles/14361068095759-Analyzing-Files | DJ-HARMONIC-MIXING-001 |
+| SERATO-KEY-SHIFT | Key Shift and Key Sync with Pitch 'n Time DJ | https://support.serato.com/hc/en-us/articles/207748178-Key-Shift-and-Key-Sync-with-Pitch-n-Time-DJ | DJ-HARMONIC-MIXING-001 |
+| ROLAND-HARMONIC-MIXING | Crafting a Great DJ Set | https://articles.roland.com/crafting-a-great-dj-set/ | DJ-HARMONIC-MIXING-001 |
+| PIONEER-GENRE-MIXING | We uncover the mixing techniques behind every major genre | https://blog.pioneerdj.com/djtips/we-uncover-the-mixing-techniques-behind-every-major-genre/ | DJ-OPEN-FORMAT-001 |
+| PIONEER-READ-CROWD | How to read a crowd | https://blog.pioneerdj.com/djtips/how-to-read-a-crowd/ | DJ-CROWD-READING-001 |
+| DJSTUDIO-SET-PREPARATION | How to Prepare a DJ Set: Step-by-Step Guide | https://dj.studio/blog/dj-set-preparation | DJ-SET-STRUCTURE-001 |
+
+- Scope: key detection and harmonic-mixing conventions; cross-genre mixing; observational crowd response; and flexible set pacing.
+- Limitations: key analysis is an estimate and product features are implementation-specific. Editorial set-building advice is a framework, not a universal performance rule. No genre stereotypes, fixed BPM rules or mandatory energy curve are asserted.
+- Rights: these publisher and vendor materials are references only. The records contain original synthesis; no source text, images or media are bundled.
+- Accessed: 2026-12-31.
