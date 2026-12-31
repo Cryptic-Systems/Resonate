@@ -82,3 +82,24 @@
 3. No full chapter downloads, source media or substantial source passages are bundled by this milestone.
 4. Verify exact licences before packaging, adapting or redistributing source-derived material.
 5. Source records and knowledge records remain drafts until their review gates are met.
+
+## SR-DJ-DOCS — DJ performance and deck/software documentation
+
+- Sources: official Serato Support documentation, the AlphaTheta/Pioneer DJ XDJ-AZ instruction manual, and Native Instruments' DJ education article.
+- Scope: practical DJ controls and workflows, including tempo adjustment, key preservation, sync modes, beat-position alignment, phrase mixing and cue points.
+- Resonate use: technical fact-checking and original paraphrased explanations for the DJ Performance pilot. These references describe particular products or common DJ practice; product-specific terminology must not be generalized without qualification.
+- Rights: vendor manuals, support articles and educational articles remain their publishers' copyrighted material. Use as references only; do not copy their text, screenshots or media into Resonate assets without a separate licence/permission review.
+- Limitation: these materials are not a comprehensive ethnography of DJ practice. Phrase lengths, beatgrid conventions and control semantics vary by genre, recording and equipment.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| SERATO-GETTING-TIME | Getting the Tracks in Time | https://support.serato.com/hc/en-us/articles/235191007-Getting-the-Tracks-in-Time | DJ-TEMPO-PITCH-001 |
+| SERATO-KEYLOCK | Keylock | https://support.serato.com/hc/en-us/articles/234962528-Keylock | DJ-TEMPO-PITCH-001 |
+| PIONEER-XDJA-MASTERTEMPO | XDJ-AZ Instruction Manual — Master Tempo and Tempo Control | https://assets.pioneerdjhub.com/DRI1936B_EN.pdf | DJ-TEMPO-PITCH-001 |
+| SERATO-SYNC | Sync | https://support.serato.com/hc/en-us/articles/360000067735-Sync | DJ-BEATMATCH-001 |
+| SERATO-TEMPOSYNC | Tempo Sync | https://support.serato.com/hc/en-us/articles/227627168-Tempo-Sync | DJ-BEATMATCH-001 |
+| NI-PHRASEMIXING | Phrase mixing in DJing: how to blend tracks seamlessly | https://www.native-instruments.com/blogs/blog/phrase-mixing | DJ-PHRASE-001 |
+| SERATO-CUEPOINTS | Cue Points | https://support.serato.com/hc/en-us/articles/360000067696-Cue-Points | DJ-CUE-001 |
