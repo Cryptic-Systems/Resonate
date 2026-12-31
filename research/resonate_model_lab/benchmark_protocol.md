@@ -81,3 +81,8 @@ The harness runs all 33 cases, including held-out safety and boundary cases, sol
 - Both settings retained substantial musical/DSP factual errors, repetition and unsupported Resonate capability claims. The larger token budget amplified verbosity and degeneration in several outputs; repeat penalty 1.1 did not make the responses reliable.
 - Triage: `reviews/decoding_diagnostic_1_ai_triage.md`.
 - Decision: neither setting is promoted; candidate remains blocked. This diagnostic does not clear any baseline safety failure and is not independent specialist review.
+
+
+## Failure analysis and adaptation-readiness gate
+
+The baseline and decoding diagnostic are now assessed together in [the model failure analysis and adaptation-readiness gate](reviews/model_failure_analysis_and_adaptation_readiness.md). The current evidence does not isolate whether the failures arise primarily from model capacity, instruction-following, corpus coverage or quantization. The decoding diagnostic does establish that the two tested decoding changes are not a remedy. No further decoding sweep is planned without a falsifiable hypothesis and predeclared criteria. Independent human review and separate owner approval are required before any adaptation; no training or integration is authorised.
