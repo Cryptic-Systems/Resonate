@@ -110,3 +110,5 @@ The source register, Musical Foundations Pilots 1â€“5, DJ Performance Pilots 1â€
 
 
 - Resonate Product / Intelligence and DSP Pilot 5: `records/resonate_product_intelligence_dsp_pilot_5.jsonl` (6 draft records covering generation-bound DJ action feedback and recovery, strategy-specific transition outcome learning, transition planning versus actual playback execution, analysis scheduling/checkpoint/retry lifecycle, active audio output route uncertainty, and local privacy-safe diagnostics).
+
+- Resonate Product / Intelligence and DSP Pilot 6: `records/resonate_product_intelligence_dsp_pilot_6.jsonl` (6 draft records covering audio-focus interruption and bounded auto-resume, user transport authority and live-output preemption, transition-aware completion ownership/recovery, listening-history outcome semantics, explicit versus implicit resume checkpoints, and playback operation serialization).
