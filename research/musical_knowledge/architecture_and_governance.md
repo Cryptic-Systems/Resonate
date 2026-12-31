@@ -135,3 +135,8 @@ This design does not approve a vector database, embedding model, retrieval libra
 ## 11. Studio synthesis acquisition boundary
 
 Studio Production and Sound Design Pilot 2 adds source-backed draft coverage of oscillator waveforms and harmonic content, subtractive synthesis, filter behaviour, ADSR envelopes, LFO modulation, and synthesizer signal routing/voice allocation. These records distinguish general synthesis principles from instrument-specific examples. They remain unreviewed drafts and do not imply that Resonate itself provides a synthesizer, DAW, patch editor, sound generator or production workflow. Later acquisition should separately cover FM, wavetable, additive and granular synthesis, sampling, drum programming, sound design practice and production workflows. Technical claims about a particular synthesizer must be checked against that instrument's own documentation.
+
+
+## 12. Advanced oscillator interaction acquisition boundary
+
+Studio Production and Sound Design Pilot 3 adds source-backed draft coverage of audio-rate frequency modulation, carrier/modulator roles, operator algorithms, ratio and feedback controls, ring modulation, hard oscillator sync, the FM/PM distinction, and aliasing in digital synthesis. The records distinguish the mathematical concepts from product-specific implementation details. Yamaha operator counts and algorithm diagrams, Ableton oscillator/sync/antialias controls, and Apple Logic FM behaviour are not universal specifications. The records remain unreviewed drafts and do not imply Resonate contains a synthesizer or sound-generation feature. Subsequent acquisition should cover wavetable, additive, granular and sample-based synthesis, followed by sound-design practice and production workflows.
