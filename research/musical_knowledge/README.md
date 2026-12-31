@@ -49,7 +49,8 @@ This is a research design milestone. It does not add an Android runtime, alter t
 - Audio Engineering and DSP Pilot 1: records/audio_engineering_dsp_pilot_1.jsonl (4 draft records covering signal flow/gain staging, EQ and filters, dynamics processing, and digital audio fundamentals).
 - Audio Engineering and DSP Pilot 2: records/audio_engineering_dsp_pilot_2.jsonl (6 draft records covering stereo imaging, polarity/phase and comb filtering, delay, reverb, modulation effects, and distortion/saturation).
 - Audio Engineering and DSP Pilot 3: records/audio_engineering_dsp_pilot_3.jsonl (6 draft records covering sampling/resampling, FFT/spectral analysis, crossovers/filter slopes, loudness metering, noise/SNR, and latency/buffering).
-- Audio Engineering and DSP Pilot 4: records/audio_engineering_dsp_pilot_4.jsonl (6 draft records covering audio formats and codecs, FIR/IIR filters and group delay, dither/noise shaping, audio restoration, psychoacoustic masking, and critical listening).\n- Audio Engineering and DSP Pilot 5: records/audio_engineering_dsp_pilot_5.jsonl (6 draft records covering room acoustics, microphone design and placement, acoustic feedback, monitoring and calibration, mastering/delivery, and repeatable audio measurement).
+- Audio Engineering and DSP Pilot 4: records/audio_engineering_dsp_pilot_4.jsonl (6 draft records covering audio formats and codecs, FIR/IIR filters and group delay, dither/noise shaping, audio restoration, psychoacoustic masking, and critical listening).
+- Audio Engineering and DSP Pilot 5: records/audio_engineering_dsp_pilot_5.jsonl (6 draft records covering room acoustics, microphone design and placement, acoustic feedback, monitoring and calibration, mastering/delivery, and repeatable audio measurement).
 
 ## Promotion states
 
