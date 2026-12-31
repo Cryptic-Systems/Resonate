@@ -734,3 +734,19 @@
 | STUDIO-BERKLEE-ARRANGING | Arranging for Songwriters: Instrumentation and Production in Songwriting — course overview | https://www.youtube.com/watch?v=hDWeq19Kot0 | STUDIO-ARRANGEMENT-ENERGY-DENSITY-001; STUDIO-ARRANGEMENT-MOTIF-DEVELOPMENT-001; STUDIO-ARRANGEMENT-INSTRUMENTATION-001 |
 | STUDIO-IZOTOPE-ARRANGEMENT | Arranging Music for Better Mixdowns | https://izotope.com/community/blog/arranging-music-for-better-mixdown | STUDIO-ARRANGEMENT-ENERGY-DENSITY-001; STUDIO-ARRANGEMENT-INSTRUMENTATION-001 |
 | STUDIO-IZOTOPE-TRANSITIONS | How to Create Better Transitions in Your Mix | https://izotope.com/community/blog/how-to-create-better-transitions-in-your-mix | STUDIO-ARRANGEMENT-TRANSITIONS-001 |
+
+## SR-STUDIO-RECORDING — Studio recording, performance capture and editing
+
+- Scope: recording input chains and gain calibration; microphone selection and placement; acoustic capture and bleed; direct/software monitoring and latency; recording multiple takes, loop recording and comping; performance editing, fades and crossfades; overdubbing, cue mixes, session organization and recording quality control.
+- Sources: Ableton Live 12 Reference Manual (Recording New Clips, Comping, Routing and I/O, Clip View) and Shure educational material (Microphone Techniques for Recording; How to Record and Mix Vocals).
+- Resonate use: Studio Production and Sound Design Pilot 8. Records describe general recording principles and identify DAW-specific workflows as examples, not as universal controls or Resonate capabilities.
+- Limitations: DAW recording, comping, routing and editing controls differ. Microphone response, phantom-power compatibility, input levels and interface latency depend on equipment. No universal input peak, buffer size, microphone distance or file-format setting is prescribed.
+- Rights: publishers retain all rights. References only; no manual prose, course content, article text, screenshots, diagrams, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-ABLETON-COMPING | Comping — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/comping/ | STUDIO-RECORDING-TAKES-COMPING-001; STUDIO-RECORDING-PERFORMANCE-EDITING-001 |
+| STUDIO-ABLETON-ROUTING-MONITORING | Routing and I/O — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/routing-and-i-o/ | STUDIO-RECORDING-INPUT-CHAIN-001; STUDIO-RECORDING-MONITORING-LATENCY-001 |
+| STUDIO-SHURE-MIC-TECHNIQUES | Microphone Techniques for Recording | https://www.shure.com/en-US/docs/education/microphone-techniques-for-recording | STUDIO-RECORDING-MICROPHONE-CAPTURE-001 |
+| STUDIO-SHURE-VOCAL-RECORDING | How to Record and Mix Vocals | https://www.shure.com/en-US/insights/how-to-record-and-mix-vocals | STUDIO-RECORDING-MICROPHONE-CAPTURE-001; STUDIO-RECORDING-OVERDUB-SESSION-QC-001 |
