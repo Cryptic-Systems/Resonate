@@ -1332,6 +1332,36 @@
       "title": "Modular Functions and Signal Flow",
       "url": "https://college.berklee.edu/courses/ep-223",
       "source_register_section": "SR-STUDIO-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-YAMAHA-FM101-MODULATION",
+      "title": "FM 101, Part Three: The Magic of Modulation",
+      "url": "https://yamahasynth.com/learn/synth-programming/fm101-part-three-the-magic-of-modulation/",
+      "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-YAMAHA-FM101-COMPLEX",
+      "title": "FM 101, Part Six: Complex Systems",
+      "url": "https://yamahasynth.com/learn/synth%20-programming/fm-101-part-six-complex-systems/",
+      "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-OPERATOR",
+      "title": "Live Instrument Reference — Ableton Live 12 Reference Manual, Operator",
+      "url": "https://www.ableton.com/en/live-manual/12/live-instrument-reference/",
+      "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-APPLE-FM",
+      "title": "Frequency modulation (FM) synthesis — Logic Pro User Guide",
+      "url": "https://support.apple.com/en-mz/guide/logicpro/lgsife418213/mac",
+      "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-SOS-SYNTH-SCHOOL-2",
+      "title": "Synth School, Part 2: Ring Modulation and Oscillator Sync",
+      "url": "https://www.soundonsound.com/techniques/synth-school-part-2",
+      "source_register_section": "SR-STUDIO-ADVANCED-SYNTHESIS"
     }
   ]
 }
