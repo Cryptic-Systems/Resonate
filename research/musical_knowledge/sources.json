@@ -1080,6 +1080,48 @@
       "title": "Dante Controller User Guide — Advanced Routing: Using Multicast",
       "url": "https://dev.audinate.com/GA/dante-controller/userguide/pdf/latest/AUD-MAN-DanteController-4.18.x-v1.0.pdf",
       "source_register_section": "SR-LIVE-AOIP"
+    },
+    {
+      "source_id": "AH-SQ-USB-RECORDING",
+      "title": "SQ. Understanding SQ USB recording and playback",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/4402940155793-SQ-Understanding-SQ-USB-recording-and-playback",
+      "source_register_section": "SR-LIVE-RECORDING"
+    },
+    {
+      "source_id": "AH-SQ-TIE-LINES",
+      "title": "SQ+. Connections and Patching",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/46600482318353-SQ-Connections-and-Patching",
+      "source_register_section": "SR-LIVE-RECORDING"
+    },
+    {
+      "source_id": "YAMAHA-LIVE-RECORDING",
+      "title": "Live Recording, Part 2",
+      "url": "https://hub.yamaha.com/proaudio/livesound/live-recording-part-2/",
+      "source_register_section": "SR-LIVE-RECORDING"
+    },
+    {
+      "source_id": "SOS-RECORDING-LIVE-SHOW",
+      "title": "Recording A Live Show",
+      "url": "https://www.soundonsound.com/techniques/recording-live-show",
+      "source_register_section": "SR-LIVE-RECORDING"
+    },
+    {
+      "source_id": "AES-AES11-2020",
+      "title": "AES11-2020 — Synchronization of digital audio equipment in studio operations",
+      "url": "https://www.aes.org/publications/standards-store/?id=18",
+      "source_register_section": "SR-LIVE-RECORDING"
+    },
+    {
+      "source_id": "EBU-R128-2023",
+      "title": "EBU R 128 — Loudness normalisation and permitted maximum level of audio signals",
+      "url": "https://tech.ebu.ch/publications/r128",
+      "source_register_section": "SR-LIVE-RECORDING"
+    },
+    {
+      "source_id": "EBU-TECH3285-BWF",
+      "title": "EBU Tech 3285 — Broadcast Wave Format Specification",
+      "url": "https://tech.ebu.ch/publications/tech3285",
+      "source_register_section": "SR-LIVE-RECORDING"
     }
   ]
 }
