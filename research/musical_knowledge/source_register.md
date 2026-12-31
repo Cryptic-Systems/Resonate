@@ -492,3 +492,24 @@
 | QSYS-NETWORK-SWITCHES | Network Switches & Infrastructure | https://help.qsys.com/Content/Networking/Switches_Infrastructure.htm | PA-AOIP-TOPOLOGY-VLAN-001, PA-AOIP-QOS-001, PA-AOIP-DIAGNOSTICS-001 |
 | QSYS-NETWORKING-SOLUTIONS | Q-SYS Networking Solutions | https://www.qsys.com/products-solutions/q-sys/networking/q-sys-networking-solutions/ | PA-AOIP-TOPOLOGY-VLAN-001, PA-AOIP-MULTICAST-IGMP-001 |
 | AUDINATE-DANTE-MULTICAST | Dante Controller User Guide — Advanced Routing: Using Multicast | https://dev.audinate.com/GA/dante-controller/userguide/pdf/latest/AUD-MAN-DanteController-4.18.x-v1.0.pdf | Background reference for multicast flow behaviour |
+
+## SR-LIVE-RECORDING — Live recording and broadcast integration
+
+- Sources: Allen & Heath SQ documentation on USB recording, direct outputs and Tie Lines; Yamaha Pro Audio live-recording guidance; Sound On Sound practitioner guidance on recording a live show; AES11-2020; and EBU R 128 and BWF specifications.
+- Scope: recording-plan selection; analogue and digital source splits and gain ownership; console direct-output tap points; multitrack preparation, storage and verification; sample-clock synchronisation versus timecode; and broadcast loudness/file-delivery metadata.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 10. Pilot 8 already covers the design of independent FOH, livestream and recording mixes; this pilot concentrates on capture paths, recording integrity and delivery.
+- Rights: Allen & Heath, Yamaha, Sound On Sound, AES and EBU retain their respective rights. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: console routing and recording limits are model- and firmware-dependent. EBU R 128 targets apply to its broadcast context, not universally to streaming or music distribution. Confirm the receiving facility's current technical specification.
+- Accessed: 2026-12-31.
+
+### Referenced articles and standards
+
+| Source ID | Article / standard | URL | Initial record use |
+|---|---|---|---|
+| AH-SQ-USB-RECORDING | SQ. Understanding SQ USB recording and playback | https://support.allen-heath.com/hc/en-gb/articles/4402940155793-SQ-Understanding-SQ-USB-recording-and-playback | PA-RECORD-DIRECT-OUT-TAPS-001, PA-RECORD-MULTITRACK-VERIFY-001 |
+| AH-SQ-TIE-LINES | SQ+. Connections and Patching | https://support.allen-heath.com/hc/en-gb/articles/46600482318353-SQ-Connections-and-Patching | PA-RECORD-SPLIT-GAIN-001 |
+| YAMAHA-LIVE-RECORDING | Live Recording, Part 2 | https://hub.yamaha.com/proaudio/livesound/live-recording-part-2/ | PA-RECORD-CAPTURE-PLAN-001, PA-RECORD-DIRECT-OUT-TAPS-001, PA-RECORD-MULTITRACK-VERIFY-001 |
+| SOS-RECORDING-LIVE-SHOW | Recording A Live Show | https://www.soundonsound.com/techniques/recording-live-show | PA-RECORD-CAPTURE-PLAN-001, PA-RECORD-SPLIT-GAIN-001 |
+| AES-AES11-2020 | AES11-2020 — Synchronization of digital audio equipment in studio operations | https://www.aes.org/publications/standards-store/?id=18 | PA-RECORD-DIGITAL-SYNC-001 |
+| EBU-R128-2023 | EBU R 128 — Loudness normalisation and permitted maximum level of audio signals | https://tech.ebu.ch/publications/r128 | PA-RECORD-BROADCAST-DELIVERY-001 |
+| EBU-TECH3285-BWF | EBU Tech 3285 — Broadcast Wave Format Specification | https://tech.ebu.ch/publications/tech3285 | PA-RECORD-DIGITAL-SYNC-001, PA-RECORD-BROADCAST-DELIVERY-001 |
