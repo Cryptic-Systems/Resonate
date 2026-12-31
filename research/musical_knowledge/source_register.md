@@ -513,3 +513,24 @@
 | AES-AES11-2020 | AES11-2020 — Synchronization of digital audio equipment in studio operations | https://www.aes.org/publications/standards-store/?id=18 | PA-RECORD-DIGITAL-SYNC-001 |
 | EBU-R128-2023 | EBU R 128 — Loudness normalisation and permitted maximum level of audio signals | https://tech.ebu.ch/publications/r128 | PA-RECORD-BROADCAST-DELIVERY-001 |
 | EBU-TECH3285-BWF | EBU Tech 3285 — Broadcast Wave Format Specification | https://tech.ebu.ch/publications/tech3285 | PA-RECORD-DIGITAL-SYNC-001, PA-RECORD-BROADCAST-DELIVERY-001 |
+
+## SR-LIVE-INTERCOM — Production intercom systems and communications
+
+- Sources: Clear-Com Intercom Design Guide, partyline component and termination notes, Arcadia workflow documentation; Riedel Bolero wireless intercom documentation; and RTS 4000 Series IFB documentation.
+- Scope: partyline versus matrix architecture; analogue two-wire partyline cabling, power and termination; matrix routing, groups and private calls; wireless beltpack coverage and roaming; IFB cue paths; and channel planning and operational checks.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 11. Pilot 6 already addresses general production communications and contingency coordination; this pilot focuses on intercom system architecture and operation.
+- Rights: Clear-Com, Riedel and RTS retain their respective rights. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: wiring, termination, capacity, RF bands, roaming and call features are manufacturer- and model-specific. Do not generalise one platform's specifications to another.
+- Accessed: 2026-12-31.
+
+### Referenced articles and documentation
+
+| Source ID | Article / document | URL | Initial record use |
+|---|---|---|---|
+| CLEARCOM-INTERCOM-DESIGN-GUIDE | Intercom Design Guide | https://clearcom.com/downloadcenter/technicaldocs/IntercomDesignGuide/Intercom_Design_Guide_%28e-Book%29.pdf | PA-INTERCOM-ARCHITECTURE-001, PA-INTERCOM-MATRIX-ROUTING-001, PA-INTERCOM-WIRELESS-ROAMING-001, PA-INTERCOM-CHANNEL-PLAN-001 |
+| CLEARCOM-PARTYLINE-TERMINATION | Partyline Termination | https://www.clearcom.com/News-Events/Events/Details/partyline-termination | PA-INTERCOM-PARTYLINE-WIRING-001 |
+| CLEARCOM-PARTYLINE-COMPONENTS | Partyline Components | https://clearcom.com/News-Events/Details/partyline-components | PA-INTERCOM-PARTYLINE-WIRING-001 |
+| CLEARCOM-ARC-INTERCOM-WORKFLOWS | Arcadia Online Manual — Workflows | https://www.clearcom.com/downloadcenter/manuals/Arcadia_Online_Manual/Content/ArcadiaTopics/Workflows.htm | PA-INTERCOM-ARCHITECTURE-001, PA-INTERCOM-MATRIX-ROUTING-001, PA-INTERCOM-IFB-SIGNAL-PATH-001 |
+| RIEDEL-BOLERO-WIRELESS-INTERCOM | Bolero Wireless Intercom System | https://www.riedel.net/intercom/bolero/ | PA-INTERCOM-WIRELESS-ROAMING-001 |
+| RTS-4000-IFB-SYSTEM | 4000 Series IFB System | https://products.rtsintercoms.com/la/en/4000-series-ifb-system | PA-INTERCOM-IFB-SIGNAL-PATH-001 |
+| CLEARCOM-INTERCOM-PREPLANNING | Intercom Design Guide — Pre-planning Notes | https://clearcom.com/downloadcenter/technicaldocs/IntercomDesignGuide/Intercom_Design_Guide_%28e-Book%29.pdf#page=6 | PA-INTERCOM-CHANNEL-PLAN-001 |
