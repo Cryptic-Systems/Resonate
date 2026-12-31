@@ -1440,6 +1440,48 @@
       "title": "How to flip samples like the top 1% of producers",
       "url": "https://www.native-instruments.com/blogs/blog/how-to-flip-samples",
       "source_register_section": "SR-STUDIO-DRUM-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-ARRANGEMENT",
+      "title": "Arrangement View — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/arrangement-view/",
+      "source_register_section": "SR-STUDIO-ARRANGEMENT"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-AUTOMATION",
+      "title": "Automation and Editing Envelopes — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/manual/automation-and-editing-envelopes/",
+      "source_register_section": "SR-STUDIO-ARRANGEMENT"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-MODULATION",
+      "title": "Automation — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/automation/",
+      "source_register_section": "SR-STUDIO-ARRANGEMENT"
+    },
+    {
+      "source_id": "STUDIO-YAMAHA-ARRANGING",
+      "title": "How to Arrange Music: A Step-by-Step Guide for Beginners",
+      "url": "https://yamahacreators.com/resources/how-to-arrange-music",
+      "source_register_section": "SR-STUDIO-ARRANGEMENT"
+    },
+    {
+      "source_id": "STUDIO-BERKLEE-ARRANGING",
+      "title": "Arranging for Songwriters: Instrumentation and Production in Songwriting — course overview",
+      "url": "https://www.youtube.com/watch?v=hDWeq19Kot0",
+      "source_register_section": "SR-STUDIO-ARRANGEMENT"
+    },
+    {
+      "source_id": "STUDIO-IZOTOPE-ARRANGEMENT",
+      "title": "Arranging Music for Better Mixdowns",
+      "url": "https://izotope.com/community/blog/arranging-music-for-better-mixdown",
+      "source_register_section": "SR-STUDIO-ARRANGEMENT"
+    },
+    {
+      "source_id": "STUDIO-IZOTOPE-TRANSITIONS",
+      "title": "How to Create Better Transitions in Your Mix",
+      "url": "https://izotope.com/community/blog/how-to-create-better-transitions-in-your-mix",
+      "source_register_section": "SR-STUDIO-ARRANGEMENT"
     }
   ]
 }
