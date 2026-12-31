@@ -232,3 +232,29 @@
 | AUDIO-AUDACITY-GLOSSARY | Glossary — Audacity Manual | https://manual.audacityteam.org/man/glossary.html | AE-NOISE-SNR-001 |
 | AUDIO-FOCUSRITE-LATENCY | What is latency in audio? | https://support.focusrite.com/hc/en-gb/articles/207546885-What-is-latency-in-audio | AE-LATENCY-BUFFER-001 |
 | AUDIO-ARDOUR-LATENCY | Latency and Latency-Compensation | https://manual.ardour.org/synchronization/latency-and-latency-compensation/ | AE-LATENCY-BUFFER-001 |
+
+
+## SR-AUDIO-DSP-RESTORE — Audio formats, filter design, restoration and perception
+
+- Sources: MathWorks DSP filter-design and group-delay documentation; Audio Engineering Society educational material on perceptual codecs; IETF RFC 9639 for FLAC; Audacity and iZotope dither/restoration documentation; ITU-R BS.1387; and University of York psychoacoustics teaching material.
+- Scope: PCM/container/codec distinctions; lossless and perceptual lossy coding; FIR/IIR filter trade-offs and group delay; quantisation, dither and noise shaping; noise reduction and click repair; auditory masking; critical listening and codec artefacts.
+- Resonate use: original explanations and technical fact-checking for Audio Engineering and DSP Pilot 4. Product-specific tools and codec behaviours are examples, not universal parameter prescriptions.
+- Rights: standards, papers, publisher and vendor materials remain subject to their own copyright/licence. References only; no source prose, diagrams, screenshots, audio examples or media are bundled.
+- Limitations: codec transparency and restoration quality depend on source, encoder, settings, playback chain and listener. Filter performance depends on design and constraints. No universal bitrate, dither setting, restoration strength or filter architecture is asserted.
+- Accessed: 2026-12-31.
+
+### Referenced articles, standards and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| AUDIO-MATHWORKS-FIR | FIR Filter Design | https://www.mathworks.com/help/signal/ug/fir-filter-design.html | AE-FIR-IIR-PHASE-001 |
+| AUDIO-MATHWORKS-GROUPDELAY | Time Delay and Scaling in Multirate DSP Filters | https://www.mathworks.com/help/dsp/ug/time-delay-and-scaling-in-multirate-dsp-filters.html | AE-FIR-IIR-PHASE-001 |
+| AUDIO-AES-CODECS | Perceptual Audio Codecs — What to Listen For | https://aes.org/resources/audio-topics/audio_coding/perceptual-audio-codecs/ | AE-CODECS-FORMATS-001, AE-CRITICAL-LISTENING-001 |
+| AUDIO-RFC9639-FLAC | RFC 9639: Free Lossless Audio Codec (FLAC) | https://www.rfc-editor.org/rfc/rfc9639.html | AE-CODECS-FORMATS-001 |
+| AUDIO-AUDACITY-DITHER | Dither | https://manual.audacityteam.org/man/dither.html | AE-DITHER-NOISESHAPING-001 |
+| AUDIO-IZOTOPE-DITHER | Dither [STD & ADV] — RX 6 Help Documentation | https://downloads.izotope.com/docs/rx6/39-dither/index.html | AE-DITHER-NOISESHAPING-001 |
+| AUDIO-AUDACITY-NOISEREDUCTION | Noise Reduction | https://manual.audacityteam.org/man/noise_reduction.html | AE-AUDIO-RESTORATION-001 |
+| AUDIO-AUDACITY-CLICK | Click Removal | https://manual.audacityteam.org/man/click_removal.html | AE-AUDIO-RESTORATION-001 |
+| AUDIO-ITU-BS1387 | Recommendation ITU-R BS.1387-1 — Method for objective measurements of perceived audio quality | https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1387-1-200111-S%21%21PDF-E.pdf | AE-PSYCHOACOUSTIC-MASKING-001 |
+| AUDIO-YORK-PSYCHOACOUSTICS | Music Technology — Psychoacoustics | https://sites.google.com/york.ac.uk/music-technology-masterclass/home/2-psychoacoustics | AE-PSYCHOACOUSTIC-MASKING-001 |
+| AUDIO-AES-ARTIFACTS | Perceptual Audio Codecs — Artifacts in frequency and their variation in time (Birdies) | https://www.audiolabs-erlangen.de/content/resources/aesCodingTutorial/birdies.html | AE-CODECS-FORMATS-001, AE-CRITICAL-LISTENING-001 |
