@@ -1005,3 +1005,30 @@
 | RESONATE-TOUTPUT-ROUTE | Audio output route lifecycle tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/audio_output_route_lifecycle_test.dart | RESONATE-PRODUCT-AUDIO-OUTPUT-ROUTE-001 |
 | RESONATE-DIAGNOSTICS | Resonate diagnostics | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart | RESONATE-PRODUCT-DIAGNOSTICS-OBSERVABILITY-001 |
 | RESONATE-TDIAGNOSTICS | Resonate diagnostics tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart | RESONATE-PRODUCT-DIAGNOSTICS-OBSERVABILITY-001 |
+
+## SR-RESONATE-PRODUCT-PILOT-6 — Playback continuity and outcome attribution
+
+- Scope: source-grounded evidence for audio-focus interruption handling, user transport authority and live-output preemption, transition-aware completion ownership/recovery, listening-history outcome semantics, explicit versus implicit resume, and playback operation serialization.
+- Source revision: `703395d822219c8b1678e0b26eafcc9c8b69e68a` on `Resonate-True-Apk` (source of truth; read-only inspection).
+- Limitation: records describe the inspected implementation and named tests only. A skipped or interrupted track is not treated as proof of dislike or a negative transition outcome. All records remain draft and unreviewed.
+
+| Source ID | Source | URL | Record |
+|---|---|---|---|
+| RESONATE-P6-FOCUS | Audio focus interruption runtime | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/focus_interruption_runtime.dart | RESONATE-PRODUCT-PLAYBACK-FOCUS-INTERRUPTION-001 |
+| RESONATE-P6-TFOCUS | Audio focus interruption tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/focus_interruption_runtime_test.dart | RESONATE-PRODUCT-PLAYBACK-FOCUS-INTERRUPTION-001 |
+| RESONATE-P6-AUTHORITY | Playback authority and user-command generations | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_authority.dart | RESONATE-PRODUCT-PLAYBACK-USER-AUTHORITY-001 |
+| RESONATE-P6-TAUTHORITY | Playback authority tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback_authority_test.dart | RESONATE-PRODUCT-PLAYBACK-USER-AUTHORITY-001 |
+| RESONATE-P6-ARBITER | Playback control arbiter | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/playback_control_arbiter.dart | RESONATE-PRODUCT-PLAYBACK-USER-AUTHORITY-001 |
+| RESONATE-P6-TARBITER | Playback control arbiter tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/playback_control_arbiter_test.dart | RESONATE-PRODUCT-PLAYBACK-USER-AUTHORITY-001 |
+| RESONATE-P6-COMPLETION-OWNERSHIP | Completion ownership policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/completion_ownership_policy.dart | RESONATE-PRODUCT-PLAYBACK-COMPLETION-OWNERSHIP-001 |
+| RESONATE-P6-TCOMPLETION-OWNERSHIP | Completion ownership tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/completion_ownership_policy_test.dart | RESONATE-PRODUCT-PLAYBACK-COMPLETION-OWNERSHIP-001 |
+| RESONATE-P6-COMPLETION-RECOVERY | Completion recovery policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/completion_recovery_policy.dart | RESONATE-PRODUCT-PLAYBACK-COMPLETION-OWNERSHIP-001 |
+| RESONATE-P6-TCOMPLETION-RECOVERY | Completion recovery tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/completion_recovery_policy_test.dart | RESONATE-PRODUCT-PLAYBACK-COMPLETION-OWNERSHIP-001 |
+| RESONATE-P6-LISTENING-HISTORY | Playback listening-history lifecycle | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart | RESONATE-PRODUCT-LISTENING-OUTCOME-SEMANTICS-001 |
+| RESONATE-P6-LISTENING-EVENT | Listening event data model | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/models/listening_event.dart | RESONATE-PRODUCT-LISTENING-OUTCOME-SEMANTICS-001 |
+| RESONATE-P6-RESUME-STORE | Per-song resume position store | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/resume_position_store.dart | RESONATE-PRODUCT-PLAYBACK-RESUME-CONTINUITY-001 |
+| RESONATE-P6-TRESUME-STORE | Resume position store tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/resume_position_store_test.dart | RESONATE-PRODUCT-PLAYBACK-RESUME-CONTINUITY-001 |
+| RESONATE-P6-HISTORY-SESSION | Playback history session | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/playback_history_session.dart | RESONATE-PRODUCT-LISTENING-OUTCOME-SEMANTICS-001 |
+| RESONATE-P6-THISTORY-SESSION | Playback history session tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback_history_session_test.dart | RESONATE-PRODUCT-LISTENING-OUTCOME-SEMANTICS-001 |
+| RESONATE-P6-PLAYBACK-COORDINATOR | Playback coordinator | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_coordinator.dart | RESONATE-PRODUCT-PLAYBACK-OPERATION-SERIALIZATION-001 |
+| RESONATE-P6-TPLAYBACK-COORDINATOR | Playback coordinator tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/playback_coordinator_test.dart | RESONATE-PRODUCT-PLAYBACK-OPERATION-SERIALIZATION-001 |
