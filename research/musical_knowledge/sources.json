@@ -1830,6 +1830,448 @@
       "title": "Intelligent queue planner tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/intelligent_queue_planner_test.dart",
       "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-INTELLIGENCE-PROVIDER",
+      "source_type": "resonate_source_code",
+      "title": "IntelligenceProvider",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/intelligence_provider.dart",
+      "locator": "IntelligenceProvider settings, local listening evidence, recommendation refresh, ranking, candidate pool and context invalidation",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Local recommendation orchestration and evidence-derived ranking are implemented in the provider."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-INTELLIGENCE-DECISION-ENGINE",
+      "source_type": "resonate_source_code",
+      "title": "Intelligence decision engine",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_decision_engine.dart",
+      "locator": "IntelligenceDecisionEngine.chooseSequence: confidence filtering, local patterns, session state and optional DJ continuity biases",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "The decision engine selects from supplied recommendation evidence and applies soft contextual/DJ continuity preferences."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-INTELLIGENCE-EVIDENCE-CACHE",
+      "source_type": "resonate_source_code",
+      "title": "Intelligence evidence cache",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_evidence_cache.dart",
+      "locator": "IntelligenceEvidenceCache.recentEvents, invalidate and clear",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Recent listening events are cached briefly and invalidated by generation."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-INTELLIGENCE-SETTINGS",
+      "source_type": "resonate_source_code",
+      "title": "Intelligence settings store",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_settings_store.dart",
+      "locator": "Local settings defaults, confidence/exploration controls, autonomy consent and export/import",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Intelligence tuning and Autopilot consent are stored in local preferences."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DJ-ANALYSIS-SERVICE",
+      "source_type": "resonate_source_code",
+      "title": "DJ analysis service",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_analysis_service.dart",
+      "locator": "DjAnalysisService.analyzeSong, getProfile, getReadiness and _estimateWithV2Profile",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Analysis uses cached profiles, version and identity checks, cancellation and bounded decoded PCM windows."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DJ-BPM-ESTIMATOR",
+      "source_type": "resonate_source_code",
+      "title": "DJ BPM and key estimator",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_bpm_estimator.dart",
+      "locator": "DjBpmEstimator.estimateFile, extractDecodedPcmWindow and native PCM/ID3/WAV source selection",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "The estimator combines local tags and decoded PCM estimates; unavailable evidence remains unknown."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DJ-PCM-PROFILE-ANALYZER",
+      "source_type": "resonate_source_code",
+      "title": "DJ PCM profile analyzer",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/analysis/dj_pcm_profile_analyzer.dart",
+      "locator": "DjPcmProfileAnalyzer.analyze, _aggregateTempo, _aggregateKey, beat evidence and waveform segment construction",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "The profile aggregates evidence from separate PCM windows and preserves unsampled gaps."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-AUTOPILOT-CONTROLLER",
+      "source_type": "resonate_source_code",
+      "title": "Intelligence Autopilot controller",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/autopilot_controller.dart",
+      "locator": "Consent loading, setConsent, allowPendingTakeover, _evaluate and playback mutation rechecks",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Autopilot prompts without consent and revalidates context/permission before MusicProvider mutations."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-AUTOPILOT-MODE-POLICY",
+      "source_type": "resonate_source_code",
+      "title": "Autopilot Mode policy",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/autopilot_mode_policy.dart",
+      "locator": "mayMutatePlayback, readinessMessage and shouldUseCrossfade",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Playback mutation requires consent, Intelligence enabled and Autopilot selected; the policy itself has no playback authority."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DJ-AUTOPILOT-PLANNER",
+      "source_type": "resonate_source_code",
+      "title": "DJ Autopilot transition planner",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_autopilot_planner.dart",
+      "locator": "DjAutopilotPlanner.choose candidate generation and policy-aware ranking",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "The planner selects a transition candidate from track profiles and policy."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DJ-EXECUTION-PLANNER",
+      "source_type": "resonate_source_code",
+      "title": "DJ execution planner",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/execution/dj_execution_planner.dart",
+      "locator": "DjExecutionPlanner.plan validation, fallback reasons and bounded execution steps",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Execution plans are validated before being returned; invalid candidates produce fallback plans."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DSP-ENGINE-AUDIO-PROCESSOR",
+      "source_type": "resonate_source_code",
+      "title": "Native DSP AudioProcessor",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DspEngineAudioProcessor.kt",
+      "locator": "DspEngineAudioProcessor format validation, per-deck native handle lifecycle and PCM pass-through fallback",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Live native DSP accepts supported PCM16 mono/stereo and fails open to pass-through on unsupported formats or native errors."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DSP-SINK-HOOK",
+      "source_type": "resonate_source_code",
+      "title": "Media3 DSP sink hook",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DspEngineSinkHook.kt",
+      "locator": "Deck-aware Media3 processor chain and native DSP processor registration",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Media3 decks receive independent processor instances; the legacy just_audio path returns no music DSP processors."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-LIVE-DSP-CHANNEL-HANDLER",
+      "source_type": "resonate_source_code",
+      "title": "Live DSP channel handler",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/LiveDspChannelHandler.kt",
+      "locator": "Live DSP control methods for EQ, preamp, DVC, limiter, crossover, dither and speaker processing",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "The Flutter/native bridge validates and routes live DSP settings; DVC is distinct from EQ preamp."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-NATIVE-DSP-JNI",
+      "source_type": "resonate_source_code",
+      "title": "Native DSP JNI bridge",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/cpp/dsp_engine_jni.cpp",
+      "locator": "PendingSettings and native DSP processing/control bridge",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "The JNI layer carries DSP control state and native processing parameters."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-EQUALIZER-PROVIDER",
+      "source_type": "resonate_source_code",
+      "title": "Equalizer provider",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/equalizer_provider.dart",
+      "locator": "EqualizerProvider studio frequency grid, native DSP routing and hardware capability mirror",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "The provider exposes a 31-band studio control model and routes live processing to the native Media3 DSP path."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-CROSSFADE-PROVIDER",
+      "source_type": "resonate_source_code",
+      "title": "Crossfade provider",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/crossfade_provider.dart",
+      "locator": "CrossfadeProvider duration, enable, fade curve and MusicProvider synchronization",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Crossfade settings are synchronized through MusicProvider and persisted locally."
+      ],
+      "limitations": [
+        "This is implementation evidence for the inspected source revision; it does not establish unimplemented or future behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-INTELLIGENT-QUEUE-PLANNER-TEST-P3",
+      "source_type": "resonate_test",
+      "title": "Intelligent queue planner tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/intelligent_queue_planner_test.dart",
+      "locator": "Confidence, missing-analysis, constrained eligibility and explicit insufficiency test cases",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Tests verify that constrained planning does not silently become ordinary shuffle."
+      ],
+      "limitations": [
+        "Tests cover the named cases and do not prove every end-to-end device scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DJ-PCM-PROFILE-TEST",
+      "source_type": "resonate_test",
+      "title": "DJ PCM profile analyzer tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_pcm_profile_analyzer_test.dart",
+      "locator": "Key confidence, independent section confidence, beat/downbeat/bar/phrase evidence tests",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Tests distinguish periodic beat evidence from independently observed downbeat, bar and phrase evidence."
+      ],
+      "limitations": [
+        "Tests cover the named cases and do not prove every end-to-end device scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DJ-AUTOPILOT-TEST",
+      "source_type": "resonate_test",
+      "title": "DJ Autopilot planner tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_autopilot_planner_test.dart",
+      "locator": "Preferred strategy acceptance, policy ranking and unavailable strategy tests",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Tests verify policy-aware transition candidate selection."
+      ],
+      "limitations": [
+        "Tests cover the named cases and do not prove every end-to-end device scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-AUTOPILOT-MODE-POLICY-TEST",
+      "source_type": "resonate_test",
+      "title": "Autopilot Mode policy tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/autopilot_mode_policy_test.dart",
+      "locator": "Three-gate mutation matrix, readiness explanation and crossfade Mode-policy tests",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Tests verify all three independent playback mutation gates and Mode-aware crossfade eligibility."
+      ],
+      "limitations": [
+        "Tests cover the named cases and do not prove every end-to-end device scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DSP-SETTINGS-TEST",
+      "source_type": "resonate_test",
+      "title": "DSP settings tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dsp_settings_test.dart",
+      "locator": "Versioned DSP settings round-trip, parametric EQ and migration tests",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Tests cover persisted DSP configuration and parameter validation/migration."
+      ],
+      "limitations": [
+        "Tests cover the named cases and do not prove every end-to-end device scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-EQ-PROFILES-TEST",
+      "source_type": "resonate_test",
+      "title": "Resonate EQ profile tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_eq_profiles_test.dart",
+      "locator": "Built-in Resonate EQ profiles, gain bounds, studio-grid expansion and saved-curve precedence",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Tests cover supported preset curves and the 31-band studio grid."
+      ],
+      "limitations": [
+        "Tests cover the named cases and do not prove every end-to-end device scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-CROSSFADE-SETTINGS-TEST",
+      "source_type": "resonate_test",
+      "title": "Crossfade settings tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/crossfade_settings_test.dart",
+      "locator": "Crossfade defaults, duration bounds and supported fade curves",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Tests verify crossfade setting boundaries and supported curve names."
+      ],
+      "limitations": [
+        "Tests cover the named cases and do not prove every end-to-end device scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-NATIVE-DSP-PROCESSOR-TEST",
+      "source_type": "resonate_test",
+      "title": "Native DSP AudioProcessor tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DspEngineAudioProcessorTest.kt",
+      "locator": "Processor lifecycle, PCM formats, pass-through and native processing failure cases",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Android unit tests cover the processor's fail-open lifecycle and format handling."
+      ],
+      "limitations": [
+        "Tests cover the named cases and do not prove every end-to-end device scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-LIVE-DSP-HANDLER-TEST",
+      "source_type": "resonate_test",
+      "title": "Live DSP channel handler tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/LiveDspChannelHandlerTest.kt",
+      "locator": "Native control channel argument validation and DSP registry dispatch",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Android unit tests cover the Flutter/native DSP control boundary."
+      ],
+      "limitations": [
+        "Tests cover the named cases and do not prove every end-to-end device scenario."
+      ]
     }
   ]
 }

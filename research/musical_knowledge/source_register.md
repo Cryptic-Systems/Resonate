@@ -912,3 +912,41 @@
 | RESONATE-LIBRARY-METADATA-TEST | Library scan metadata refresh tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/library_scan_metadata_refresh_test.dart | Resonate Product / Playback and Library Pilot 2 |
 | RESONATE-RESUME-POSITION-TEST | Resume position policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/resume_position_store_test.dart | Resonate Product / Playback and Library Pilot 2 |
 | RESONATE-INTELLIGENT-QUEUE-TEST | Intelligent queue planner tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/intelligent_queue_planner_test.dart | Resonate Product / Playback and Library Pilot 2 |
+
+
+## SR-RESONATE-PRODUCT-INTELLIGENCE-DSP — Resonate Intelligence, DJ analysis and audio processing
+
+- Repository revision: `703395d822219c8b1678e0b26eafcc9c8b69e68a` on `Resonate-True-Apk`.
+- Scope: local recommendation evidence and confidence, DJ track-analysis sources and sampled PCM limitations, Intelligence Autopilot consent and playback authority, DJ transition planning and execution-plan validation, Android Media3 native DSP, equalization, gain controls and crossfade policy.
+- Resonate use: source-of-truth implementation and regression-test evidence for the Resonate Product / Intelligence and DSP Pilot 3. These records are original summaries, not copied source code.
+- Limitations: the inspected native DSP and PCM decoding paths are Android/Media3-specific; tests cover named cases rather than every device or musical outcome. A planned transition is not an executed action, and track analysis is not continuous live microphone perception.
+- Accessed: 2026-12-31.
+
+| Source ID | Source / test | Initial record use |
+|---|---|---|
+| RESONATE-INTELLIGENCE-PROVIDER | [IntelligenceProvider](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/intelligence_provider.dart) | RESONATE-PRODUCT-INTELLIGENCE-ARCH-001, RESONATE-PRODUCT-INTELLIGENCE-EVIDENCE-001 |
+| RESONATE-INTELLIGENCE-DECISION-ENGINE | [Intelligence decision engine](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_decision_engine.dart) | RESONATE-PRODUCT-INTELLIGENCE-EVIDENCE-001 |
+| RESONATE-INTELLIGENCE-EVIDENCE-CACHE | [Intelligence evidence cache](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_evidence_cache.dart) | RESONATE-PRODUCT-INTELLIGENCE-ARCH-001 |
+| RESONATE-INTELLIGENCE-SETTINGS | [Intelligence settings store](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_settings_store.dart) | RESONATE-PRODUCT-INTELLIGENCE-ARCH-001, RESONATE-PRODUCT-INTELLIGENCE-EVIDENCE-001, RESONATE-PRODUCT-AUTOPILOT-CONSENT-001 |
+| RESONATE-DJ-ANALYSIS-SERVICE | [DJ analysis service](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_analysis_service.dart) | RESONATE-PRODUCT-DJ-ANALYSIS-PIPELINE-001 |
+| RESONATE-DJ-BPM-ESTIMATOR | [DJ BPM and key estimator](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_bpm_estimator.dart) | RESONATE-PRODUCT-DJ-ANALYSIS-PIPELINE-001 |
+| RESONATE-DJ-PCM-PROFILE-ANALYZER | [DJ PCM profile analyzer](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/analysis/dj_pcm_profile_analyzer.dart) | RESONATE-PRODUCT-DJ-ANALYSIS-PIPELINE-001 |
+| RESONATE-AUTOPILOT-CONTROLLER | [Intelligence Autopilot controller](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/autopilot_controller.dart) | RESONATE-PRODUCT-AUTOPILOT-CONSENT-001 |
+| RESONATE-AUTOPILOT-MODE-POLICY | [Autopilot Mode policy](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/autopilot_mode_policy.dart) | RESONATE-PRODUCT-AUTOPILOT-CONSENT-001 |
+| RESONATE-DJ-AUTOPILOT-PLANNER | [DJ Autopilot transition planner](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_autopilot_planner.dart) | RESONATE-PRODUCT-DJ-TRANSITION-PLANNING-001 |
+| RESONATE-DJ-EXECUTION-PLANNER | [DJ execution planner](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/execution/dj_execution_planner.dart) | RESONATE-PRODUCT-DJ-TRANSITION-PLANNING-001 |
+| RESONATE-DSP-ENGINE-AUDIO-PROCESSOR | [Native DSP AudioProcessor](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DspEngineAudioProcessor.kt) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+| RESONATE-DSP-SINK-HOOK | [Media3 DSP sink hook](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/dsp/DspEngineSinkHook.kt) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+| RESONATE-LIVE-DSP-CHANNEL-HANDLER | [Live DSP channel handler](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/LiveDspChannelHandler.kt) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+| RESONATE-NATIVE-DSP-JNI | [Native DSP JNI bridge](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/cpp/dsp_engine_jni.cpp) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+| RESONATE-EQUALIZER-PROVIDER | [Equalizer provider](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/equalizer_provider.dart) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+| RESONATE-CROSSFADE-PROVIDER | [Crossfade provider](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/crossfade_provider.dart) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+| RESONATE-INTELLIGENT-QUEUE-PLANNER-TEST-P3 | [Intelligent queue planner tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/intelligent_queue_planner_test.dart) |  |
+| RESONATE-DJ-PCM-PROFILE-TEST | [DJ PCM profile analyzer tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_pcm_profile_analyzer_test.dart) | RESONATE-PRODUCT-DJ-ANALYSIS-PIPELINE-001 |
+| RESONATE-DJ-AUTOPILOT-TEST | [DJ Autopilot planner tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_autopilot_planner_test.dart) | RESONATE-PRODUCT-DJ-TRANSITION-PLANNING-001 |
+| RESONATE-AUTOPILOT-MODE-POLICY-TEST | [Autopilot Mode policy tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/autopilot_mode_policy_test.dart) | RESONATE-PRODUCT-AUTOPILOT-CONSENT-001 |
+| RESONATE-DSP-SETTINGS-TEST | [DSP settings tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dsp_settings_test.dart) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+| RESONATE-EQ-PROFILES-TEST | [Resonate EQ profile tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_eq_profiles_test.dart) |  |
+| RESONATE-CROSSFADE-SETTINGS-TEST | [Crossfade settings tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/crossfade_settings_test.dart) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+| RESONATE-NATIVE-DSP-PROCESSOR-TEST | [Native DSP AudioProcessor tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DspEngineAudioProcessorTest.kt) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+| RESONATE-LIVE-DSP-HANDLER-TEST | [Live DSP channel handler tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/LiveDspChannelHandlerTest.kt) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
