@@ -2646,6 +2646,78 @@
       "limitations": [
         "Tests cover named cases and do not prove every end-to-end scenario."
       ]
+    },
+    {
+      "source_id": "RESONATE-ACTION-FEEDBACK",
+      "title": "DJ action execution feedback",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/execution/dj_action_execution_feedback.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-TACTION",
+      "title": "DJ action execution feedback tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/execution/dj_action_execution_feedback_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-TRANSITION-MEMORY",
+      "title": "DJ transition outcome memory",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_transition_memory.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-TTRANSITION-MEMORY",
+      "title": "DJ transition memory tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_transition_memory_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-EXECUTION-PLANNER",
+      "title": "DJ execution planner",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/execution/dj_execution_planner.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-TTRANSITION-BRAIN",
+      "title": "DJ transition brain tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_transition_brain_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-IDLE-ANALYSIS",
+      "title": "DJ idle analysis service",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_idle_analysis_service.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-TIDLE-ANALYSIS",
+      "title": "DJ idle analysis checkpoint tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/dj_idle_analysis_checkpoint_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-OUTPUT-ROUTE",
+      "title": "Audio output route service",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/audio_output_route.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-TOUTPUT-ROUTE",
+      "title": "Audio output route lifecycle tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/audio_output_route_lifecycle_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-DIAGNOSTICS",
+      "title": "Resonate diagnostics",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
+    },
+    {
+      "source_id": "RESONATE-TDIAGNOSTICS",
+      "title": "Resonate diagnostics tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-5"
     }
   ]
 }
