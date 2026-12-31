@@ -1482,6 +1482,30 @@
       "title": "How to Create Better Transitions in Your Mix",
       "url": "https://izotope.com/community/blog/how-to-create-better-transitions-in-your-mix",
       "source_register_section": "SR-STUDIO-ARRANGEMENT"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-COMPING",
+      "title": "Comping — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/comping/",
+      "source_register_section": "SR-STUDIO-RECORDING"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-ROUTING-MONITORING",
+      "title": "Routing and I/O — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/routing-and-i-o/",
+      "source_register_section": "SR-STUDIO-RECORDING"
+    },
+    {
+      "source_id": "STUDIO-SHURE-MIC-TECHNIQUES",
+      "title": "Microphone Techniques for Recording",
+      "url": "https://www.shure.com/en-US/docs/education/microphone-techniques-for-recording",
+      "source_register_section": "SR-STUDIO-RECORDING"
+    },
+    {
+      "source_id": "STUDIO-SHURE-VOCAL-RECORDING",
+      "title": "How to Record and Mix Vocals",
+      "url": "https://www.shure.com/en-US/insights/how-to-record-and-mix-vocals",
+      "source_register_section": "SR-STUDIO-RECORDING"
     }
   ]
 }
