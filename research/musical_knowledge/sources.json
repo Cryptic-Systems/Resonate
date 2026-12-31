@@ -936,6 +936,48 @@
       "title": "Troubleshooting | QSC network amp connected but no audio output",
       "url": "https://support.qsys.com/en_US/troubleshooting/troubleshooting-%7C-qsc-network-amp-connected-but-no-audio-output",
       "source_register_section": "SR-LIVE-COMMISSIONING"
+    },
+    {
+      "source_id": "PROSOUNDWEB-REDUNDANCY",
+      "title": "Preparing For Failure: Thoughts On Redundancy & System Backup Strategies",
+      "url": "https://www.prosoundweb.com/preparing-for-failure-thoughts-on-redundancy-system-backup-strategies/",
+      "source_register_section": "SR-LIVE-CONTINUITY"
+    },
+    {
+      "source_id": "QSYS-AMPLIFIER-REDUNDANCY",
+      "title": "Amplifier Redundancy",
+      "url": "https://help.qsys.com/q-sys_9.3/content/Redundancy/Redundancy_Amplifier.htm",
+      "source_register_section": "SR-LIVE-CONTINUITY"
+    },
+    {
+      "source_id": "HSE-EVENT-EMERGENCY",
+      "title": "Planning for incidents and emergencies",
+      "url": "https://www.hse.gov.uk/Event-Safety/incidents-and-emergencies.htm",
+      "source_register_section": "SR-LIVE-CONTINUITY"
+    },
+    {
+      "source_id": "ESA-CONTINUITY",
+      "title": "Organizational Resilience and Business Continuity for the Next Pandemic, Business Interruption, Disaster, or Crisis",
+      "url": "https://eventsafetyalliance.org/member-newsletter/2024/9/05/business-continuity",
+      "source_register_section": "SR-LIVE-CONTINUITY"
+    },
+    {
+      "source_id": "ESA-COMMS-ES1-6",
+      "title": "ANSI ES1.6-2025 Event Safety — Communications",
+      "url": "https://eventsafetyalliance.org/store/p/ansi-es14-2021-event-safety-event-fire-safety-requirements-rx7s5",
+      "source_register_section": "SR-LIVE-CONTINUITY"
+    },
+    {
+      "source_id": "PLASA-ICOPER",
+      "title": "International Code of Practice for Entertainment Rigging (ICOPER), Version 2.0",
+      "url": "https://www.plasa.org/wp-content/uploads/2022/06/ICOPER-Version-2.0.pdf",
+      "source_register_section": "SR-LIVE-CONTINUITY"
+    },
+    {
+      "source_id": "QSC-POWER-SEQUENCING",
+      "title": "KS Series User Manual — System Power Sequencing",
+      "url": "https://in.qscaudio.com/resource-files/productresources/spk/ks/q_spk_ks_usermanual.pdf",
+      "source_register_section": "SR-LIVE-CONTINUITY"
     }
   ]
 }
