@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resonate.local/schemas/knowledge_record.schema.json",
+  "title": "Resonate Musical Knowledge Record",
+  "description": "A source-backed knowledge record for offline Resonate Companion retrieval. Draft schema; not approval to package or train.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["record_id", "version", "domain", "topic", "status", "canonical_explanation", "sources", "provenance", "review"],
+  "properties": {
+    "record_id": {"type": "string", "pattern": "^[A-Z][A-Z0-9_-]{2,63}$"},
+    "version": {"type": "integer", "minimum": 1},
+    "domain": {"type": "string", "enum": ["musical_foundations", "rhythm_and_meter", "dj_performance", "audio_engineering_dsp", "resonate_product"]},
+    "topic": {"type": "string", "minLength": 2},
+    "status": {"type": "string", "enum": ["draft", "source_checked", "reviewed", "approved", "packaged", "rejected", "superseded"]},
+    "canonical_explanation": {"type": "string", "minLength": 1},
+    "key_points": {"type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+    "examples": {"type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+    "common_misconceptions": {"type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+    "limitations": {"type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source_id", "source_type", "title", "locator", "supports"],
+        "properties": {
+          "source_id": {"type": "string", "minLength": 1},
+          "source_type": {"type": "string", "enum": ["textbook", "standard", "peer_reviewed", "official_documentation", "university_material", "specialist_educational", "resonate_source_code", "resonate_test", "other"]},
+          "title": {"type": "string", "minLength": 1},
+          "author_or_maintainer": {"type": "string"},
+          "publisher_or_repository": {"type": "string"},
+          "url": {"type": "string", "format": "uri"},
+          "locator": {"type": "string", "minLength": 1},
+          "version_or_commit": {"type": "string"},
+          "publication_or_access_date": {"type": "string"},
+          "supports": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "limitations": {"type": "array", "items": {"type": "string"}, "default": []}
+        }
+      }
+    },
+    "product_status": {"type": "string", "enum": ["implemented", "partial", "platform_dependent", "experimental", "planned", "not_supported", "unknown"]},
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authoring_method", "created_date"],
+      "properties": {
+        "authoring_method": {"type": "string", "enum": ["human_original", "human_synthesis", "ai_assisted_human_verified"]},
+        "author_or_role": {"type": "string"},
+        "created_date": {"type": "string", "format": "date"},
+        "rights_notes": {"type": "string"},
+        "content_hash_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["review_status", "reviewers"],
+      "properties": {
+        "review_status": {"type": "string", "enum": ["not_reviewed", "owner_reviewed", "specialist_reviewed", "independently_reviewed", "rejected"]},
+        "review_date": {"type": "string", "format": "date"},
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "independent"],
+            "properties": {
+              "role": {"type": "string", "minLength": 1},
+              "independent": {"type": "boolean"},
+              "decision": {"type": "string", "enum": ["accept", "revise", "reject", "specialist_pending"]},
+              "notes": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "supersedes": {"type": "array", "items": {"type": "string"}, "default": []}
+  }
+}
