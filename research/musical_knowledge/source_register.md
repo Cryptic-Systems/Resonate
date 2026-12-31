@@ -644,3 +644,21 @@
 | STUDIO-ABLETON-LEARNING-SYNTHS | Learning Synths — Recipes: Get to know this synth | https://learningsynths.ableton.com/en/recipes/get-to-know-this-synth | STUDIO-SYNTH-FILTERS-001, STUDIO-SYNTH-LFO-001 |
 | STUDIO-BERKLEE-SYNTH | Sound Design for the Electronic Musician | https://online.berklee.edu/courses/sound-design-for-the-electronic-musician | Pilot scope and future synthesis/sampling/modulation coverage |
 | STUDIO-BERKLEE-MODULAR | Modular Functions and Signal Flow | https://college.berklee.edu/courses/ep-223 | STUDIO-SYNTH-SUBTRACTIVE-001, STUDIO-SYNTH-ARCHITECTURE-001 |
+
+
+## SR-STUDIO-ADVANCED-SYNTHESIS — FM, oscillator interaction and digital synthesis behaviour
+
+- Sources: YamahaSynth FM 101 series; Ableton Live 12 Instrument Reference (Operator and oscillator sections); Apple Logic Pro User Guide FM synthesis; Sound On Sound Synth School, Part 2.
+- Scope: FM carriers and modulators; operator algorithms, ratios, envelopes and feedback; ring modulation; hard oscillator sync; FM/PM terminology; and aliasing in digital synthesis.
+- Resonate use: Studio Production and Sound Design Pilot 3. The records are original explanations with instrument-specific behaviours identified as examples, not universal synth rules.
+- Limitations: YamahaSynth's operator/algorithm examples describe Yamaha FM-X and DX-family instruments. Ableton and Apple documentation describe their own products. Sound On Sound's oscillator-sync and ring-modulation discussion focuses on conventional analogue techniques. Actual FM/PM implementations, routing, sync behaviour and aliasing mitigation vary by instrument.
+- Rights: publishers retain all rights. References only; no manual prose, diagrams, screenshots, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-YAMAHA-FM101-MODULATION | FM 101, Part Three: The Magic of Modulation | https://yamahasynth.com/learn/synth-programming/fm101-part-three-the-magic-of-modulation/ | STUDIO-SYNTH-FM-FUNDAMENTALS-001; STUDIO-SYNTH-FM-OPERATORS-001 |
+| STUDIO-YAMAHA-FM101-COMPLEX | FM 101, Part Six: Complex Systems | https://yamahasynth.com/learn/synth%20-programming/fm-101-part-six-complex-systems/ | STUDIO-SYNTH-FM-OPERATORS-001 |
+| STUDIO-ABLETON-OPERATOR | Live Instrument Reference — Ableton Live 12 Reference Manual, Operator | https://www.ableton.com/en/live-manual/12/live-instrument-reference/ | STUDIO-SYNTH-FM-OPERATORS-001; STUDIO-SYNTH-RINGMOD-001; STUDIO-SYNTH-OSCSYNC-001; STUDIO-SYNTH-PM-FM-DISTINCTION-001; STUDIO-SYNTH-ALIASING-001 |
+| STUDIO-APPLE-FM | Frequency modulation (FM) synthesis — Logic Pro User Guide | https://support.apple.com/en-mz/guide/logicpro/lgsife418213/mac | STUDIO-SYNTH-FM-FUNDAMENTALS-001; STUDIO-SYNTH-PM-FM-DISTINCTION-001 |
+| STUDIO-SOS-SYNTH-SCHOOL-2 | Synth School, Part 2: Ring Modulation and Oscillator Sync | https://www.soundonsound.com/techniques/synth-school-part-2 | STUDIO-SYNTH-RINGMOD-001; STUDIO-SYNTH-OSCSYNC-001 |
