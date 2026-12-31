@@ -586,3 +586,24 @@
 | HSE-EVENT-ELECTRICAL-SAFETY | Electrical safety | https://www.hse.gov.uk/event-safety/electrical-safety.htm | PA-POWER-LOAD-PLAN-001, PA-POWER-SUPPLY-COMPAT-001, PA-POWER-DISTRIBUTION-PROTECTION-001, PA-POWER-CABLE-ROUTING-001, PA-POWER-INSPECTION-ISOLATION-001, PA-POWER-GENERATOR-OPS-001 |
 | LPA-HG02-ELECTRICITY | Safety Guidelines for the Live Entertainment and Events Industries — Part 3, Hazard Guide 02: Electricity | https://liveperformance.com.au/wp-content/uploads/2019/02/HG02-Electricity-September-2024.pdf | PA-POWER-SUPPLY-COMPAT-001, PA-POWER-DISTRIBUTION-PROTECTION-001, PA-POWER-CABLE-ROUTING-001, PA-POWER-INSPECTION-ISOLATION-001, PA-POWER-GENERATOR-OPS-001 |
 | IET-TEMPORARY-POWER-DISTRIBUTION | Temporary Power Distribution webinar — questions and answers | https://electrical.theiet.org/bs-7671-18th-edition-wiring-regulations/faqs/webinar-questions-and-answers/temporary-power-distribution-webinar/ | PA-POWER-LOAD-PLAN-001, PA-POWER-GENERATOR-OPS-001 |
+
+
+## SR-LIVE-AMPLIFICATION — Professional power amplifiers and loudspeaker loading
+
+- Sources: QSC's amplifier engineering overview and amplifier-selection resource; Crown/HARMAN's amplifier application guide; L-Acoustics' Preset Guide and LA4X product specifications; and Fane's loudspeaker data reference.
+- Scope: interpreting amplifier output ratings and test conditions; nominal and frequency-dependent loudspeaker impedance; series/parallel and bridged operating configurations; amplifier-to-loudspeaker matching; thermal and mechanical loudspeaker protection; limiter and clipping concepts; and model-specific amplifier status diagnostics.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 15. Earlier pilots cover signal flow, gain staging, loudspeaker coverage, system commissioning, line-array design and temporary event power; this pilot focuses on the electrical and operational interface between power amplifiers and loudspeaker loads.
+- Rights: QSC, HARMAN/Crown, L-Acoustics and Fane retain their respective rights. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: amplifier ratings, protection functions, bridge modes, impedance limits and approved cabinet combinations are manufacturer- and model-specific. The cited guidance is not a substitute for current product manuals, local electrical requirements or competent system design. No terminal-level wiring instructions, limiter thresholds or repair procedures are provided.
+- Accessed: 2026-12-31.
+
+### Referenced articles and documentation
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| QSC-AMP-ANATOMY | Amplifier Anatomy — Part 1 | https://www.qscaudio.com/resource-files/articles/q_ar_sys_amp_anatomyofanamplifier.pdf | PA-AMP-OUTPUT-RATINGS-001, PA-LOUDSPEAKER-IMPEDANCE-LOAD-001 |
+| QSC-AMP-SELECTOR | Amplifier Model Selector | https://www.qscaudio.com/resources/amplifier-selector/ | PA-AMP-POWER-MATCHING-001 |
+| CROWN-AMP-APPLICATION-GUIDE | Crown Amplifier Application Guide | https://help.harmanpro.com/Documents/3395/Amplifier_Application_Guide_%28English%29_original.pdf | PA-AMP-POWER-MATCHING-001, PA-LOUDSPEAKER-PROTECTION-001, PA-AMP-STATUS-DIAGNOSTICS-001 |
+| LACOUSTICS-PRESET-GUIDE | Preset Guide — Owner's Manual | https://www.l-acoustics.com/documentation/GLOBAL/EN/Preset%20Guide/preset_guide_en.pdf | PA-LOUDSPEAKER-IMPEDANCE-LOAD-001 |
+| LACOUSTICS-LA4X | LA4X Amplified Controller — Product Specifications | https://www.l-acoustics.com/products/LA4x/ | PA-AMP-OUTPUT-RATINGS-001, PA-AMP-LOAD-CONFIG-001, PA-LOUDSPEAKER-PROTECTION-001, PA-AMP-STATUS-DIAGNOSTICS-001 |
+| FANE-LOUDSPEAKER-DATA | Understanding Loudspeaker Data | https://www.fane-international.com/downloads/FaneUnderstandingLoudspeakerDataBooklet.pdf | PA-LOUDSPEAKER-IMPEDANCE-LOAD-001, PA-AMP-LOAD-CONFIG-001, PA-AMP-POWER-MATCHING-001 |
