@@ -258,6 +258,48 @@
       "title": "Cue Points",
       "url": "https://support.serato.com/hc/en-us/articles/360000067696-Cue-Points",
       "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "NI-DJ-TRANSITIONS",
+      "title": "5 basic DJ transitions to keep your music in the flow",
+      "url": "https://www.native-instruments.com/blogs/blog/dj-transitions",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "NI-DJ-EFFECTS",
+      "title": "The best DJ effects: a complete list for beginners and pros",
+      "url": "https://www.native-instruments.com/blogs/blog/best-dj-effects",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "ALPHATHETA-XDJA-CROSSFADER",
+      "title": "XDJ-AZ Instruction Manual — Setting the crossfader",
+      "url": "https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Audio_output/Audio_output.htm?rhtocid=_23",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "AUDACITY-FADE-CROSSFADE",
+      "title": "Fade and Crossfade",
+      "url": "https://manual.audacityteam.org/man/fade_and_crossfade.html",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-GAIN-STRUCTURE",
+      "title": "Gain Structure for DJs",
+      "url": "https://support.serato.com/hc/en-us/articles/202538480-Gain-Structure-for-DJs",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "ALPHATHETA-XDJA-AUDIO-OUTPUT",
+      "title": "XDJ-AZ Instruction Manual — Audio output",
+      "url": "https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Audio_output/Audio_output.htm?rhtocid=_23",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "ALPHATHETA-XDJA-HEADPHONES",
+      "title": "XDJ-AZ Instruction Manual — Monitoring sound",
+      "url": "https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Monitoring_sound/Monitoring_sound.htm?rhtocid=_24",
+      "source_register_section": "SR-DJ-DOCS"
     }
   ]
 }
