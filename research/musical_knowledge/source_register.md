@@ -35,6 +35,14 @@
 | OMT2-SPECIESMOTION | Introduction to Species Counterpoint | https://viva.pressbooks.pub/openmusictheory/chapter/species-counterpoint/ | MF-CONSONANCE-001, MF-VOICELEAD-001 |
 | OMT2-PHRASE | The Phrase, Archetypes, and Unique Forms | https://viva.pressbooks.pub/openmusictheory/chapter/phrase-archetypes-unique-forms/ | MF-CADENCE-001 |
 | OMT2-FOURTHSPECIES | Fourth-Species Counterpoint | https://viva.pressbooks.pub/openmusictheory/chapter/fourth-species-counterpoint/ | MF-VOICELEAD-001 |
+| PU21C-HARMONICFUNCTION | 9.4: Harmonic Function | https://human.libretexts.org/Bookshelves/Music/Music_Theory/Music_Theory_for_the_21st-Century_Classroom_(Hutchinson)/09:_Harmonic_Progression_and_Harmonic_Function/9.04:_Harmonic_Function | MF-PROGRESSION-001 |
+| PU21C-HARMONICRHYTHM | 9.2: Harmonic Rhythm | https://human.libretexts.org/Bookshelves/Music/Music_Theory/Music_Theory_for_the_21st-Century_Classroom_(Hutchinson)/09:_Harmonic_Progression_and_Harmonic_Function/9.02:_Harmonic_Rhythm | MF-PROGRESSION-001 |
+| OMT2-TONICIZATION | Tonicization | https://viva.pressbooks.pub/openmusictheory/chapter/tonicization/ | MF-SECONDARYDOM-001 |
+| PU21C-SECONDARYDOM | 17: Secondary Dominant Chords | https://human.libretexts.org/Bookshelves/Music/Music_Theory/Music_Theory_for_the_21st-Century_Classroom_(Hutchinson)/17:_Secondary_Dominant_Chords | MF-SECONDARYDOM-001 |
+| OMT2-EMBELLISHING | 4.4: Embellishing Tones | https://human.libretexts.org/Bookshelves/Music/Music_Theory/Open_Music_Theory_2e_(Gotham_et_al.)/04:_Diatonic_Harmony_Tonicization_and_Modulation/4.04:_Embellishing_Tones | MF-NONCHORD-001 |
+| PU21C-NONCHORD | 10: Non-Chord Tones | https://human.libretexts.org/Bookshelves/Music/Music_Theory/Music_Theory_for_the_21st-Century_Classroom_(Hutchinson)/10:_Non-Chord_Tones | MF-NONCHORD-001 |
+| PU21C-MELODICANALYSIS | 11: Melodic Analysis | https://human.libretexts.org/Bookshelves/Music/Music_Theory/Music_Theory_for_the_21st-Century_Classroom_(Hutchinson)/11:_Melodic_Analysis | MF-MOTIF-001 |
+| OMT2-MOTIVE | 3.1: Foundational Concepts for Phrase-Level Forms | https://human.libretexts.org/Bookshelves/Music/Music_Theory/Open_Music_Theory_2e_(Gotham_et_al.)/03:_Form/3.01:_Foundational_Concepts_for_Phrase-Level_Forms | MF-MOTIF-001 |
 
 ## SR-OU-INTRO — The Open University's introductory music theory course
 
