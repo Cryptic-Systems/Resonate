@@ -37,6 +37,7 @@ This is a research design milestone. It does not add an Android runtime, alter t
 - Validator tests: tests/test_validate_knowledge.py
 - CI: .github/workflows/musical-knowledge-validation.yml (branch/path-scoped)
 - Musical Foundations Pilot 1: records/musical_foundations_pilot_1.jsonl (8 draft records covering pitch, intervals, major scales, triads, tempo, pulse, simple meter and compound meter).
+- Musical Foundations Pilot 2: records/musical_foundations_pilot_2.jsonl (4 draft records covering minor scales and key relationships, seventh chords, inversions, Roman-numeral analysis and basic harmonic function).
 
 ## Promotion states
 
@@ -46,4 +47,4 @@ A record may also be rejected or superseded. Only approved records may enter a p
 
 ## Current boundary
 
-The initial source register and Musical Foundations Pilot 1 are present. All eight records remain draft and not reviewed; they are not approved for retrieval packaging or training. A deterministic validator now checks JSON Schema conformance, unique record IDs, source-registry membership and URL agreement, citation locators/support claims, and review/promotion gates. CI runs the validator and unit tests on scoped changes to this branch. Passing structural validation does not establish musical correctness or specialist approval. Do not begin model training or runtime integration as part of this milestone.
+The source register and Musical Foundations Pilots 1 and 2 are present. All twelve records remain draft and not reviewed; they are not approved for retrieval packaging or training. A deterministic validator now checks JSON Schema conformance across both corpus files, unique record IDs across the combined corpus, source-registry membership and URL agreement, citation locators/support claims, and review/promotion gates. CI runs the validator and unit tests on scoped changes to this branch. Passing structural validation does not establish musical correctness or specialist approval. Do not begin model training or runtime integration as part of this milestone.
