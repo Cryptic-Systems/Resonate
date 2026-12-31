@@ -762,6 +762,36 @@
       "title": "When Should You Use Oversampling?",
       "url": "https://www.soundonsound.com/techniques/when-should-you-use-oversampling",
       "source_register_section": "SR-AUDIO-DSP-ADVANCED"
+    },
+    {
+      "source_id": "QSC-LIVE-PLACEMENT-II",
+      "title": "Practical Tips on Loudspeaker Placement for Live Sound (Part II)",
+      "url": "https://blogs.qsc.com/live-sound/practical-tips-on-loudspeaker-placement-for-live-sound-part-ii/",
+      "source_register_section": "SR-LIVE-SOUND"
+    },
+    {
+      "source_id": "QSC-LIVE-PLACEMENT-III",
+      "title": "Practical Tips on Loudspeaker Placement for Live Sound (Part III)",
+      "url": "https://blogs.qsc.com/live-sound/practical-tips-on-live-sound-part-iii/",
+      "source_register_section": "SR-LIVE-SOUND"
+    },
+    {
+      "source_id": "QSC-LIVE-PLACEMENT-IV",
+      "title": "Practical Tips on Loudspeaker Placement for Live Sound (Part IV)",
+      "url": "https://blogs.qsc.com/live-sound/practical-tips-on-loudspeaker-placement-for-live-sound-part-iv/",
+      "source_register_section": "SR-LIVE-SOUND"
+    },
+    {
+      "source_id": "AES-LIVE-SUBWOOFER-DESIGN",
+      "title": "Live Sound Subwoofer System Design",
+      "url": "https://aes.digitellinc.com/p/s/live-sound-subwoofer-system-design-34",
+      "source_register_section": "SR-LIVE-SOUND"
+    },
+    {
+      "source_id": "WHO-SAFE-LISTENING-VENUES",
+      "title": "Global standard for safe listening venues and events",
+      "url": "https://iris.who.int/bitstream/handle/10665/352277/9789240043114-eng.pdf",
+      "source_register_section": "SR-LIVE-SOUND"
     }
   ]
 }
