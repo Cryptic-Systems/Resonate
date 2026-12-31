@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "source_id": "OMT2-ASPN",
+      "title": "American Standard Pitch Notation (ASPN)",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/aspn/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-INTERVALS",
+      "title": "Intervals",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/intervals/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-MAJORSCALES",
+      "title": "Major Scales, Scale Degrees, and Key Signatures",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/major-scales/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-TRIADS",
+      "title": "Triads",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/triads/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-SIMPLEMETER",
+      "title": "Simple Meter and Time Signatures",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/simple-meter-and-time-signatures/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-COMPOUNDMETER",
+      "title": "Compound Meter and Time Signatures",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/compound-meters-and-time-signatures/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-TEMPO",
+      "title": "Other Aspects of Notation — Tempo",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/other-aspects-of-notation/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OPENUNI-INTRO",
+      "title": "An Introduction to Music Theory",
+      "url": "https://www.open.edu/openlearn/mod/oucontent/view.php?id=1791&printable=1",
+      "source_register_section": "SR-OU-INTRO"
+    },
+    {
+      "source_id": "PUGETSOUND-MT21C",
+      "title": "Music Theory for the 21st-Century Classroom",
+      "url": "https://musictheory.pugetsound.edu/mt21c/",
+      "source_register_section": "SR-PU-21C"
+    }
+  ]
+}
