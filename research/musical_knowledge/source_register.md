@@ -607,3 +607,22 @@
 | LACOUSTICS-PRESET-GUIDE | Preset Guide — Owner's Manual | https://www.l-acoustics.com/documentation/GLOBAL/EN/Preset%20Guide/preset_guide_en.pdf | PA-LOUDSPEAKER-IMPEDANCE-LOAD-001 |
 | LACOUSTICS-LA4X | LA4X Amplified Controller — Product Specifications | https://www.l-acoustics.com/products/LA4x/ | PA-AMP-OUTPUT-RATINGS-001, PA-AMP-LOAD-CONFIG-001, PA-LOUDSPEAKER-PROTECTION-001, PA-AMP-STATUS-DIAGNOSTICS-001 |
 | FANE-LOUDSPEAKER-DATA | Understanding Loudspeaker Data | https://www.fane-international.com/downloads/FaneUnderstandingLoudspeakerDataBooklet.pdf | PA-LOUDSPEAKER-IMPEDANCE-LOAD-001, PA-AMP-LOAD-CONFIG-001, PA-AMP-POWER-MATCHING-001 |
+
+
+## SR-STUDIO-PRODUCTION — DAW workflow, recording, MIDI and arrangement
+
+- Sources: Berklee Online's Music Production 101 and Music Production Analysis course descriptions and learning outcomes; Ableton's Live 12 Reference Manual sections on Live concepts, MIDI editing, audio recording and clip editing.
+- Scope: DAW project/session organisation; audio versus MIDI representation; MIDI sequencing and note editing; recording audio through interfaces and DAW input/monitoring paths; clip-based and non-destructive editing; and musical arrangement as a time-based creative process.
+- Resonate use: original explanations and evidence mapping for Studio Production and Sound Design Pilot 1. This first pilot establishes production workflow foundations; later pilots will cover synthesis, sampling, drum programming, sound design, recording craft and production mixing.
+- Rights: Berklee and Ableton retain their respective rights. References only; no course materials, manual prose, screenshots, diagrams or media are bundled.
+- Limitations: Ableton's manuals describe Ableton Live 12, not every DAW. Berklee course descriptions state learning outcomes, not a complete technical standard. DAW terminology, project portability, MIDI implementation, recording input and monitoring behaviour vary by software and hardware.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-BERKLEE-PROD101 | Music Production 101 | https://online.berklee.edu/courses/music-production-101 | STUDIO-DAW-SESSION-001, STUDIO-AUDIO-MIDI-DISTINCTION-001, STUDIO-MIDI-SEQUENCING-001, STUDIO-AUDIO-RECORDING-001, STUDIO-CLIP-EDITING-001, STUDIO-ARRANGEMENT-001 |
+| STUDIO-BERKLEE-PROD-ANALYSIS | Music Production Analysis | https://online.berklee.edu/courses/music-production-analysis | STUDIO-ARRANGEMENT-001 |
+| STUDIO-ABLETON-CONCEPTS | Live Concepts — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/live-concepts/ | STUDIO-DAW-SESSION-001, STUDIO-AUDIO-MIDI-DISTINCTION-001 |
+| STUDIO-ABLETON-MIDI | Editing MIDI — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/editing-midi/ | STUDIO-MIDI-SEQUENCING-001 |
+| STUDIO-ABLETON-RECORDING | Recording New Clips — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/recording-new-clips/ | STUDIO-AUDIO-RECORDING-001 |
+| STUDIO-ABLETON-CLIPVIEW | Clip View — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/clip-view/ | STUDIO-CLIP-EDITING-001 |
