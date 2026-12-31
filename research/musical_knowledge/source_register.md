@@ -552,3 +552,21 @@
 | BIAMP-COMMUNITY-THEATER | Community Theater | https://support.biamp.com/Design_Library/Large_Venues/Community_Theater | PA-DISTRIBUTED-SYSTEM-CHOICE-001, PA-MULTIPURPOSE-VENUE-CONFIG-001 |
 | DB-ACADEMY-LYRIC-DESIGN | One Sound, many guvnors | https://www.dbaudio.com/global/en/applications/performing-arts/theatres/one-sound-many-guvnors/ | PA-BALCONY-SHADOW-001, PA-DISTRIBUTED-SYSTEM-CHOICE-001, PA-ARCHITECTURAL-COORDINATION-001 |
 | AVIXA-AUDITORIUM-DESIGN | Designing a Successful Auditorium: Where Acoustics, Technology and Intent Converge | https://www.avixa.org/explore/articles/letstalkavbyalexis-series-episode-6-designing-a-successful-auditorium-where-acoustics-technology-and-intent-converge | PA-VENUE-DESIGN-BRIEF-001, PA-VENUE-SURVEY-001, PA-ARCHITECTURAL-COORDINATION-001, PA-MULTIPURPOSE-VENUE-CONFIG-001 |
+
+## SR-LIVE-LINE-ARRAY — Line-array design, prediction and deployment
+
+- Sources: Meyer Sound MAPP 3D user guide; d&b audiotechnik ArrayCalc documentation; L-Acoustics Soundvision product documentation; and Michael Lawrence's ProSoundWeb discussion of line length, splay and audience range ratio.
+- Scope: finite line-source behaviour and frequency-dependent directivity; element coupling and interference; array length, splay and curvature; near-to-far audience coverage optimization; prediction software and model limitations; and mechanical/rigging design boundaries.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 13. Earlier pilots cover general loudspeaker directivity, placement, fills, delay alignment, subwoofer arrays, coverage verification and venue architecture. This pilot focuses on the distinct acoustic and mechanical design of multi-element line arrays.
+- Rights: Meyer Sound, d&b audiotechnik, L-Acoustics and ProSoundWeb retain their respective rights. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: manufacturer tools, acoustic datasets, supported angles, mechanical ratings and rigging workflows are product-specific. Predictions are not measurements; acoustic coverage calculations are not structural or rigging approvals. Deployment must follow current manufacturer documentation and competent-person review.
+- Accessed: 2026-12-31.
+
+### Referenced articles and documentation
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| MEYER-MAPP3D-LINEARRAY | User Guide — MAPP 3D | https://docs.meyersound.com/products/en/user-guide---mapp-3d.html | PA-LINE-SOURCE-PRINCIPLES-001, PA-ARRAY-INTERACTION-001, PA-ARRAY-GEOMETRY-SPLAY-001, PA-ARRAY-PREDICTION-001 |
+| DB-ARRAYCALC | ArrayCalc | https://www.dbaudio.com/global/en/products/software/arraycalc/ | PA-LINE-SOURCE-PRINCIPLES-001, PA-ARRAY-INTERACTION-001, PA-ARRAY-GEOMETRY-SPLAY-001, PA-ARRAY-COVERAGE-OPTIMIZATION-001, PA-ARRAY-PREDICTION-001, PA-ARRAY-RIGGING-DEPLOYMENT-001 |
+| LACOUSTICS-SOUNDVISION | Soundvision: 3D Sound Design Tool | https://www.l-acoustics.com/products/soundvision/ | PA-ARRAY-PREDICTION-001, PA-ARRAY-RIGGING-DEPLOYMENT-001 |
+| PROSOUNDWEB-ARRAY-COVERAGE | Beyond Coverage Angle: Key Parameters For Optimizing Coverage For Specific Audience Geometries | https://www.prosoundweb.com/beyond-coverage-angle-key-parameters-for-optimizing-coverage-for-specific-audience-geometries/ | PA-ARRAY-GEOMETRY-SPLAY-001, PA-ARRAY-COVERAGE-OPTIMIZATION-001 |
