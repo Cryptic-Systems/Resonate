@@ -528,6 +528,72 @@
       "title": "true:balance Manual — Width & Correlation",
       "url": "https://www.sonible.com/wp-content/uploads/2023/03/manual-sonible-truebalance_EN.pdf",
       "source_register_section": "SR-AUDIO-SPATIAL"
+    },
+    {
+      "source_id": "AUDIO-ADI-ANTIALIAS",
+      "title": "Filter Basics: Anti-Aliasing",
+      "url": "https://www.analog.com/en/resources/technical-articles/guide-to-antialiasing-filter-basics.html",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-SCIPY-RESAMPLE",
+      "title": "scipy.signal.resample_poly",
+      "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample_poly.html",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-FFT",
+      "title": "Plot Spectrum",
+      "url": "https://manual.audacityteam.org/man/plot_spectrum.html",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-SPECTROGRAM",
+      "title": "Spectrogram Settings",
+      "url": "https://manual.audacityteam.org/man/spectrogram_settings.html",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-ABLETON-CROSSOVER",
+      "title": "Live Audio Effect Reference — Ableton Live 12",
+      "url": "https://www.ableton.com/en/manual/live-audio-effect-reference/",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-EBU-R128",
+      "title": "EBU R 128 — Audio loudness normalisation & permitted maximum level",
+      "url": "https://tech.ebu.ch/files/live/sites/tech/files/shared/r/r128v5_0.pdf",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-EBU-LOUDNESS",
+      "title": "Loudness — EBU Technology & Innovation",
+      "url": "https://tech.ebu.ch/loudness",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-GENELEC-SNR",
+      "title": "Technical Glossary",
+      "url": "https://www.genelec.com/en/technical-glossary",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-GLOSSARY",
+      "title": "Glossary — Audacity Manual",
+      "url": "https://manual.audacityteam.org/man/glossary.html",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-FOCUSRITE-LATENCY",
+      "title": "What is latency in audio?",
+      "url": "https://support.focusrite.com/hc/en-gb/articles/207546885-What-is-latency-in-audio",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-ARDOUR-LATENCY",
+      "title": "Latency and Latency-Compensation",
+      "url": "https://manual.ardour.org/synchronization/latency-and-latency-compensation/",
+      "source_register_section": "SR-AUDIO-DSP-ADV"
     }
   ]
 }
