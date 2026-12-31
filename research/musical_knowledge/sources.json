@@ -828,6 +828,36 @@
       "title": "Wireless microphones — antenna distribution systems",
       "url": "https://help.sennheiser.com/hc/en-us/articles/25424311361938-Wireless-microphones-antenna-distribution-systems",
       "source_register_section": "SR-LIVE-RF"
+    },
+    {
+      "source_id": "YAMAHA-SOUND-CHECK-PREP",
+      "title": "Seven Ways to Ensure a Smooth Sound Check",
+      "url": "https://hub.yamaha.com/proaudio/livesound/seven-ways-to-ensure-a-smooth-sound-check/",
+      "source_register_section": "SR-LIVE-PRODUCTION"
+    },
+    {
+      "source_id": "SOS-EFFECTIVE-SOUNDCHECK",
+      "title": "Effective Soundchecking",
+      "url": "https://www.soundonsound.com/techniques/effective-soundchecking",
+      "source_register_section": "SR-LIVE-PRODUCTION"
+    },
+    {
+      "source_id": "UWSP-STAGE-PLOT-INPUT-LIST",
+      "title": "What is a stage plot & input list?",
+      "url": "https://www.uwsp.edu/centers/event-planning/Documents/What%20is%20a%20stage%20plot.pdf",
+      "source_register_section": "SR-LIVE-PRODUCTION"
+    },
+    {
+      "source_id": "ALLENHEATH-SQ-PATCHING",
+      "title": "SQ+. Connections and Patching",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/46600482318353-SQ-Connections-and-Patching",
+      "source_register_section": "SR-LIVE-PRODUCTION"
+    },
+    {
+      "source_id": "YAMAHA-SOUNDCHECK-ROUTINES",
+      "title": "Ready, Set, Go! Soundcheck and Rehearsal Routines",
+      "url": "https://www.yamaha.com/US/houseofworship/downloadables/Audio-System-How-to-Guides/Ready-Set-Go-Soundcheck-and-Rehearsal-Routines.pdf",
+      "source_register_section": "SR-LIVE-PRODUCTION"
     }
   ]
 }
