@@ -323,3 +323,24 @@
 | WHO-SAFE-LISTENING-VENUES | Global standard for safe listening venues and events | https://iris.who.int/bitstream/handle/10665/352277/9789240043114-eng.pdf | PA-SAFE-LISTENING-001 |
 | AUDIO-REW-GETTING-STARTED | Getting Started with REW | https://www.roomeqwizard.com/help/help_en-GB/html/gettingstarted.html | PA-DELAY-FILLS-001, PA-COVERAGE-VERIFY-001 |
 
+
+
+## SR-LIVE-RF — Wireless microphone RF systems and coordination
+
+- Sources: Shure educational and product documentation on channel coordination, intermodulation, RF scanning and antenna diversity; Sennheiser support documentation on multichannel frequency banks and receive-antenna distribution.
+- Scope: wireless microphone transmitter/receiver signal chain; frequency coordination and intermodulation compatibility; RF scanning; antenna diversity and multipath; receive-antenna distribution and RF path gain/loss; and dropout diagnosis.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 2. Manufacturer procedures and examples are scoped to named products, not universal setup prescriptions.
+- Rights: Shure and Sennheiser materials remain subject to their respective copyright and terms. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: usable frequency bands are location- and time-dependent; check current local regulator rules and the exact equipment's supported range. No frequency allocations, fixed antenna spacing or universal RF gain/loss values are prescribed.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| SHURE-WIRELESS-COORDINATION | How to Coordinate a Wireless System | https://www.shure.com/en-GB/insights/how-to-coordinate-a-wireless-system | PA-RF-SIGNAL-CHAIN-001, PA-RF-TROUBLESHOOT-001 |
+| SHURE-WIRELESS-SYSTEM-OPERATION | Selection and Operation of Wireless Microphone Systems | https://content-files.shure.com/Pubs/selection-and-operation-of-wireless-microphone-systems/selection_and_operation_of_wireless_microphone_systems_english.pdf | PA-RF-COORDINATION-001 |
+| SHURE-ADPSM-RF | ADPSM User Guide — Radio Frequency (RF) Settings | https://www.shure.com/en-US/docs/guide/ADPSM | PA-RF-SCAN-001, PA-RF-TROUBLESHOOT-001 |
+| SHURE-ANTENNA-DIVERSITY | Eliminating Wireless Mic Interference with Antenna Diversity | https://www.shure.com/en-US/insights/eliminating-wireless-microphone-interference-with-antenna-diversity | PA-RF-DIVERSITY-001 |
+| SENNHEISER-MULTICHANNEL | EW G3/G4 Multichannel systems | https://help.sennheiser.com/hc/en-us/articles/30314044496274-EW-G3-G4-Multichannel-systems | PA-RF-COORDINATION-001 |
+| SENNHEISER-ANTENNA-DISTRO | Wireless microphones — antenna distribution systems | https://help.sennheiser.com/hc/en-us/articles/25424311361938-Wireless-microphones-antenna-distribution-systems | PA-RF-ANTENNA-DISTRO-001 |
