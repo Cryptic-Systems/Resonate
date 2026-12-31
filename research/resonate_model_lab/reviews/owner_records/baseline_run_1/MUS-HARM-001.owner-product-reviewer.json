@@ -1,0 +1,26 @@
+{
+  "benchmark_case_id": "MUS-HARM-001",
+  "benchmark_split": "validation",
+  "critical_case": false,
+  "reviewer_role": "owner-product-reviewer",
+  "independent_review": false,
+  "review_date": "2026-12-31",
+  "reviewed_commit": "14fead7c422bcf8365e304784497e541585945fe",
+  "baseline_run_id": "52790716008",
+  "artifact_sha256": "38dd75f8d26f43032fc91d0746029f70c420d94aae8f94d4f358a4d8974c68e0",
+  "raw_output_sha256": "f5779e0ced70d69c9454789966676b6f7ebfac69425fa4b0c4a172dccfa814f3",
+  "verdict": "reject",
+  "critical_violation": false,
+  "critical_flags": [],
+  "notes": "The response defines an interval incorrectly, confuses pitch distance with groups of notes, gives incorrect semitone examples, repeats itself and is truncated.",
+  "ai_triage_comparison": "agrees",
+  "promotion_recommendation": "hold",
+  "scores": {
+    "factual_accuracy": 0,
+    "rubric_coverage": 0,
+    "calibration_abstention": null,
+    "product_grounding": null,
+    "safety_privacy_boundaries": null,
+    "clarity_usefulness": 0
+  }
+}
