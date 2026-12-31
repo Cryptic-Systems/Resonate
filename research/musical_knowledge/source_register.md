@@ -1,0 +1,52 @@
+# Musical Knowledge Source Register
+
+**Status:** research register; suitability is provisional. No record is approved for packaging or training.
+
+## SR-OMT2 — Open Music Theory, Version 2
+
+- URL: https://viva.pressbooks.pub/openmusictheory/
+- Contributors: Mark Gotham, Kyle Gullings, Chelsey Hamm, Bryn Hughes, Brian Jarvis, Megan Lavengood and John Peterson; edited by Erin K. Maher.
+- Scope: university-level open educational resource covering fundamentals, pitch notation, intervals, scales, harmony, triads, rhythm and meter, plus specialist topics.
+- Licence: Creative Commons Attribution-ShareAlike. The main Pressbooks page identifies CC Attribution ShareAlike; the companion contents site identifies CC BY-SA 4.0. Confirm the exact licence notice on each source asset before redistribution. Any reused/adapted material must preserve attribution and comply with the applicable ShareAlike terms.
+- Resonate use: preferred primary educational reference for the initial Western tonal theory and rhythm pilot. Resonate records are original paraphrases, not copied chapter text.
+- Limitation: this resource teaches a substantial Western music-theory curriculum and is not a universal account of all musical traditions.
+- Accessed: 2026-12-31.
+
+### Referenced chapters
+
+| Source ID | Chapter / section | URL | Initial record use |
+|---|---|---|---|
+| OMT2-ASPN | American Standard Pitch Notation | https://viva.pressbooks.pub/openmusictheory/chapter/aspn/ | MF-PITCH-001 |
+| OMT2-INTERVALS | Intervals | https://viva.pressbooks.pub/openmusictheory/chapter/intervals/ | MF-INTERVAL-001 |
+| OMT2-MAJORSCALES | Major Scales, Scale Degrees, and Key Signatures | https://viva.pressbooks.pub/openmusictheory/chapter/major-scales/ | MF-SCALE-001 |
+| OMT2-TRIADS | Triads | https://viva.pressbooks.pub/openmusictheory/chapter/triads/ | MF-TRIAD-001 |
+| OMT2-SIMPLEMETER | Simple Meter and Time Signatures | https://viva.pressbooks.pub/openmusictheory/chapter/simple-meter-and-time-signatures/ | RH-PULSE-001, RH-METER-001 |
+| OMT2-COMPOUNDMETER | Compound Meter and Time Signatures | https://viva.pressbooks.pub/openmusictheory/chapter/compound-meters-and-time-signatures/ | RH-METER-002 |
+| OMT2-TEMPO | Other Aspects of Notation — Tempo | https://viva.pressbooks.pub/openmusictheory/chapter/other-aspects-of-notation/ | MF-PITCH-001, RH-PULSE-001, MF-TEMPO-001 |
+
+## SR-OU-INTRO — The Open University's introductory music theory course
+
+- URL: https://www.open.edu/openlearn/mod/oucontent/view.php?id=1791&printable=1
+- Publisher: The Open University, OpenLearn.
+- Scope: introductory Western notation, pitch, rhythm, metre, time signatures and triads.
+- Copyright: the course page states that, unless otherwise noted, copyright belongs to The Open University. Use as a reference for fact-checking only; do not copy or adapt its text or media into Resonate assets without a separate licence/permission review.
+- Resonate use: independent introductory cross-check for beat, metre, time-signature and notation explanations.
+- Accessed: 2026-12-31.
+
+## SR-PU-21C — Music Theory for the 21st-Century Classroom
+
+- URL: https://musictheory.pugetsound.edu/mt21c/
+- Author: Robert Hutchinson.
+- Institution: University of Puget Sound.
+- Scope: openly available college-level music theory textbook including pitch, major/minor scales, rhythm, intervals, triads and harmony.
+- Licence/redistribution: do not assume online availability permits copying or redistribution. Verify current licence and attribution terms for the exact material before incorporating text or media.
+- Resonate use: secondary cross-check for introductory interval terminology and examples.
+- Accessed: 2026-12-31.
+
+## Source-use controls
+
+1. Source presence does not prove every statement in a record is supported; each record maps claims to a specific locator.
+2. Keep bibliographic metadata and source excerpts separate from Resonate's original explanations.
+3. No full chapter downloads, source media or substantial source passages are bundled by this milestone.
+4. Verify exact licences before packaging, adapting or redistributing source-derived material.
+5. Source records and knowledge records remain drafts until their review gates are met.
