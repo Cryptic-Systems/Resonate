@@ -1740,6 +1740,96 @@
       "title": "Manual mix acceptance test",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_acceptance_test.dart",
       "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-PLAYBACK-MUSIC-PROVIDER",
+      "title": "MusicProvider playback authority",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-PLAYBACK-MEDIA3-RUNTIME",
+      "title": "Media3 playback runtime",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_playback_runtime.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-PLAYBACK-AUTHORITY",
+      "title": "Playback authority",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_authority.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-PLAYBACK-QUEUE-STORE",
+      "title": "Queue store",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-LIBRARY-SCAN-PROVIDER",
+      "title": "Library scan provider",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/library_provider.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-LIBRARY-VISIBILITY",
+      "title": "Library visibility store",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/library_visibility_store.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-PLAYLIST-SERVICE",
+      "title": "Playlist service",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playlist_service.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-INTELLIGENT-QUEUE-PLANNER",
+      "title": "Intelligent queue planner",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligent_queue_planner.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-MODE-AWARE-QUEUE-PLANNER",
+      "title": "Mode-aware queue planner",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mode_aware_queue_planner.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-RESUME-POSITION-STORE",
+      "title": "Resume position store",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/resume_position_store.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-MEDIA3-RUNTIME-TEST",
+      "title": "Media3 runtime tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_runtime_test.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-QUEUE-STORE-TEST",
+      "title": "Queue persistence tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/queue_store_persistence_test.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-LIBRARY-METADATA-TEST",
+      "title": "Library scan metadata refresh tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/library_scan_metadata_refresh_test.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-RESUME-POSITION-TEST",
+      "title": "Resume position policy tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/resume_position_store_test.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
+    },
+    {
+      "source_id": "RESONATE-INTELLIGENT-QUEUE-TEST",
+      "title": "Intelligent queue planner tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/intelligent_queue_planner_test.dart",
+      "source_register_section": "SR-RESONATE-PLAYBACK-LIBRARY"
     }
   ]
 }
