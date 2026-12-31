@@ -104,14 +104,9 @@ Keep retrieval metrics distinct from answer-quality judgements. Correct retrieva
 
 ## 7. Initial pilot scope
 
-Start small:
-- 10–15 high-value concepts across musical foundations, rhythm, DJ performance and DSP.
-- 5–10 product facts verified against the source-of-truth branch.
-- At least one explicit uncertainty or conflict case.
-- At least one negative product-capability record to prevent invented features.
-- At least two independently sourced references for claims where practical; explain when only one authoritative source exists.
+Initial pilots have expanded into a larger draft acquisition programme spanning musical foundations, DJ performance, audio engineering/DSP and live sound reinforcement. Future expansion should be driven by a documented coverage-gap audit rather than arbitrary record quotas. Priority gaps include studio production and sound design, advanced and culturally diverse musical practices, acoustics/psychoacoustics, and implementation-grounded Resonate product and DJ Workspace knowledge.
 
-These are planning targets, not quality thresholds. Correctness and traceability take priority over volume.
+Each new area must define its own source hierarchy and review rubric. Keep at least one explicit uncertainty/conflict case and negative product-capability records where relevant. Prefer multiple independent authoritative references for important claims where practical; explain when only one authoritative source exists. Correctness and traceability take priority over volume.
 
 ## 8. Security and privacy
 
