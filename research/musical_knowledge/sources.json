@@ -498,6 +498,36 @@
       "title": "Digital Audio Fundamentals",
       "url": "https://manual.audacityteam.org/man/digital_audio.html",
       "source_register_section": "SR-AUDIO-ENG"
+    },
+    {
+      "source_id": "AUDIO-AVID-STEREO",
+      "title": "Stereo Imaging: How to Widen Your Mix and Stereo Image",
+      "url": "https://www.avid.com/pro-tools/learn/mixing/stereo-imaging",
+      "source_register_section": "SR-AUDIO-SPATIAL"
+    },
+    {
+      "source_id": "AUDIO-SOS-PHASE",
+      "title": "Phase Demystified",
+      "url": "https://www.soundonsound.com/techniques/phase-demystified",
+      "source_register_section": "SR-AUDIO-SPATIAL"
+    },
+    {
+      "source_id": "AUDIO-SOS-COMB",
+      "title": "Q. What exactly is comb filtering?",
+      "url": "https://www.soundonsound.com/sound-advice/q-what-exactly-comb-filtering",
+      "source_register_section": "SR-AUDIO-SPATIAL"
+    },
+    {
+      "source_id": "AUDIO-ABLETON-REF12",
+      "title": "Live Audio Effect Reference — Ableton Live 12",
+      "url": "https://www.ableton.com/en/manual/live-audio-effect-reference/",
+      "source_register_section": "SR-AUDIO-SPATIAL"
+    },
+    {
+      "source_id": "AUDIO-SONIBLE-STEREO",
+      "title": "true:balance Manual — Width & Correlation",
+      "url": "https://www.sonible.com/wp-content/uploads/2023/03/manual-sonible-truebalance_EN.pdf",
+      "source_register_section": "SR-AUDIO-SPATIAL"
     }
   ]
 }
