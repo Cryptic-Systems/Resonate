@@ -385,3 +385,25 @@
 | AH-CQ-MUTE-DCA | CQ. How to… — Setup and use Mute Groups and DCAs | https://support.allen-heath.com/hc/en-gb/articles/48456861200017-CQ-How-to | PA-CONSOLE-MUTE-GROUPS-001 |
 | AH-QU-TALKBACK | Qu. Mixer Setup — Talkback | https://support.allen-heath.com/hc/en-gb/articles/48350696072593-Qu-Mixer-Setup | PA-CONSOLE-TALKBACK-001 |
 | AH-SQ-VIRTUAL-SOUNDCHECK | SQ. Virtual Soundcheck using the USB B connection | https://support.allen-heath.com/hc/en-gb/articles/4402941921553-SQ-Virtual-Soundcheck-using-the-USB-B-connection | PA-CONSOLE-VIRTUAL-SOUNDCHECK-001 |
+
+
+## SR-LIVE-COMMISSIONING — System commissioning, measurement and troubleshooting
+
+- Sources: AVIXA's audiovisual system performance verification guide; Biamp loudspeaker system commissioning guidance; Rational Acoustics measurement and STI/STIPA educational material; and Q-SYS documentation on network audio clocking and fault diagnosis.
+- Scope: commissioning sequence and acceptance records; loudspeaker electrical polarity verification; transfer-function/reference/coherence measurement; STI/STIPA speech-intelligibility verification; network-audio clock synchronisation; and structured no-audio fault isolation.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 5. Measurement interpretation, system configuration and formal acceptance depend on the actual equipment, project specification and applicable standards.
+- Rights: AVIXA, Biamp, Rational Acoustics and Q-SYS materials remain subject to their respective copyright and terms. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: Q-SYS clocking examples are platform-specific; other network audio protocols differ. Formal STI/STIPA and performance acceptance must follow applicable standards and calibrated procedures. Electrical and high-power system work must follow manufacturer safety instructions and be performed by competent personnel.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| AVIXA-AVSPVG | Audiovisual Systems Performance Verification Guide | https://www.avixa.org/docs/default-source/default-document-library/avsystemsperformanceverificationguider.pdf | PA-LOUDSPEAKER-POLARITY-VERIFY-001 |
+| BIAMP-RMAX-COMMISSION | Community R-MAX Loudspeaker System Manual — Commissioning the System | https://downloads.biamp.com/stage-assets/docs/default-source/manuals/biamp_manual_community_r-max.pdf | PA-COMMISSIONING-SEQUENCE-001, PA-SYSTEM-NO-AUDIO-ISOLATION-001 |
+| RATIONAL-SMAART-MEASUREMENT101 | Measurement 101: Types of Measurement | https://support.rationalacoustics.com/support/solutions/articles/150000190431-measurement-101-types-of-measurement | PA-TRANSFER-FUNCTION-COHERENCE-001 |
+| RATIONAL-STIPA | STI and STIPA (Speech Transmission Index) | https://support.rationalacoustics.com/support/solutions/articles/150000188813-sti-stipa-and-smaart | PA-STIPA-VERIFICATION-001 |
+| QSYS-CLOCKING | Q-SYS Clocking, Audio, Video, & Control | https://help.qsys.com/Content/Networking/Clocking_Audio_Video_Control.htm | PA-NETWORK-AUDIO-CLOCKING-001 |
+| QSYS-CLOCK-SYNC-ERROR | Error / Status — Clock Sync Error | https://support.qsys.com/en_US/errorstatus-messages/error-status-clock-sync-error | PA-NETWORK-AUDIO-CLOCKING-001 |
+| QSYS-NO-AMP-AUDIO | QSC network amp connected but no audio output | https://support.qsys.com/en_US/troubleshooting/troubleshooting-%7C-qsc-network-amp-connected-but-no-audio-output | PA-SYSTEM-NO-AUDIO-ISOLATION-001 |
