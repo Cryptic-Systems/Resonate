@@ -429,3 +429,25 @@
 | ESA-COMMS-ES1-6 | ANSI ES1.6-2025 Event Safety — Communications | https://eventsafetyalliance.org/store/p/ansi-es14-2021-event-safety-event-fire-safety-requirements-rx7s5 | PA-SHOWSTOP-EMERGENCY-001, PA-PRODUCTION-COMMS-001 |
 | PLASA-ICOPER | International Code of Practice for Entertainment Rigging, Version 2.0 | https://www.plasa.org/wp-content/uploads/2022/06/ICOPER-Version-2.0.pdf | PA-PRODUCTION-COMMS-001, PA-CHANGEOVER-HANDOVER-001 |
 | QSC-POWER-SEQUENCING | KS Series User Manual — System Power Sequencing | https://in.qscaudio.com/resource-files/productresources/spk/ks/q_spk_ks_usermanual.pdf | PA-CHANGEOVER-HANDOVER-001 |
+
+
+## SR-LIVE-MONITORING — Stage monitoring and in-ear monitoring systems
+
+- Sources: Yamaha Pro Audio guidance on monitor mixes, feedback and auxiliary sends; Shure personal-stage-monitoring training and IEM system guidance; Sennheiser's in-ear monitoring guide; Yamaha's introductory monitor-system signal-flow guide; and the existing WHO safe-listening venue/event guidance.
+- Scope: wedge versus IEM monitoring; monitor-bus and auxiliary-send routing; performer-specific mix construction; IEM signal path and mono/stereo/dual-mix modes; fit, isolation and ambience; and hearing-conservation considerations.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 7. Manufacturer-specific modes are identified as such and must not be generalised to all systems.
+- Rights: cited manufacturers and WHO retain their respective rights. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: console routing, transmitter modes and earphone specifications are model-dependent. No universal safe IEM level is asserted. Follow current product manuals and applicable hearing-conservation requirements.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| YAMAHA-MONITOR-MIX-FEEDBACK | Optimizing Your Monitor Mix and Avoiding Feedback | https://hub.yamaha.com/proaudio/livesound/optimizing-your-monitor-mix-and-avoiding-feedback/ | PA-MONITOR-ARCHITECTURE-001, PA-MONITOR-MIX-BUILD-001 |
+| YAMAHA-AUX-MONITOR-SENDS | Aux Sends and Returns | https://hub.yamaha.com/proaudio/livesound/aux-sends-and-returns/ | PA-MONITOR-BUS-ROUTING-001 |
+| SHURE-IEM-BASICS | In Ear Monitoring: Why use Personal Monitor Systems? | https://www.shure.com/en-US/insights/in-ear-monitoring-basics | PA-MONITOR-ARCHITECTURE-001, PA-IEM-SIGNAL-CHAIN-MODES-001, PA-IEM-FIT-AMBIENCE-001, PA-MONITOR-HEARING-SAFETY-001 |
+| SHURE-PERSONAL-STAGE-MONITORING | Personal Stage Monitoring | https://www.shure.com/damfiles/default/global/documents/publications/en/performance-production/us_pro_training_psmppt_mme_ea.pdf | PA-MONITOR-MIX-BUILD-001 |
+| SENNHEISER-IEM-GUIDE | The in-ear monitoring guide | https://assets.sennheiser.com/global-downloads/file/22584/The_Sennheiser_IEM_Guide.pdf | PA-IEM-SIGNAL-CHAIN-MODES-001, PA-IEM-FIT-AMBIENCE-001 |
+| YAMAHA-MONITOR-SYSTEM-GUIDE | Understanding Basic Audio — Monitors | https://www.yamaha.com/US/houseofworship/downloadables/Audio-System-How-to-Guides/Understanding-Basic-Audio.pdf | PA-MONITOR-BUS-ROUTING-001 |
+
