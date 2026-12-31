@@ -660,6 +660,66 @@
       "title": "Perceptual Audio Codecs — Artifacts in frequency and their variation in time (Birdies)",
       "url": "https://www.audiolabs-erlangen.de/content/resources/aesCodingTutorial/birdies.html",
       "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-GENELEC-ROOM",
+      "title": "How to Improve Room Acoustics",
+      "url": "https://www.genelec.com/improving-room-acoustics",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-SHURE-MIC-TECHNIQUES",
+      "title": "Microphone Techniques for Recording",
+      "url": "https://www.shure.com/en-US/docs/education/microphone-techniques-for-recording",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-SHURE-FEEDBACK",
+      "title": "How to Control Feedback in a Sound System",
+      "url": "https://www.shure.com/en-US/insights/how-to-control-feedback-in-a-sound-system",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-GENELEC-CALIBRATION",
+      "title": "How to Calibrate Your Monitoring System",
+      "url": "https://www.genelec.de/en/web/site/studio-monitor-calibration",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-GENELEC-PLACEMENT",
+      "title": "Studio Monitor Placement",
+      "url": "https://www.genelec.com/monitor-placement/",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-AES-LOUDNESS",
+      "title": "Loudness Basics",
+      "url": "https://aes.org/resources/audio-topics/loudness-project/loudness-basics/",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-EBU-R128-2023",
+      "title": "EBU R 128-2023 — Audio loudness normalisation and permitted maximum level",
+      "url": "https://tech.ebu.ch/docs/r/r128.pdf",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-AES-STREAMING",
+      "title": "AESTD1008: Recommendations for Loudness of Internet Audio Streaming and On-Demand Distribution",
+      "url": "https://aes.org/community/technical-council/technical-document-aestd1008/",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-REW-GETTING-STARTED",
+      "title": "Getting Started with REW",
+      "url": "https://www.roomeqwizard.com/help/help_en-GB/html/gettingstarted.html",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-REW-FEATURES",
+      "title": "REW Features and Screenshots",
+      "url": "https://www.roomeqwizard.com/features.html",
+      "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
     }
   ]
 }
