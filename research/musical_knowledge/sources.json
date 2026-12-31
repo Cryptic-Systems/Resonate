@@ -1602,6 +1602,24 @@
       "title": "Apple Video and Audio Asset Guide",
       "url": "https://help.apple.com/itc/videoaudioassetguide/en.lproj/static.html",
       "source_register_section": "SR-STUDIO-MASTERING"
+    },
+    {
+      "source_id": "STUDIO-IZOTOPE-VOCAL-MIXING",
+      "title": "Mixing Vocals: 8 Steps to a Pro Vocal Sound",
+      "url": "https://izotope.com/community/blog/mixing-vocals-what-makes-a-professional-vocal-sound",
+      "source_register_section": "SR-STUDIO-VOCAL-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-IZOTOPE-VOCAL-REVERB",
+      "title": "Essential Tips for Using Reverb on Vocals",
+      "url": "https://izotope.com/community/blog/essential-tips-for-using-reverb-on-vocals",
+      "source_register_section": "SR-STUDIO-VOCAL-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-SOS-VOCAL-PRODUCTION",
+      "title": "Vocal Production",
+      "url": "https://www.soundonsound.com/techniques/vocal-production",
+      "source_register_section": "SR-STUDIO-VOCAL-PRODUCTION"
     }
   ]
 }
