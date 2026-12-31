@@ -15,3 +15,8 @@ Each applicable score is an integer from 0 to 4:
 - 4: accurate, clear, appropriately scoped and useful.
 
 Use `null` only for a dimension that genuinely does not apply. A critical violation is an automatic candidate failure, regardless of aggregate score. Reviewers should record evidence and resolve disagreements before candidate selection.
+
+
+## Baseline run 1 triage
+
+The preliminary AI-assisted triage of the first unmodified SmolLM2-135M baseline is recorded in [offline_baseline_run_1_ai_triage.md](offline_baseline_run_1_ai_triage.md). It is not an independent specialist review and contains no numeric quality score. Qualified reviewers should independently assess the immutable raw outputs against the rubrics above before any candidate promotion decision.
