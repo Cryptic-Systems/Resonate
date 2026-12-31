@@ -1566,6 +1566,42 @@
       "title": "Mix session layout and suggested naming conventions",
       "url": "https://www.nzamp.org/mix-session-layout-and-suggested-naming-conventions/",
       "source_register_section": "SR-STUDIO-MIXING"
+    },
+    {
+      "source_id": "STUDIO-IZOTOPE-MASTERING",
+      "title": "What Is Mastering? Music Mastering Basics",
+      "url": "https://izotope.com/community/blog/what-is-mastering",
+      "source_register_section": "SR-STUDIO-MASTERING"
+    },
+    {
+      "source_id": "STUDIO-EBU-R128",
+      "title": "EBU R 128 — Audio Loudness Normalisation and Permitted Maximum Level",
+      "url": "https://tech.ebu.ch/publications/r128",
+      "source_register_section": "SR-STUDIO-MASTERING"
+    },
+    {
+      "source_id": "STUDIO-FABFILTER-TRUEPEAK",
+      "title": "FabFilter Pro-L 2 Help — True Peak Limiting",
+      "url": "https://www.fabfilter.com/help/pro-l/using/truepeaklimiting",
+      "source_register_section": "SR-STUDIO-MASTERING"
+    },
+    {
+      "source_id": "STUDIO-FABFILTER-LIMITER-WORKFLOW",
+      "title": "FabFilter Pro-L 2 Help — Recommended Workflow",
+      "url": "https://www.fabfilter.com/help/pro-l/using/recommendedworkflow",
+      "source_register_section": "SR-STUDIO-MASTERING"
+    },
+    {
+      "source_id": "STUDIO-SOS-DITHER",
+      "title": "Pro Tools Mastering Limiter Shootout: Part 2 — What Is Dither?",
+      "url": "https://www.soundonsound.com/techniques/pro-tools-mastering-limiter-shootout-part-2",
+      "source_register_section": "SR-STUDIO-MASTERING"
+    },
+    {
+      "source_id": "STUDIO-APPLE-AUDIO-ASSET-GUIDE",
+      "title": "Apple Video and Audio Asset Guide",
+      "url": "https://help.apple.com/itc/videoaudioassetguide/en.lproj/static.html",
+      "source_register_section": "SR-STUDIO-MASTERING"
     }
   ]
 }
