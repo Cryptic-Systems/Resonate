@@ -1164,6 +1164,30 @@
       "title": "Intercom Design Guide — Pre-planning Notes",
       "url": "https://clearcom.com/downloadcenter/technicaldocs/IntercomDesignGuide/Intercom_Design_Guide_%28e-Book%29.pdf#page=6",
       "source_register_section": "SR-LIVE-INTERCOM"
+    },
+    {
+      "source_id": "BIAMP-MULTILEVEL-VENUE",
+      "title": "Multi-Level Venue design considerations",
+      "url": "https://support.biamp.com/Design_Library/Large_Venues/Multi-Level_Venue_design_consierations",
+      "source_register_section": "SR-LIVE-VENUE-DESIGN"
+    },
+    {
+      "source_id": "BIAMP-COMMUNITY-THEATER",
+      "title": "Community Theater",
+      "url": "https://support.biamp.com/Design_Library/Large_Venues/Community_Theater",
+      "source_register_section": "SR-LIVE-VENUE-DESIGN"
+    },
+    {
+      "source_id": "DB-ACADEMY-LYRIC-DESIGN",
+      "title": "One Sound, many guvnors",
+      "url": "https://www.dbaudio.com/global/en/applications/performing-arts/theatres/one-sound-many-guvnors/",
+      "source_register_section": "SR-LIVE-VENUE-DESIGN"
+    },
+    {
+      "source_id": "AVIXA-AUDITORIUM-DESIGN",
+      "title": "Designing a Successful Auditorium: Where Acoustics, Technology and Intent Converge",
+      "url": "https://www.avixa.org/explore/articles/letstalkavbyalexis-series-episode-6-designing-a-successful-auditorium-where-acoustics-technology-and-intent-converge",
+      "source_register_section": "SR-LIVE-VENUE-DESIGN"
     }
   ]
 }
