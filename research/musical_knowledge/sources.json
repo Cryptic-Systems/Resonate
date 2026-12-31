@@ -1266,6 +1266,42 @@
       "title": "Understanding Loudspeaker Data",
       "url": "https://www.fane-international.com/downloads/FaneUnderstandingLoudspeakerDataBooklet.pdf",
       "source_register_section": "SR-LIVE-AMPLIFICATION"
+    },
+    {
+      "source_id": "STUDIO-BERKLEE-PROD101",
+      "title": "Music Production 101",
+      "url": "https://online.berklee.edu/courses/music-production-101",
+      "source_register_section": "SR-STUDIO-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-CONCEPTS",
+      "title": "Live Concepts — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/live-concepts/",
+      "source_register_section": "SR-STUDIO-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-MIDI",
+      "title": "Editing MIDI — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/editing-midi/",
+      "source_register_section": "SR-STUDIO-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-RECORDING",
+      "title": "Recording New Clips — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/recording-new-clips/",
+      "source_register_section": "SR-STUDIO-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-CLIPVIEW",
+      "title": "Clip View — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/clip-view/",
+      "source_register_section": "SR-STUDIO-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-BERKLEE-PROD-ANALYSIS",
+      "title": "Music Production Analysis",
+      "url": "https://online.berklee.edu/courses/music-production-analysis",
+      "source_register_section": "SR-STUDIO-PRODUCTION"
     }
   ]
 }
