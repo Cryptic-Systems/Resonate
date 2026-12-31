@@ -384,6 +384,42 @@
       "title": "Reliability Playbook for Beginner DJs",
       "url": "https://dj.studio/blog/reliability-playbook-beginner-djs-setup",
       "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-ANALYZING-FILES",
+      "title": "Analyzing Files",
+      "url": "https://support.serato.com/hc/en-us/articles/14361068095759-Analyzing-Files",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "SERATO-KEY-SHIFT",
+      "title": "Key Shift and Key Sync with Pitch 'n Time DJ",
+      "url": "https://support.serato.com/hc/en-us/articles/207748178-Key-Shift-and-Key-Sync-with-Pitch-n-Time-DJ",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "ROLAND-HARMONIC-MIXING",
+      "title": "Crafting a Great DJ Set",
+      "url": "https://articles.roland.com/crafting-a-great-dj-set/",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "PIONEER-GENRE-MIXING",
+      "title": "We uncover the mixing techniques behind every major genre",
+      "url": "https://blog.pioneerdj.com/djtips/we-uncover-the-mixing-techniques-behind-every-major-genre/",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "PIONEER-READ-CROWD",
+      "title": "How to read a crowd",
+      "url": "https://blog.pioneerdj.com/djtips/how-to-read-a-crowd/",
+      "source_register_section": "SR-DJ-DOCS"
+    },
+    {
+      "source_id": "DJSTUDIO-SET-PREPARATION",
+      "title": "How to Prepare a DJ Set: Step-by-Step Guide",
+      "url": "https://dj.studio/blog/dj-set-preparation",
+      "source_register_section": "SR-DJ-DOCS"
     }
   ]
 }
