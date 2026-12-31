@@ -38,6 +38,13 @@
 | OMT2-TONICIZATION | Tonicization | https://viva.pressbooks.pub/openmusictheory/chapter/tonicization/ | MF-SECONDARYDOM-001 |
 | OMT2-EMBELLISHING | 4.4: Embellishing Tones | https://human.libretexts.org/Bookshelves/Music/Music_Theory/Open_Music_Theory_2e_(Gotham_et_al.)/04:_Diatonic_Harmony_Tonicization_and_Modulation/4.04:_Embellishing_Tones | MF-NONCHORD-001 |
 | OMT2-MOTIVE | 3.1: Foundational Concepts for Phrase-Level Forms | https://human.libretexts.org/Bookshelves/Music/Music_Theory/Open_Music_Theory_2e_(Gotham_et_al.)/03:_Form/3.01:_Foundational_Concepts_for_Phrase-Level_Forms | MF-MOTIF-001 |
+| OMT2-CHORDSYMBOLS | Chord Symbols | https://viva.pressbooks.pub/openmusictheory/chapter/chord-symbols/ | MF-EXTENSIONS-001 |
+| OMT2-CHORDSCALE | Chord-Scale Theory | https://viva.pressbooks.pub/openmusictheory/chapter/chord-scale-theory/ | MF-EXTENSIONS-001 |
+| OMT2-MODALMIXTURE | Modal Mixture | https://viva.pressbooks.pub/openmusictheory/chapter/modal-mixture/ | MF-MODALMIX-001 |
+| OMT2-SUBSTITUTIONS | Substitutions | https://viva.pressbooks.pub/openmusictheory/chapter/substitutions/ | MF-MODALMIX-001 |
+| OMT2-MODULATION | Extended Tonicization and Modulation to Closely Related Keys | https://viva.pressbooks.pub/openmusictheory/chapter/extended-tonicization-and-modulation-to-closely-related-keys/ | MF-MODULATION-001 |
+| OMT2-BLUESHARMONY | Blues Harmony | https://viva.pressbooks.pub/openmusictheory/chapter/blues-harmony/ | MF-BLUES-001 |
+| OMT2-BLUESMELODIES | Blues Melodies and the Blues Scale | https://viva.pressbooks.pub/openmusictheory/chapter/blues-melodies-and-the-blues-scale/ | MF-BLUES-001 |
 
 ## SR-OU-INTRO — The Open University's introductory music theory course
 
