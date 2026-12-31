@@ -39,3 +39,7 @@ Use [benchmark_output_review_record.schema.json](benchmark_output_review_record.
 
 This packet is preparation only. No reviewer has been assigned or represented as having completed a review; the model remains blocked pending qualified human review and separate owner approval.
 The [benchmark-output review allocation matrix](benchmark_output_review_assignment_matrix.md) lists all 33 cases, their validation/held-out split, benchmark criticality and suggested reviewer competence. It is an assignment aid only; it contains no reviewer identities or completed human verdicts.
+
+## Single-reviewer owner-review phase
+
+The project currently has one available human reviewer: the Resonate project owner. The [owner review protocol](owner_review_single_reviewer_protocol.md) defines a truthful first-pass process, including the scope of owner review, the required `independent_review: false` declaration, critical stop rules and specialist-pending limits. This allows owner-level review to proceed without representing it as independent specialist validation. The candidate remains blocked; owner review does not authorise training or integration.
