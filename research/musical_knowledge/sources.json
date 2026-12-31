@@ -978,6 +978,42 @@
       "title": "KS Series User Manual — System Power Sequencing",
       "url": "https://in.qscaudio.com/resource-files/productresources/spk/ks/q_spk_ks_usermanual.pdf",
       "source_register_section": "SR-LIVE-CONTINUITY"
+    },
+    {
+      "source_id": "YAMAHA-MONITOR-MIX-FEEDBACK",
+      "title": "Optimizing Your Monitor Mix and Avoiding Feedback",
+      "url": "https://hub.yamaha.com/proaudio/livesound/optimizing-your-monitor-mix-and-avoiding-feedback/",
+      "source_register_section": "SR-LIVE-MONITORING"
+    },
+    {
+      "source_id": "YAMAHA-AUX-MONITOR-SENDS",
+      "title": "Aux Sends and Returns",
+      "url": "https://hub.yamaha.com/proaudio/livesound/aux-sends-and-returns/",
+      "source_register_section": "SR-LIVE-MONITORING"
+    },
+    {
+      "source_id": "SHURE-IEM-BASICS",
+      "title": "In Ear Monitoring: Why use Personal Monitor Systems?",
+      "url": "https://www.shure.com/en-US/insights/in-ear-monitoring-basics",
+      "source_register_section": "SR-LIVE-MONITORING"
+    },
+    {
+      "source_id": "SHURE-PERSONAL-STAGE-MONITORING",
+      "title": "Personal Stage Monitoring",
+      "url": "https://www.shure.com/damfiles/default/global/documents/publications/en/performance-production/us_pro_training_psmppt_mme_ea.pdf",
+      "source_register_section": "SR-LIVE-MONITORING"
+    },
+    {
+      "source_id": "SENNHEISER-IEM-GUIDE",
+      "title": "The in-ear monitoring guide",
+      "url": "https://assets.sennheiser.com/global-downloads/file/22584/The_Sennheiser_IEM_Guide.pdf",
+      "source_register_section": "SR-LIVE-MONITORING"
+    },
+    {
+      "source_id": "YAMAHA-MONITOR-SYSTEM-GUIDE",
+      "title": "Understanding Basic Audio — Monitors",
+      "url": "https://www.yamaha.com/US/houseofworship/downloadables/Audio-System-How-to-Guides/Understanding-Basic-Audio.pdf",
+      "source_register_section": "SR-LIVE-MONITORING"
     }
   ]
 }
