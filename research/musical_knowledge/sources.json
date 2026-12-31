@@ -1188,6 +1188,30 @@
       "title": "Designing a Successful Auditorium: Where Acoustics, Technology and Intent Converge",
       "url": "https://www.avixa.org/explore/articles/letstalkavbyalexis-series-episode-6-designing-a-successful-auditorium-where-acoustics-technology-and-intent-converge",
       "source_register_section": "SR-LIVE-VENUE-DESIGN"
+    },
+    {
+      "source_id": "MEYER-MAPP3D-LINEARRAY",
+      "title": "User Guide — MAPP 3D",
+      "url": "https://docs.meyersound.com/products/en/user-guide---mapp-3d.html",
+      "source_register_section": "SR-LIVE-LINE-ARRAY"
+    },
+    {
+      "source_id": "DB-ARRAYCALC",
+      "title": "ArrayCalc",
+      "url": "https://www.dbaudio.com/global/en/products/software/arraycalc/",
+      "source_register_section": "SR-LIVE-LINE-ARRAY"
+    },
+    {
+      "source_id": "LACOUSTICS-SOUNDVISION",
+      "title": "Soundvision: 3D Sound Design Tool",
+      "url": "https://www.l-acoustics.com/products/soundvision/",
+      "source_register_section": "SR-LIVE-LINE-ARRAY"
+    },
+    {
+      "source_id": "PROSOUNDWEB-ARRAY-COVERAGE",
+      "title": "Beyond Coverage Angle: Key Parameters For Optimizing Coverage For Specific Audience Geometries",
+      "url": "https://www.prosoundweb.com/beyond-coverage-angle-key-parameters-for-optimizing-coverage-for-specific-audience-geometries/",
+      "source_register_section": "SR-LIVE-LINE-ARRAY"
     }
   ]
 }
