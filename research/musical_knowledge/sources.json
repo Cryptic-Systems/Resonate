@@ -594,6 +594,72 @@
       "title": "Latency and Latency-Compensation",
       "url": "https://manual.ardour.org/synchronization/latency-and-latency-compensation/",
       "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-MATHWORKS-FIR",
+      "title": "FIR Filter Design",
+      "url": "https://www.mathworks.com/help/signal/ug/fir-filter-design.html",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-MATHWORKS-GROUPDELAY",
+      "title": "Time Delay and Scaling in Multirate DSP Filters",
+      "url": "https://www.mathworks.com/help/dsp/ug/time-delay-and-scaling-in-multirate-dsp-filters.html",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-AES-CODECS",
+      "title": "Perceptual Audio Codecs — What to Listen For",
+      "url": "https://aes.org/resources/audio-topics/audio_coding/perceptual-audio-codecs/",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-RFC9639-FLAC",
+      "title": "RFC 9639: Free Lossless Audio Codec (FLAC)",
+      "url": "https://www.rfc-editor.org/rfc/rfc9639.html",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-DITHER",
+      "title": "Dither",
+      "url": "https://manual.audacityteam.org/man/dither.html",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-IZOTOPE-DITHER",
+      "title": "Dither [STD & ADV] — RX 6 Help Documentation",
+      "url": "https://downloads.izotope.com/docs/rx6/39-dither/index.html",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-NOISEREDUCTION",
+      "title": "Noise Reduction",
+      "url": "https://manual.audacityteam.org/man/noise_reduction.html",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-AUDACITY-CLICK",
+      "title": "Click Removal",
+      "url": "https://manual.audacityteam.org/man/click_removal.html",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-ITU-BS1387",
+      "title": "Recommendation ITU-R BS.1387-1 — Method for objective measurements of perceived audio quality",
+      "url": "https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1387-1-200111-S%21%21PDF-E.pdf",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-YORK-PSYCHOACOUSTICS",
+      "title": "Music Technology — Psychoacoustics",
+      "url": "https://sites.google.com/york.ac.uk/music-technology-masterclass/home/2-psychoacoustics",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "AUDIO-AES-ARTIFACTS",
+      "title": "Perceptual Audio Codecs — Artifacts in frequency and their variation in time (Birdies)",
+      "url": "https://www.audiolabs-erlangen.de/content/resources/aesCodingTutorial/birdies.html",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
     }
   ]
 }
