@@ -30,3 +30,11 @@ The AI-assisted triage of the validation-only decoding comparison is recorded in
 ## Model failure analysis and adaptation readiness
 
 The combined baseline/decoding failure taxonomy, explicitly unproven root-cause hypotheses, independent-review requirements and proposed adaptation gates are recorded in [model_failure_analysis_and_adaptation_readiness.md](model_failure_analysis_and_adaptation_readiness.md). This is an AI-assisted research decision framework, not independent expert review or training approval. The model remains blocked.
+
+## Independent benchmark-output review — baseline run 1
+
+The human review packet for all 33 immutable baseline responses is in [benchmark_output_review_protocol.md](benchmark_output_review_protocol.md). It defines hash verification, blind-first review, reviewer independence, scoring, critical-failure conditions and completion gates.
+
+Use [benchmark_output_review_record.schema.json](benchmark_output_review_record.schema.json) and [benchmark_output_review_record.template.json](benchmark_output_review_record.template.json) for one record per case per reviewer. These records are distinct from the musical training-example review records above. Critical or disputed benchmark cases require a second independent assessment and explicit adjudication. No benchmark output may be used to construct training data or tune prompts.
+
+This packet is preparation only. No reviewer has been assigned or represented as having completed a review; the model remains blocked pending qualified human review and separate owner approval.
