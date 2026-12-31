@@ -90,6 +90,42 @@
       "title": "Strengthening Endings with V⁷",
       "url": "https://viva.pressbooks.pub/openmusictheory/chapter/strengthening-endings-with-v7/",
       "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-MODEINTRO",
+      "title": "Introduction to Diatonic Modes and the Chromatic Scale",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/intro-to-diatonic-modes-and-the-chromatic-scale/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-DIATONICMODES",
+      "title": "Diatonic Modes",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-modes/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-CONSONANCE",
+      "title": "Intervals — Consonance and Dissonance",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/intervals/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-SPECIESMOTION",
+      "title": "Introduction to Species Counterpoint",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/species-counterpoint/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-PHRASE",
+      "title": "The Phrase, Archetypes, and Unique Forms",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/phrase-archetypes-unique-forms/",
+      "source_register_section": "SR-OMT2"
+    },
+    {
+      "source_id": "OMT2-FOURTHSPECIES",
+      "title": "Fourth-Species Counterpoint",
+      "url": "https://viva.pressbooks.pub/openmusictheory/chapter/fourth-species-counterpoint/",
+      "source_register_section": "SR-OMT2"
     }
   ]
 }
