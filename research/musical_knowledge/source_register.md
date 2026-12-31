@@ -186,3 +186,23 @@
 | AUDIO-AUDACITY-BITDEPTH | Sample Format — Bit Depth | https://manual.audacityteam.org/man/sample_format_bit_depth.html | AE-DIGITAL-AUDIO-001 |
 | AUDIO-AUDACITY-DIGITAL | Digital Audio Fundamentals | https://manual.audacityteam.org/man/digital_audio.html | AE-DIGITAL-AUDIO-001 |
 
+
+
+## SR-AUDIO-SPATIAL — Stereo, phase, time-based and nonlinear audio processing
+
+- Sources: Avid stereo-imaging guidance; Sound On Sound technical articles on phase, polarity and comb filtering; Ableton Live 12 effect reference; and sonible stereo width/correlation documentation.
+- Scope: stereo imaging and mono compatibility; polarity versus time-related phase; comb filtering; delay and feedback; reverberation; modulation effects; and nonlinear distortion/saturation.
+- Resonate use: original explanations and technical fact-checking for Audio Engineering and DSP Pilot 2. Product-specific plugin controls are not treated as universal definitions.
+- Rights: publisher and vendor materials remain subject to their own copyright/licence. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: stereo and phase diagnostics depend on source material, monitoring and routing; effect algorithms and parameter labels vary by product. No universal mix presets or feedback values are asserted.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| AUDIO-AVID-STEREO | Stereo Imaging: How to Widen Your Mix and Stereo Image | https://www.avid.com/pro-tools/learn/mixing/stereo-imaging | AE-STEREO-001 |
+| AUDIO-SOS-PHASE | Phase Demystified | https://www.soundonsound.com/techniques/phase-demystified | AE-PHASE-POLARITY-001 |
+| AUDIO-SOS-COMB | Q. What exactly is comb filtering? | https://www.soundonsound.com/sound-advice/q-what-exactly-comb-filtering | AE-PHASE-POLARITY-001 |
+| AUDIO-ABLETON-REF12 | Live Audio Effect Reference — Ableton Live 12 | https://www.ableton.com/en/manual/live-audio-effect-reference/ | AE-DELAY-001, AE-REVERB-001, AE-MODULATION-001, AE-DISTORTION-001 |
+| AUDIO-SONIBLE-STEREO | true:balance Manual — Width & Correlation | https://www.sonible.com/wp-content/uploads/2023/03/manual-sonible-truebalance_EN.pdf | AE-STEREO-001 |
