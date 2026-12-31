@@ -720,6 +720,48 @@
       "title": "REW Features and Screenshots",
       "url": "https://www.roomeqwizard.com/features.html",
       "source_register_section": "SR-AUDIO-DSP-ACOUSTICS"
+    },
+    {
+      "source_id": "AUDIO-ABLETON-WARPING",
+      "title": "Audio Clips, Tempo, and Warping — Ableton Live 12 Manual",
+      "url": "https://www.ableton.com/en/manual/audio-clips-tempo-and-warping/",
+      "source_register_section": "SR-AUDIO-DSP-ADVANCED"
+    },
+    {
+      "source_id": "AUDIO-FL-CONVOLUTION",
+      "title": "Audio Editor — Convolution Reverb",
+      "url": "https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/editortool_reverb.htm",
+      "source_register_section": "SR-AUDIO-DSP-ADVANCED"
+    },
+    {
+      "source_id": "AUDIO-ABLETON-SIDECHAIN",
+      "title": "Live Audio Effect Reference — Ableton Live 12",
+      "url": "https://www.ableton.com/en/manual/live-audio-effect-reference/",
+      "source_register_section": "SR-AUDIO-DSP-ADVANCED"
+    },
+    {
+      "source_id": "AUDIO-META-HRTF",
+      "title": "Spatial Audio — Meta Horizon OS Developers",
+      "url": "https://developers.meta.com/vr/design/spatial_audio/",
+      "source_register_section": "SR-AUDIO-DSP-ADVANCED"
+    },
+    {
+      "source_id": "AUDIO-ABLETON-ROUTING",
+      "title": "Routing and I/O — Ableton Live 12 Manual",
+      "url": "https://www.ableton.com/en/manual/routing-and-i-o/",
+      "source_register_section": "SR-AUDIO-DSP-ADVANCED"
+    },
+    {
+      "source_id": "AUDIO-FABFILTER-OVERSAMPLING",
+      "title": "Pro-L 2 Help — Oversampling",
+      "url": "https://www.fabfilter.com/help/pro-l/using/oversampling",
+      "source_register_section": "SR-AUDIO-DSP-ADVANCED"
+    },
+    {
+      "source_id": "AUDIO-SOS-OVERSAMPLING",
+      "title": "When Should You Use Oversampling?",
+      "url": "https://www.soundonsound.com/techniques/when-should-you-use-oversampling",
+      "source_register_section": "SR-AUDIO-DSP-ADVANCED"
     }
   ]
 }
