@@ -1392,6 +1392,30 @@
       "title": "Granular synthesis: a beginner’s guide",
       "url": "https://www.native-instruments.com/blogs/blog/granular-synthesis",
       "source_register_section": "SR-STUDIO-SAMPLE-SYNTHESIS"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-GROOVES",
+      "title": "Using Grooves — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/using-grooves/",
+      "source_register_section": "SR-STUDIO-DRUM-PROGRAMMING"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-MIDI-EDITING",
+      "title": "Editing MIDI — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/editing-midi/",
+      "source_register_section": "SR-STUDIO-DRUM-PROGRAMMING"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-MIDI-TOOLS",
+      "title": "MIDI Tools — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/midi-tools/",
+      "source_register_section": "SR-STUDIO-DRUM-PROGRAMMING"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-DRUM-RACKS",
+      "title": "Instrument, Drum and Effect Racks — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/",
+      "source_register_section": "SR-STUDIO-DRUM-PROGRAMMING"
     }
   ]
 }
