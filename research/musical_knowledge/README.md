@@ -43,6 +43,7 @@ This is a research design milestone. It does not add an Android runtime, alter t
 - Musical Foundations Pilot 5: records/musical_foundations_pilot_5.jsonl (4 draft records covering chord extensions and added notes, modal mixture, modulation and pivot chords, and blues harmony/melody).
 - DJ Performance Pilot 1: records/dj_performance_pilot_1.jsonl (4 draft records covering tempo versus pitch/key control, beatmatching and phase alignment, phrase matching, and cue points).
 - DJ Performance Pilot 2: records/dj_performance_pilot_2.jsonl (4 draft records covering transition selection, crossfader and crossfade curves, bass swaps and frequency-aware transitions, and gain staging/headphone monitoring).
+- DJ Performance Pilot 3: records/dj_performance_pilot_3.jsonl (4 draft records covering beat juggling and cue/loop preparation, scratching fundamentals, beat-synchronised effects, and live-set preparation and recovery).
 
 ## Promotion states
 
@@ -52,4 +53,4 @@ A record may also be rejected or superseded. Only approved records may enter a p
 
 ## Current boundary
 
-The source register, Musical Foundations Pilots 1–5 and DJ Performance Pilots 1–2 are present. All thirty-two records remain draft and not reviewed; they are not approved for retrieval packaging or training. A deterministic validator checks JSON Schema conformance across all seven corpus files, unique record IDs across the combined corpus, source-registry membership and URL agreement, citation locators/support claims, and review/promotion gates. CI runs the validator and unit tests on scoped changes to this branch. Passing structural validation does not establish musical correctness or specialist approval. Do not begin model training or runtime integration as part of this milestone.
+The source register, Musical Foundations Pilots 1–5 and DJ Performance Pilots 1–3 are present. All thirty-six records remain draft and not reviewed; they are not approved for retrieval packaging or training. A deterministic validator checks JSON Schema conformance across all eight corpus files, unique record IDs across the combined corpus, source-registry membership and URL agreement, citation locators/support claims, and review/promotion gates. CI runs the validator and unit tests on scoped changes to this branch. Passing structural validation does not establish musical correctness or specialist approval. Do not begin model training or runtime integration as part of this milestone.
