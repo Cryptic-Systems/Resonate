@@ -785,3 +785,22 @@
 | STUDIO-ABLETON-SIDECHAIN | Live Audio Effect Reference — Sidechain Parameters | https://www.ableton.com/en/manual/live-audio-effect-reference/ | STUDIO-MIX-EXTERNAL-SIDECHAIN-001; STUDIO-MIX-ADVANCED-ROUTING-001 |
 | STUDIO-SOS-PARALLEL-COMPRESSION | Q. For parallel compression, should I use different tracks or a compressor’s wet/dry control? | https://www.soundonsound.com/sound-advice/q-parallel-compression-should-use-different-tracks-or-compressors-wetdry-control | STUDIO-MIX-PARALLEL-COMPRESSION-001 |
 | STUDIO-NZAMP-SESSION-LAYOUT | Mix session layout and suggested naming conventions | https://www.nzamp.org/mix-session-layout-and-suggested-naming-conventions/ | STUDIO-MIX-SESSION-ORGANISATION-001 |
+
+
+## SR-STUDIO-MASTERING — Mastering workflow, loudness and delivery
+
+- Scope: mastering versus mixing; pre-master preparation; programme loudness and loudness descriptors; true-peak metering and limiting; limiter/transient trade-offs; bit-depth reduction and dither; format-specific delivery and final quality control.
+- Sources: iZotope Learn (What Is Mastering?); EBU R 128 (Version 5.0, 2023); FabFilter Pro-L 2 Help (True Peak Limiting and Recommended Workflow); Sound On Sound (What Is Dither?); Apple Video and Audio Asset Guide.
+- Resonate use: Studio Production and Sound Design Pilot 11. Records explain general mastering and delivery principles. Broadcast and Apple-specific requirements are labelled as such and are not presented as universal music-release targets or Resonate export capabilities.
+- Limitations: loudness and true-peak requirements depend on the destination; limiter algorithms and dither implementations vary; no universal LUFS target, peak ceiling, limiter setting, file format or sample rate is prescribed.
+- Rights: publishers retain all rights. References only; no manual prose, standards text, article text, screenshots, diagrams, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-IZOTOPE-MASTERING | What Is Mastering? Music Mastering Basics | https://izotope.com/community/blog/what-is-mastering | STUDIO-MASTERING-ROLE-PREPARATION-001; STUDIO-MASTERING-LIMITER-DYNAMICS-001 |
+| STUDIO-EBU-R128 | EBU R 128 — Audio Loudness Normalisation and Permitted Maximum Level | https://tech.ebu.ch/publications/r128 | STUDIO-MASTERING-LOUDNESS-METERING-001; STUDIO-MASTERING-DELIVERY-QC-001 |
+| STUDIO-FABFILTER-TRUEPEAK | FabFilter Pro-L 2 Help — True Peak Limiting | https://www.fabfilter.com/help/pro-l/using/truepeaklimiting | STUDIO-MASTERING-TRUE-PEAK-LIMITING-001 |
+| STUDIO-FABFILTER-LIMITER-WORKFLOW | FabFilter Pro-L 2 Help — Recommended Workflow | https://www.fabfilter.com/help/pro-l/using/recommendedworkflow | STUDIO-MASTERING-LIMITER-DYNAMICS-001 |
+| STUDIO-SOS-DITHER | Pro Tools Mastering Limiter Shootout: Part 2 — What Is Dither? | https://www.soundonsound.com/techniques/pro-tools-mastering-limiter-shootout-part-2 | STUDIO-MASTERING-DITHER-BITDEPTH-001 |
+| STUDIO-APPLE-AUDIO-ASSET-GUIDE | Apple Video and Audio Asset Guide | https://help.apple.com/itc/videoaudioassetguide/en.lproj/static.html | STUDIO-MASTERING-DELIVERY-QC-001 |
