@@ -29,6 +29,12 @@
 | OMT2-ROMAN | Roman Numerals | https://viva.pressbooks.pub/openmusictheory/chapter/roman-numerals/ | MF-HARMONY-001 |
 | OMT2-HARMONYINTRO | Introduction to Harmony, Cadences, and Phrase Endings | https://viva.pressbooks.pub/openmusictheory/chapter/intro-to-harmony/ | MF-HARMONY-001 |
 | OMT2-V7 | Strengthening Endings with V⁷ | https://viva.pressbooks.pub/openmusictheory/chapter/strengthening-endings-with-v7/ | MF-HARMONY-001 |
+| OMT2-MODEINTRO | Introduction to Diatonic Modes and the Chromatic Scale | https://viva.pressbooks.pub/openmusictheory/chapter/intro-to-diatonic-modes-and-the-chromatic-scale/ | MF-MODE-001 |
+| OMT2-DIATONICMODES | Diatonic Modes | https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-modes/ | MF-MODE-001 |
+| OMT2-CONSONANCE | Intervals — Consonance and Dissonance | https://viva.pressbooks.pub/openmusictheory/chapter/intervals/ | MF-CONSONANCE-001 |
+| OMT2-SPECIESMOTION | Introduction to Species Counterpoint | https://viva.pressbooks.pub/openmusictheory/chapter/species-counterpoint/ | MF-CONSONANCE-001, MF-VOICELEAD-001 |
+| OMT2-PHRASE | The Phrase, Archetypes, and Unique Forms | https://viva.pressbooks.pub/openmusictheory/chapter/phrase-archetypes-unique-forms/ | MF-CADENCE-001 |
+| OMT2-FOURTHSPECIES | Fourth-Species Counterpoint | https://viva.pressbooks.pub/openmusictheory/chapter/fourth-species-counterpoint/ | MF-VOICELEAD-001 |
 
 ## SR-OU-INTRO — The Open University's introductory music theory course
 
