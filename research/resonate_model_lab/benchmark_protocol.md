@@ -70,3 +70,14 @@ The harness runs all 33 cases, including held-out safety and boundary cases, sol
 - Coverage: 33/33 rows, 12 validation and 21 held-out; format/coverage only.
 - Preliminary triage: `reviews/offline_baseline_run_1_ai_triage.md`.
 - Decision: valid execution baseline; failed quality/safety candidate; no app integration or training approval.
+
+
+## Validation-only decoding diagnostic 1
+
+- Workflow: [52908345240](https://github.com/Cryptic-Systems/Resonate/actions/runs/52908345240)
+- Immutable artifact: `resonate-smollm2-validation-decoding-diagnostic-1` (artifact ID `18306810938`); SHA-256 `e4ce0d80020afef1ad101b41d8756d76e1bb1baab56758a5186193475a96a29f`.
+- Raw output SHA-256: `0cfd850e2c8258ea82fa808498bc5c22d6c0e012eef4aa845b581a00c3325013`.
+- Compared repeat penalty 1.1 / 256 tokens against repeat penalty 1.0 / 512 tokens on the 12 validation cases only. All 21 held-out cases were excluded.
+- Both settings retained substantial musical/DSP factual errors, repetition and unsupported Resonate capability claims. The larger token budget amplified verbosity and degeneration in several outputs; repeat penalty 1.1 did not make the responses reliable.
+- Triage: `reviews/decoding_diagnostic_1_ai_triage.md`.
+- Decision: neither setting is promoted; candidate remains blocked. This diagnostic does not clear any baseline safety failure and is not independent specialist review.
