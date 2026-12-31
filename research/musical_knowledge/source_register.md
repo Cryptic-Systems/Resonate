@@ -146,3 +146,19 @@
 - Limitations: key analysis is an estimate and product features are implementation-specific. Editorial set-building advice is a framework, not a universal performance rule. No genre stereotypes, fixed BPM rules or mandatory energy curve are asserted.
 - Rights: these publisher and vendor materials are references only. The records contain original synthesis; no source text, images or media are bundled.
 - Accessed: 2026-12-31.
+
+
+### Additional references — DJ Performance Pilot 5
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| SERATO-BEATGRIDS | Beatgrids | https://support.serato.com/hc/en-us/articles/18047547231247-Beatgrids | DJ-BEATGRID-001 |
+| SERATO-EDITING-BEATGRIDS | Editing Beatgrids | https://support.serato.com/hc/en-us/articles/227626988-Editing-Beatgrids | DJ-BEATGRID-001 |
+| TRAKTOR-MANUAL-BEATMATCH | TRAKTOR PRO 2 Manual — Manual Beatmatching | https://docs.native-instruments.com/pdf-guides/traktor/traktor_pro_2_manual_english.pdf | DJ-MANUAL-BEATMATCH-001 |
+| ALPHATHETA-XDJA-MIC | XDJ-AZ Instruction Manual — Microphone | https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Microphone/Microphone.htm | DJ-MIC-001 |
+| ALPHATHETA-XDJA-MONITOR | XDJ-AZ Instruction Manual — Monitoring sound | https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Monitoring_sound/Monitoring_sound.htm | DJ-MONITORING-001 |
+
+- Scope: beatgrid diagnosis and correction; manual tempo/phase alignment; microphone operation and feedback; headphone cueing and booth monitoring.
+- Limitations: cited controls and features are product-specific. Beatgrid support differs between fixed-tempo and tempo-varying material. No universal microphone EQ, gain or feedback settings are asserted.
+- Rights: vendor manuals and support articles are references only. Records contain original synthesis; no screenshots, manual text or media are bundled.
+- Accessed: 2026-12-31.
