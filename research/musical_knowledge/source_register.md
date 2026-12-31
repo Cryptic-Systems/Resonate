@@ -714,3 +714,23 @@
 | STUDIO-IZOTOPE-DRUMLAYERING | Layering Drums: Benefits, Pitfalls, and Techniques | https://izotope.com/community/blog/layering-drums-benefits-pitfalls-and-techniques | STUDIO-DRUM-TRANSIENT-SHAPING-001; STUDIO-DRUM-LAYER-ALIGNMENT-001; STUDIO-DRUM-PERCUSSION-PROCESSING-001; STUDIO-DRUM-BUS-PROCESSING-001 |
 | STUDIO-NI-KICKDESIGN | 7 ways to improve your kick drums | https://www.native-instruments.com/blogs/blog/7-ways-to-improve-your-kick-drums | STUDIO-DRUM-LAYER-ALIGNMENT-001; STUDIO-DRUM-TUNING-001 |
 | STUDIO-NI-TRANSIENT-MASTER | How to flip samples like the top 1% of producers | https://www.native-instruments.com/blogs/blog/how-to-flip-samples | STUDIO-DRUM-SAMPLE-DESIGN-001 |
+
+
+## SR-STUDIO-ARRANGEMENT — Arrangement, musical development and production structure
+
+- Sources: Ableton Live 12 Arrangement View and Automation references; Yamaha Creator Pass arrangement guide; Berklee Online arranging course overview; iZotope articles on arrangement and transitions.
+- Scope: song-section function and flexible form; energy, density, intensity and dynamic arc; transitions, anticipation and arrival; motif development and repetition/variation; instrumentation, register and musical roles; automation as time-based musical development.
+- Resonate use: Studio Production and Sound Design Pilot 7. Records distinguish broad musical principles from DAW-specific implementation, avoid universal bar-count formulas, and do not assume every song follows verse/chorus form.
+- Limitations: Ableton documentation describes its own timeline and automation implementation. Yamaha and iZotope articles provide practical production guidance. The Berklee video is a course overview, not a complete arranging textbook. Section labels, instrumentation and energy conventions vary across genres and musical traditions.
+- Rights: publishers retain all rights. References only; no manual prose, course content, article text, screenshots, diagrams, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-ABLETON-ARRANGEMENT | Arrangement View — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/arrangement-view/ | STUDIO-ARRANGEMENT-SECTION-FUNCTION-001; STUDIO-ARRANGEMENT-MOTIF-DEVELOPMENT-001 |
+| STUDIO-ABLETON-AUTOMATION | Automation and Editing Envelopes — Ableton Live 12 Reference Manual | https://www.ableton.com/en/manual/automation-and-editing-envelopes/ | STUDIO-ARRANGEMENT-AUTOMATION-001 |
+| STUDIO-ABLETON-MODULATION | Automation — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/automation/ | STUDIO-ARRANGEMENT-AUTOMATION-001 |
+| STUDIO-YAMAHA-ARRANGING | How to Arrange Music: A Step-by-Step Guide for Beginners | https://yamahacreators.com/resources/how-to-arrange-music | STUDIO-ARRANGEMENT-SECTION-FUNCTION-001; STUDIO-ARRANGEMENT-TRANSITIONS-001 |
+| STUDIO-BERKLEE-ARRANGING | Arranging for Songwriters: Instrumentation and Production in Songwriting — course overview | https://www.youtube.com/watch?v=hDWeq19Kot0 | STUDIO-ARRANGEMENT-ENERGY-DENSITY-001; STUDIO-ARRANGEMENT-MOTIF-DEVELOPMENT-001; STUDIO-ARRANGEMENT-INSTRUMENTATION-001 |
+| STUDIO-IZOTOPE-ARRANGEMENT | Arranging Music for Better Mixdowns | https://izotope.com/community/blog/arranging-music-for-better-mixdown | STUDIO-ARRANGEMENT-ENERGY-DENSITY-001; STUDIO-ARRANGEMENT-INSTRUMENTATION-001 |
+| STUDIO-IZOTOPE-TRANSITIONS | How to Create Better Transitions in Your Mix | https://izotope.com/community/blog/how-to-create-better-transitions-in-your-mix | STUDIO-ARRANGEMENT-TRANSITIONS-001 |
