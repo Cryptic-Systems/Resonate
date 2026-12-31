@@ -43,9 +43,11 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 - [Pinned llama.cpp reference-runner workflow](../../.github/workflows/model-reference-runner.yml): builds a local CLI from the pinned source revision without downloading model weights.
 - `tools/model_lab/score_benchmark.py`: validates model outputs and prepares a transparent review report.
 - `tools/model_lab/run_offline_baseline.py`: runs the fixed 33-case baseline through the pinned local CLI inside a network-isolated container.
+- `tools/model_lab/run_decoding_diagnostic.py`: compares two decoding settings using only the 12 validation cases; the 21 held-out cases are excluded.
+- `.github/workflows/diagnose-offline-decoding.yml`: runs the validation-only decoding diagnostic offline and uploads immutable outputs.
 - `licenses/Apache-2.0.txt` and `licenses/SMOLLM2-NOTICE.md`: retain the model's upstream licence and attribution notice for complete-package auditing and future distribution.
 - `.github/workflows/run-offline-model-baseline.yml`: verifies exact model/runner artifacts, executes the baseline with Docker networking disabled and uploads raw outputs for human review.
-- `.github/workflows/model-lab-validation.yml`: fast Python syntax and model-lab unit-test workflow; research-only changes no longer need to rebuild the Android APK.
+- `.github/workflows/model-lab-validation.yml`: fast Python syntax and model-lab unit-test workflow. The existing Android CI trigger is unchanged and may also run on research-only pushes; the fast check supplements rather than replaces it.
 - `reviews/`: human rubric scores, one JSONL record per case and candidate.
 
 ## First experiment and approval gates
@@ -81,3 +83,8 @@ The six corrections identified in the AI-assisted internal review were checked a
 ## Corpus provenance and rights readiness
 
 The corpus-wide audit of all 217 pilot examples is recorded in [the provenance and rights-readiness report](reviews/corpus_provenance_rights_readiness_audit.md). It documents AI-assisted authorship, pinned source-code references, and project-owner authorization for all 217 examples under RRUL 1.0. The subsequent AI-assisted technical QA of all 50 Product Knowledge examples is recorded in [the Pilot 6 technical QA report](reviews/product_knowledge_pilot_6_ai_technical_qa.md). Rights authorization and AI-assisted review are not the same as technical training promotion.
+
+
+## Baseline run 1 — quality gate
+
+The first 33-case offline execution completed and passed artifact, isolation and output-coverage checks. Its preliminary AI-assisted failure triage is documented in [offline baseline run 1](reviews/offline_baseline_run_1_ai_triage.md). The raw run artifact is preserved unchanged; this is an execution baseline, not a passing model-quality result. The candidate is blocked from Android integration and training pending qualified rubric review and separate approvals. The next diagnostic varies repeat penalty and output budget on validation cases only; held-out cases remain excluded from tuning.
