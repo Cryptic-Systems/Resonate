@@ -697,3 +697,20 @@
 | STUDIO-ABLETON-MIDI-EDITING | Editing MIDI — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/editing-midi/ | STUDIO-DRUM-PATTERN-FOUNDATIONS-001; STUDIO-DRUM-STEP-SEQUENCING-001; STUDIO-DRUM-VELOCITY-ACCENTS-001; STUDIO-DRUM-PROBABILITY-VARIATION-001 |
 | STUDIO-ABLETON-MIDI-TOOLS | MIDI Tools — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/midi-tools/ | STUDIO-DRUM-STEP-SEQUENCING-001; STUDIO-DRUM-PROBABILITY-VARIATION-001 |
 | STUDIO-ABLETON-DRUM-RACKS | Instrument, Drum and Effect Racks — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/ | STUDIO-DRUM-PATTERN-FOUNDATIONS-001; STUDIO-DRUM-SAMPLE-BEAT-CONSTRUCTION-001 |
+
+
+## SR-STUDIO-DRUM-SOUNDDESIGN — Drum-sample design, transient shaping and percussion processing
+
+- Sources: Ableton Live 12 Live Instrument Reference (Drum Sampler and Impulse), Ableton Live 12 Live Audio Effect Reference (Drum Buss), iZotope's drum-layering article, and Native Instruments' kick-design and sample-flipping tutorials.
+- Scope: one-shot sample start/length, envelopes and pitch; transient attack/sustain shaping; layered sample roles, onset alignment and polarity interaction; kick/snare/percussion tuning; EQ, filtering, compression, saturation, gating and time-based effects; drum-bus cohesion and parallel processing.
+- Resonate use: Studio Production and Sound Design Pilot 6. The records distinguish general audio principles from Ableton-specific controls and specialist production examples. They avoid prescribing universal tuning targets or processor settings.
+- Limitations: Ableton documentation describes particular devices. iZotope and Native Instruments provide specialist production guidance rather than universal standards. Transient processors, samplers, pitch algorithms and bus implementations differ; source-dependent listening remains essential.
+- Rights: publishers retain all rights. References only; no manual prose, article text, screenshots, diagrams, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-ABLETON-DRUMBUSS | Live Audio Effect Reference — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/live-audio-effect-reference/ | STUDIO-DRUM-TRANSIENT-SHAPING-001; STUDIO-DRUM-PERCUSSION-PROCESSING-001; STUDIO-DRUM-BUS-PROCESSING-001 |
+| STUDIO-IZOTOPE-DRUMLAYERING | Layering Drums: Benefits, Pitfalls, and Techniques | https://izotope.com/community/blog/layering-drums-benefits-pitfalls-and-techniques | STUDIO-DRUM-TRANSIENT-SHAPING-001; STUDIO-DRUM-LAYER-ALIGNMENT-001; STUDIO-DRUM-PERCUSSION-PROCESSING-001; STUDIO-DRUM-BUS-PROCESSING-001 |
+| STUDIO-NI-KICKDESIGN | 7 ways to improve your kick drums | https://www.native-instruments.com/blogs/blog/7-ways-to-improve-your-kick-drums | STUDIO-DRUM-LAYER-ALIGNMENT-001; STUDIO-DRUM-TUNING-001 |
+| STUDIO-NI-TRANSIENT-MASTER | How to flip samples like the top 1% of producers | https://www.native-instruments.com/blogs/blog/how-to-flip-samples | STUDIO-DRUM-SAMPLE-DESIGN-001 |
