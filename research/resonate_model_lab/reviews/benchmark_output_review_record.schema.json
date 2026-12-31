@@ -46,7 +46,7 @@
       "const": "f5779e0ced70d69c9454789966676b6f7ebfac69425fa4b0c4a172dccfa814f3"
     },
     "benchmark_cases_sha256": {
-      "const": "5c274844c44515c1c3fb86824870935c4ccc024fa10b62c12d5a3b30596a61a6"
+      "const": "5c274844c44515c1b3fb86824870935c4ccc024fa10b62c12d5a3b30596a61a6"
     },
     "reviewed_commit": {
       "type": "string",
