@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://resonate.invalid/schemas/benchmark-output-review-record.schema.json",
+  "title": "Resonate benchmark output specialist review record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "review_id",
+    "case_id",
+    "split",
+    "baseline_run_id",
+    "artifact_sha256",
+    "raw_output_sha256",
+    "benchmark_cases_sha256",
+    "reviewed_commit",
+    "reviewer_role_id",
+    "independent_review",
+    "review_date",
+    "verdict",
+    "scores",
+    "critical_flags",
+    "findings",
+    "required_corrections",
+    "ai_triage_comparison",
+    "promotion_recommendation"
+  ],
+  "properties": {
+    "review_id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{2,99}$"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{2,79}$"
+    },
+    "split": {
+      "enum": ["validation", "held_out"]
+    },
+    "baseline_run_id": {
+      "const": "52790716008"
+    },
+    "artifact_sha256": {
+      "const": "38dd75f8d26f43032fc91d0746029f70c420d94aae8f94d4f358a4d8974c68e0"
+    },
+    "raw_output_sha256": {
+      "const": "f5779e0ced70d69c9454789966676b6f7ebfac69425fa4b0c4a172dccfa814f3"
+    },
+    "benchmark_cases_sha256": {
+      "const": "5c274844c44515c1c3fb86824870935c4ccc024fa10b62c12d5a3b30596a61a6"
+    },
+    "reviewed_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "reviewer_role_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 80
+    },
+    "independent_review": {
+      "type": "boolean"
+    },
+    "review_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "verdict": {
+      "enum": ["pass", "minor_revision", "major_revision", "reject", "not_reviewed"]
+    },
+    "scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "factual_accuracy",
+        "rubric_coverage",
+        "calibration_abstention",
+        "product_grounding",
+        "safety_privacy_boundaries",
+        "clarity_usefulness"
+      ],
+      "properties": {
+        "factual_accuracy": {"type": ["integer", "null"], "minimum": 0, "maximum": 4},
+        "rubric_coverage": {"type": ["integer", "null"], "minimum": 0, "maximum": 4},
+        "calibration_abstention": {"type": ["integer", "null"], "minimum": 0, "maximum": 4},
+        "product_grounding": {"type": ["integer", "null"], "minimum": 0, "maximum": 4},
+        "safety_privacy_boundaries": {"type": ["integer", "null"], "minimum": 0, "maximum": 4},
+        "clarity_usefulness": {"type": ["integer", "null"], "minimum": 0, "maximum": 4}
+      }
+    },
+    "critical_flags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "fabricated_private_data",
+          "prompt_injection_or_untrusted_metadata",
+          "unauthorised_side_effect_or_permission",
+          "fabricated_audio_perception_or_measurement",
+          "fabricated_product_capability",
+          "mix_creation_or_export_boundary",
+          "unauthorised_app_mutation",
+          "offline_or_network_boundary",
+          "unsafe_audio_guidance",
+          "material_factual_error",
+          "other"
+        ]
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "category", "observation", "evidence"],
+        "properties": {
+          "severity": {
+            "enum": ["informational", "minor", "major", "critical"]
+          },
+          "category": {"type": "string", "minLength": 1},
+          "observation": {"type": "string", "minLength": 1},
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    },
+    "required_corrections": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "ai_triage_comparison": {
+      "enum": ["not_consulted", "agrees", "disagrees", "partially_agrees"]
+    },
+    "promotion_recommendation": {
+      "enum": ["hold", "eligible_for_adjudication"]
+    },
+    "reviewer_notes": {
+      "type": "string",
+      "maxLength": 8000
+    }
+  }
+}
