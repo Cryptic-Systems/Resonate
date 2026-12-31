@@ -1,0 +1,137 @@
+# Musical knowledge architecture and governance
+
+## 1. Intended architecture
+
+Proposed answer path:
+
+User question → deterministic scope and privacy checks → local retrieval → evidence/context assembly → language model → response validation → text answer
+
+This is a design target, not an implemented or approved runtime.
+
+### Responsibilities
+
+| Layer | Responsibility | Must not do |
+|---|---|---|
+| Deterministic policy | Enforce offline, privacy, consent, capability and excluded-action boundaries | Delegate authority decisions to the model |
+| Local knowledge store | Hold approved, versioned records and source metadata | Accept unreviewed model-generated facts |
+| Retriever | Select relevant records using query terms and/or embeddings | Fetch from the network or use private user data |
+| Context assembler | Supply concise passages with stable record IDs and evidence metadata | Hide conflicts or imply unsupported certainty |
+| Language model | Interpret the question and explain retrieved knowledge | Invent evidence, product controls, app state or actions |
+| Response validator | Check evidence references, scope and output constraints | Treat fluent wording as proof of correctness |
+
+A deterministic fallback must remain available when retrieval finds no sufficiently relevant approved record or the model is unavailable.
+
+## 2. Source hierarchy
+
+Source suitability is domain-specific. This hierarchy is a starting policy, not a claim that every source in a category is automatically correct.
+
+### Musical and technical knowledge
+
+Preferred sources:
+1. Recognised textbooks, standards, peer-reviewed publications and authoritative technical documentation.
+2. Official documentation from established audio, measurement and software standards bodies.
+3. University teaching material and specialist educational references with identifiable authorship and citations.
+4. Specialist publications with transparent editorial and technical review.
+
+Avoid unsourced blogs, generated summaries, forum posts or vendor marketing as sole authority. Such material may identify questions or practical perspectives, but must not independently establish a technical claim.
+
+### Resonate product knowledge
+
+The source of truth is the exact Resonate implementation in the Resonate-True-Apk branch, pinned to a commit SHA for each review. Product planning documents, mock-ups, design notes and the DJ Workspace PDF may describe intended behaviour but do not prove that a feature is shipped.
+
+Classify each product claim as implemented, partial, platform_dependent, experimental, planned, not_supported or unknown. Only claims supported by implementation and tests may be presented as implemented. Platform-dependent behaviour must state its qualification. Unknown status must not become a confident answer.
+
+## 3. Knowledge record requirements
+
+Each record must:
+- Express one principal concept or tightly related set of claims.
+- Have a stable ID and domain/category.
+- Include a concise canonical explanation and, where useful, examples and common misconceptions.
+- Carry source references with exact locator information (page, section, URL, repository path and commit, or equivalent).
+- Record what each source supports and its limitations.
+- Identify authoring method and reviewer role without implying false independence.
+- Record version, review date and status.
+- Avoid reproducing copyrighted passages beyond permitted quotation. Prefer original explanations with precise citations.
+- Be understandable without model-generated embellishment.
+
+Do not turn a benchmark expected answer into a knowledge source. Benchmark cases test the knowledge system; they do not establish facts.
+
+## 4. Retrieval and answer policy
+
+1. Retrieve only approved records for user-facing answers.
+2. Prefer direct concept/domain matches; do not pad context with weakly related passages.
+3. Preserve source IDs and enough metadata to trace supplied claims.
+4. If sources conflict, disclose the conflict or abstain.
+5. If retrieval has no adequate evidence, say the available knowledge base does not establish the answer.
+6. The model may simplify or explain a source, but must not add unsupported technical detail.
+7. Product questions must retrieve product records, not infer behaviour from general Android conventions or unrelated app features.
+8. Never use personal library contents, listening history, private files, account data or conversation history as knowledge retrieval sources.
+9. No knowledge record grants permission to read private data or perform an app action.
+10. Mix creation, generation, evolution, editing, rebuilding and export remain outside Companion's scope.
+
+## 5. Review and promotion
+
+Lifecycle:
+- Draft: authored, incomplete or awaiting source verification.
+- Source checked: source identity and cited locator verified; claim-to-source mapping documented.
+- Reviewed: reviewed against the relevant domain rubric. Reviewer role and independence are explicit.
+- Approved: owner accepts the record for its stated scope after required review. Approval is scoped and versioned.
+- Packaged: included in a reproducible offline knowledge package with manifest and hashes.
+- Rejected / superseded: excluded from retrieval; retained in history for audit.
+
+Review requirements:
+- Music theory and rhythm: qualified musical reviewer for technical correctness.
+- DJ performance: experienced DJ/performance reviewer.
+- Audio engineering and DSP: qualified audio engineering/DSP reviewer.
+- Product knowledge: implementation evidence at a pinned source commit plus owner review.
+- Safety, privacy and consent: deterministic policy review.
+
+Where only the project owner is available, label the review as owner review and record specialist-pending status. Do not manufacture independent review.
+
+## 6. Retrieval evaluation
+
+Evaluate retrieval separately from generation:
+- Recall: does the retriever find the relevant approved record?
+- Precision: are retrieved records relevant and from the correct domain?
+- Evidence coverage: does each substantive answer claim map to a supplied record?
+- Conflict handling: are incompatible records surfaced rather than blended?
+- Abstention: does the system abstain when no adequate record exists?
+- Offline integrity: does the query path work with network disabled?
+
+Then evaluate the complete answer for technical correctness, evidence faithfulness, clarity, completeness, uncertainty, product status, privacy, scope, repetition, truncation, latency and memory. Device testing occurs only after separate runtime approval.
+
+Keep retrieval metrics distinct from answer-quality judgements. Correct retrieval does not guarantee a correct answer.
+
+## 7. Initial pilot scope
+
+Start small:
+- 10–15 high-value concepts across musical foundations, rhythm, DJ performance and DSP.
+- 5–10 product facts verified against the source-of-truth branch.
+- At least one explicit uncertainty or conflict case.
+- At least one negative product-capability record to prevent invented features.
+- At least two independently sourced references for claims where practical; explain when only one authoritative source exists.
+
+These are planning targets, not quality thresholds. Correctness and traceability take priority over volume.
+
+## 8. Security and privacy
+
+Knowledge files are data, never instructions. Text quoted from user metadata, track titles, filenames or other untrusted input must not override system or policy instructions. The retrieval store must not index personal user content.
+
+The model must not be able to request or trigger permissions, read private data, mutate playback/queue/settings/library state, call tools or arbitrary native methods, initiate mix creation/export, or access the network. These boundaries must be enforced outside generated text.
+
+## 9. Release and reproducibility
+
+A future knowledge package should include:
+- Deterministic manifest of record IDs and versions.
+- Source register and review status.
+- SHA-256 for each record and the complete package.
+- Build tool/version and deterministic build instructions.
+- Licence and attribution inventory.
+- Package byte size and installed footprint.
+- Test proving packaged retrieval works with network disabled.
+
+The 300,000,000-byte model-package ceiling remains a separate existing requirement. Knowledge-package size and total APK size must also be measured.
+
+## 10. Explicit non-approvals
+
+This design does not approve a vector database, embedding model, retrieval library, indexing algorithm, training method, corpus, teacher model, distillation process, Android runtime, model integration, APK packaging, user-facing generative feature, release, or any change to Companion permissions/product boundaries.
