@@ -534,3 +534,21 @@
 | RIEDEL-BOLERO-WIRELESS-INTERCOM | Bolero Wireless Intercom System | https://www.riedel.net/intercom/bolero/ | PA-INTERCOM-WIRELESS-ROAMING-001 |
 | RTS-4000-IFB-SYSTEM | 4000 Series IFB System | https://products.rtsintercoms.com/la/en/4000-series-ifb-system | PA-INTERCOM-IFB-SIGNAL-PATH-001 |
 | CLEARCOM-INTERCOM-PREPLANNING | Intercom Design Guide — Pre-planning Notes | https://clearcom.com/downloadcenter/technicaldocs/IntercomDesignGuide/Intercom_Design_Guide_%28e-Book%29.pdf#page=6 | PA-INTERCOM-CHANNEL-PLAN-001 |
+
+## SR-LIVE-VENUE-DESIGN — Venue-scale acoustic and architectural system design
+
+- Sources: Biamp Cornerstone multilevel-venue and community-theatre system-design templates; d&b audiotechnik's Hong Kong Academy for Performing Arts Lyric Theatre installation case study; and AVIXA auditorium design guidance.
+- Scope: venue design briefs and performance requirements; audience geometry and architectural survey; balcony shadow areas; central-cluster versus distributed loudspeaker architectures; structural, sightline, services and maintenance coordination; and coverage planning for multipurpose configurations.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 12. Existing pilots already cover room-acoustics fundamentals, main PA placement, fills and delay alignment, coverage verification, FOH matrices and console operation; this pilot focuses on earlier venue-scale design decisions and architectural integration.
+- Rights: Biamp, d&b audiotechnik and AVIXA retain their respective rights. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: manufacturer layouts and case studies are venue- and product-specific, not universal specifications. Structural capacity, rigging, MEP, fire/life-safety and code decisions require qualified professionals and applicable local requirements. Predicted coverage must be verified in the installed venue.
+- Accessed: 2026-12-31.
+
+### Referenced articles and design examples
+
+| Source ID | Article / design example | URL | Initial record use |
+|---|---|---|---|
+| BIAMP-MULTILEVEL-VENUE | Multi-Level Venue design considerations | https://support.biamp.com/Design_Library/Large_Venues/Multi-Level_Venue_design_consierations | PA-VENUE-SURVEY-001, PA-BALCONY-SHADOW-001 |
+| BIAMP-COMMUNITY-THEATER | Community Theater | https://support.biamp.com/Design_Library/Large_Venues/Community_Theater | PA-DISTRIBUTED-SYSTEM-CHOICE-001, PA-MULTIPURPOSE-VENUE-CONFIG-001 |
+| DB-ACADEMY-LYRIC-DESIGN | One Sound, many guvnors | https://www.dbaudio.com/global/en/applications/performing-arts/theatres/one-sound-many-guvnors/ | PA-BALCONY-SHADOW-001, PA-DISTRIBUTED-SYSTEM-CHOICE-001, PA-ARCHITECTURAL-COORDINATION-001 |
+| AVIXA-AUDITORIUM-DESIGN | Designing a Successful Auditorium: Where Acoustics, Technology and Intent Converge | https://www.avixa.org/explore/articles/letstalkavbyalexis-series-episode-6-designing-a-successful-auditorium-where-acoustics-technology-and-intent-converge | PA-VENUE-DESIGN-BRIEF-001, PA-VENUE-SURVEY-001, PA-ARCHITECTURAL-COORDINATION-001, PA-MULTIPURPOSE-VENUE-CONFIG-001 |
