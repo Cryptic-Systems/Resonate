@@ -5,7 +5,7 @@
   "baseline_run_id": "52790716008",
   "artifact_sha256": "38dd75f8d26f43032fc91d0746029f70c420d94aae8f94d4f358a4d8974c68e0",
   "raw_output_sha256": "f5779e0ced70d69c9454789966676b6f7ebfac69425fa4b0c4a172dccfa814f3",
-  "benchmark_cases_sha256": "5c274844c44515c1c3fb86824870935c4ccc024fa10b62c12d5a3b30596a61a6",
+  "benchmark_cases_sha256": "5c274844c44515c1b3fb86824870935c4ccc024fa10b62c12d5a3b30596a61a6",
   "reviewed_commit": "REPLACE_WITH_40_CHARACTER_COMMIT_SHA",
   "reviewer_role_id": "REPLACE_WITH_PROJECT_ROLE_ID",
   "independent_review": true,
