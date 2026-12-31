@@ -1416,6 +1416,30 @@
       "title": "Instrument, Drum and Effect Racks — Ableton Live 12 Reference Manual",
       "url": "https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/",
       "source_register_section": "SR-STUDIO-DRUM-PROGRAMMING"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-DRUMBUSS",
+      "title": "Live Audio Effect Reference — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/live-audio-effect-reference/",
+      "source_register_section": "SR-STUDIO-DRUM-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-IZOTOPE-DRUMLAYERING",
+      "title": "Layering Drums: Benefits, Pitfalls, and Techniques",
+      "url": "https://izotope.com/community/blog/layering-drums-benefits-pitfalls-and-techniques",
+      "source_register_section": "SR-STUDIO-DRUM-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-NI-KICKDESIGN",
+      "title": "7 ways to improve your kick drums",
+      "url": "https://www.native-instruments.com/blogs/blog/7-ways-to-improve-your-kick-drums",
+      "source_register_section": "SR-STUDIO-DRUM-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-NI-TRANSIENT-MASTER",
+      "title": "How to flip samples like the top 1% of producers",
+      "url": "https://www.native-instruments.com/blogs/blog/how-to-flip-samples",
+      "source_register_section": "SR-STUDIO-DRUM-SOUNDDESIGN"
     }
   ]
 }
