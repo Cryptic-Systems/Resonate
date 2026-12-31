@@ -62,8 +62,7 @@
 - Institution: University of Puget Sound.
 - Scope: openly available college-level music theory textbook including pitch, major/minor scales, rhythm, intervals, triads, harmony, non-chord tones and melodic analysis.
 - Licence/redistribution: the cited LibreTexts versions of these Hutchinson chapters identify GNU Free Documentation License 1.3. Verify the exact licence and attribution notice for each chapter and any embedded asset before redistribution; do not assume all versions or media share identical terms.
-- Resonate use: reference and fact-checking for original paraphrased explanations. No source chapter text or media is bundled.
-- Accessed: 2026-12-31.
+- Resonate use: reference and fact-checking for original paraphrased explanations. No source chapter text or media is bundled.- Accessed: 2026-12-31.
 
 ### Referenced chapters
 
@@ -127,8 +126,7 @@
 | ALPHATHETA-XDJA-BEATFX | XDJ-AZ Instruction Manual — Beat FX | https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Beat_FX/Beat_FX.htm | DJ-FX-TIMING-001 |
 | SERATO-LIBRARY-ORGANIZATION | The Most Professional Way to Organize and Manage your Music Library with Serato DJ | https://support.serato.com/hc/en-us/articles/202538530-The-Most-Professional-Way-to-Organize-and-Manage-your-Music-Library-with-Serato-DJ | DJ-SET-RESILIENCE-001 |
 | BPM-SUPREME-DJ-EMERGENCIES | How to Be Ready for Gear Malfunctions and DJ Booth Disasters | https://blog.bpmmusic.io/news/how-to-be-ready-for-gear-malfunctions-and-dj-booth-disasters/ | DJ-SET-RESILIENCE-001 |
-| DJTECHTOOLS-RECOVERY | When Things Go Wrong: How to Recover from Your Worst DJ Fails | https://djtechtools.com/2019/11/18/when-things-go-wrong-how-to-recover-from-your-worst-dj-fails/ | DJ-SET-RESILIENCE-001 |
-| DJSTUDIO-RELIABILITY-PLAYBOOK | Reliability Playbook for Beginner DJs | https://dj.studio/blog/reliability-playbook-beginner-djs-setup | DJ-SET-RESILIENCE-001 |
+| DJTECHTOOLS-RECOVERY | When Things Go Wrong: How to Recover from Your Worst DJ Fails | https://djtechtools.com/2019/11/18/when-things-go-wrong-how-to-recover-from-your-worst-dj-fails/ | DJ-SET-RESILIENCE-001 || DJSTUDIO-RELIABILITY-PLAYBOOK | Reliability Playbook for Beginner DJs | https://dj.studio/blog/reliability-playbook-beginner-djs-setup | DJ-SET-RESILIENCE-001 |
 
 
 ### Additional references — DJ Performance Pilot 4
@@ -192,8 +190,7 @@
 
 - Sources: Avid stereo-imaging guidance; Sound On Sound technical articles on phase, polarity and comb filtering; Ableton Live 12 effect reference; and sonible stereo width/correlation documentation.
 - Scope: stereo imaging and mono compatibility; polarity versus time-related phase; comb filtering; delay and feedback; reverberation; modulation effects; and nonlinear distortion/saturation.
-- Resonate use: original explanations and technical fact-checking for Audio Engineering and DSP Pilot 2. Product-specific plugin controls are not treated as universal definitions.
-- Rights: publisher and vendor materials remain subject to their own copyright/licence. References only; no source prose, diagrams, screenshots or media are bundled.
+- Resonate use: original explanations and technical fact-checking for Audio Engineering and DSP Pilot 2. Product-specific plugin controls are not treated as universal definitions.- Rights: publisher and vendor materials remain subject to their own copyright/licence. References only; no source prose, diagrams, screenshots or media are bundled.
 - Limitations: stereo and phase diagnostics depend on source material, monitoring and routing; effect algorithms and parameter labels vary by product. No universal mix presets or feedback values are asserted.
 - Accessed: 2026-12-31.
 
@@ -258,3 +255,27 @@
 | AUDIO-ITU-BS1387 | Recommendation ITU-R BS.1387-1 — Method for objective measurements of perceived audio quality | https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1387-1-200111-S%21%21PDF-E.pdf | AE-PSYCHOACOUSTIC-MASKING-001 |
 | AUDIO-YORK-PSYCHOACOUSTICS | Music Technology — Psychoacoustics | https://sites.google.com/york.ac.uk/music-technology-masterclass/home/2-psychoacoustics | AE-PSYCHOACOUSTIC-MASKING-001 |
 | AUDIO-AES-ARTIFACTS | Perceptual Audio Codecs — Artifacts in frequency and their variation in time (Birdies) | https://www.audiolabs-erlangen.de/content/resources/aesCodingTutorial/birdies.html | AE-CODECS-FORMATS-001, AE-CRITICAL-LISTENING-001 |
+
+## SR-AUDIO-DSP-ACOUSTICS — Room acoustics, microphones, monitoring, mastering and measurement
+
+- Sources: Genelec room-acoustics, monitor-placement and calibration guidance; Shure microphone-technique and feedback education; Audio Engineering Society loudness resources; EBU R 128; and Room EQ Wizard measurement documentation.
+- Scope: direct sound and reflections, reverberation and room modes; microphone transducer and polar-pattern behaviour; acoustic feedback; monitor placement and calibration; mastering loudness/peak distinctions and delivery verification; and repeatable system measurements.
+- Resonate use: original explanations and technical fact-checking for Audio Engineering and DSP Pilot 5. Manufacturer procedures and standards are scoped to their documented systems or delivery contexts.
+- Rights: publisher, standards and vendor material remain subject to their respective copyright/licence. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: room and measurement results depend on geometry, positions, hardware, calibration and method. EBU R 128 is a broadcast recommendation, not a universal music-platform target. No universal microphone distance, EQ, monitor calibration level or mastering preset is asserted.
+- Accessed: 2026-12-31.
+
+### Referenced articles, standards and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| AUDIO-GENELEC-ROOM | How to Improve Room Acoustics | https://www.genelec.com/improving-room-acoustics | AE-ROOM-ACOUSTICS-001 |
+| AUDIO-SHURE-MIC-TECHNIQUES | Microphone Techniques for Recording | https://www.shure.com/en-US/docs/education/microphone-techniques-for-recording | AE-MICROPHONE-001 |
+| AUDIO-SHURE-FEEDBACK | How to Control Feedback in a Sound System | https://www.shure.com/en-US/insights/how-to-control-feedback-in-a-sound-system | AE-ACOUSTIC-FEEDBACK-001 |
+| AUDIO-GENELEC-CALIBRATION | How to Calibrate Your Monitoring System | https://www.genelec.de/en/web/site/studio-monitor-calibration | AE-MONITORING-001 |
+| AUDIO-GENELEC-PLACEMENT | Studio Monitor Placement | https://www.genelec.com/monitor-placement/ | AE-ROOM-ACOUSTICS-001, AE-MONITORING-001 |
+| AUDIO-AES-LOUDNESS | Loudness Basics | https://aes.org/resources/audio-topics/loudness-project/loudness-basics/ | AE-MASTERING-DELIVERY-001 |
+| AUDIO-EBU-R128-2023 | EBU R 128-2023 — Audio loudness normalisation and permitted maximum level | https://tech.ebu.ch/docs/r/r128.pdf | AE-MASTERING-DELIVERY-001 |
+| AUDIO-AES-STREAMING | AESTD1008: Recommendations for Loudness of Internet Audio Streaming and On-Demand Distribution | https://aes.org/community/technical-council/technical-document-aestd1008/ | AE-MASTERING-DELIVERY-001 |
+| AUDIO-REW-GETTING-STARTED | Getting Started with REW | https://www.roomeqwizard.com/help/help_en-GB/html/gettingstarted.html | AE-MEASUREMENT-DIAGNOSTICS-001 |
+| AUDIO-REW-FEATURES | REW Features and Screenshots | https://www.roomeqwizard.com/features.html | AE-MEASUREMENT-DIAGNOSTICS-001 |
