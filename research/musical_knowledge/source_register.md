@@ -301,3 +301,25 @@
 | AUDIO-ABLETON-ROUTING | Routing and I/O — Ableton Live 12 Manual | https://www.ableton.com/en/manual/routing-and-i-o/ | AE-ROUTING-SENDS-001 |
 | AUDIO-FABFILTER-OVERSAMPLING | Pro-L 2 Help — Oversampling | https://www.fabfilter.com/help/pro-l/using/oversampling | AE-OVERSAMPLING-001 |
 | AUDIO-SOS-OVERSAMPLING | When Should You Use Oversampling? | https://www.soundonsound.com/techniques/when-should-you-use-oversampling | AE-OVERSAMPLING-001 |
+
+
+## SR-LIVE-SOUND — Live sound reinforcement, loudspeaker coverage and safe listening
+
+- Sources: QSC's practical live-sound loudspeaker-placement series; an Audio Engineering Society tutorial overview on subwoofer system design; the World Health Organization's Global standard for safe listening venues and events; and existing Room EQ Wizard measurement documentation.
+- Scope: loudspeaker directivity and audience coverage; main PA placement and vertical coverage; fill-loudspeaker time alignment; subwoofer arrays and cardioid radiation; repeatable coverage verification; and audience sound-exposure monitoring.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 1. The QSC articles are practical educational guidance with model-specific examples; the AES page is an overview of a technical tutorial; the WHO publication is a venue/event standard.
+- Rights: QSC, AES and WHO materials remain subject to their respective copyright and terms. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: loudspeaker coverage and array behaviour depend on the actual equipment, frequency, venue geometry and deployment. QSC examples are not universal design values. The WHO reference-position sound-level limit does not guarantee identical exposure at every audience location; local requirements may also apply.
+- Accessed: 2026-12-31.
+
+### Referenced articles and standards
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| QSC-LIVE-PLACEMENT-II | Practical Tips on Loudspeaker Placement for Live Sound (Part II) | https://blogs.qsc.com/live-sound/practical-tips-on-loudspeaker-placement-for-live-sound-part-ii/ | PA-SUBWOOFER-ARRAYS-001 |
+| QSC-LIVE-PLACEMENT-III | Practical Tips on Loudspeaker Placement for Live Sound (Part III) | https://blogs.qsc.com/live-sound/practical-tips-on-loudspeaker-placement-for-live-sound-part-iii/ | PA-DIRECTIVITY-001, PA-PLACEMENT-001, PA-COVERAGE-VERIFY-001 |
+| QSC-LIVE-PLACEMENT-IV | Practical Tips on Loudspeaker Placement for Live Sound (Part IV) | https://blogs.qsc.com/live-sound/practical-tips-on-loudspeaker-placement-for-live-sound-part-iv/ | PA-PLACEMENT-001, PA-DELAY-FILLS-001 |
+| AES-LIVE-SUBWOOFER-DESIGN | Live Sound Subwoofer System Design | https://aes.digitellinc.com/p/s/live-sound-subwoofer-system-design-34 | PA-SUBWOOFER-ARRAYS-001 |
+| WHO-SAFE-LISTENING-VENUES | Global standard for safe listening venues and events | https://iris.who.int/bitstream/handle/10665/352277/9789240043114-eng.pdf | PA-SAFE-LISTENING-001 |
+| AUDIO-REW-GETTING-STARTED | Getting Started with REW | https://www.roomeqwizard.com/help/help_en-GB/html/gettingstarted.html | PA-DELAY-FILLS-001, PA-COVERAGE-VERIFY-001 |
+
