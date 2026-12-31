@@ -2272,6 +2272,380 @@
       "limitations": [
         "Tests cover the named cases and do not prove every end-to-end device scenario."
       ]
+    },
+    {
+      "source_id": "RESONATE-INTELLIGENCE-PATTERN-STORE",
+      "source_type": "resonate_source_code",
+      "title": "Intelligence pattern store",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_pattern_store.dart",
+      "locator": "bucketKey, stateFor, learnFromRecentEvents, record",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Compact weekday/three-hour listening aggregates and idempotent event learning."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-SEEK",
+      "source_type": "resonate_source_code",
+      "title": "Intelligence seek memory",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_seek_memory.dart",
+      "locator": "record, summarizeAll, SeekEvidence.strength",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Bounded song-position seek/replay evidence, not audio content."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-COMPANION",
+      "source_type": "resonate_source_code",
+      "title": "Intelligence Companion profile",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_companion_profile.dart",
+      "locator": "readPreferenceSignals, build",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Evidence-backed local listening tendencies and contextual confidence."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-CONTINUITY",
+      "source_type": "resonate_source_code",
+      "title": "Intelligence mix continuity",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_mix_continuity.dart",
+      "locator": "evaluate, remember, continuityPrior",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Post-creation listening outcome indicators and recency-weighted prior."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-LONGMIX",
+      "source_type": "resonate_source_code",
+      "title": "Intelligence long-mix memory",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_long_mix_memory.dart",
+      "locator": "remember, recent",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Bounded section metadata memory, not audio."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-READINESS",
+      "source_type": "resonate_source_code",
+      "title": "DJ analysis readiness model",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/models/dj_analysis_readiness.dart",
+      "locator": "evaluate, minimumProfileReady, featureCoverage, waveform interval union",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Feature-level readiness and measured waveform coverage."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-ANALYSISSVC",
+      "source_type": "resonate_source_code",
+      "title": "DJ analysis service",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_analysis_service.dart",
+      "locator": "getReadiness, getProfile, _profileIsValid, cancelCurrentAnalysis",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Feature readiness, stale-profile rejection and analysis cancellation."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-PROFILE",
+      "source_type": "resonate_source_code",
+      "title": "DJ profile builder",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/analysis/dj_profile_builder.dart",
+      "locator": "fromAnalysis, _energyCurve, _confidence",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Deterministic fallback profiles and estimated curve fields."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-RISK",
+      "source_type": "resonate_source_code",
+      "title": "DJ transition risk engine",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_risk_engine.dart",
+      "locator": "evaluate, _hasTrustedSilenceNear, severity",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Evidence checks for transition risk."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-DRIFT",
+      "source_type": "resonate_source_code",
+      "title": "DJ beat drift corrector",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_beat_drift_corrector.dart",
+      "locator": "phaseDriftMs, decide",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Wall-clock next-beat timing and bounded speed correction."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-GAIN",
+      "source_type": "resonate_source_code",
+      "title": "DJ automatic gain match",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_automatic_gain_match.dart",
+      "locator": "plan, measured RMS/true-peak bounds",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Confidence-gated RMS gain correction constrained by true-peak headroom."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-AUTOEQ",
+      "source_type": "resonate_source_code",
+      "title": "DJ automatic EQ blend",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_automatic_eq_blend.dart",
+      "locator": "plan, temporary three-band offsets",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Temporary bounded three-band transition EQ."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-METER",
+      "source_type": "resonate_source_code",
+      "title": "DSP live meter policy",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dsp_live_meter_policy.dart",
+      "locator": "fromNativeStatus, fromNativeMap",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Finite per-deck native meter readings; configuration is not measurement."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-SYNCDSP",
+      "source_type": "resonate_source_code",
+      "title": "Equalizer and DVC synchronization",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/equalizer_dvc_sync.dart",
+      "locator": "_withDspControlLease, syncStudioBandsToNativeEq, syncSpeakerPolicy",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "DSP writes mediated by playback-control leases."
+      ],
+      "limitations": [
+        "Implementation evidence is pinned to the inspected revision and does not establish unimplemented behaviour."
+      ]
+    },
+    {
+      "source_id": "RESONATE-TREAD",
+      "source_type": "resonate_test",
+      "title": "DJ analysis readiness tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/models/dj_analysis_readiness_test.dart",
+      "locator": "Partial coverage, interval union, invalid segments and independent readiness",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Sparse waveform evidence is not full-track coverage."
+      ],
+      "limitations": [
+        "Tests cover named cases and do not prove every end-to-end scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-TPROFILE",
+      "source_type": "resonate_test",
+      "title": "DJ profile builder tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_profile_builder_test.dart",
+      "locator": "Measured key confidence and absolute cue bounds",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Confidence propagation and cue timestamp handling."
+      ],
+      "limitations": [
+        "Tests cover named cases and do not prove every end-to-end scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-TRISK",
+      "source_type": "resonate_test",
+      "title": "DJ risk engine tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_risk_engine_test.dart",
+      "locator": "Risk evaluation and trusted silence evidence",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Transition risk classification and evidence requirements."
+      ],
+      "limitations": [
+        "Tests cover named cases and do not prove every end-to-end scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-TDRIFT",
+      "source_type": "resonate_test",
+      "title": "DJ beat drift corrector tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_beat_drift_corrector_test.dart",
+      "locator": "Wall-clock phase drift and bounded speed correction",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Next-beat timing and conservative correction bounds."
+      ],
+      "limitations": [
+        "Tests cover named cases and do not prove every end-to-end scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-TGAIN",
+      "source_type": "resonate_test",
+      "title": "DJ automatic gain match tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_automatic_gain_match_test.dart",
+      "locator": "Confidence and measured RMS/true-peak validation",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Gain-match eligibility and peak-headroom limits."
+      ],
+      "limitations": [
+        "Tests cover named cases and do not prove every end-to-end scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-TEQ",
+      "source_type": "resonate_test",
+      "title": "DJ automatic EQ blend tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_automatic_eq_blend_test.dart",
+      "locator": "Progress bounds and temporary three-band curves",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "Finite progress and bounded EQ offsets."
+      ],
+      "limitations": [
+        "Tests cover named cases and do not prove every end-to-end scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-TMETER",
+      "source_type": "resonate_test",
+      "title": "DSP live meter policy tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dsp_live_meter_policy_test.dart",
+      "locator": "Per-deck meter parsing, configuration-only rejection, finite values",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "No fabricated meter readings from settings."
+      ],
+      "limitations": [
+        "Tests cover named cases and do not prove every end-to-end scenario."
+      ]
+    },
+    {
+      "source_id": "RESONATE-TSYNC",
+      "source_type": "resonate_test",
+      "title": "Equalizer and DVC synchronization tests",
+      "author_or_maintainer": "Cryptic-Systems",
+      "publisher_or_repository": "Resonate repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/equalizer_dvc_sync_test.dart",
+      "locator": "Safety override and background non-preemption during transitions",
+      "version_or_commit": "703395d822219c8b1678e0b26eafcc9c8b69e68a",
+      "publication_or_access_date": "2026-12-31",
+      "supports": [
+        "DSP arbitration respects transition ownership and safety priority."
+      ],
+      "limitations": [
+        "Tests cover named cases and do not prove every end-to-end scenario."
+      ]
     }
   ]
 }

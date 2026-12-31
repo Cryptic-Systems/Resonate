@@ -950,3 +950,37 @@
 | RESONATE-CROSSFADE-SETTINGS-TEST | [Crossfade settings tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/crossfade_settings_test.dart) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
 | RESONATE-NATIVE-DSP-PROCESSOR-TEST | [Native DSP AudioProcessor tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/dsp/DspEngineAudioProcessorTest.kt) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
 | RESONATE-LIVE-DSP-HANDLER-TEST | [Live DSP channel handler tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/LiveDspChannelHandlerTest.kt) | RESONATE-PRODUCT-DSP-EQ-GAIN-CROSSFADE-001 |
+
+
+## SR-RESONATE-PRODUCT-INTELLIGENCE-DSP-4 — Listening-pattern learning, analysis readiness and live DSP safeguards
+
+- Repository revision: `703395d822219c8b1678e0b26eafcc9c8b69e68a` on `Resonate-True-Apk`.
+- Scope: compact local listening-pattern learning and seek evidence; post-creation mix outcome continuity; DJ analysis readiness and measured-versus-derived profile features; transition risk and conservative beat-drift correction; RMS/true-peak constrained automatic gain and temporary EQ; native DSP telemetry integrity and playback-control arbitration.
+- Resonate use: source-of-truth implementation and regression-test evidence for Resonate Product / Intelligence and DSP Pilot 4. These are original summaries, not copied source code.
+- Limitations: behaviour scores and thresholds are implementation heuristics; readiness is not correctness; PCM analysis is sampled; live telemetry depends on supported native paths. Existing mix-memory knowledge does not grant Companion mix-authoring permissions.
+- Accessed: 2026-12-31.
+
+| Source ID | Source / test | Initial record use |
+|---|---|---|
+| RESONATE-INTELLIGENCE-PATTERN-STORE | [Intelligence pattern store](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_pattern_store.dart) | RESONATE-PRODUCT-INTELLIGENCE-LEARNING-001 |
+| RESONATE-SEEK | [Intelligence seek memory](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_seek_memory.dart) | RESONATE-PRODUCT-INTELLIGENCE-LEARNING-001 |
+| RESONATE-COMPANION | [Intelligence Companion profile](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_companion_profile.dart) | RESONATE-PRODUCT-INTELLIGENCE-LEARNING-001 |
+| RESONATE-CONTINUITY | [Intelligence mix continuity](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_mix_continuity.dart) | RESONATE-PRODUCT-INTELLIGENCE-MIX-CONTINUITY-001 |
+| RESONATE-LONGMIX | [Intelligence long-mix memory](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_long_mix_memory.dart) | RESONATE-PRODUCT-INTELLIGENCE-MIX-CONTINUITY-001 |
+| RESONATE-READINESS | [DJ analysis readiness model](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/models/dj_analysis_readiness.dart) | RESONATE-PRODUCT-DJ-READINESS-001 |
+| RESONATE-ANALYSISSVC | [DJ analysis service](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_analysis_service.dart) | RESONATE-PRODUCT-DJ-READINESS-001 |
+| RESONATE-PROFILE | [DJ profile builder](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/analysis/dj_profile_builder.dart) | RESONATE-PRODUCT-DJ-READINESS-001 |
+| RESONATE-RISK | [DJ transition risk engine](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_risk_engine.dart) | RESONATE-PRODUCT-DJ-RISK-DRIFT-001 |
+| RESONATE-DRIFT | [DJ beat drift corrector](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_beat_drift_corrector.dart) | RESONATE-PRODUCT-DJ-RISK-DRIFT-001 |
+| RESONATE-GAIN | [DJ automatic gain match](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_automatic_gain_match.dart) | RESONATE-PRODUCT-DJ-AUTOMATIC-GAIN-EQ-001 |
+| RESONATE-AUTOEQ | [DJ automatic EQ blend](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/intelligence/dj_automatic_eq_blend.dart) | RESONATE-PRODUCT-DJ-AUTOMATIC-GAIN-EQ-001 |
+| RESONATE-METER | [DSP live meter policy](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dsp_live_meter_policy.dart) | RESONATE-PRODUCT-DSP-TELEMETRY-ARBITRATION-001 |
+| RESONATE-SYNCDSP | [Equalizer and DVC synchronization](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/equalizer_dvc_sync.dart) | RESONATE-PRODUCT-DSP-TELEMETRY-ARBITRATION-001 |
+| RESONATE-TREAD | [DJ analysis readiness tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/models/dj_analysis_readiness_test.dart) | RESONATE-PRODUCT-DJ-READINESS-001 |
+| RESONATE-TPROFILE | [DJ profile builder tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_profile_builder_test.dart) | RESONATE-PRODUCT-DJ-READINESS-001 |
+| RESONATE-TRISK | [DJ risk engine tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_risk_engine_test.dart) | RESONATE-PRODUCT-DJ-RISK-DRIFT-001 |
+| RESONATE-TDRIFT | [DJ beat drift corrector tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_beat_drift_corrector_test.dart) | RESONATE-PRODUCT-DJ-RISK-DRIFT-001 |
+| RESONATE-TGAIN | [DJ automatic gain match tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_automatic_gain_match_test.dart) | RESONATE-PRODUCT-DJ-AUTOMATIC-GAIN-EQ-001 |
+| RESONATE-TEQ | [DJ automatic EQ blend tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_automatic_eq_blend_test.dart) | RESONATE-PRODUCT-DJ-AUTOMATIC-GAIN-EQ-001 |
+| RESONATE-TMETER | [DSP live meter policy tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dsp_live_meter_policy_test.dart) | RESONATE-PRODUCT-DSP-TELEMETRY-ARBITRATION-001 |
+| RESONATE-TSYNC | [Equalizer and DVC synchronization tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/equalizer_dvc_sync_test.dart) | RESONATE-PRODUCT-DSP-TELEMETRY-ARBITRATION-001 |
