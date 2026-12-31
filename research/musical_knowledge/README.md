@@ -1,0 +1,43 @@
+# Resonate Musical Knowledge Foundation
+
+**Status:** architecture and governance proposal; no knowledge corpus is approved or bundled yet.
+
+## Purpose
+
+Build a trustworthy, offline knowledge layer for Resonate Companion. The knowledge layer supplies verified domain information and product-grounded facts to a language model, rather than relying on model parameters alone.
+
+This is a research design milestone. It does not add an Android runtime, alter the APK, expose generative inference, authorise training, or change Companion permissions.
+
+## Design principles
+
+1. Knowledge before generation: facts and product claims need inspectable sources independent of model output.
+2. Offline by construction: no runtime web search, cloud retrieval, telemetry or remote teacher.
+3. Evidence attached to every claim: source identity, locator, version/date where applicable, reviewer status and provenance.
+4. Separate domains: music theory, rhythm, DJ practice, audio engineering/DSP and Resonate product behaviour have distinct evidence requirements.
+5. No silent inference: unsupported gaps, conflicts and uncertainty remain visible.
+6. Model as explainer, not authority: it may summarise retrieved material but cannot invent evidence, controls, capabilities or measurements.
+7. Deterministic boundaries: privacy, consent, capability and action restrictions are enforced outside the model.
+8. Evaluation separation: existing benchmark cases and outputs remain evaluation-only.
+
+## Initial subject areas
+
+- Musical foundations: pitch, frequency, intervals, scales, keys, chords, harmony and terminology.
+- Rhythm and meter: pulse, beat, subdivision, tempo, meter, time signatures, syncopation, swing and polyrhythm.
+- DJ performance: beatmatching, tempo matching, beat-phase alignment, phrasing, transitions, cueing, gain staging and monitoring.
+- Audio engineering and DSP: signal flow, filters, equalisation, dynamics, compression, clipping, headroom, stereo, effects, sampling and digital audio.
+- Resonate product knowledge: implemented features, platform-dependent behaviour, settings, permissions, limitations, privacy, troubleshooting and explicit non-capabilities.
+
+## Documents
+
+- Architecture and governance: architecture_and_governance.md
+- Knowledge record schema: knowledge_record.schema.json
+
+## Promotion states
+
+draft → source_checked → reviewed → approved → packaged
+
+A record may also be rejected or superseded. Only approved records may enter a production knowledge package. Each transition must be auditable. Owner review is not represented as independent specialist review.
+
+## Current boundary
+
+No factual knowledge content is approved by this document. The next work is to establish the source register and create a small, source-backed pilot. Do not begin model training or runtime integration as part of this milestone.
