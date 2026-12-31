@@ -768,3 +768,20 @@
 | STUDIO-FABFILTER-COMPRESSOR | Compression — Basic Compressor Controls | https://www.fabfilter.com/learn/compression/basic-compressor-controls | STUDIO-MIX-COMPRESSION-MUSICAL-001 |
 | STUDIO-IZOTOPE-MONO | Mono vs. Stereo in Audio Mixing | https://izotope.com/community/blog/mono-vs-stereo | STUDIO-MIX-TRANSLATION-REFERENCE-001 |
 | STUDIO-IZOTOPE-REFERENCE | How to Use Reference Tracks When Mixing | https://izotope.com/community/blog/13-tips-for-using-references-while-mixing | STUDIO-MIX-TRANSLATION-REFERENCE-001 |
+
+## Pilot 10 source additions — advanced mixing workflows
+
+- Scope: musical mix automation; dynamic EQ; external sidechain compression and frequency-selective ducking; parallel compression; advanced send/return routing; mix-session organisation and revision readiness.
+- Sources: Ableton Live 12 Reference Manual (Automation and Editing Envelopes; Live Audio Effect Reference); FabFilter Pro-Q 3 Help (Dynamic EQ); Sound On Sound (parallel compression routing and wet/dry approaches); New Zealand Association of Music Producers (mix-session layout and naming conventions).
+- Resonate use: Studio Production and Sound Design Pilot 10. All DAW-specific features are examples of implementation, not claims about Resonate functionality.
+- Limitations: automation, detector behaviour, sidechain routing, latency compensation, session portability and naming conventions vary among DAWs and processors. No fixed compression, EQ or routing preset is prescribed.
+- Rights: publishers retain all rights. References only; no manual prose, screenshots, diagrams, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-ABLETON-AUTOMATION | Automation and Editing Envelopes — Ableton Live 12 Reference Manual | https://www.ableton.com/en/manual/automation-and-editing-envelopes/ | STUDIO-MIX-AUTOMATION-RIDES-001; STUDIO-MIX-ADVANCED-ROUTING-001; STUDIO-MIX-SESSION-ORGANISATION-001 |
+| STUDIO-FABFILTER-DYNAMIC-EQ | FabFilter Pro-Q 3 Help — Dynamic EQ | https://www.fabfilter.com/downloads/pdf/help/ffproq3-manual.pdf | STUDIO-MIX-DYNAMIC-EQ-001 |
+| STUDIO-ABLETON-SIDECHAIN | Live Audio Effect Reference — Sidechain Parameters | https://www.ableton.com/en/manual/live-audio-effect-reference/ | STUDIO-MIX-EXTERNAL-SIDECHAIN-001; STUDIO-MIX-ADVANCED-ROUTING-001 |
+| STUDIO-SOS-PARALLEL-COMPRESSION | Q. For parallel compression, should I use different tracks or a compressor’s wet/dry control? | https://www.soundonsound.com/sound-advice/q-parallel-compression-should-use-different-tracks-or-compressors-wetdry-control | STUDIO-MIX-PARALLEL-COMPRESSION-001 |
+| STUDIO-NZAMP-SESSION-LAYOUT | Mix session layout and suggested naming conventions | https://www.nzamp.org/mix-session-layout-and-suggested-naming-conventions/ | STUDIO-MIX-SESSION-ORGANISATION-001 |
