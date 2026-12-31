@@ -821,3 +821,23 @@
 | STUDIO-IZOTOPE-VOCAL-MIXING | Mixing Vocals: 8 Steps to a Pro Vocal Sound | https://izotope.com/community/blog/mixing-vocals-what-makes-a-professional-vocal-sound | STUDIO-VOCAL-EQ-COMPRESSION-001; STUDIO-VOCAL-MIX-PLACEMENT-AUTOMATION-001 |
 | STUDIO-IZOTOPE-VOCAL-REVERB | Essential Tips for Using Reverb on Vocals | https://izotope.com/community/blog/essential-tips-for-using-reverb-on-vocals | STUDIO-VOCAL-SPACE-EFFECTS-001 |
 | STUDIO-SOS-VOCAL-PRODUCTION | Vocal Production | https://www.soundonsound.com/techniques/vocal-production | STUDIO-VOCAL-LAYERING-DOUBLES-001; STUDIO-VOCAL-HARMONIES-ARRANGEMENT-001; STUDIO-VOCAL-DEESSING-SIBILANCE-001; STUDIO-VOCAL-MIX-PLACEMENT-AUTOMATION-001 |
+
+
+## SR-STUDIO-INSTRUMENT-SOUNDDESIGN — Advanced instrument production and sound design
+
+- Scope: layered synthesis and complementary oscillator roles; resampling and iterative audio rendering; creative sampling, slicing and source transformation; granular processing and textural design; synthesised bass design and low-frequency role management; evolving textures and soundscape arrangement.
+- Sources: Ableton Live 12 Reference Manual (Live Instrument Reference, Audio Fact Sheet and Bounce to Audio); Native Instruments educational material (Sound Design 101 and Reese Bass design); Sound On Sound (Granular Synthesis by Simon Price).
+- Resonate use: Studio Production and Sound Design Pilot 13. The records distinguish general sound-design principles from product-specific Ableton and Native Instruments examples. They do not claim these tools or workflows are implemented in Resonate.
+- Limitations: synthesis architectures, sampler playback, warp algorithms, resampling paths and granular controls differ among instruments and DAWs. The Reese bass example is one stylistic approach, not a universal bass recipe. No fixed oscillator count, grain size, bass frequency or processing preset is prescribed.
+- Rights: publishers retain all rights. References only; no manual prose, article text, screenshots, diagrams, code or media are bundled.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-ABLETON-LIVE-INSTRUMENTS | Live Instrument Reference — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/live-instrument-reference/ | STUDIO-INSTRUMENT-LAYERED-SYNTHESIS-001; STUDIO-INSTRUMENT-CREATIVE-SAMPLING-001; STUDIO-INSTRUMENT-GRANULAR-TEXTURE-001; STUDIO-INSTRUMENT-EVOLVING-SOUNDSCAPES-001 |
+| STUDIO-ABLETON-AUDIO-FACTSHEET | Audio Fact Sheet — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/audio-fact-sheet/ | STUDIO-INSTRUMENT-RESAMPLING-WORKFLOW-001 |
+| STUDIO-ABLETON-BOUNCE-AUDIO | Bounce to Audio — Ableton Live 12 Reference Manual | https://www.ableton.com/en/manual/bounce-to-audio/ | STUDIO-INSTRUMENT-RESAMPLING-WORKFLOW-001; STUDIO-INSTRUMENT-CREATIVE-SAMPLING-001 |
+| STUDIO-NI-SOUND-DESIGN-101 | Sound design 101: How to make sounds | https://www.native-instruments.com/blogs/blog/sound-design | STUDIO-INSTRUMENT-LAYERED-SYNTHESIS-001; STUDIO-INSTRUMENT-BASS-SOUND-DESIGN-001; STUDIO-INSTRUMENT-EVOLVING-SOUNDSCAPES-001 |
+| STUDIO-NI-REESE-BASS | How to create the signature Reese bass sound | https://www.native-instruments.com/blogs/blog/reese-bass | STUDIO-INSTRUMENT-BASS-SOUND-DESIGN-001 |
+| STUDIO-SOS-GRANULAR | Granular Synthesis: How It Works & Ways To Use It | https://www.soundonsound.com/techniques/granular-synthesis | STUDIO-INSTRUMENT-GRANULAR-TEXTURE-001; STUDIO-INSTRUMENT-EVOLVING-SOUNDSCAPES-001 |
+
