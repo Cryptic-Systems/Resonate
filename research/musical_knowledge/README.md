@@ -51,6 +51,7 @@ This is a research design milestone. It does not add an Android runtime, alter t
 - Audio Engineering and DSP Pilot 3: records/audio_engineering_dsp_pilot_3.jsonl (6 draft records covering sampling/resampling, FFT/spectral analysis, crossovers/filter slopes, loudness metering, noise/SNR, and latency/buffering).
 - Audio Engineering and DSP Pilot 4: records/audio_engineering_dsp_pilot_4.jsonl (6 draft records covering audio formats and codecs, FIR/IIR filters and group delay, dither/noise shaping, audio restoration, psychoacoustic masking, and critical listening).
 - Audio Engineering and DSP Pilot 5: records/audio_engineering_dsp_pilot_5.jsonl (6 draft records covering room acoustics, microphone design and placement, acoustic feedback, monitoring and calibration, mastering/delivery, and repeatable audio measurement).
+- Audio Engineering and DSP Pilot 6: records/audio_engineering_dsp_pilot_6.jsonl (6 draft records covering time-stretching and pitch-shifting, convolution reverb, sidechain and multiband dynamics, binaural HRTFs, routing/sends/returns, and plugin oversampling).
 
 ## Promotion states
 
@@ -60,4 +61,4 @@ A record may also be rejected or superseded. Only approved records may enter a p
 
 ## Current boundary
 
-The source register, Musical Foundations Pilots 1–5, DJ Performance Pilots 1–5 and Audio Engineering and DSP Pilots 1–5 are present. All seventy-two records remain draft and not reviewed; they are not approved for retrieval packaging or training. A deterministic validator checks JSON Schema conformance across all fifteen corpus files, unique record IDs across the combined corpus, source-registry membership and URL agreement, citation locators/support claims, and review/promotion gates. CI runs the validator and unit tests on scoped changes to this branch. Passing structural validation does not establish musical or technical correctness or specialist approval. Do not begin model training or runtime integration as part of this milestone.
+The source register, Musical Foundations Pilots 1–5, DJ Performance Pilots 1–5 and Audio Engineering and DSP Pilots 1–6 are present. All seventy-eight records remain draft and not reviewed; they are not approved for retrieval packaging or training. A deterministic validator checks JSON Schema conformance across all sixteen corpus files, unique record IDs across the combined corpus, source-registry membership and URL agreement, citation locators/support claims, and review/promotion gates. CI runs the validator and unit tests on scoped changes to this branch. Passing structural validation does not establish musical or technical correctness or specialist approval. Do not begin model training or runtime integration as part of this milestone.
