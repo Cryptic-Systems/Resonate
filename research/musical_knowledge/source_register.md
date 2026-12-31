@@ -862,3 +862,26 @@
 | STUDIO-NI-SOUND-DESIGN-101 | Sound design 101: How to make sounds | https://www.native-instruments.com/blogs/blog/sound-design | STUDIO-INSTRUMENT-EFFECT-CHAIN-DESIGN-001; STUDIO-INSTRUMENT-TRANSITION-FX-DESIGN-001 |
 | STUDIO-IZOTOPE-TRANSITIONS | How to Create Better Transitions in Your Mix | https://izotope.com/community/blog/how-to-create-better-transitions-in-your-mix | STUDIO-INSTRUMENT-RHYTHMIC-GATING-STUTTER-001; STUDIO-INSTRUMENT-TRANSITION-FX-DESIGN-001 |
 
+## SR-RESONATE-DJ-WORKSPACE — Resonate product and DJ Workspace implementation evidence
+
+- Scope: implementation-grounded product knowledge for the DJ Workspace surface, manual mix authoring, canonical project persistence, Transition Studio preview, execution planning and offline export boundaries.
+- Primary authority: source code and tests on `Resonate-True-Apk`, pinned at commit `703395d822219c8b1678e0b26eafcc9c8b69e68a`. The repository implementation is the authority for current shipped capability; design proposals are not proof of implementation.
+- Resonate use: Resonate Product Knowledge / DJ Workspace Pilot 1. Records distinguish implemented workflows from partial preview and renderer capabilities. A planner instruction is not evidence that DSP executed; a preview disclosure or render validation boundary must be preserved in user-facing explanations.
+- Limitations: this is a branch snapshot. Product behaviour may change in later commits. Unit tests and CI do not replace device-level audio, storage, interruption and recovery verification. The Phase 1 follow-up document explicitly leaves renderer parity and lifecycle work open.
+- Rights: repository code is cited as evidence only; these records are original paraphrases and do not reproduce source code.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| RESONATE-DJW-WORKSPACE-SCREEN | DJ Workspace screen | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dj_workspace_screen.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-DJW-CREATE-MIX-SCREEN | Create Mix screen | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dj_create_mix_screen.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-DJW-MANUAL-MIX-SCREEN | Manual Mix screen | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dj_manual_mix_screen.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-MIX-PROJECT-MODEL | MixProject model | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/models/mix_project.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-MIX-PROJECT-REPOSITORY | MixProject repository | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_project_repository.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-MIX-EXECUTION-PLAN | Mix execution-plan compiler | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_execution_plan.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-DJW-TRANSITION-STUDIO | Transition Studio screen | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/dj_transition_studio_screen.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-DJW-PREVIEW-CONTRACT | Transition preview contract | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_transition_preview_contract.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-DJW-PREVIEW-CONTRACT-TEST | Transition preview contract tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/dj_transition_preview_contract_test.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-MIX-EXPORT-RENDER-PLAN | Offline mix export render plan | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_render_plan.dart | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-DJW-PHASE2-IMPLEMENTATION-DOC | DJ Workspace Phase 1 follow-ups and Phase 2 plan | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/docs/DJ_WORKSPACE_PHASE1_FOLLOWUPS_AND_PHASE2_PLAN.md | Resonate Product / DJ Workspace Pilot 1 |
+| RESONATE-DJW-MANUAL-ACCEPTANCE-TEST | Manual mix acceptance test | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_acceptance_test.dart | Resonate Product / DJ Workspace Pilot 1 |
