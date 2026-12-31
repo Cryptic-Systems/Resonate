@@ -1122,6 +1122,48 @@
       "title": "EBU Tech 3285 — Broadcast Wave Format Specification",
       "url": "https://tech.ebu.ch/publications/tech3285",
       "source_register_section": "SR-LIVE-RECORDING"
+    },
+    {
+      "source_id": "CLEARCOM-INTERCOM-DESIGN-GUIDE",
+      "title": "Intercom Design Guide",
+      "url": "https://clearcom.com/downloadcenter/technicaldocs/IntercomDesignGuide/Intercom_Design_Guide_%28e-Book%29.pdf",
+      "source_register_section": "SR-LIVE-INTERCOM"
+    },
+    {
+      "source_id": "CLEARCOM-PARTYLINE-TERMINATION",
+      "title": "Partyline Termination",
+      "url": "https://www.clearcom.com/News-Events/Events/Details/partyline-termination",
+      "source_register_section": "SR-LIVE-INTERCOM"
+    },
+    {
+      "source_id": "CLEARCOM-PARTYLINE-COMPONENTS",
+      "title": "Partyline Components",
+      "url": "https://clearcom.com/News-Events/Details/partyline-components",
+      "source_register_section": "SR-LIVE-INTERCOM"
+    },
+    {
+      "source_id": "CLEARCOM-ARC-INTERCOM-WORKFLOWS",
+      "title": "Arcadia Online Manual — Workflows",
+      "url": "https://www.clearcom.com/downloadcenter/manuals/Arcadia_Online_Manual/Content/ArcadiaTopics/Workflows.htm",
+      "source_register_section": "SR-LIVE-INTERCOM"
+    },
+    {
+      "source_id": "RIEDEL-BOLERO-WIRELESS-INTERCOM",
+      "title": "Bolero Wireless Intercom System",
+      "url": "https://www.riedel.net/intercom/bolero/",
+      "source_register_section": "SR-LIVE-INTERCOM"
+    },
+    {
+      "source_id": "RTS-4000-IFB-SYSTEM",
+      "title": "4000 Series IFB System",
+      "url": "https://products.rtsintercoms.com/la/en/4000-series-ifb-system",
+      "source_register_section": "SR-LIVE-INTERCOM"
+    },
+    {
+      "source_id": "CLEARCOM-INTERCOM-PREPLANNING",
+      "title": "Intercom Design Guide — Pre-planning Notes",
+      "url": "https://clearcom.com/downloadcenter/technicaldocs/IntercomDesignGuide/Intercom_Design_Guide_%28e-Book%29.pdf#page=6",
+      "source_register_section": "SR-LIVE-INTERCOM"
     }
   ]
 }
