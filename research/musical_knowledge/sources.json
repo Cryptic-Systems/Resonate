@@ -1230,6 +1230,42 @@
       "title": "Temporary Power Distribution webinar — questions and answers",
       "url": "https://electrical.theiet.org/bs-7671-18th-edition-wiring-regulations/faqs/webinar-questions-and-answers/temporary-power-distribution-webinar/",
       "source_register_section": "SR-LIVE-POWER"
+    },
+    {
+      "source_id": "QSC-AMP-ANATOMY",
+      "title": "Amplifier Anatomy — Part 1",
+      "url": "https://www.qscaudio.com/resource-files/articles/q_ar_sys_amp_anatomyofanamplifier.pdf",
+      "source_register_section": "SR-LIVE-AMPLIFICATION"
+    },
+    {
+      "source_id": "QSC-AMP-SELECTOR",
+      "title": "Amplifier Model Selector",
+      "url": "https://www.qscaudio.com/resources/amplifier-selector/",
+      "source_register_section": "SR-LIVE-AMPLIFICATION"
+    },
+    {
+      "source_id": "CROWN-AMP-APPLICATION-GUIDE",
+      "title": "Crown Amplifier Application Guide",
+      "url": "https://help.harmanpro.com/Documents/3395/Amplifier_Application_Guide_%28English%29_original.pdf",
+      "source_register_section": "SR-LIVE-AMPLIFICATION"
+    },
+    {
+      "source_id": "LACOUSTICS-PRESET-GUIDE",
+      "title": "Preset Guide — Owner's Manual",
+      "url": "https://www.l-acoustics.com/documentation/GLOBAL/EN/Preset%20Guide/preset_guide_en.pdf",
+      "source_register_section": "SR-LIVE-AMPLIFICATION"
+    },
+    {
+      "source_id": "LACOUSTICS-LA4X",
+      "title": "LA4X Amplified Controller — Product Specifications",
+      "url": "https://www.l-acoustics.com/products/LA4x/",
+      "source_register_section": "SR-LIVE-AMPLIFICATION"
+    },
+    {
+      "source_id": "FANE-LOUDSPEAKER-DATA",
+      "title": "Understanding Loudspeaker Data",
+      "url": "https://www.fane-international.com/downloads/FaneUnderstandingLoudspeakerDataBooklet.pdf",
+      "source_register_section": "SR-LIVE-AMPLIFICATION"
     }
   ]
 }
