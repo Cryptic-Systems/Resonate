@@ -2826,6 +2826,66 @@
       "title": "Playback coordinator tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/playback_coordinator_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-6"
+    },
+    {
+      "source_id": "RESONATE-P7-WORKSPACE-HANDOFF",
+      "title": "Workspace handoff controller",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/workspace_transition_controller.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P7-TWORKSPACE-HANDOFF",
+      "title": "Workspace handoff controller tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/workspace_transition_controller_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P7-CROSSFADE-GUARD",
+      "title": "Automatic crossfade transition guard",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/crossfade_transition_guard.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P7-TCROSSFADE-GUARD",
+      "title": "Crossfade transition guard tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/crossfade_transition_guard_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P7-EXECUTION-PLANNER",
+      "title": "DJ execution planner",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/execution/dj_execution_planner.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P7-TEXECUTION-PLANNER",
+      "title": "DJ execution planner tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_execution_planner_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P7-TRANSITION-MEMORY",
+      "title": "DJ transition outcome memory",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_transition_memory.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P7-TTRANSITION-MEMORY",
+      "title": "DJ transition memory tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_transition_memory_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P7-MIX-REPOSITORY",
+      "title": "Editable mix project repository",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_project_repository.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P7-TMIX-REPOSITORY",
+      "title": "Mix project repository tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/mix_project_repository_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
     }
   ]
 }
