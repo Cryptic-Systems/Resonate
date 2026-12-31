@@ -984,3 +984,24 @@
 | RESONATE-TEQ | [DJ automatic EQ blend tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_automatic_eq_blend_test.dart) | RESONATE-PRODUCT-DJ-AUTOMATIC-GAIN-EQ-001 |
 | RESONATE-TMETER | [DSP live meter policy tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dsp_live_meter_policy_test.dart) | RESONATE-PRODUCT-DSP-TELEMETRY-ARBITRATION-001 |
 | RESONATE-TSYNC | [Equalizer and DVC synchronization tests](https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/equalizer_dvc_sync_test.dart) | RESONATE-PRODUCT-DSP-TELEMETRY-ARBITRATION-001 |
+
+## SR-RESONATE-PRODUCT-PILOT-5 — Resonate product execution and recovery
+
+- Scope: source-grounded evidence for DJ action execution feedback, strategy-specific transition outcome learning, planning versus playback execution, analysis lifecycle and recovery, active output-route classification, and local diagnostics/privacy.
+- Source revision: `703395d822219c8b1678e0b26eafcc9c8b69e68a` on `Resonate-True-Apk` (source of truth; read-only inspection).
+- Limitation: source code describes implemented behaviour at the pinned revision. Tests support named cases and do not establish every end-to-end device or renderer outcome. These records remain draft and unreviewed.
+
+| Source ID | Source | URL | Record |
+|---|---|---|---|
+| RESONATE-ACTION-FEEDBACK | DJ action execution feedback | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/execution/dj_action_execution_feedback.dart | RESONATE-PRODUCT-DJ-EXECUTION-FEEDBACK-001 |
+| RESONATE-TACTION | DJ action execution feedback tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/execution/dj_action_execution_feedback_test.dart | RESONATE-PRODUCT-DJ-EXECUTION-FEEDBACK-001 |
+| RESONATE-TRANSITION-MEMORY | DJ transition outcome memory | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_transition_memory.dart | RESONATE-PRODUCT-DJ-TRANSITION-OUTCOME-LEARNING-001 |
+| RESONATE-TTRANSITION-MEMORY | DJ transition memory tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_transition_memory_test.dart | RESONATE-PRODUCT-DJ-TRANSITION-OUTCOME-LEARNING-001 |
+| RESONATE-EXECUTION-PLANNER | DJ execution planner | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/dj_engine/execution/dj_execution_planner.dart | RESONATE-PRODUCT-DJ-PLAN-EXECUTION-BOUNDARY-001 |
+| RESONATE-TTRANSITION-BRAIN | DJ transition brain tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/dj_engine/dj_transition_brain_test.dart | RESONATE-PRODUCT-DJ-PLAN-EXECUTION-BOUNDARY-001 |
+| RESONATE-IDLE-ANALYSIS | DJ idle analysis service | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/dj_idle_analysis_service.dart | RESONATE-PRODUCT-DJ-ANALYSIS-LIFECYCLE-001 |
+| RESONATE-TIDLE-ANALYSIS | DJ idle analysis checkpoint tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/dj_idle_analysis_checkpoint_test.dart | RESONATE-PRODUCT-DJ-ANALYSIS-LIFECYCLE-001 |
+| RESONATE-OUTPUT-ROUTE | Audio output route service | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/audio_output_route.dart | RESONATE-PRODUCT-AUDIO-OUTPUT-ROUTE-001 |
+| RESONATE-TOUTPUT-ROUTE | Audio output route lifecycle tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/audio_output_route_lifecycle_test.dart | RESONATE-PRODUCT-AUDIO-OUTPUT-ROUTE-001 |
+| RESONATE-DIAGNOSTICS | Resonate diagnostics | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart | RESONATE-PRODUCT-DIAGNOSTICS-OBSERVABILITY-001 |
+| RESONATE-TDIAGNOSTICS | Resonate diagnostics tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart | RESONATE-PRODUCT-DIAGNOSTICS-OBSERVABILITY-001 |
