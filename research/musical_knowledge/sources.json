@@ -894,6 +894,48 @@
       "title": "SQ. Virtual Soundcheck using the USB B connection",
       "url": "https://support.allen-heath.com/hc/en-gb/articles/4402941921553-SQ-Virtual-Soundcheck-using-the-USB-B-connection",
       "source_register_section": "SR-LIVE-CONSOLE"
+    },
+    {
+      "source_id": "AVIXA-AVSPVG",
+      "title": "Audiovisual Systems Performance Verification Guide",
+      "url": "https://www.avixa.org/docs/default-source/default-document-library/avsystemsperformanceverificationguider.pdf",
+      "source_register_section": "SR-LIVE-COMMISSIONING"
+    },
+    {
+      "source_id": "BIAMP-RMAX-COMMISSION",
+      "title": "Community R-MAX Loudspeaker System Manual — Commissioning the System",
+      "url": "https://downloads.biamp.com/stage-assets/docs/default-source/manuals/biamp_manual_community_r-max.pdf",
+      "source_register_section": "SR-LIVE-COMMISSIONING"
+    },
+    {
+      "source_id": "RATIONAL-SMAART-MEASUREMENT101",
+      "title": "Measurement 101: Types of Measurement",
+      "url": "https://support.rationalacoustics.com/support/solutions/articles/150000190431-measurement-101-types-of-measurement",
+      "source_register_section": "SR-LIVE-COMMISSIONING"
+    },
+    {
+      "source_id": "RATIONAL-STIPA",
+      "title": "STI and STIPA (Speech Transmission Index)",
+      "url": "https://support.rationalacoustics.com/support/solutions/articles/150000188813-sti-stipa-and-smaart",
+      "source_register_section": "SR-LIVE-COMMISSIONING"
+    },
+    {
+      "source_id": "QSYS-CLOCKING",
+      "title": "Q-SYS Clocking, Audio, Video, & Control",
+      "url": "https://help.qsys.com/Content/Networking/Clocking_Audio_Video_Control.htm",
+      "source_register_section": "SR-LIVE-COMMISSIONING"
+    },
+    {
+      "source_id": "QSYS-CLOCK-SYNC-ERROR",
+      "title": "Error / Status | Clock Sync Error",
+      "url": "https://support.qsys.com/en_US/errorstatus-messages/error-status-clock-sync-error",
+      "source_register_section": "SR-LIVE-COMMISSIONING"
+    },
+    {
+      "source_id": "QSYS-NO-AMP-AUDIO",
+      "title": "Troubleshooting | QSC network amp connected but no audio output",
+      "url": "https://support.qsys.com/en_US/troubleshooting/troubleshooting-%7C-qsc-network-amp-connected-but-no-audio-output",
+      "source_register_section": "SR-LIVE-COMMISSIONING"
     }
   ]
 }
