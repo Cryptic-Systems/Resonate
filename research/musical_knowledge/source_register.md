@@ -279,3 +279,25 @@
 | AUDIO-AES-STREAMING | AESTD1008: Recommendations for Loudness of Internet Audio Streaming and On-Demand Distribution | https://aes.org/community/technical-council/technical-document-aestd1008/ | AE-MASTERING-DELIVERY-001 |
 | AUDIO-REW-GETTING-STARTED | Getting Started with REW | https://www.roomeqwizard.com/help/help_en-GB/html/gettingstarted.html | AE-MEASUREMENT-DIAGNOSTICS-001 |
 | AUDIO-REW-FEATURES | REW Features and Screenshots | https://www.roomeqwizard.com/features.html | AE-MEASUREMENT-DIAGNOSTICS-001 |
+
+
+## SR-AUDIO-DSP-ADVANCED — Time/pitch processing, convolution, spatial audio and advanced signal flow
+
+- Sources: Ableton Live 12 documentation for warping, routing and dynamics; Image-Line documentation for convolution; Meta developer documentation for HRTFs; FabFilter Pro-L 2 documentation and Sound On Sound technical editorial on oversampling.
+- Scope: independent time-stretch and pitch-shift versus repitch; convolution and impulse responses; sidechain detection and multiband dynamics; binaural spatialisation and HRTFs; inserts, buses, sends and returns; plugin oversampling and nonlinear aliasing.
+- Resonate use: original explanations and technical fact-checking for Audio Engineering and DSP Pilot 6. Product documentation is used to support general principles while explicitly identifying implementation-specific controls.
+- Rights: publisher and vendor materials remain subject to their respective copyright/licence. References only; no source prose, diagrams, screenshots, audio examples or media are bundled.
+- Limitations: algorithm names, routing topologies, spatial renderers and plugin oversampling implementations vary. No universal processing preset, HRTF, stretch limit or oversampling factor is asserted.
+- Accessed: 2026-12-31.
+
+### Referenced articles and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| AUDIO-ABLETON-WARPING | Audio Clips, Tempo, and Warping — Ableton Live 12 Manual | https://www.ableton.com/en/manual/audio-clips-tempo-and-warping/ | AE-TIMEPITCH-001 |
+| AUDIO-FL-CONVOLUTION | Audio Editor — Convolution Reverb | https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/plugins/editortool_reverb.htm | AE-CONVOLUTION-001 |
+| AUDIO-ABLETON-SIDECHAIN | Live Audio Effect Reference — Ableton Live 12 | https://www.ableton.com/en/manual/live-audio-effect-reference/ | AE-SIDECHAIN-MULTIBAND-001, AE-ROUTING-SENDS-001 |
+| AUDIO-META-HRTF | Spatial Audio — Meta Horizon OS Developers | https://developers.meta.com/vr/design/spatial_audio/ | AE-SPATIAL-HRTF-001 |
+| AUDIO-ABLETON-ROUTING | Routing and I/O — Ableton Live 12 Manual | https://www.ableton.com/en/manual/routing-and-i-o/ | AE-ROUTING-SENDS-001 |
+| AUDIO-FABFILTER-OVERSAMPLING | Pro-L 2 Help — Oversampling | https://www.fabfilter.com/help/pro-l/using/oversampling | AE-OVERSAMPLING-001 |
+| AUDIO-SOS-OVERSAMPLING | When Should You Use Oversampling? | https://www.soundonsound.com/techniques/when-should-you-use-oversampling | AE-OVERSAMPLING-001 |
