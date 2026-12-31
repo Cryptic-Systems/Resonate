@@ -626,3 +626,21 @@
 | STUDIO-ABLETON-MIDI | Editing MIDI — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/editing-midi/ | STUDIO-MIDI-SEQUENCING-001 |
 | STUDIO-ABLETON-RECORDING | Recording New Clips — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/recording-new-clips/ | STUDIO-AUDIO-RECORDING-001 |
 | STUDIO-ABLETON-CLIPVIEW | Clip View — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/clip-view/ | STUDIO-CLIP-EDITING-001 |
+
+
+## SR-STUDIO-SYNTHESIS — Synthesis fundamentals and sound generation
+
+- Sources: Native Instruments' *Sound synthesis 101*; Ableton's Live 12 Instrument Reference and interactive Learning Synths lesson; Berklee Online's *Sound Design for the Electronic Musician* and Berklee College of Music's *Modular Functions and Signal Flow* course description.
+- Scope: oscillator waveforms and harmonic content; subtractive synthesis and signal paths; filter types, cutoff and resonance; ADSR envelopes and modulation destinations; LFO rate, depth, shape and routing; and synthesizer architecture, signal routing, voice allocation and polyphony.
+- Resonate use: original explanations and evidence mapping for Studio Production and Sound Design Pilot 2. The material describes general synthesis concepts while marking Ableton-specific behaviours as examples rather than universal rules.
+- Rights: all publishers retain their rights. References only; no course materials, manual prose, screenshots, diagrams, code or media are bundled.
+- Limitations: Native Instruments provides a specialist educational overview; Ableton documentation describes particular instruments and implementation choices; Berklee course descriptions establish curriculum scope rather than detailed technical specifications. Synthesis architectures, filter responses, LFO ranges, envelope modes and voice allocation vary across instruments.
+- Accessed: 2026-12-31.
+
+| Source ID | Document | URL | Initial record use |
+|---|---|---|---|
+| STUDIO-NI-SYNTH101 | Sound synthesis 101 | https://www.native-instruments.com/blogs/blog/music-synthesis-101 | STUDIO-SYNTH-OSCILLATORS-001, STUDIO-SYNTH-SUBTRACTIVE-001, STUDIO-SYNTH-FILTERS-001, STUDIO-SYNTH-ADSR-001, STUDIO-SYNTH-LFO-001 |
+| STUDIO-ABLETON-INSTRUMENTS | Live Instrument Reference — Ableton Live 12 Reference Manual | https://www.ableton.com/en/manual/live-instrument-reference/ | STUDIO-SYNTH-OSCILLATORS-001, STUDIO-SYNTH-SUBTRACTIVE-001, STUDIO-SYNTH-FILTERS-001, STUDIO-SYNTH-ADSR-001, STUDIO-SYNTH-LFO-001, STUDIO-SYNTH-ARCHITECTURE-001 |
+| STUDIO-ABLETON-LEARNING-SYNTHS | Learning Synths — Recipes: Get to know this synth | https://learningsynths.ableton.com/en/recipes/get-to-know-this-synth | STUDIO-SYNTH-FILTERS-001, STUDIO-SYNTH-LFO-001 |
+| STUDIO-BERKLEE-SYNTH | Sound Design for the Electronic Musician | https://online.berklee.edu/courses/sound-design-for-the-electronic-musician | Pilot scope and future synthesis/sampling/modulation coverage |
+| STUDIO-BERKLEE-MODULAR | Modular Functions and Signal Flow | https://college.berklee.edu/courses/ep-223 | STUDIO-SYNTH-SUBTRACTIVE-001, STUDIO-SYNTH-ARCHITECTURE-001 |
