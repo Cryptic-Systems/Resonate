@@ -792,6 +792,42 @@
       "title": "Global standard for safe listening venues and events",
       "url": "https://iris.who.int/bitstream/handle/10665/352277/9789240043114-eng.pdf",
       "source_register_section": "SR-LIVE-SOUND"
+    },
+    {
+      "source_id": "SHURE-WIRELESS-COORDINATION",
+      "title": "How to Coordinate a Wireless System",
+      "url": "https://www.shure.com/en-GB/insights/how-to-coordinate-a-wireless-system",
+      "source_register_section": "SR-LIVE-RF"
+    },
+    {
+      "source_id": "SHURE-WIRELESS-SYSTEM-OPERATION",
+      "title": "Selection and Operation of Wireless Microphone Systems",
+      "url": "https://content-files.shure.com/Pubs/selection-and-operation-of-wireless-microphone-systems/selection_and_operation_of_wireless_microphone_systems_english.pdf",
+      "source_register_section": "SR-LIVE-RF"
+    },
+    {
+      "source_id": "SHURE-ADPSM-RF",
+      "title": "ADPSM User Guide — Radio Frequency (RF) Settings",
+      "url": "https://www.shure.com/en-US/docs/guide/ADPSM",
+      "source_register_section": "SR-LIVE-RF"
+    },
+    {
+      "source_id": "SHURE-ANTENNA-DIVERSITY",
+      "title": "Eliminating Wireless Mic Interference with Antenna Diversity",
+      "url": "https://www.shure.com/en-US/insights/eliminating-wireless-microphone-interference-with-antenna-diversity",
+      "source_register_section": "SR-LIVE-RF"
+    },
+    {
+      "source_id": "SENNHEISER-MULTICHANNEL",
+      "title": "EW G3/G4 Multichannel systems",
+      "url": "https://help.sennheiser.com/hc/en-us/articles/30314044496274-EW-G3-G4-Multichannel-systems",
+      "source_register_section": "SR-LIVE-RF"
+    },
+    {
+      "source_id": "SENNHEISER-ANTENNA-DISTRO",
+      "title": "Wireless microphones — antenna distribution systems",
+      "url": "https://help.sennheiser.com/hc/en-us/articles/25424311361938-Wireless-microphones-antenna-distribution-systems",
+      "source_register_section": "SR-LIVE-RF"
     }
   ]
 }
