@@ -111,3 +111,21 @@
 | SERATO-GAIN-STRUCTURE | Gain Structure for DJs | https://support.serato.com/hc/en-us/articles/202538480-Gain-Structure-for-DJs | DJ-GAIN-MONITORING-001 |
 | ALPHATHETA-XDJA-AUDIO-OUTPUT | XDJ-AZ Instruction Manual — Audio output | https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Audio_output/Audio_output.htm?rhtocid=_23 | DJ-GAIN-MONITORING-001 |
 | ALPHATHETA-XDJA-HEADPHONES | XDJ-AZ Instruction Manual — Monitoring sound | https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Monitoring_sound/Monitoring_sound.htm?rhtocid=_24 | DJ-GAIN-MONITORING-001 |
+
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| PIONEER-TURNTABLISM-HISTORY | The most important events in turntablism history | https://blog.pioneerdj.com/dj-culture/the-most-important-events-in-turntablism-history/ | DJ-BEATJUGGLE-001 |
+| TTM-BACKSPIN-JUGGLING | TTM 2.0 — Backspin | https://www.ttm-dj.com/ttm-chp-2-backspin/ | DJ-BEATJUGGLE-001 |
+| SERATO-LOOPING | Looping | https://support.serato.com/hc/en-us/articles/226513188-Looping | DJ-BEATJUGGLE-001 |
+| SERATO-CUE-LOOPS | Cue Loops | https://support.serato.com/hc/en-us/articles/18050017443087-Cue-Loops | DJ-BEATJUGGLE-001 |
+| TTM-BASIC-SCRATCHES | TTM 2.0 — Basic Scratches | https://www.ttm-dj.com/ttm-01-01-basics/ | DJ-SCRATCH-001 |
+| HERCULES-SCRATCH-BASICS | So you want to learn how to scratch? | https://www.hercules.com/en-us/so-you-want-to-learn-how-to-scratch/ | DJ-SCRATCH-001 |
+| ORTOFON-DJ-SCHOOL | DJ School — Scratch and Beat Juggling tutorials | https://ortofon.us/pages/learn-how-to-dj | DJ-SCRATCH-001 |
+| SERATO-USING-DJ-FX | Using DJ-FX | https://support.serato.com/hc/en-us/articles/18086963250191-Using-DJ-FX | DJ-FX-TIMING-001 |
+| SERATO-DJ-FX | DJ-FX | https://support.serato.com/hc/en-us/articles/360000067836-DJ-FX | DJ-FX-TIMING-001 |
+| ALPHATHETA-XDJA-BEATFX | XDJ-AZ Instruction Manual — Beat FX | https://downloads.support.alphatheta.com/manuals/all-in-one-dj-systems/XDJ-AZ/html/en/000COV_en/Beat_FX/Beat_FX.htm | DJ-FX-TIMING-001 |
+| SERATO-LIBRARY-ORGANIZATION | The Most Professional Way to Organize and Manage your Music Library with Serato DJ | https://support.serato.com/hc/en-us/articles/202538530-The-Most-Professional-Way-to-Organize-and-Manage-your-Music-Library-with-Serato-DJ | DJ-SET-RESILIENCE-001 |
+| BPM-SUPREME-DJ-EMERGENCIES | How to Be Ready for Gear Malfunctions and DJ Booth Disasters | https://blog.bpmmusic.io/news/how-to-be-ready-for-gear-malfunctions-and-dj-booth-disasters/ | DJ-SET-RESILIENCE-001 |
+| DJTECHTOOLS-RECOVERY | When Things Go Wrong: How to Recover from Your Worst DJ Fails | https://djtechtools.com/2019/11/18/when-things-go-wrong-how-to-recover-from-your-worst-dj-fails/ | DJ-SET-RESILIENCE-001 |
+| DJSTUDIO-RELIABILITY-PLAYBOOK | Reliability Playbook for Beginner DJs | https://dj.studio/blog/reliability-playbook-beginner-djs-setup | DJ-SET-RESILIENCE-001 |
