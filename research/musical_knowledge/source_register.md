@@ -407,3 +407,25 @@
 | QSYS-CLOCKING | Q-SYS Clocking, Audio, Video, & Control | https://help.qsys.com/Content/Networking/Clocking_Audio_Video_Control.htm | PA-NETWORK-AUDIO-CLOCKING-001 |
 | QSYS-CLOCK-SYNC-ERROR | Error / Status — Clock Sync Error | https://support.qsys.com/en_US/errorstatus-messages/error-status-clock-sync-error | PA-NETWORK-AUDIO-CLOCKING-001 |
 | QSYS-NO-AMP-AUDIO | QSC network amp connected but no audio output | https://support.qsys.com/en_US/troubleshooting/troubleshooting-%7C-qsc-network-amp-connected-but-no-audio-output | PA-SYSTEM-NO-AUDIO-ISOLATION-001 |
+
+
+## SR-LIVE-CONTINUITY — Live production continuity, emergency response and handover
+
+- Sources: ProSoundWeb practitioner guidance on redundancy and backup-path verification; Q-SYS documentation on amplifier redundancy; UK Health and Safety Executive event emergency planning; Event Safety Alliance business-continuity and ANSI ES1.6-2025 communications material; PLASA ICOPER Version 2.0; and QSC KS Series power-sequencing instructions.
+- Scope: single points of failure and redundant signal paths; controlled failover verification; production contingency planning; emergency show-stop authority and restart conditions; internal/public communications; changeovers, technical reset and post-event handover.
+- Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 6. Manufacturer-specific redundancy and power-sequencing examples are not universal procedures.
+- Rights: cited publishers, standards bodies and manufacturers retain their respective rights. References only; no source prose, diagrams, screenshots or media are bundled.
+- Limitations: HSE guidance is UK-specific; ANSI/PLASA materials apply within their published scopes. Follow local law, venue emergency plans, equipment manuals and competent-person requirements. Life safety takes precedence over programme continuity.
+- Accessed: 2026-12-31.
+
+### Referenced articles, standards and manuals
+
+| Source ID | Article / section | URL | Initial record use |
+|---|---|---|---|
+| PROSOUNDWEB-REDUNDANCY | Preparing For Failure: Thoughts On Redundancy & System Backup Strategies | https://www.prosoundweb.com/preparing-for-failure-thoughts-on-redundancy-system-backup-strategies/ | PA-REDUNDANCY-DESIGN-001, PA-FAILOVER-VERIFY-001 |
+| QSYS-AMPLIFIER-REDUNDANCY | Amplifier Redundancy | https://help.qsys.com/q-sys_9.3/content/Redundancy/Redundancy_Amplifier.htm | PA-REDUNDANCY-DESIGN-001, PA-FAILOVER-VERIFY-001 |
+| HSE-EVENT-EMERGENCY | Planning for incidents and emergencies | https://www.hse.gov.uk/Event-Safety/incidents-and-emergencies.htm | PA-CONTINGENCY-PLAN-001, PA-SHOWSTOP-EMERGENCY-001 |
+| ESA-CONTINUITY | Organizational Resilience and Business Continuity | https://eventsafetyalliance.org/member-newsletter/2024/9/05/business-continuity | PA-CONTINGENCY-PLAN-001 |
+| ESA-COMMS-ES1-6 | ANSI ES1.6-2025 Event Safety — Communications | https://eventsafetyalliance.org/store/p/ansi-es14-2021-event-safety-event-fire-safety-requirements-rx7s5 | PA-SHOWSTOP-EMERGENCY-001, PA-PRODUCTION-COMMS-001 |
+| PLASA-ICOPER | International Code of Practice for Entertainment Rigging, Version 2.0 | https://www.plasa.org/wp-content/uploads/2022/06/ICOPER-Version-2.0.pdf | PA-PRODUCTION-COMMS-001, PA-CHANGEOVER-HANDOVER-001 |
+| QSC-POWER-SEQUENCING | KS Series User Manual — System Power Sequencing | https://in.qscaudio.com/resource-files/productresources/spk/ks/q_spk_ks_usermanual.pdf | PA-CHANGEOVER-HANDOVER-001 |
