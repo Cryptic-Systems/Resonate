@@ -276,6 +276,9 @@
 | AUDIO-SHURE-FEEDBACK | How to Control Feedback in a Sound System | https://www.shure.com/en-US/insights/how-to-control-feedback-in-a-sound-system | AE-ACOUSTIC-FEEDBACK-001 |
 | AUDIO-GENELEC-CALIBRATION | How to Calibrate Your Monitoring System | https://www.genelec.de/en/web/site/studio-monitor-calibration | AE-MONITORING-001 |
 | AUDIO-GENELEC-PLACEMENT | Studio Monitor Placement | https://www.genelec.com/monitor-placement/ | AE-ROOM-ACOUSTICS-001, AE-MONITORING-001 |
+| AUDIO-REW-GETTING-STARTED | Getting Started with REW | https://www.roomeqwizard.com/help/help_en-GB/html/gettingstarted.html | AE-ROOM-ACOUSTICS-001, AE-MEASUREMENT-DIAGNOSTICS-001 |
+| AUDIO-REW-FEATURES | REW Features and Screenshots | https://www.roomeqwizard.com/features.html | AE-MEASUREMENT-DIAGNOSTICS-001 |
+| AUDIO-SENNHEISER-HEADPHONES | What to Listen for When Choosing Studio Headphones | https://www.sennheiser.com/en-gb/stories/the-pulse/the-pulse-stories/what-to-listen-for-when-choosing-studio-headphones | AE-MONITORING-001 |
 | AUDIO-AES-LOUDNESS | Loudness Basics | https://aes.org/resources/audio-topics/loudness-project/loudness-basics/ | AE-MASTERING-DELIVERY-001 |
 | AUDIO-EBU-R128-2023 | EBU R 128-2023 — Audio loudness normalisation and permitted maximum level | https://tech.ebu.ch/docs/r/r128.pdf | AE-MASTERING-DELIVERY-001 |
 | AUDIO-AES-STREAMING | AESTD1008: Recommendations for Loudness of Internet Audio Streaming and On-Demand Distribution | https://aes.org/community/technical-council/technical-document-aestd1008/ | AE-MASTERING-DELIVERY-001 |
