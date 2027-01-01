@@ -3354,6 +3354,60 @@
       "title": "Offline PCM crossfade mixer tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/export/OfflinePcmMixerTest.kt",
       "source_register_section": "SR-RESONATE-DJ-WORKSPACE-PILOT-20"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-SERVICE",
+      "title": "Portable backup and restore service",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_backup_service.dart",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-CRYPTO",
+      "title": "Portable recovery payload encryption",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_backup_crypto.dart",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-FILE-CRYPTO",
+      "title": "Streaming encrypted database file format",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/ResonateBackupFileCrypto.kt",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-WEEKLY-WORKER",
+      "title": "Weekly encrypted recovery worker",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/ResonateWeeklyBackupWorker.kt",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-CONSENT-POLICY",
+      "title": "Backup consent publication policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/BackupConsentPublicationPolicy.kt",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-VAULT",
+      "title": "Recovery passphrase vault",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/BackupPassphraseVault.kt",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-SERVICE-TEST",
+      "title": "Backup and restore service tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_backup_service_test.dart",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-CRYPTO-TEST",
+      "title": "Portable backup cryptography tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_backup_crypto_test.dart",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-CONSENT-TEST",
+      "title": "Backup consent publication policy tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/BackupConsentPublicationPolicyTest.kt",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
     }
   ]
 }
