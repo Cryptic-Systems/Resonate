@@ -512,13 +512,14 @@
 
 | Source ID | Article / standard | URL | Initial record use |
 |---|---|---|---|
-| AH-SQ-USB-RECORDING | SQ. Understanding SQ USB recording and playback | https://support.allen-heath.com/hc/en-gb/articles/4402940155793-SQ-Understanding-SQ-USB-recording-and-playback | PA-RECORD-DIRECT-OUT-TAPS-001, PA-RECORD-MULTITRACK-VERIFY-001 |
+| AH-SQ-USB-RECORDING | SQ. Understanding SQ USB recording and playback | https://support.allen-heath.com/hc/en-gb/articles/45947079593105-SQ-SQ-Drive-and-USB-B | PA-RECORD-DIRECT-OUT-TAPS-001, PA-RECORD-MULTITRACK-VERIFY-001 |
 | AH-SQ-TIE-LINES | SQ+. Connections and Patching | https://support.allen-heath.com/hc/en-gb/articles/46600482318353-SQ-Connections-and-Patching | PA-RECORD-SPLIT-GAIN-001 |
 | YAMAHA-LIVE-RECORDING | Live Recording, Part 2 | https://hub.yamaha.com/proaudio/livesound/live-recording-part-2/ | PA-RECORD-CAPTURE-PLAN-001, PA-RECORD-DIRECT-OUT-TAPS-001, PA-RECORD-MULTITRACK-VERIFY-001 |
 | SOS-RECORDING-LIVE-SHOW | Recording A Live Show | https://www.soundonsound.com/techniques/recording-live-show | PA-RECORD-CAPTURE-PLAN-001, PA-RECORD-SPLIT-GAIN-001 |
 | AES-AES11-2020 | AES11-2020 — Synchronization of digital audio equipment in studio operations | https://www.aes.org/publications/standards-store/?id=18 | PA-RECORD-DIGITAL-SYNC-001 |
 | EBU-R128-2023 | EBU R 128 — Loudness normalisation and permitted maximum level of audio signals | https://tech.ebu.ch/publications/r128 | PA-RECORD-BROADCAST-DELIVERY-001 |
 | EBU-TECH3285-BWF | EBU Tech 3285 — Broadcast Wave Format Specification | https://tech.ebu.ch/publications/tech3285 | PA-RECORD-DIGITAL-SYNC-001, PA-RECORD-BROADCAST-DELIVERY-001 |
+| RADIAL-JS3-MIC-SPLITTER | JS3 3-Way Microphone Splitter — User Guide | https://www.radialeng.com/wp-content/uploads/2025/05/JS3-ownersmanual-WEB-05-2025.pdf | PA-RECORD-SPLIT-GAIN-001 |
 
 ## SR-LIVE-INTERCOM — Production intercom systems and communications
 
