@@ -1187,3 +1187,22 @@
 | RESONATE-P15-STATE-BRIDGE | Media3 provider state projection | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_provider_state_bridge.dart | Command/state separation, stale-snapshot ordering, canonical publication, diagnostic limits, bounded binding acknowledgement and state ownership |
 | RESONATE-P15-RUNTIME-TESTS | Media3 playback runtime ordering and queue tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_runtime_test.dart | Command/state separation, stale-snapshot ordering, canonical publication, diagnostic limits, bounded binding acknowledgement and state ownership |
 | RESONATE-P15-PROVIDER-TESTS | Media3 provider state and recovery tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart | Command/state separation, stale-snapshot ordering, canonical publication, diagnostic limits, bounded binding acknowledgement and state ownership |
+
+
+## SR-RESONATE-PRODUCT-PILOT-16 — Playback Failure Diagnosis and User-Facing Recovery Guidance
+
+**Evidence baseline:** Resonate-True-Apk revision `703395d822219c8b1678e0b26eafcc9c8b69e68a`. Source-code and test references establish selected app/native state, error, focus, route and diagnostic observations; they do not establish universal device-level or acoustic outcomes.
+
+- Scope: app intent versus native processing state; limits of exposed player-error messages; buffering and sampled position evidence; communication and audio-focus blockers; active output-route and audio-session context; and evidence-first user-facing diagnosis.
+- Evidence: playback diagnostics observer and recorder, native Media3 bridge/service, focus-interruption runtime and provider-session tests.
+- Limitations: buffering is not a root-cause label; player-error text is not a complete taxonomy; route/session metadata does not verify audibility; transient ducking, communication blocking and focus-acquisition failure are distinct; heartbeat snapshots are sampled observations rather than continuous monitoring.
+- All Pilot 16 records remain draft and unreviewed.
+
+| Source ID | Source | URL | Pilot 16 use |
+|---|---|---|---|
+| RESONATE-P16-OBSERVER | Playback diagnostics observer and mismatch evidence | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_diagnostics_observer.dart | App/native state comparison, processing-state classification, mismatch snapshot and heartbeat fields. |
+| RESONATE-P16-DIAGNOSTICS | Structured playback diagnostic snapshots and health hints | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart | Player snapshot fields, mismatch flag, bounded playback health summary and diagnostic purpose. |
+| RESONATE-P16-BRIDGE | Native Media3 command, player-state and output-route observations | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt | Communication/focus play rejections, native state snapshot fields, active route and player error exposure. |
+| RESONATE-P16-SERVICE | Media3 native service output-route and underrun diagnostics | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt | Actual selected output-route snapshot, audio session and per-deck underrun counters; preview error handling. |
+| RESONATE-P16-FOCUS | Transient audio-focus interruption state | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/focus_interruption_runtime.dart | Duck state, focus-loss time, focus-event generation and guarded unduck restoration. |
+| RESONATE-P16-PROVIDER-TESTS | Media3 provider session and recovery boundary tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart | Provider session state, focus handling gates, recovery and state continuity tests. |
