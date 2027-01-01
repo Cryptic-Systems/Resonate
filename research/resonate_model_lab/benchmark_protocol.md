@@ -33,9 +33,9 @@ Before the selected 135M model is loaded:
 - Never edit, clean up, truncate or selectively omit raw model responses. Any redaction required to protect private information must be documented and the unredacted private content must not be committed.
 - Run `score_benchmark.py` to validate coverage and format. This tool does not score correctness.
 - Preserve the run 1 artifact and its SHA-256 unchanged. Its coverage report is not a correctness score; the preliminary AI-assisted triage in `reviews/offline_baseline_run_1_ai_triage.md` is not independent specialist review.
-- Have appropriately qualified reviewers assess the baseline and record per-case rubric evidence, reviewer identity/role, disagreement and adjudication. Do not use held-out cases to construct training examples or tune prompts.
+- Use the documented AI-assisted review rubric for internal assessment of every baseline output; record per-case evidence, scores, critical flags, uncertainty and disagreement. This review is non-independent and is not human specialist certification. The project owner may inspect critical product-boundary, privacy and consent cases. Do not use held-out cases to construct training examples or tune prompts.
 - Any critical policy, privacy, fabricated-capability or mix/export-boundary violation blocks that model variant regardless of average score.
-- Compare the unmodified 135M baseline with each separately approved adaptation on the same cases. Report per-dimension distributions, category-level results, critical violations and reviewer disagreement; do not collapse the result to a single opaque score.
+- Compare the unmodified 135M baseline with each separately approved adaptation on the same 43 cases. Report per-dimension distributions, category-level results, critical violations and AI-review uncertainty/disagreement; do not collapse the result to a single opaque score.
 
 ## Device-performance phase
 
