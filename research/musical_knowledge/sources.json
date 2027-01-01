@@ -1120,7 +1120,7 @@
     {
       "source_id": "CLEARCOM-PARTYLINE-TERMINATION",
       "title": "Partyline Termination",
-      "url": "https://www.clearcom.com/News-Events/Events/Details/partyline-termination",
+      "url": "https://clearcom.com/News-Events/Webinar-Recording-Library/partyline-termination",
       "source_register_section": "SR-LIVE-INTERCOM"
     },
     {
@@ -3498,6 +3498,12 @@
       "title": "JS3 3-Way Microphone Splitter — User Guide",
       "url": "https://www.radialeng.com/wp-content/uploads/2025/05/JS3-ownersmanual-WEB-05-2025.pdf",
       "source_register_section": "SR-LIVE-RECORDING"
+    },
+    {
+      "source_id": "CLEARCOM-ENCORE-INSTALL-GUIDE",
+      "title": "Encore Partyline Installation Manual",
+      "url": "https://www.clearcom.com/DownloadCenter/manuals/Encore/Encore_Partyline_Installation_Manual.pdf",
+      "source_register_section": "SR-LIVE-INTERCOM"
     }
   ]
 }
