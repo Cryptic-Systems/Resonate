@@ -666,7 +666,7 @@
 
 | Source ID | Document | URL | Initial record use |
 |---|---|---|---|
-| STUDIO-YAMAHA-FM101-MODULATION | FM 101, Part Three: The Magic of Modulation | https://yamahasynth.com/learn/synth-programming/fm101-part-three-the-magic-of-modulation/ | STUDIO-SYNTH-FM-FUNDAMENTALS-001; STUDIO-SYNTH-FM-OPERATORS-001 |
+| STUDIO-YAMAHA-FM101-MODULATION | FM 101, Part Three: The Magic of Modulation | https://yamahasynth.com/learn/synth%20-programming/fm101-part-three-the-magic-of-modulation/ | STUDIO-SYNTH-FM-FUNDAMENTALS-001; STUDIO-SYNTH-FM-OPERATORS-001 |
 | STUDIO-YAMAHA-FM101-COMPLEX | FM 101, Part Six: Complex Systems | https://yamahasynth.com/learn/synth%20-programming/fm-101-part-six-complex-systems/ | STUDIO-SYNTH-FM-OPERATORS-001 |
 | STUDIO-ABLETON-OPERATOR | Live Instrument Reference — Ableton Live 12 Reference Manual, Operator | https://www.ableton.com/en/live-manual/12/live-instrument-reference/ | STUDIO-SYNTH-FM-OPERATORS-001; STUDIO-SYNTH-RINGMOD-001; STUDIO-SYNTH-OSCSYNC-001; STUDIO-SYNTH-PM-FM-DISTINCTION-001; STUDIO-SYNTH-ALIASING-001 |
 | STUDIO-APPLE-FM | Frequency modulation (FM) synthesis — Logic Pro User Guide | https://support.apple.com/en-mz/guide/logicpro/lgsife418213/mac | STUDIO-SYNTH-FM-FUNDAMENTALS-001; STUDIO-SYNTH-PM-FM-DISTINCTION-001 |
