@@ -70,7 +70,7 @@ jobs:
           python3 tools/model_lab/audit_model_package.py model-package --limit-mb 300 --manifest diagnostic-output/model-package-audit.json
 
       - name: Build isolated inference image
-        run: docker build --pull -f research/resonate_model_lab/offline_inference.Dockerfile -t resonate-model-offline:diagnostic .
+        run: docker build --pull -f research/resonate_model_lab/offline_inference.Dockerfile -t resonate-model-offline:diagnostic-43 .
 
       - name: Run validation-only decoding diagnostic
         run: |
@@ -101,7 +101,7 @@ jobs:
       - name: Upload immutable validation-only diagnostic
         uses: actions/upload-artifact@v4
         with:
-          name: resonate-smollm2-validation-decoding-diagnostic-1
+          name: resonate-smollm2-validation-decoding-diagnostic-2
           path: diagnostic-output/
           if-no-files-found: error
           retention-days: 30
