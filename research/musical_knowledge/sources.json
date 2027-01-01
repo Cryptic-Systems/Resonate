@@ -3048,6 +3048,48 @@
       "title": "Native queue-load acknowledgement policy tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicyTest.kt",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-11"
+    },
+    {
+      "source_id": "RESONATE-P12-PROVIDER-MEDIA3",
+      "title": "Media3 provider transition orchestration",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider_media3.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-12"
+    },
+    {
+      "source_id": "RESONATE-P12-PROVIDER-CORE",
+      "title": "MusicProvider playback recovery and focus ownership",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-12"
+    },
+    {
+      "source_id": "RESONATE-P12-CROSSFADE-RUNTIME",
+      "title": "Crossfade runtime and deferred transition identity",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/crossfade_runtime.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-12"
+    },
+    {
+      "source_id": "RESONATE-P12-FOCUS-RUNTIME",
+      "title": "Audio-focus interruption runtime",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/focus_interruption_runtime.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-12"
+    },
+    {
+      "source_id": "RESONATE-P12-NATIVE-SERVICE",
+      "title": "Native Media3 standby preparation and transition service",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-12"
+    },
+    {
+      "source_id": "RESONATE-P12-NATIVE-BRIDGE",
+      "title": "Native Media3 playback command bridge",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-12"
+    },
+    {
+      "source_id": "RESONATE-P12-PROVIDER-TESTS",
+      "title": "Media3 provider session and recovery tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-12"
     }
   ]
 }

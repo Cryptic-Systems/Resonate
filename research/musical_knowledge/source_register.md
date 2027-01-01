@@ -1122,3 +1122,22 @@
 | RESONATE-P11-RUNTIME-TESTS | Flutter Media3 playback runtime tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_runtime_test.dart | RESONATE-PRODUCT-MEDIA3-QUEUE-FAILURE-COMMIT-BOUNDARY-001 |
 | RESONATE-P11-ACK-POLICY | Native queue-load acknowledgement policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicy.kt | RESONATE-PRODUCT-MEDIA3-QUEUE-LOAD-ACKNOWLEDGEMENT-001 |
 | RESONATE-P11-ACK-TESTS | Native queue-load acknowledgement policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicyTest.kt | RESONATE-PRODUCT-MEDIA3-QUEUE-LOAD-ACKNOWLEDGEMENT-001 |
+
+## SR-RESONATE-PRODUCT-PILOT-12 — Playback recovery and safe retry boundaries
+
+- Repository: Cryptic-Systems/Resonate; source-of-truth branch: `Resonate-True-Apk`.
+- Revision inspected: `703395d822219c8b1678e0b26eafcc9c8b69e68a` (2027-01-01).
+- Scope: bounded standby-preload waiting; failed standby-preload fallback to canonical gapless completion; exact outgoing/incoming occurrence deferral to suppress repeated failed fades; native standby preparation timeout; guarded audible recovery; communication-mode and audio-focus fail-closed boundaries.
+- Evidence: Media3 provider orchestration, MusicProvider recovery/focus ownership, crossfade/focus runtime state, native Media3 service/bridge, and provider recovery tests.
+- Limitations: the product has scoped recovery paths, not a general retry taxonomy for arbitrary media/decoder errors. A fake-session test does not prove all device-level output outcomes. Communication/focus rejection is not a media-source failure.
+- All Pilot 12 records remain draft and unreviewed.
+
+| Source ID | Source | URL | Record use |
+|---|---|---|---|
+| RESONATE-P12-PROVIDER-MEDIA3 | Media3 provider transition orchestration | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider_media3.dart | RESONATE-PRODUCT-MEDIA3-SLOW-STANDBY-PRELOAD-DEFER-001; RESONATE-PRODUCT-MEDIA3-STANDBY-PRELOAD-FAILSAFE-001 |
+| RESONATE-P12-PROVIDER-CORE | MusicProvider playback recovery and focus ownership | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart | RESONATE-PRODUCT-MEDIA3-TRANSITION-RETRY-IDENTITY-GUARD-001; RESONATE-PRODUCT-MEDIA3-AUDIBLE-RECOVERY-ELIGIBILITY-001; RESONATE-PRODUCT-MEDIA3-COMMUNICATION-FOCUS-FAIL-CLOSED-001 |
+| RESONATE-P12-CROSSFADE-RUNTIME | Crossfade runtime and deferred transition identity | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/crossfade_runtime.dart | RESONATE-PRODUCT-MEDIA3-STANDBY-PRELOAD-FAILSAFE-001; RESONATE-PRODUCT-MEDIA3-TRANSITION-RETRY-IDENTITY-GUARD-001 |
+| RESONATE-P12-FOCUS-RUNTIME | Audio-focus interruption runtime | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/focus_interruption_runtime.dart |  |
+| RESONATE-P12-NATIVE-SERVICE | Native Media3 standby preparation and transition service | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt | RESONATE-PRODUCT-MEDIA3-STANDBY-PREPARE-TIMEOUT-001 |
+| RESONATE-P12-NATIVE-BRIDGE | Native Media3 playback command bridge | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt | RESONATE-PRODUCT-MEDIA3-COMMUNICATION-FOCUS-FAIL-CLOSED-001 |
+| RESONATE-P12-PROVIDER-TESTS | Media3 provider session and recovery tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart | RESONATE-PRODUCT-MEDIA3-SLOW-STANDBY-PRELOAD-DEFER-001; RESONATE-PRODUCT-MEDIA3-STANDBY-PRELOAD-FAILSAFE-001; RESONATE-PRODUCT-MEDIA3-TRANSITION-RETRY-IDENTITY-GUARD-001; RESONATE-PRODUCT-MEDIA3-AUDIBLE-RECOVERY-ELIGIBILITY-001; RESONATE-PRODUCT-MEDIA3-COMMUNICATION-FOCUS-FAIL-CLOSED-001 |
