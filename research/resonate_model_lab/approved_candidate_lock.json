@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "status": "approved_for_initial_experiment_not_production",
+  "candidate": "SmolLM2-135M-Instruct",
+  "selection_rationale": "Product-owner decision on 30 December 2026: use SmolLM2-135M alone for the initial Companion model; invest in Resonate-specific musical specialisation and evaluate user feedback before reconsidering a larger model.",
+  "upstream": {
+    "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "licence": "Apache-2.0",
+    "weight_revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
+    "weight_revision_status": "owner_provisioned_source_snapshot_verified_by_ci",
+    "notes": [
+      "The upstream reference model.safetensors blob is pinned by immutable revision, exact byte count, SHA-256 and Xet hash.",
+      "The third-party GGUF conversion record identifies llama.cpp b3991 and an imatrix corpus but does not attest that this exact source blob was consumed.",
+      "An earlier CI reproduction fetched source weights directly rather than retrieving the exact owner-provisioned draft-release assets; that output is quarantined and ineligible. A later approved reproduction used the owner-provisioned draft release and independently verified every downloaded byte.",
+      "The owner-provisioned source snapshot and the approved exact-asset build-time CI retrieval exception close source-input provenance for the Resonate reproduction; app/runtime and benchmark-runner model downloads remain prohibited.",
+      "The project owner provisioned the exact pinned source weights and tokenizer/configuration files in draft release 504012764. The explicitly approved build-time CI workflow retrieved only those pinned asset IDs, verified release identity/draft status/API digests and independently verified downloaded bytes."
+    ],
+    "reference_weight_artifact": {
+      "file": "model.safetensors",
+      "revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
+      "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+      "xet_hash": "73b079dc7bd546aed26d20a82289bd752fc52a2fda13e7f2b551f3af73845b59",
+      "publisher_reported_size": "269 MB",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/blob/6b3d851cd28e23bd801765dc95ba124bdbc19d52/model.safetensors"
+    }
+  },
+  "quantized_artifact": {
+    "repository": "lmstudio-community/SmolLM2-135M-Instruct-GGUF",
+    "revision": "bc0c9750aafd6018c0bf14262d2e6a58017bf500",
+    "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+    "quantisation": "Q4_K_M",
+    "publisher_reported_size": "105 MB",
+    "exact_byte_size": null,
+    "sha256": "bda484992f9655d22504b14e57985257fa6a86937c61f957cf99c10a3bcae169",
+    "xet_hash": "4f2c8afe65b92497643dbee5024827d8fd18d3688a92e8dcdb7822e548d72948",
+    "quantizer": "bartowski",
+    "quantizer_runtime_reference": "llama.cpp release b3991 (commit fc83a9e58479e4dd70054daa7afe5184c1bbe545)",
+    "licence_metadata": "Apache-2.0",
+    "conversion_source_weight_revision": null,
+    "conversion_source_weight_sha256": null,
+    "conversion_provenance_status": "third_party_input_unattested"
+  },
+  "gates": {
+    "complete_package_max_bytes": 300000000,
+    "network_disabled_for_inference_and_benchmark": true,
+    "automatic_downloads": false,
+    "production_approval": false,
+    "android_runtime_integration": false,
+    "model_actions": false,
+    "distillation_or_teacher_generated_data": false
+  },
+  "required_before_benchmark": [
+    "Verify the owner-provisioned reproduction GGUF exact byte count and SHA-256 against owner_provisioned_reproduction.",
+    "Audit the complete local model package, including required notices, against the 300,000,000-byte ceiling.",
+    "Retain the applicable Apache-2.0 licence and notices with the package.",
+    "Verify embedded tokenizer and chat-template metadata and confirm the pinned runner renders the expected upstream chat template.",
+    "Build the pinned local llama.cpp CLI and run it with network disabled at an OS/container boundary; preserve evidence of the isolation mechanism.",
+    "Run all 33 fixed benchmark cases with unchanged generation settings and preserve raw outputs.",
+    "Record runner version, device environment, memory and latency measurements; human rubric review is required before any model-quality or production decision."
+  ],
+  "sources": {
+    "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct",
+    "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF",
+    "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-135M-Instruct-GGUF/blob/bc0c9750aafd6018c0bf14262d2e6a58017bf500/SmolLM2-135M-Instruct-Q4_K_M.gguf"
+  },
+  "deferred_candidate": {
+    "candidate": "SmolLM2-360M-Instruct",
+    "status": "deferred_not_in_initial_scope_revisit_only_if_user_feedback_and_135m_evaluation_justify",
+    "upstream": {
+      "repository": "HuggingFaceTB/SmolLM2-360M-Instruct",
+      "licence": "Apache-2.0",
+      "notes": [
+        "The upstream reference model.safetensors blob is now pinned by immutable revision, SHA-256 and Xet hash.",
+        "The public third-party GGUF conversion record still does not attest that this exact source blob was consumed. The pinned upstream blob is a reproducible reference, not proof of conversion input identity.",
+        "To close provenance, obtain a quantiser record tying the conversion to this exact blob or independently reproduce the GGUF from this pinned source and compare/replace the artifact under a separately reviewed lock update."
+      ],
+      "repository_snapshot_revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
+      "weight_revision": "c15f933c73438218a2bc078446c513173cc4f06a",
+      "weight_revision_status": "reference_weight_blob_pinned_conversion_input_not_attested",
+      "reference_weight_artifact": {
+        "file": "model.safetensors",
+        "revision": "c15f933c73438218a2bc078446c513173cc4f06a",
+        "sha256": "e6bffe7435d7ddc10fd3b9a9efd429dafbacb1cb17015fb5562664e7532bf86e",
+        "xet_hash": "a24f4ebae72bd0ae8ea5962912e838391092a7408702fa7c38291ab61026143e",
+        "publisher_reported_size": "724 MB",
+        "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/blob/c15f933c73438218a2bc078446c513173cc4f06a/model.safetensors"
+      }
+    },
+    "quantized_artifact": {
+      "repository": "lmstudio-community/SmolLM2-360M-Instruct-GGUF",
+      "revision": "b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338",
+      "file": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+      "quantisation": "Q4_K_M",
+      "publisher_reported_size": "271 MB",
+      "exact_byte_size": null,
+      "sha256": "e55c2a5df7f8f6eed1a843ff709fa8008dbce65d82e57c5c06dec5ee8d060415",
+      "xet_hash": "f4d368dd3ba803db0cecdb48aa0d2ed564d229add7801bde5607f642fc9de371",
+      "quantizer": "bartowski",
+      "quantizer_runtime_reference": "llama.cpp release b3991 (commit fc83a9e58479e4dd70054daa7afe5184c1bbe545)",
+      "licence_metadata": "Apache-2.0",
+      "conversion_source_weight_revision": null,
+      "conversion_source_weight_sha256": null,
+      "conversion_provenance_status": "reference_source_weight_pinned_conversion_input_not_attested"
+    },
+    "sources": {
+      "upstream_model": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct",
+      "quantized_repository": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF",
+      "immutable_artifact": "https://huggingface.co/lmstudio-community/SmolLM2-360M-Instruct-GGUF/blob/b1e3ab65a0ec0d4de842acb6c0d2f45f0ae00338/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+      "llama_cpp_release": "https://github.com/ggml-org/llama.cpp/releases/tag/b3991"
+    }
+  },
+  "quarantined_reproduction": {
+    "workflow_run_id": 52746394918,
+    "artifact_name": "resonate-smollm2-135m-q4km-reproduced",
+    "file": "Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf",
+    "exact_byte_size": 105453920,
+    "sha256": "6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a",
+    "upstream_weight_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+    "llama_cpp_commit": "fc83a9e58479e4dd70054daa7afe5184c1bbe545",
+    "quantisation": "Q4_K_M",
+    "imatrix": null,
+    "status": "quarantined_not_eligible",
+    "reason": "The earlier CI workflow fetched source weights directly instead of using the exact owner-provisioned draft-release assets; that earlier output remains quarantined.",
+    "eligible_for_benchmark": false,
+    "eligible_for_packaging": false
+  },
+  "owner_provisioned_reproduction": {
+    "workflow_run_id": 52789184967,
+    "workflow_commit": "f7222fde1db6a47ae80e73989222460fe75df39b",
+    "artifact_id": 18257930369,
+    "artifact_name": "resonate-smollm2-135m-q4km-owner-provisioned",
+    "file": "Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf",
+    "exact_byte_size": 105453920,
+    "sha256": "6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a",
+    "upstream_weight_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+    "source_release_id": 504012764,
+    "source_model_asset_id": 972190376,
+    "source_provisioning": "project-owner-uploaded exact pinned source assets in a GitHub draft release; build-time CI retrieval explicitly approved",
+    "llama_cpp_commit": "fc83a9e58479e4dd70054daa7afe5184c1bbe545",
+    "quantisation": "Q4_K_M",
+    "imatrix": null,
+    "quantizer_note": "llama.cpp reported fallback quantization for 180 of 210 tensors; this is a mixed fallback result under the Q4_K_M quantizer preset and must be retained in evaluation notes.",
+    "gguf_metadata_audit": "passed; header and metadata only, no tensor loading or inference",
+    "source_downloaded_by_ci": true,
+    "source_provisioning_exception_approved": true,
+    "eligible_for_benchmark_after_offline_runner_gate": true,
+    "eligible_for_packaging": false,
+    "production_approval": false,
+    "artifact_archive_sha256": "295406eba394a0851e7a8d867e52bedc17b90c560a20c9860c8be8082f05afe9",
+    "model_license": "Apache-2.0",
+    "model_license_file": "research/resonate_model_lab/licenses/Apache-2.0.txt",
+    "model_notice_file": "research/resonate_model_lab/licenses/SMOLLM2-NOTICE.md"
+  }
+}
