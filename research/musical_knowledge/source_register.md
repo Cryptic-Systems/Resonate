@@ -254,6 +254,7 @@
 | AUDIO-AUDACITY-NOISEREDUCTION | Noise Reduction | https://manual.audacityteam.org/man/noise_reduction.html | AE-AUDIO-RESTORATION-001 |
 | AUDIO-AUDACITY-CLICK | Click Removal | https://manual.audacityteam.org/man/click_removal.html | AE-AUDIO-RESTORATION-001 |
 | AUDIO-ITU-BS1387 | Recommendation ITU-R BS.1387-1 — Method for objective measurements of perceived audio quality | https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1387-1-200111-S%21%21PDF-E.pdf | AE-PSYCHOACOUSTIC-MASKING-001 |
+| AUDIO-ISO226-EQUALLOUDNESS | ISO 226:2023 — Acoustics: Normal equal-loudness-level contours | https://www.iso.org/standard/83117.html | AE-PSYCHOACOUSTIC-MASKING-001 |
 | AUDIO-YORK-PSYCHOACOUSTICS | Music Technology — Psychoacoustics | https://sites.google.com/york.ac.uk/music-technology-masterclass/home/2-psychoacoustics | AE-PSYCHOACOUSTIC-MASKING-001 |
 | AUDIO-AES-ARTIFACTS | Perceptual Audio Codecs — Artifacts in frequency and their variation in time (Birdies) | https://www.audiolabs-erlangen.de/content/resources/aesCodingTutorial/birdies.html | AE-CODECS-FORMATS-001, AE-CRITICAL-LISTENING-001 |
 
