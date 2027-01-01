@@ -3534,6 +3534,12 @@
       "title": "Using Plug-ins",
       "url": "https://www.soundonsound.com/techniques/using-plug-ins",
       "source_register_section": "SR-STUDIO-INSTRUMENT-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-GATE-BEATREPEAT",
+      "title": "Live Audio Effect Reference — Gate, Auto Pan and Beat Repeat",
+      "url": "https://www.ableton.com/en/live-manual/12/live-audio-effect-reference/",
+      "source_register_section": "SR-STUDIO-INSTRUMENT-SOUNDDESIGN"
     }
   ]
 }
