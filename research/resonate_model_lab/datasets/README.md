@@ -1,3 +1,38 @@
+# Model Lab datasets
+
+**Current candidate:** Technical Knowledge Pilot 7 (252 examples; 226 train / 26 validation). The older six-pilot, 217-example corpus below is retained as legacy research data and is not included in Pilot 7. Product knowledge is excluded from Pilot 7.
+
+## Technical Knowledge Pilot 7 — 252 source-verified records
+
+**Status: technical review approved; owner rights authorization pending; not promoted for training.**
+
+This dataset contains one supervised example for each of the 252 AI-assistant-approved, non-product technical knowledge records on `research/musical-knowledge-foundation`, pinned to source commit `4a5534257005a1c8968bf306de3cf238dbdf9089`. It covers musical foundations, DJ performance, audio engineering/DSP, live sound reinforcement and studio production/sound design.
+
+- 252 examples: 226 train, 26 validation, zero held-out rows.
+- Entire source-pilot groups are assigned to one split to prevent within-pilot leakage.
+- Every row carries `source_record_id`, `source_record_path` and `source_commit`.
+- The target text is the original Resonate knowledge explanation plus its key points, examples, misconceptions and limitations. External sources are cited as factual references only; no third-party source text, diagrams, screenshots, code, audio or media are copied into the dataset.
+- Every row has `review_status=approved` and structured `ai-assistant-technical-verifier` metadata inherited from the source record. This is non-independent AI technical verification, not human specialist certification.
+- Every row deliberately has `licence_review=pending`. The separate project-owner authorization request is [here](../reviews/technical_corpus_252_model_use_authorization.md); the provenance and rights audit is [here](../reviews/technical_corpus_252_rights_readiness_audit.md).
+- All product knowledge is excluded. The legacy 50-example Product Knowledge Pilot 6 is not part of this dataset.
+- The 43-case benchmark is separate: 16 validation and 27 held-out evaluation cases. No benchmark prompts or held-out responses are included.
+
+Validate structure, source metadata, unique IDs, duplicate groups, benchmark overlap and review provenance:
+
+```bash
+python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/technical_knowledge_252_pilot_7.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl
+```
+
+The owner-promotion check must currently fail because rights authorization is pending:
+
+```bash
+python3 tools/model_lab/validate_training_corpus.py research/resonate_model_lab/datasets/technical_knowledge_252_pilot_7.jsonl --benchmark research/resonate_model_lab/benchmark_cases.jsonl --promote
+```
+
+Do not change `licence_review` to `approved` until the owner authorization record is explicitly completed. Do not train, fine-tune or create an adapter while that gate is pending.
+
+---
+
 # Training corpus pilot 1 — musical foundations
 
 **Status: project-owner rights-authorized; technical review/promotion remains pending. Not approved for training.**
