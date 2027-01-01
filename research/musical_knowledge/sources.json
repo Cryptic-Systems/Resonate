@@ -3324,6 +3324,36 @@
       "title": "Offline mix export timeline compiler",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_timeline.dart",
       "source_register_section": "SR-RESONATE-DJ-WORKSPACE-PILOT-20"
+    },
+    {
+      "source_id": "RESONATE-DJW-PREVIEW-NATIVE-ENVELOPE",
+      "title": "Native Media3 transition preview gain envelope",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3TransitionPreviewEnvelope.kt",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE-PILOT-20"
+    },
+    {
+      "source_id": "RESONATE-DJW-PREVIEW-SFX-ENVELOPE",
+      "title": "Native Media3 transition preview SFX envelope",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3TransitionPreviewSfxEnvelope.kt",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE-PILOT-20"
+    },
+    {
+      "source_id": "RESONATE-MIX-EXPORT-PCM-RENDERER",
+      "title": "Offline mix PCM renderer",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineMixPcmRenderer.kt",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE-PILOT-20"
+    },
+    {
+      "source_id": "RESONATE-MIX-EXPORT-PCM-RENDERER-TEST",
+      "title": "Offline mix PCM renderer tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/export/OfflineMixPcmRendererTest.kt",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE-PILOT-20"
+    },
+    {
+      "source_id": "RESONATE-MIX-EXPORT-PCM-MIXER-TEST",
+      "title": "Offline PCM crossfade mixer tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/export/OfflinePcmMixerTest.kt",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE-PILOT-20"
     }
   ]
 }
