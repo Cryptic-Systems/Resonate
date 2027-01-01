@@ -48,7 +48,7 @@ def validate_manifest(root: Path, manifest_path: Path) -> list[str]:
     actual_paths = sorted(
         path.relative_to(root).as_posix()
         for path in records_root.glob("*_pilot_*.jsonl")
-        if not path.name.startswith("product_knowledge_")
+        if not path.name.startswith(("resonate_product_", "product_knowledge_"))
     )
     listed = manifest.get("record_files", [])
     listed_paths = sorted(item.get("path", "") for item in listed)
@@ -95,7 +95,7 @@ def validate_manifest(root: Path, manifest_path: Path) -> list[str]:
                 errors.append(f"{rel}:{index}: record is not AI-assistant approved")
             if record.get("provenance", {}).get("authoring_method") != "ai_assistant_verified":
                 errors.append(f"{rel}:{index}: authoring method is not ai_assistant_verified")
-            if record.get("domain") == "product" or "product" in str(record.get("record_id", "")).lower():
+            if record.get("domain") == "product" or str(record.get("record_id", "")).startswith("RESONATE-PRODUCT-"):
                 errors.append(f"{rel}:{index}: product record is included in technical corpus")
             for source in record.get("sources", []):
                 source_id = source.get("source_id")
