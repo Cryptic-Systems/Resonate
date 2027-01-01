@@ -1156,3 +1156,16 @@
 | RESONATE-P13-NATIVE-SERVICE | Native Media3 service lifecycle and MediaSession ownership | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt | Process recovery, checkpoint policy, native reattachment, handoff sequencing and restoration boundaries |
 | RESONATE-P13-PROVIDER-TESTS | Media3 provider restoration and continuity tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart | Process recovery, checkpoint policy, native reattachment, handoff sequencing and restoration boundaries |
 
+
+## SR-RESONATE-PRODUCT-PILOT-14 — Playback Lifecycle Edge Cases and Recovery Verification
+
+**Evidence baseline:** Resonate-True-Apk revision `703395d822219c8b1678e0b26eafcc9c8b69e68a`. Source-code and provider-test references document implemented policy and test coverage; they do not establish universal Android device or audible-output outcomes.
+
+| Source ID | Source | URL | Pilot 14 use |
+|---|---|---|---|
+| RESONATE-P14-PROVIDER-RESTORE | MusicProvider persisted queue restoration and current-library reconciliation | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart | Missing-media restore, duplicate identity, malformed checkpoint data, canonical rebind, partial handoff failure and disposal races |
+| RESONATE-P14-QUEUE-STORE | QueueStore ordered persistence and saved queue identity | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart | Missing-media restore, duplicate identity, malformed checkpoint data, canonical rebind, partial handoff failure and disposal races |
+| RESONATE-P14-RESUME-STORE | ResumePositionStore validation and malformed-map handling | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/resume_position_store.dart | Missing-media restore, duplicate identity, malformed checkpoint data, canonical rebind, partial handoff failure and disposal races |
+| RESONATE-P14-NATIVE-BRIDGE | Media3 controller connection and canonical-deck binding policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt | Missing-media restore, duplicate identity, malformed checkpoint data, canonical rebind, partial handoff failure and disposal races |
+| RESONATE-P14-PROVIDER-TESTS | Media3 provider lifecycle, duplicate identity and failure-race tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart | Missing-media restore, duplicate identity, malformed checkpoint data, canonical rebind, partial handoff failure and disposal races |
+

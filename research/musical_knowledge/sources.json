@@ -3132,6 +3132,36 @@
       "title": "Media3 provider restoration and continuity tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-13"
+    },
+    {
+      "source_id": "RESONATE-P14-PROVIDER-RESTORE",
+      "title": "MusicProvider persisted queue restoration and current-library reconciliation",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-14"
+    },
+    {
+      "source_id": "RESONATE-P14-QUEUE-STORE",
+      "title": "QueueStore ordered persistence and saved queue identity",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-14"
+    },
+    {
+      "source_id": "RESONATE-P14-RESUME-STORE",
+      "title": "ResumePositionStore validation and malformed-map handling",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/resume_position_store.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-14"
+    },
+    {
+      "source_id": "RESONATE-P14-NATIVE-BRIDGE",
+      "title": "Media3 controller connection and canonical-deck binding policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-14"
+    },
+    {
+      "source_id": "RESONATE-P14-PROVIDER-TESTS",
+      "title": "Media3 provider lifecycle, duplicate identity and failure-race tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-14"
     }
   ]
 }
