@@ -111,11 +111,28 @@ def validate(schema_path: Path, records_path: Path | list[Path], sources_path: P
                     errors.append(f"{prefix}: {status} requires a completed review status")
                 if not reviewers:
                     errors.append(f"{prefix}: {status} requires at least one reviewer")
+            if status in ("reviewed", "approved", "packaged") and authoring == "ai_assisted_unreviewed":
+                errors.append(f"{prefix}: AI-assisted content must be human-verified before {status}")
+
             if status in ("approved", "packaged"):
-                if review_status not in ("specialist_reviewed", "independently_reviewed"):
-                    errors.append(f"{prefix}: {status} requires specialist or independent review")
-                if authoring == "ai_assisted_unreviewed":
-                    errors.append(f"{prefix}: unreviewed AI-assisted content cannot be {status}")
+                if record.get("domain") == "resonate_product":
+                    if review_status not in ("owner_reviewed", "specialist_reviewed", "independently_reviewed"):
+                        errors.append(f"{prefix}: product {status} requires owner, specialist or independent review")
+                    if review_status == "owner_reviewed":
+                        owner_reviewers = [
+                            reviewer for reviewer in reviewers
+                            if reviewer.get("role") == "owner-product-reviewer"
+                            and reviewer.get("independent") is False
+                        ]
+                        if not owner_reviewers:
+                            errors.append(
+                                f"{prefix}: product owner approval requires an explicit "
+                                "owner-product-reviewer with independent=false"
+                            )
+                elif review_status not in ("specialist_reviewed", "independently_reviewed"):
+                    errors.append(
+                        f"{prefix}: non-product {status} requires specialist or independent review"
+                    )
 
     return errors
 
