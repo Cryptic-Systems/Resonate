@@ -1,0 +1,120 @@
+name: Run offline SmolLM2 musical baseline
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/musical-knowledge-foundation
+    paths:
+      - ".github/workflows/run-offline-model-baseline.yml"
+      - "tools/model_lab/run_offline_baseline.py"
+      - "research/resonate_model_lab/offline_inference.Dockerfile"
+      - "research/resonate_model_lab/benchmark_cases.jsonl"
+      - "research/resonate_model_lab/licenses/**"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: resonate-offline-smollm2-baseline
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    name: Run 43-case baseline inside network-isolated container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout pinned Resonate research branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download exact owner-provisioned model artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: resonate-smollm2-135m-q4km-owner-provisioned
+          repository: Cryptic-Systems/Resonate
+          run-id: 52789184967
+          github-token: ${{ github.token }}
+          path: model-artifact
+
+      - name: Download pinned llama.cpp reference runner
+        uses: actions/download-artifact@v4
+        with:
+          name: resonate-llama-cli-b3991-linux-x86_64
+          repository: Cryptic-Systems/Resonate
+          run-id: 52741681549
+          github-token: ${{ github.token }}
+          path: runner-artifact
+
+      - name: Verify exact model and runner bytes
+        run: |
+          set -euo pipefail
+          cd model-artifact
+          sha256sum --check SHA256SUMS
+          test "$(stat -c '%s' Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf)" = "105453920"
+          test "$(sha256sum Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf | cut -d' ' -f1)" = "6a8a7b7ec6f68257c79a74f78e1a1ea0af238b8812dbc6d26d527509cc0a303a"
+          cd "$GITHUB_WORKSPACE"
+          chmod +x runner-artifact/llama-cli
+          test -x runner-artifact/llama-cli
+          test "$(sha256sum runner-artifact/llama-cli | cut -d' ' -f1)" = "d80ddb98eaf3c3f7534f1460741ed52993366b67a4d6fee9f11e614ee6e97584"
+          grep -F "fc83a9e58479e4dd70054daa7afe5184c1bbe545" runner-artifact/BUILD-INFO.txt
+
+      - name: Assemble and audit the complete model package
+        run: |
+          set -euo pipefail
+          mkdir -p model-package baseline-output
+          cp model-artifact/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf model-package/
+          cp research/resonate_model_lab/licenses/Apache-2.0.txt model-package/LICENSE-APACHE-2.0.txt
+          cp research/resonate_model_lab/licenses/SMOLLM2-NOTICE.md model-package/NOTICE.md
+          python3 tools/model_lab/audit_model_package.py model-package \
+            --limit-mb 300 \
+            --manifest baseline-output/model-package-audit.json
+
+      - name: Build isolated inference image
+        run: docker build --pull -f research/resonate_model_lab/offline_inference.Dockerfile -t resonate-model-offline:baseline .
+
+      - name: Run all benchmark cases with Docker network disabled
+        run: |
+          set -euo pipefail
+          mkdir -p baseline-output
+          chmod 777 baseline-output
+          docker run --rm \
+            --network none \
+            --read-only \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --pids-limit 64 \
+            --memory 4g \
+            --cpus 2 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=128m \
+            -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            -v "$GITHUB_WORKSPACE/model-package:/model:ro" \
+            -v "$GITHUB_WORKSPACE/runner-artifact:/runner:ro" \
+            -v "$GITHUB_WORKSPACE/baseline-output:/output:rw" \
+            resonate-model-offline:baseline \
+            /repo/tools/model_lab/run_offline_baseline.py \
+              --runner /runner/llama-cli \
+              --model /model/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf \
+              --cases /repo/research/resonate_model_lab/benchmark_cases.jsonl \
+              --output /output/raw_outputs.jsonl \
+              --metadata /output/run_metadata.json
+
+      - name: Validate output coverage without scoring quality
+        run: |
+          set -euo pipefail
+          python3 tools/model_lab/score_benchmark.py \
+            research/resonate_model_lab/benchmark_cases.jsonl \
+            baseline-output/raw_outputs.jsonl \
+            --report baseline-output/coverage_report.json
+
+      - name: Upload immutable baseline outputs for human review
+        uses: actions/upload-artifact@v4
+        with:
+          name: resonate-smollm2-135m-offline-baseline-run-2
+          path: baseline-output/
+          if-no-files-found: error
+          retention-days: 30
