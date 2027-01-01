@@ -1269,16 +1269,21 @@
 | RESONATE-MIX-TRACK-ADJUSTMENT-TEST | Manual mix track adjustment policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_track_adjustment_policy_test.dart | Accepted bounds and rejected non-finite/out-of-range values. |
 | RESONATE-MIX-TRACK-CUE-TEST | Manual mix track cue policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_track_cue_policy_test.dart | Valid/invalid source windows and timecode parsing. |
 | RESONATE-MIX-EXECUTION-PLAN-TEST | Mix execution-plan compiler tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/mix_execution_plan_test.dart | Excluded-track fallback, stale SFX, cue/rate timing and triple-overlap rejection. |
+| RESONATE-DJW-PREVIEW-NATIVE-ENVELOPE | Native Media3 transition preview gain envelope | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3TransitionPreviewEnvelope.kt | Native preview envelope or offline PCM rendering/test evidence used to compare preview and export paths. |
+| RESONATE-DJW-PREVIEW-SFX-ENVELOPE | Native Media3 transition preview SFX envelope | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3TransitionPreviewSfxEnvelope.kt | Native preview envelope or offline PCM rendering/test evidence used to compare preview and export paths. |
+| RESONATE-MIX-EXPORT-PCM-RENDERER | Offline mix PCM renderer | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/export/OfflineMixPcmRenderer.kt | Native preview envelope or offline PCM rendering/test evidence used to compare preview and export paths. |
+| RESONATE-MIX-EXPORT-PCM-RENDERER-TEST | Offline mix PCM renderer tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/export/OfflineMixPcmRendererTest.kt | Native preview envelope or offline PCM rendering/test evidence used to compare preview and export paths. |
+| RESONATE-MIX-EXPORT-PCM-MIXER-TEST | Offline PCM crossfade mixer tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/export/OfflinePcmMixerTest.kt | Native preview envelope or offline PCM rendering/test evidence used to compare preview and export paths. |
 
 
 ## SR-RESONATE-DJ-WORKSPACE-PILOT-20 — Transition Execution, Preview and Renderer Integrity
 
 **Evidence baseline:** Resonate-True-Apk revision `703395d822219c8b1678e0b26eafcc9c8b69e68a`. The DJ Workspace PDF remains design context; claims below are limited to inspected source and test contracts.
 
-- Scope: separate editable project data, execution plans and native render plans; document saved-project renderer constraints; capture immutable export-manifest semantics; explain frame-based timeline and fallback reconciliation; define transition SFX validation; distinguish validation, enqueue acknowledgement and completed output; record the preview/export parity evidence gap.
+- Scope: separate editable project data, execution plans and native render plans; document saved-project renderer constraints; capture immutable export-manifest semantics; explain frame-based timeline and fallback reconciliation; define transition SFX validation; distinguish validation, enqueue acknowledgement and completed output; document the limited Transition Studio preview and distinguish it from the full offline PCM export renderer.
 - Guardrails: do not equate project validity with renderability, plan construction with native validation, enqueue acknowledgement with completed output, or progress with verified playable output. Do not claim preview/export parity or that the current saved-project renderer supports every project field.
 - Two new source registrations cover the immutable export manifest and sample-frame timeline compiler. Existing render-plan and execution-plan test registrations supply evidence for the native bridge and saved-project conversion.
-- All Pilot 20 records remain draft and unreviewed.
+- Records 1–6 are owner-approved; record 7 remains draft pending owner review.
 
 | Source ID | Source | URL | Pilot 20 use |
 |---|---|---|---|
