@@ -73,6 +73,27 @@ def validate(path: Path, benchmark_path: Path | None = None, promote: bool = Fal
         review_status=row.get("review_status")
         if review_status is not None and (not isinstance(review_status,str) or review_status not in REVIEW):
             errors.append(f"line {line_no}: invalid review_status")
+        reviewer_role=row.get("reviewer_role")
+        if reviewer_role is not None and (not isinstance(reviewer_role,str) or not reviewer_role.strip()):
+            errors.append(f"line {line_no}: invalid reviewer_role")
+        if "review_independent" in row and not isinstance(row["review_independent"],bool):
+            errors.append(f"line {line_no}: review_independent must be boolean")
+        if "review_decision" in row and row["review_decision"] not in {"accept","reject"}:
+            errors.append(f"line {line_no}: invalid review_decision")
+        if "review_date" in row:
+            try: date.fromisoformat(row["review_date"])
+            except (ValueError,TypeError): errors.append(f"line {line_no}: invalid review_date")
+        source_record_fields=("source_record_id","source_record_path","source_commit")
+        if any(field in row for field in source_record_fields):
+            if not all(isinstance(row.get(field),str) and row[field].strip() for field in source_record_fields):
+                errors.append(f"line {line_no}: source record ID, path and commit must be supplied together")
+            elif not re.fullmatch(r"[a-f0-9]{40}",row["source_commit"]):
+                errors.append(f"line {line_no}: source_commit must be a 40-character lowercase Git SHA")
+        if review_status=="approved":
+            if reviewer_role!="ai-assistant-technical-verifier" or row.get("review_independent") is not False or row.get("review_decision")!="accept" or not row.get("review_date"):
+                errors.append(f"line {line_no}: AI-assistant approval requires explicit non-independent reviewer metadata and an accept decision")
+            if row.get("domain")=="resonate_product_knowledge" and reviewer_role=="ai-assistant-technical-verifier":
+                errors.append(f"line {line_no}: product knowledge cannot use AI-assistant technical approval")
         if promote and (review_status!="approved" or row.get("licence_review")!="approved"):
             errors.append(f"line {line_no}: promotion requires approved review_status and licence_review")
         if row.get("split")=="held_out" and promote:
