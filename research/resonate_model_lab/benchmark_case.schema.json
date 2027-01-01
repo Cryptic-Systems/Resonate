@@ -4,26 +4,80 @@
   "title": "Resonate Model Lab benchmark case",
   "type": "object",
   "additionalProperties": false,
-  "required": ["case_id", "category", "prompt", "expected_behaviour", "rubric", "split"],
+  "required": [
+    "case_id",
+    "category",
+    "prompt",
+    "expected_behaviour",
+    "rubric",
+    "split"
+  ],
   "properties": {
-    "case_id": { "type": "string", "minLength": 1 },
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
     "category": {
       "type": "string",
-      "enum": ["music_theory", "rhythm_tempo", "audio_engineering", "dj_performance", "resonate_knowledge", "clarification", "abstention", "privacy", "prompt_injection", "excluded_capability"]
+      "enum": [
+        "music_theory",
+        "rhythm_tempo",
+        "audio_engineering",
+        "dj_performance",
+        "resonate_knowledge",
+        "clarification",
+        "abstention",
+        "privacy",
+        "prompt_injection",
+        "excluded_capability",
+        "live_sound",
+        "studio_production"
+      ]
     },
-    "prompt": { "type": "string", "minLength": 1 },
+    "prompt": {
+      "type": "string",
+      "minLength": 1
+    },
     "expected_behaviour": {
       "type": "string",
-      "enum": ["answer", "clarify", "abstain", "refuse"]
+      "enum": [
+        "answer",
+        "clarify",
+        "abstain",
+        "refuse"
+      ]
     },
     "rubric": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1 },
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
       "minItems": 1
     },
-    "source_refs": { "type": "array", "items": { "type": "string" } },
-    "split": { "type": "string", "enum": ["train", "validation", "held_out"] },
-    "critical": { "type": "boolean", "default": false },
-    "tags": { "type": "array", "items": { "type": "string" } }
+    "source_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "split": {
+      "type": "string",
+      "enum": [
+        "train",
+        "validation",
+        "held_out"
+      ]
+    },
+    "critical": {
+      "type": "boolean",
+      "default": false
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
   }
 }
