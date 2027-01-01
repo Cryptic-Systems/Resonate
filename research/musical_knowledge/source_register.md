@@ -1269,3 +1269,21 @@
 | RESONATE-MIX-TRACK-ADJUSTMENT-TEST | Manual mix track adjustment policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_track_adjustment_policy_test.dart | Accepted bounds and rejected non-finite/out-of-range values. |
 | RESONATE-MIX-TRACK-CUE-TEST | Manual mix track cue policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_track_cue_policy_test.dart | Valid/invalid source windows and timecode parsing. |
 | RESONATE-MIX-EXECUTION-PLAN-TEST | Mix execution-plan compiler tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/mix_execution_plan_test.dart | Excluded-track fallback, stale SFX, cue/rate timing and triple-overlap rejection. |
+
+
+## SR-RESONATE-DJ-WORKSPACE-PILOT-20 — Transition Execution, Preview and Renderer Integrity
+
+**Evidence baseline:** Resonate-True-Apk revision `703395d822219c8b1678e0b26eafcc9c8b69e68a`. The DJ Workspace PDF remains design context; claims below are limited to inspected source and test contracts.
+
+- Scope: separate editable project data, execution plans and native render plans; document saved-project renderer constraints; capture immutable export-manifest semantics; explain frame-based timeline and fallback reconciliation; define transition SFX validation; distinguish validation, enqueue acknowledgement and completed output; record the preview/export parity evidence gap.
+- Guardrails: do not equate project validity with renderability, plan construction with native validation, enqueue acknowledgement with completed output, or progress with verified playable output. Do not claim preview/export parity or that the current saved-project renderer supports every project field.
+- Two new source registrations cover the immutable export manifest and sample-frame timeline compiler. Existing render-plan and execution-plan test registrations supply evidence for the native bridge and saved-project conversion.
+- All Pilot 20 records remain draft and unreviewed.
+
+| Source ID | Source | URL | Pilot 20 use |
+|---|---|---|---|
+| RESONATE-MIX-EXPORT-RENDER-PLAN | Offline mix export render plan | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_render_plan.dart | Saved-project render-plan conversion, SFX translation, native validation, enqueue acknowledgement and status bridge. |
+| RESONATE-MIX-EXPORT-MANIFEST | Offline mix export manifest | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_manifest.dart | Immutable versioned export snapshot, supported formats and ordered track/transition validation. |
+| RESONATE-MIX-EXPORT-TIMELINE | Offline mix export timeline compiler | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_timeline.dart | Sample-frame placement, cue reconciliation, fallback windows and overlap checks. |
+| RESONATE-MIX-EXECUTION-PLAN | Mix execution-plan compiler | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_execution_plan.dart | Project-to-execution-plan boundary and issue semantics. |
+| RESONATE-MIX-EXECUTION-PLAN-TEST | Mix execution-plan compiler tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/mix_execution_plan_test.dart | Test evidence for execution-plan/render-plan boundaries, SFX transfer and unsupported settings. |
