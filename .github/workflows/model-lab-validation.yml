@@ -1,0 +1,49 @@
+name: Model Lab Readiness Validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/musical-knowledge-foundation
+    paths:
+      - ".github/workflows/model-lab-validation.yml"
+      - "research/resonate_model_lab/**"
+      - "research/musical_knowledge/records/**"
+      - "research/musical_knowledge/sources.json"
+      - "tools/model_lab/validate_readiness.py"
+  pull_request:
+    paths:
+      - ".github/workflows/model-lab-validation.yml"
+      - "research/resonate_model_lab/**"
+      - "research/musical_knowledge/records/**"
+      - "research/musical_knowledge/sources.json"
+      - "tools/model_lab/validate_readiness.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resonate-model-lab-readiness
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate corpus manifest and benchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned schema validator
+        run: python -m pip install --disable-pip-version-check jsonschema==4.23.0
+
+      - name: Validate pinned 252-record corpus and 43-case benchmark
+        run: python tools/model_lab/validate_readiness.py --root .
