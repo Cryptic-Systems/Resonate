@@ -3462,6 +3462,12 @@
       "title": "Diagnostics redaction and payload tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart",
       "source_register_section": "SR-RESONATE-PRIVACY-PILOT-22"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-PROGRESS-TEST",
+      "title": "Progress preference selection tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/BackupProgressPreferencePolicyTest.kt",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
     }
   ]
 }
