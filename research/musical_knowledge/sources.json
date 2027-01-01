@@ -3312,6 +3312,18 @@
       "title": "Mix execution-plan compiler tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/mix_execution_plan_test.dart",
       "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-EXPORT-MANIFEST",
+      "title": "Offline mix export manifest",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_manifest.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE-PILOT-20"
+    },
+    {
+      "source_id": "RESONATE-MIX-EXPORT-TIMELINE",
+      "title": "Offline mix export timeline compiler",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_timeline.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE-PILOT-20"
     }
   ]
 }
