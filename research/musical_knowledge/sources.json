@@ -3234,6 +3234,36 @@
       "title": "Media3 provider session and recovery boundary tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-16"
+    },
+    {
+      "source_id": "RESONATE-P17-PROVIDER",
+      "title": "Playback provider restore and recovery orchestration",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-17"
+    },
+    {
+      "source_id": "RESONATE-P17-MEDIA3",
+      "title": "Media3 transition preparation and standby failure handling",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider_media3.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-17"
+    },
+    {
+      "source_id": "RESONATE-P17-QUEUE",
+      "title": "Queue storage and persisted queue restoration primitives",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-17"
+    },
+    {
+      "source_id": "RESONATE-P17-COMPLETION",
+      "title": "Completion watchdog recovery eligibility policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/completion_recovery_policy.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-17"
+    },
+    {
+      "source_id": "RESONATE-P17-COORDINATOR-TESTS",
+      "title": "Playback operation serialization and failure-isolation tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/playback_coordinator_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-17"
     }
   ]
 }

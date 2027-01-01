@@ -10,6 +10,7 @@
 - Resonate Product / Intelligence and DSP Pilot 14: `records/resonate_product_intelligence_dsp_pilot_14.jsonl` (6 draft records covering missing/hidden library entries during restore, duplicate-ID occurrence ambiguity, malformed per-song resume-map data, bounded native canonical-deck rebinding, partial Media3 handoff failure, and asynchronous command invalidation on disposal).
 - Resonate Product / Intelligence and DSP Pilot 15: `records/resonate_product_intelligence_dsp_pilot_15.jsonl` (6 draft records covering command acknowledgement versus audible output, stale state-read ordering, canonical-deck snapshot publication, diagnostic evidence limits, bounded queue-binding acknowledgement, and playback-state ownership).
 - Resonate Product / Intelligence and DSP Pilot 16: `records/resonate_product_intelligence_dsp_pilot_16.jsonl` (6 draft records covering app/native signal layers, player-error message limits, buffering/progress evidence, audio-focus and communication blockers, output-route evidence, and uncertainty-aware diagnosis).
+- Resonate Product / Intelligence and DSP Pilot 17: `records/resonate_product_intelligence_dsp_pilot_17.jsonl` (6 draft records covering communication/focus play rejection, bounded focus-loss auto-resume eligibility, resume-seek failure handling, non-destructive queue restoration, standby-preload failure recovery, and guarded completion-watchdog advancement).
 
 ## Purpose
 

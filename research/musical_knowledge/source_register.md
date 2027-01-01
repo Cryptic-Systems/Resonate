@@ -1206,3 +1206,21 @@
 | RESONATE-P16-SERVICE | Media3 native service output-route and underrun diagnostics | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt | Actual selected output-route snapshot, audio session and per-deck underrun counters; preview error handling. |
 | RESONATE-P16-FOCUS | Transient audio-focus interruption state | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/focus_interruption_runtime.dart | Duck state, focus-loss time, focus-event generation and guarded unduck restoration. |
 | RESONATE-P16-PROVIDER-TESTS | Media3 provider session and recovery boundary tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart | Provider session state, focus handling gates, recovery and state continuity tests. |
+
+
+## SR-RESONATE-PRODUCT-PILOT-17 — Playback Troubleshooting Scenarios and Recovery Decision Trees
+
+**Evidence baseline:** Resonate-True-Apk revision `703395d822219c8b1678e0b26eafcc9c8b69e68a`. Records describe implemented decision branches and test evidence, not guaranteed acoustic recovery.
+
+- Scope: exact native play-rejection codes; bounded focus-loss eligibility and user intent; resume-seek readiness/failure; non-destructive persisted-queue restoration; standby-only transition failure and canonical queue fallback; completion-watchdog eligibility and stale-completion protection.
+- Evidence: provider restore and completion orchestration, Media3 transition-preparation logic, queue storage and completion policy. Related native focus and standby timeout evidence is cited from Pilot 16.
+- Guardrails: never override user stop/pause intent, retry a blocked play request blindly, clear a live queue after an ordinary empty restore, reload the active track because standby preparation failed, or claim audible recovery without a confirming state observation.
+- All Pilot 17 records remain draft and unreviewed.
+
+| Source ID | Source | URL | Pilot 17 use |
+|---|---|---|---|
+| RESONATE-P17-PROVIDER | Playback provider restore and recovery orchestration | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart | Queue restore, resume-position readiness checks, skipped failed resume seeks, focus-resume gating and completion-watchdog recovery. |
+| RESONATE-P17-MEDIA3 | Media3 transition preparation and standby failure handling | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider_media3.dart | Bounded in-flight preload wait, transition deferral and failed-standby fallback without replacing the active queue. |
+| RESONATE-P17-QUEUE | Queue storage and persisted queue restoration primitives | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart | Queue ownership, index clamping, clear/replace semantics and persisted queue keys. |
+| RESONATE-P17-COMPLETION | Completion watchdog recovery eligibility policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/completion_recovery_policy.dart | Completion advancement eligibility based on end state, ability to advance and completion observed during a transition. |
+| RESONATE-P17-COORDINATOR-TESTS | Playback operation serialization and failure-isolation tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/playback_coordinator_test.dart | Serialized seek execution and confirmation that a failed seek does not block a later seek. |
