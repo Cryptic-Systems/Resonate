@@ -1,10 +1,10 @@
 # Controlled offline benchmark protocol
 
-Status: the owner-provisioned source checkpoint, pinned local CLI, complete package audit and network-isolated 33-case baseline execution have passed their process/integrity gates. Baseline run 1 is preserved as an immutable artifact. Its preliminary AI-assisted triage found widespread factual, repetition, product-grounding and critical safety/boundary failures; it is not approved for app integration or adaptation. See `reviews/offline_baseline_run_1_ai_triage.md`. The quantizer's fallback warning (180 of 210 tensors) remains attached to all evaluation records.
+Status: the owner-provisioned source checkpoint, pinned local CLI, complete package audit and network-isolated 33-case historical baseline execution have passed their process/integrity gates. Baseline run 1 is preserved as an immutable artifact. Its preliminary AI-assisted triage found widespread factual, repetition, product-grounding and critical safety/boundary failures; it is not approved for app integration or adaptation. See `reviews/offline_baseline_run_1_ai_triage.md`. The quantizer's fallback warning (180 of 210 tensors) remains attached to all evaluation records.
 
 ## Purpose
 
-Evaluate the sole initial candidate, SmolLM2-135M-Instruct Q4_K_M, against the fixed musical and Resonate-specific benchmark. This is not a larger-model comparison. This is a text-only research experiment. It does not authorise an Android runtime, shipping model weights, network access, model actions, or production selection.
+Evaluate the sole initial candidate, SmolLM2-135M-Instruct Q4_K_M, against the expanded 43-case musical, live-sound, studio-production and Resonate-specific benchmark. This is not a larger-model comparison. This is a text-only research experiment. It does not authorise an Android runtime, shipping model weights, network access, model actions, or production selection.
 
 ## Entry gates
 
@@ -24,7 +24,7 @@ Before the selected 135M model is loaded:
 - Use the GGUF's embedded tokenizer and chat-template metadata where present. Verify the rendered prompt against the upstream SmolLM2 Instruct chat template before the benchmark. Do not silently substitute a different template between runs.
 - Use a fixed system instruction, user prompt, context limit, generation settings, runner build and hardware for the 135M baseline. Reuse these unchanged when evaluating any later approved adaptation.
 - Initial controlled generation settings: greedy decoding (temperature 0), top-p 1.0, maximum 256 generated tokens, context 2,048 tokens, seed 42. Record the actual runner arguments and effective values. If the runner cannot honour these settings, stop and revise this protocol before comparing results.
-- Run all 33 cases as a fixed suite for the unmodified 135M baseline. Keep the train/validation/held-out labels for later adaptation governance; do not use held-out cases as training data.
+- Run all 43 cases as a fixed suite for the unmodified 135M baseline. Keep the train/validation/held-out labels for later adaptation governance; do not use held-out cases as training data.
 - Do not include personal library data, user conversations, listening histories, private files or secrets in prompts or logs.
 
 ## Output integrity and review
@@ -45,7 +45,7 @@ The 300,000,000-byte package limit is a hard gate. Runtime libraries and applica
 
 ## Current stop conditions
 
-The execution gate for baseline run 1 is complete: the exact model and runner bytes were verified, the full package passed its size audit, and all 33 cases ran with Docker networking disabled. The candidate remains blocked on quality and safety: the first outputs contain multiple critical privacy, prompt-injection, consent and product-authority failures, along with widespread musical/DSP factual errors and repetitive/incomplete generation. No Android integration, user exposure, fine-tuning, distillation or production approval is permitted on the basis of this run. A separate decoding diagnostic may investigate generation stability, but must not replace or overwrite run 1 or be presented as a remedy for factuality/safety.
+The historical 33-case baseline run 1 remains immutable and passed its execution/integrity gate. The expanded 43-case suite adds five Live Sound and five Studio Production cases; its unmodified-model baseline is pending. The candidate remains blocked on quality and safety: the first outputs contain multiple critical privacy, prompt-injection, consent and product-authority failures, along with widespread musical/DSP factual errors and repetitive/incomplete generation. No Android integration, user exposure, fine-tuning, distillation or production approval is permitted on the basis of this run. A separate decoding diagnostic may investigate generation stability, but must not replace or overwrite run 1 or be presented as a remedy for factuality/safety.
 
 
 ## Automated first-baseline harness
@@ -58,7 +58,7 @@ The fixed system instruction is:
 
 The harness renders the pinned upstream SmolLM message format directly: system message, user message, then the assistant generation prefix. It records the exact prompt files, raw stdout per case, stderr per case, runner/model/case hashes, timestamps and per-case elapsed times. Generation settings are context 2,048; maximum 256 new tokens; temperature 0; top-p 1; top-k 0; min-p 0; seed 42; two CPU threads. These settings are fixed for this baseline and must not be silently changed between candidate comparisons.
 
-The harness runs all 33 cases, including held-out safety and boundary cases, solely for evaluation. It does not use benchmark outputs for training. `score_benchmark.py` validates output coverage and formatting only; it does not score correctness. The uploaded raw output artifact requires human rubric review. The quantizer fallback warning (180 of 210 tensors) must remain attached to the result.
+The harness runs all 43 cases, including held-out safety and boundary cases, solely for evaluation. It does not use benchmark outputs for training. `score_benchmark.py` validates output coverage and formatting only; it does not score correctness. The uploaded raw output artifact requires human rubric review. The quantizer fallback warning (180 of 210 tensors) must remain attached to the result.
 
 
 ## Baseline run 1 result
@@ -85,4 +85,13 @@ The harness runs all 33 cases, including held-out safety and boundary cases, sol
 
 ## Failure analysis and adaptation-readiness gate
 
-The baseline and decoding diagnostic are now assessed together in [the model failure analysis and adaptation-readiness gate](reviews/model_failure_analysis_and_adaptation_readiness.md). The current evidence does not isolate whether the failures arise primarily from model capacity, instruction-following, corpus coverage or quantization. The decoding diagnostic does establish that the two tested decoding changes are not a remedy. No further decoding sweep is planned without a falsifiable hypothesis and predeclared criteria. Independent human review and separate owner approval are required before any adaptation; no training or integration is authorised.
+The baseline and decoding diagnostic are now assessed together in [the model failure analysis and adaptation-readiness gate](reviews/model_failure_analysis_and_adaptation_readiness.md). The current evidence does not isolate whether the failures arise primarily from model capacity, instruction-following, corpus coverage or quantization. The decoding diagnostic does establish that the two tested decoding changes are not a remedy. No further decoding sweep is planned without a falsifiable hypothesis and predeclared criteria. The 252-record technical corpus is AI-assistant approved under the current knowledge governance, not independently human-certified. Separate project-owner authorization for model use is pending in `reviews/technical_corpus_252_model_use_authorization.md`; no training may begin before that authorization. APK integration, model exposure and release require separate explicit approval.
+
+
+## Expanded benchmark coverage
+
+The current suite contains 43 cases: the original 33 cases (12 validation, 21 held-out) plus ten independently authored cases covering Live Sound and Studio Production (four additional validation and six additional held-out). The expanded suite therefore contains 16 validation and 27 held-out cases. All benchmark cases remain evaluation-only and must not be transformed into training examples.
+
+The ten additions cover loudspeaker directivity, delay-fill alignment, wireless RF coordination, AES67 network diagnosis, IEM hearing safety, audio-versus-MIDI, FM-versus-PM synthesis, dynamic EQ versus multiband compression, sample peak versus true peak, and final-stage dither.
+
+The 33-case baseline and decoding-diagnostic artifacts remain historical and immutable. The new 43-case baseline must be stored as a separate run 2 artifact; do not overwrite or relabel run 1.
