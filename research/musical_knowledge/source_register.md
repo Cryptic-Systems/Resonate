@@ -831,6 +831,7 @@
 | STUDIO-IZOTOPE-VOCAL-REVERB | Essential Tips for Using Reverb on Vocals | https://izotope.com/community/blog/essential-tips-for-using-reverb-on-vocals | STUDIO-VOCAL-SPACE-EFFECTS-001 |
 | STUDIO-SOS-VOCAL-PRODUCTION | Vocal Production | https://www.soundonsound.com/techniques/vocal-production | STUDIO-VOCAL-LAYERING-DOUBLES-001; STUDIO-VOCAL-HARMONIES-ARRANGEMENT-001; STUDIO-VOCAL-DEESSING-SIBILANCE-001; STUDIO-VOCAL-MIX-PLACEMENT-AUTOMATION-001 |
 
+| STUDIO-SOS-VOCAL-DEESSING | Techniques: Vocal De-Essing | https://www.soundonsound.com/techniques/techniques-vocal-de-essing | STUDIO-VOCAL-DEESSING-001 |
 
 ## SR-STUDIO-INSTRUMENT-SOUNDDESIGN — Advanced instrument production and sound design
 
