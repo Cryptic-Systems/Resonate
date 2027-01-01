@@ -408,12 +408,12 @@
 |---|---|---|---|
 | AVIXA-AVSPVG | Audiovisual Systems Performance Verification Guide | https://www.avixa.org/docs/default-source/default-document-library/avsystemsperformanceverificationguider.pdf | PA-LOUDSPEAKER-POLARITY-VERIFY-001 |
 | BIAMP-RMAX-COMMISSION | Community R-MAX Loudspeaker System Manual — Commissioning the System | https://downloads.biamp.com/stage-assets/docs/default-source/manuals/biamp_manual_community_r-max.pdf | PA-COMMISSIONING-SEQUENCE-001, PA-SYSTEM-NO-AUDIO-ISOLATION-001 |
-| RATIONAL-SMAART-MEASUREMENT101 | Measurement 101: Types of Measurement | https://support.rationalacoustics.com/support/solutions/articles/150000190431-measurement-101-types-of-measurement | PA-TRANSFER-FUNCTION-COHERENCE-001 |
-| RATIONAL-STIPA | STI and STIPA (Speech Transmission Index) | https://support.rationalacoustics.com/support/solutions/articles/150000188813-sti-stipa-and-smaart | PA-STIPA-VERIFICATION-001 |
 | QSYS-CLOCKING | Q-SYS Clocking, Audio, Video, & Control | https://help.qsys.com/Content/Networking/Clocking_Audio_Video_Control.htm | PA-NETWORK-AUDIO-CLOCKING-001 |
 | QSYS-CLOCK-SYNC-ERROR | Error / Status — Clock Sync Error | https://support.qsys.com/en_US/errorstatus-messages/error-status-clock-sync-error | PA-NETWORK-AUDIO-CLOCKING-001 |
 | QSYS-NO-AMP-AUDIO | QSC network amp connected but no audio output | https://support.qsys.com/en_US/troubleshooting/troubleshooting-%7C-qsc-network-amp-connected-but-no-audio-output | PA-SYSTEM-NO-AUDIO-ISOLATION-001 |
 
+| FLUX-TRANSFER-FUNCTION | Transfer Function | https://doc.flux.audio/mira/Transfer_function.html | PA-TRANSFER-FUNCTION-COHERENCE-001 |
+| NTI-STIPA | Speech Intelligibility STIPA | https://www.nti-audio.com/en/applications/evacuation-systems/speech-intelligibility-stipa/ | PA-STIPA-VERIFICATION-001 |
 
 ## SR-LIVE-CONTINUITY — Live production continuity, emergency response and handover
 
