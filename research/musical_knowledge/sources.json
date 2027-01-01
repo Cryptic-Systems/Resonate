@@ -3198,6 +3198,42 @@
       "title": "Media3 provider state and recovery tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-15"
+    },
+    {
+      "source_id": "RESONATE-P16-OBSERVER",
+      "title": "Playback diagnostics observer and mismatch evidence",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_diagnostics_observer.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-16"
+    },
+    {
+      "source_id": "RESONATE-P16-DIAGNOSTICS",
+      "title": "Structured playback diagnostic snapshots and health hints",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-16"
+    },
+    {
+      "source_id": "RESONATE-P16-BRIDGE",
+      "title": "Native Media3 command, player-state and output-route observations",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-16"
+    },
+    {
+      "source_id": "RESONATE-P16-SERVICE",
+      "title": "Media3 native service output-route and underrun diagnostics",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-16"
+    },
+    {
+      "source_id": "RESONATE-P16-FOCUS",
+      "title": "Transient audio-focus interruption state",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/focus_interruption_runtime.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-16"
+    },
+    {
+      "source_id": "RESONATE-P16-PROVIDER-TESTS",
+      "title": "Media3 provider session and recovery boundary tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-16"
     }
   ]
 }
