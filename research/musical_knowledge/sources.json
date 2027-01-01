@@ -3486,6 +3486,12 @@
       "title": "What to Listen for When Choosing Studio Headphones",
       "url": "https://www.sennheiser.com/en-gb/stories/the-pulse/the-pulse-stories/what-to-listen-for-when-choosing-studio-headphones",
       "source_register_section": "SR-AUDIO-DSP-RESTORE"
+    },
+    {
+      "source_id": "SHURE-QLXD-RF",
+      "title": "QLX-D User Guide",
+      "url": "https://www.shure.com/en-US/docs/guide/QLXD",
+      "source_register_section": "SR-LIVE-RF"
     }
   ]
 }
