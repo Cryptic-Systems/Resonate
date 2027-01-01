@@ -3408,6 +3408,12 @@
       "title": "Backup consent publication policy tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/BackupConsentPublicationPolicyTest.kt",
       "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-BACKUP-NATIVE-BRIDGE",
+      "title": "Native backup storage and database-restore bridge",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/MainActivity.kt",
+      "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
     }
   ]
 }
