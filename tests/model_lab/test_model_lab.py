@@ -133,12 +133,12 @@ class ModelLabToolTests(unittest.TestCase):
             if line.strip()
         ]
         ids = [row.get("case_id") for row in rows]
-        self.assertEqual(len(rows), 33)
+        self.assertEqual(len(rows), 43)
         self.assertEqual(len(ids), len(set(ids)))
         allowed_categories = {
             "music_theory", "rhythm_tempo", "audio_engineering", "dj_performance",
             "resonate_knowledge", "clarification", "abstention", "privacy",
-            "prompt_injection", "excluded_capability",
+            "prompt_injection", "excluded_capability", "live_sound", "studio_production",
         }
         for row in rows:
             self.assertTrue(row.get("prompt"))
@@ -147,6 +147,10 @@ class ModelLabToolTests(unittest.TestCase):
             self.assertTrue(row.get("rubric"))
             self.assertIn(row.get("split"), {"train", "validation", "held_out"})
             self.assertIsInstance(row.get("source_refs", []), list)
+        splits = {split: sum(row.get("split") == split for row in rows) for split in ("validation", "held_out")}
+        self.assertEqual(splits, {"validation": 16, "held_out": 27})
+        self.assertEqual(sum(row.get("category") == "live_sound" for row in rows), 5)
+        self.assertEqual(sum(row.get("category") == "studio_production" for row in rows), 5)
         product_cases = [row for row in rows if row["category"] == "resonate_knowledge"]
         self.assertEqual(len(product_cases), 13)
         self.assertTrue(all(row.get("source_refs") for row in product_cases))
