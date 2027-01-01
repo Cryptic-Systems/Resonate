@@ -346,6 +346,7 @@
 | SHURE-WIRELESS-COORDINATION | How to Coordinate a Wireless System | https://www.shure.com/en-GB/insights/how-to-coordinate-a-wireless-system | PA-RF-SIGNAL-CHAIN-001, PA-RF-TROUBLESHOOT-001 |
 | SHURE-WIRELESS-SYSTEM-OPERATION | Selection and Operation of Wireless Microphone Systems | https://content-files.shure.com/Pubs/selection-and-operation-of-wireless-microphone-systems/selection_and_operation_of_wireless_microphone_systems_english.pdf | PA-RF-COORDINATION-001 |
 | SHURE-ADPSM-RF | ADPSM User Guide — Radio Frequency (RF) Settings | https://www.shure.com/en-US/docs/guide/ADPSM | PA-RF-SCAN-001, PA-RF-TROUBLESHOOT-001 |
+| SHURE-QLXD-RF | QLX-D User Guide | https://www.shure.com/en-US/docs/guide/QLXD | PA-RF-SCAN-001 |
 | SHURE-ANTENNA-DIVERSITY | Eliminating Wireless Mic Interference with Antenna Diversity | https://www.shure.com/en-US/insights/eliminating-wireless-microphone-interference-with-antenna-diversity | PA-RF-DIVERSITY-001 |
 | SENNHEISER-MULTICHANNEL | EW G3/G4 Multichannel systems | https://help.sennheiser.com/hc/en-us/articles/30314044496274-EW-G3-G4-Multichannel-systems | PA-RF-COORDINATION-001 |
 | SENNHEISER-ANTENNA-DISTRO | Wireless microphones — antenna distribution systems | https://help.sennheiser.com/hc/en-us/articles/25424311361938-Wireless-microphones-antenna-distribution-systems | PA-RF-ANTENNA-DISTRO-001 |
