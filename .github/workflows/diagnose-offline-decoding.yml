@@ -70,7 +70,7 @@ jobs:
           python3 tools/model_lab/audit_model_package.py model-package --limit-mb 300 --manifest diagnostic-output/model-package-audit.json
 
       - name: Build isolated inference image
-        run: docker build --pull -f research/resonate_model_lab/offline_inference.Dockerfile -t resonate-model-offline:diagnostic-43 .
+        run: docker build --pull -f research/resonate_model_lab/offline_inference.Dockerfile -t resonate-model-offline:diagnostic-43-43 .
 
       - name: Run validation-only decoding diagnostic
         run: |
@@ -90,7 +90,7 @@ jobs:
             -v "$GITHUB_WORKSPACE/model-package:/model:ro" \
             -v "$GITHUB_WORKSPACE/runner-artifact:/runner:ro" \
             -v "$GITHUB_WORKSPACE/diagnostic-output:/output:rw" \
-            resonate-model-offline:diagnostic \
+            resonate-model-offline:diagnostic-43 \
             /repo/tools/model_lab/run_decoding_diagnostic.py \
               --runner /runner/llama-cli \
               --model /model/Resonate-SmolLM2-135M-Instruct-Q4_K_M.gguf \
