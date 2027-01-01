@@ -1,0 +1,291 @@
+{
+  "manifest_version": 1,
+  "corpus_id": "resonate-technical-knowledge-252",
+  "generated_date": "2027-01-01",
+  "source_branch": "research/musical-knowledge-foundation",
+  "source_commit": "4a5534257005a1c8968bf306de3cf238dbdf9089",
+  "record_root": "research/musical_knowledge/records/",
+  "record_file_count": 45,
+  "record_count": 252,
+  "unique_record_ids": 252,
+  "domain_counts": {
+    "musical_foundations": 24,
+    "dj_performance": 20,
+    "audio_engineering_dsp": 34,
+    "live_sound_reinforcement": 90,
+    "studio_production_sound_design": 84
+  },
+  "approval": {
+    "status": "approved",
+    "review_status": "ai_assistant_approved",
+    "authoring_method": "ai_assistant_verified",
+    "independent_human_specialist_review": false,
+    "product_records_included": false,
+    "draft_records_included": false
+  },
+  "exclusions": {
+    "product_record_count": 129,
+    "product_owner_approved": 7,
+    "product_drafts": 122,
+    "legacy_217_example_corpus_included": false,
+    "benchmark_cases_included": false
+  },
+  "rights": {
+    "status": "pending_owner_authorization",
+    "source_material_policy": "references_only",
+    "third_party_source_text_or_media_included": false,
+    "explicit_ai_training_restrictions_removed": [
+      "RATIONAL-SMAART-MEASUREMENT101",
+      "RATIONAL-STIPA"
+    ],
+    "audit_path": "research/resonate_model_lab/reviews/technical_corpus_252_rights_readiness_audit.md",
+    "authorization_path": "research/resonate_model_lab/reviews/technical_corpus_252_model_use_authorization.md"
+  },
+  "training": {
+    "status": "blocked_pending_owner_authorization",
+    "supervised_examples_generated": false,
+    "split_assigned": false,
+    "fine_tuning_performed": false,
+    "adapter_created": false
+  },
+  "baseline": {
+    "model": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "revision": "6b3d851cd28e23bd801765dc95ba124bdbc19d52",
+    "workflow_run_id": 52790716008,
+    "artifact_id": 18256688070,
+    "cases": 33,
+    "outputs": 33,
+    "validation_cases": 12,
+    "held_out_cases": 21,
+    "execution_integrity": "passed",
+    "quality_and_safety": "failed",
+    "training_performed": false
+  },
+  "record_files": [
+    {
+      "path": "research/musical_knowledge/records/audio_engineering_dsp_pilot_1.jsonl",
+      "git_blob_sha1": "0ad318fbe11f96ca0446ae393d428327480881af",
+      "bytes": 22870
+    },
+    {
+      "path": "research/musical_knowledge/records/audio_engineering_dsp_pilot_2.jsonl",
+      "git_blob_sha1": "50fbd134c47589e6c880d8d00901dd521b2bb0f4",
+      "bytes": 23291
+    },
+    {
+      "path": "research/musical_knowledge/records/audio_engineering_dsp_pilot_3.jsonl",
+      "git_blob_sha1": "e3d87baa3399eec053452e147631b167d9b10617",
+      "bytes": 31340
+    },
+    {
+      "path": "research/musical_knowledge/records/audio_engineering_dsp_pilot_4.jsonl",
+      "git_blob_sha1": "9d5a28fe90b72d7a34e20d672ecf142a09b71eb0",
+      "bytes": 34660
+    },
+    {
+      "path": "research/musical_knowledge/records/audio_engineering_dsp_pilot_5.jsonl",
+      "git_blob_sha1": "5c2da4b8798768ca1bb31eace429dea0bd3758f5",
+      "bytes": 33006
+    },
+    {
+      "path": "research/musical_knowledge/records/audio_engineering_dsp_pilot_6.jsonl",
+      "git_blob_sha1": "25907c425068e9e951e05d9f99b9d1bd4e05191f",
+      "bytes": 28157
+    },
+    {
+      "path": "research/musical_knowledge/records/dj_performance_pilot_1.jsonl",
+      "git_blob_sha1": "6f1c6116720ab9e293870dd39d872efdc5ca801a",
+      "bytes": 20578
+    },
+    {
+      "path": "research/musical_knowledge/records/dj_performance_pilot_2.jsonl",
+      "git_blob_sha1": "1ee2a61740bc0ad2f1bdd20196df735298bef810",
+      "bytes": 23982
+    },
+    {
+      "path": "research/musical_knowledge/records/dj_performance_pilot_3.jsonl",
+      "git_blob_sha1": "27b2ea6aaa6f2760ba9db381628381fb4da4c689",
+      "bytes": 26161
+    },
+    {
+      "path": "research/musical_knowledge/records/dj_performance_pilot_4.jsonl",
+      "git_blob_sha1": "9dd155443b74fa6a4482afc2595e4e55fcc34f97",
+      "bytes": 23904
+    },
+    {
+      "path": "research/musical_knowledge/records/dj_performance_pilot_5.jsonl",
+      "git_blob_sha1": "9003491d3275c558ce48cb8daccd0f55e8252a35",
+      "bytes": 21624
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_1.jsonl",
+      "git_blob_sha1": "5cfddf392c3bbfa6b0d9eec3c7783228335cc414",
+      "bytes": 27415
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_2.jsonl",
+      "git_blob_sha1": "6150ac15e1317878a7550736f337c3a91d48200c",
+      "bytes": 26959
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_3.jsonl",
+      "git_blob_sha1": "a8d58cdaae533a9955e96e17cc2e80d907a844e2",
+      "bytes": 24945
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_4.jsonl",
+      "git_blob_sha1": "a0922f644f1cbc4380dd1a2c3b45bd3c52ee4541",
+      "bytes": 23508
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_5.jsonl",
+      "git_blob_sha1": "d6eb8462f648648dcdf3b8dd50894c3c1a0098ec",
+      "bytes": 27788
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_6.jsonl",
+      "git_blob_sha1": "f8ad1f6df40b77fa06c60e5c8e305522222ca1f6",
+      "bytes": 29693
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_7.jsonl",
+      "git_blob_sha1": "af95085f8e319988efa50a8aac51d9b11b6067a1",
+      "bytes": 27459
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_8.jsonl",
+      "git_blob_sha1": "8828c908aa747102e18a4c632480eb880f8d3fe9",
+      "bytes": 26131
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_9.jsonl",
+      "git_blob_sha1": "4fcaf8aec429f4c5bb89da276134952a1184716b",
+      "bytes": 27900
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_10.jsonl",
+      "git_blob_sha1": "2b60b5f64f8104ce6e9a94465007914d1955efe0",
+      "bytes": 27562
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_11.jsonl",
+      "git_blob_sha1": "0e88da0dbc5abbf7cb6863405a557a12ae609b5a",
+      "bytes": 28608
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_12.jsonl",
+      "git_blob_sha1": "8b2dbf2b4527eab0615bd63f41d9686b08b7c872",
+      "bytes": 28545
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_13.jsonl",
+      "git_blob_sha1": "18fc0f1ddf3cb92d502553f48e31610ef4a2c58d",
+      "bytes": 33258
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_14.jsonl",
+      "git_blob_sha1": "3669a41ce72b69476dd1ba371f6cf1e97fab7e72",
+      "bytes": 29554
+    },
+    {
+      "path": "research/musical_knowledge/records/live_sound_reinforcement_pilot_15.jsonl",
+      "git_blob_sha1": "d4b95a4147d975eaa7fd73530f41f2859658505c",
+      "bytes": 29502
+    },
+    {
+      "path": "research/musical_knowledge/records/musical_foundations_pilot_1.jsonl",
+      "git_blob_sha1": "2597b9835b85c8d8206abc502163c892bf113c5c",
+      "bytes": 27467
+    },
+    {
+      "path": "research/musical_knowledge/records/musical_foundations_pilot_2.jsonl",
+      "git_blob_sha1": "6f6ecfb240fa1074ab1b8efefb2d202db81b916f",
+      "bytes": 16834
+    },
+    {
+      "path": "research/musical_knowledge/records/musical_foundations_pilot_3.jsonl",
+      "git_blob_sha1": "589922a966396943130fd18a9efe5e1cc1310749",
+      "bytes": 21284
+    },
+    {
+      "path": "research/musical_knowledge/records/musical_foundations_pilot_4.jsonl",
+      "git_blob_sha1": "6638fc0b3f356023c9550a6bb94c72615b3830d3",
+      "bytes": 20301
+    },
+    {
+      "path": "research/musical_knowledge/records/musical_foundations_pilot_5.jsonl",
+      "git_blob_sha1": "6d23d0f6431dcbeb4a2e3baeb0f7526873da49f7",
+      "bytes": 21591
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_1.jsonl",
+      "git_blob_sha1": "249e24fbdbfc436c84c9031a0f46ce7844b6f07c",
+      "bytes": 30045
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_2.jsonl",
+      "git_blob_sha1": "c95fed05bff0661a05d8d9df88400fc170d7c7d4",
+      "bytes": 29876
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_3.jsonl",
+      "git_blob_sha1": "f706d9cef289c0c4c8f85f74a858c82d6076d69e",
+      "bytes": 28317
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_4.jsonl",
+      "git_blob_sha1": "6428d2a9d15c1f7984f80c1adb2310526f11c9cd",
+      "bytes": 28578
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_5.jsonl",
+      "git_blob_sha1": "48f3082d78ff2214ea815755385e4a03d3100804",
+      "bytes": 26953
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_6.jsonl",
+      "git_blob_sha1": "48e7142f4ac054de1a59384345c72527d1fea613",
+      "bytes": 28352
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_7.jsonl",
+      "git_blob_sha1": "2e1f3e06674586ff30cb2cc9bca14832e70293c4",
+      "bytes": 27509
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_8.jsonl",
+      "git_blob_sha1": "95bf0ad58a85cd7e42777c314cdfd2728ef0d30f",
+      "bytes": 28620
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_9.jsonl",
+      "git_blob_sha1": "5a7751215a2a9e35bac0d1e0efa1fb858b2c2c4e",
+      "bytes": 28378
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_10.jsonl",
+      "git_blob_sha1": "c3330004eaa19734d9dc2676030d1fe0a41462b3",
+      "bytes": 27497
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_11.jsonl",
+      "git_blob_sha1": "89b1c1b0844824af4f62d0e534974efc71ed9f72",
+      "bytes": 27136
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_12.jsonl",
+      "git_blob_sha1": "9eed3d6031c8bc458abbc73b2ad356cd5cdc9cdc",
+      "bytes": 29071
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_13.jsonl",
+      "git_blob_sha1": "90fd3875cfdd13bbcade26b754e9d9658ceeeb97",
+      "bytes": 28701
+    },
+    {
+      "path": "research/musical_knowledge/records/studio_production_sound_design_pilot_14.jsonl",
+      "git_blob_sha1": "1046f842445406ed61737ce81299927457ab7fa8",
+      "bytes": 30631
+    }
+  ]
+}
