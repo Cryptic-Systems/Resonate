@@ -855,6 +855,7 @@
 
 | STUDIO-ABLETON-WORKING-EFFECTS | Working with Instruments and Effects — Ableton Live 12 Reference Manual | https://www.ableton.com/en/manual/working-with-instruments-and-effects/ | STUDIO-INSTRUMENT-EFFECT-CHAIN-DESIGN-001 |
 | STUDIO-SOS-EFFECT-CHAIN-ORDER | Using Plug-ins | https://www.soundonsound.com/techniques/using-plug-ins | STUDIO-INSTRUMENT-EFFECT-CHAIN-DESIGN-001 |
+| STUDIO-ABLETON-GATE-BEATREPEAT | Live Audio Effect Reference — Gate, Auto Pan and Beat Repeat | https://www.ableton.com/en/live-manual/12/live-audio-effect-reference/ | STUDIO-INSTRUMENT-RHYTHMIC-GATING-STUTTER-001 |
 
 ## SR-STUDIO-ADVANCED-SYNTHESIS — Advanced instrument production and sound design
 
