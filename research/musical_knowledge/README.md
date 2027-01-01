@@ -1,6 +1,6 @@
 # Resonate Musical Knowledge Foundation
 
-**Status:** research corpus and governance proposal; 7 of 123 Resonate product records are owner-approved (Pilot 20); 116 remain drafts. No production knowledge package is approved or bundled.
+**Status:** research corpus and governance proposal; 7 of 129 Resonate product records are owner-approved (Pilot 20); 122 remain drafts. No production knowledge package is approved or bundled.
 
 - Resonate Product / Intelligence and DSP Pilot 9: records/resonate_product_intelligence_dsp_pilot_9.jsonl (5 draft records covering serialized Media3 reconnects, revision-safe native snapshot reconciliation, disposal invalidation of pending startup/state reads, read-only provider state projection, and active Android audio-session identity changes/loss).
 - Resonate Product / Intelligence and DSP Pilot 10: `records/resonate_product_intelligence_dsp_pilot_10.jsonl` (5 draft records covering playback mismatch diagnostics, guarded terminal recovery, bounded local diagnostics, sanitization boundaries, and playback checkpoint/heartbeat evidence).
