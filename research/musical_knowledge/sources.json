@@ -3414,6 +3414,54 @@
       "title": "Native backup storage and database-restore bridge",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/MainActivity.kt",
       "source_register_section": "SR-RESONATE-BACKUP-PILOT-21"
+    },
+    {
+      "source_id": "RESONATE-PRIVACY-POLICY",
+      "title": "Resonate Android privacy policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/PRIVACY_POLICY.md",
+      "source_register_section": "SR-RESONATE-PRIVACY-PILOT-22"
+    },
+    {
+      "source_id": "RESONATE-ANDROID-PERMISSIONS",
+      "title": "Android manifest permission declarations",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/AndroidManifest.xml",
+      "source_register_section": "SR-RESONATE-PRIVACY-PILOT-22"
+    },
+    {
+      "source_id": "RESONATE-PERMISSION-SERVICE",
+      "title": "Android permission capability service",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_permission_service.dart",
+      "source_register_section": "SR-RESONATE-PRIVACY-PILOT-22"
+    },
+    {
+      "source_id": "RESONATE-PERMISSION-HELPER",
+      "title": "Native Android permission helper",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/PermissionHelper.kt",
+      "source_register_section": "SR-RESONATE-PRIVACY-PILOT-22"
+    },
+    {
+      "source_id": "RESONATE-PERMISSION-TEST",
+      "title": "Permission capability service tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_permission_service_test.dart",
+      "source_register_section": "SR-RESONATE-PRIVACY-PILOT-22"
+    },
+    {
+      "source_id": "RESONATE-DIAGNOSTICS-SERVICE",
+      "title": "Local diagnostics recorder and sanitizer",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart",
+      "source_register_section": "SR-RESONATE-PRIVACY-PILOT-22"
+    },
+    {
+      "source_id": "RESONATE-DIAGNOSTICS-SCREEN",
+      "title": "Diagnostics inspection and export screen",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/diagnostics_screen.dart",
+      "source_register_section": "SR-RESONATE-PRIVACY-PILOT-22"
+    },
+    {
+      "source_id": "RESONATE-DIAGNOSTICS-TEST",
+      "title": "Diagnostics redaction and payload tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart",
+      "source_register_section": "SR-RESONATE-PRIVACY-PILOT-22"
     }
   ]
 }
