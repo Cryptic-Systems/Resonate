@@ -1313,6 +1313,7 @@
 | RESONATE-BACKUP-CRYPTO-TEST | Portable backup cryptography tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_backup_crypto_test.dart | Authenticated encryption, wrong passphrase and tamper/context rejection tests. |
 | RESONATE-BACKUP-NATIVE-BRIDGE | Native backup storage and database-restore bridge | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/MainActivity.kt | SAF storage and method-channel entry points for encrypted backup publication and database restore/rollback/finalization. |
 | RESONATE-BACKUP-CONSENT-TEST | Backup consent publication policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/BackupConsentPublicationPolicyTest.kt | Consent revocation, off/on generation changes, destination and passphrase mutation rejection. |
+| RESONATE-BACKUP-PROGRESS-TEST | Progress preference selection tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/BackupProgressPreferencePolicyTest.kt | Selected queue/resume preference inclusion and device-specific/unknown preference exclusion. |
 
 
 ## SR-RESONATE-PRIVACY-PILOT-22 — Privacy, Permissions, Diagnostics and Local Operation
