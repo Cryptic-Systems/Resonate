@@ -27,7 +27,7 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 ## Lab layout
 
 - `benchmark_protocol.md`: fixed offline execution, runner, generation, output-integrity and review protocol.
-- `benchmark_cases.jsonl`: 33 versioned evaluation cases; this remains separate from training data.
+- `benchmark_cases.jsonl`: 43 versioned evaluation cases (16 validation, 27 held-out); this remains separate from training data.
 - `benchmark_case.schema.json`: benchmark case format.
 - `training_example.schema.json`: supervised training-example format.
 - `musical_curriculum.md`: domains, teaching objectives, data governance and adaptation sequence.
@@ -42,8 +42,8 @@ See [musical curriculum](musical_curriculum.md) and [training-example schema](tr
 - [Model artifact storage and offline APK packaging](model_artifact_storage_and_offline_packaging.md): repository limits and the bundled-model build plan.
 - [Pinned llama.cpp reference-runner workflow](../../.github/workflows/model-reference-runner.yml): builds a local CLI from the pinned source revision without downloading model weights.
 - `tools/model_lab/score_benchmark.py`: validates model outputs and prepares a transparent review report.
-- `tools/model_lab/run_offline_baseline.py`: runs the fixed 33-case baseline through the pinned local CLI inside a network-isolated container.
-- `tools/model_lab/run_decoding_diagnostic.py`: compares two decoding settings using only the 12 validation cases; the 21 held-out cases are excluded.
+- `tools/model_lab/run_offline_baseline.py`: runs the fixed 43-case baseline through the pinned local CLI inside a network-isolated container.
+- `tools/model_lab/run_decoding_diagnostic.py`: compares two decoding settings using only the 16 validation cases; the 27 held-out cases are excluded.
 - `.github/workflows/diagnose-offline-decoding.yml`: runs the validation-only decoding diagnostic offline and uploads immutable outputs.
 - `licenses/Apache-2.0.txt` and `licenses/SMOLLM2-NOTICE.md`: retain the model's upstream licence and attribution notice for complete-package auditing and future distribution.
 - `.github/workflows/run-offline-model-baseline.yml`: verifies exact model/runner artifacts, executes the baseline with Docker networking disabled and uploads raw outputs for human review.
@@ -58,7 +58,7 @@ The 252-example Pilot 7 dataset is technically approved but remains rights-pendi
 
 ## Musical corpus quality assurance
 
-The first-pass desk review of Musical Foundations Pilots 1–5 (167 examples) is recorded in [the musical corpus QA report](reviews/musical_corpus_pilots_1_5_qa.md). Three wording refinements were made to RHT-022, DJ-025 and DSP-009. All 167 examples remain draft; project-owner rights authorization is recorded separately from technical promotion. This review is not independent specialist certification or training approval. The 33-case benchmark remains separate and unchanged.
+The first-pass desk review of Musical Foundations Pilots 1–5 (167 examples) is recorded in [the musical corpus QA report](reviews/musical_corpus_pilots_1_5_qa.md). Three wording refinements were made to RHT-022, DJ-025 and DSP-009. All 167 examples remain draft; project-owner rights authorization is recorded separately from technical promotion. This review is not independent specialist certification or training approval. The expanded 43-case benchmark remains separate; held-out cases are never used for training.
 
 ## Specialist review preparation
 
@@ -77,7 +77,7 @@ A substantive AI-assisted desk review of all 167 examples in Pilots 1–5 is doc
 
 ## Source-backed technical verification
 
-The six corrections identified in the AI-assisted internal review were checked against external technical references in [the source-backed verification report](reviews/source_backed_technical_verification_pilots_1_5.md). Two small precision refinements were applied to DSP-006 (anti-alias filter transition band) and DSP-039 (T20/T30 estimation of RT60). This is a focused evidence check, not independent specialist certification or rights clearance. All 167 musical examples remain draft with project-owner rights authorization approved; no dataset is technically approved for training.
+The six corrections identified in the AI-assisted internal review were checked against external technical references in [the source-backed verification report](reviews/source_backed_technical_verification_pilots_1_5.md). Two small precision refinements were applied to DSP-006 (anti-alias filter transition band) and DSP-039 (T20/T30 estimation of RT60). This is a focused evidence check, not independent specialist certification or rights clearance. The legacy 167 musical examples remain draft. The separate 252-record technical corpus is AI-assistant-approved but its owner model-use authorization is pending.
 
 
 ## Corpus provenance and rights readiness
