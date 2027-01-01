@@ -535,8 +535,9 @@
 | Source ID | Article / document | URL | Initial record use |
 |---|---|---|---|
 | CLEARCOM-INTERCOM-DESIGN-GUIDE | Intercom Design Guide | https://clearcom.com/downloadcenter/technicaldocs/IntercomDesignGuide/Intercom_Design_Guide_%28e-Book%29.pdf | PA-INTERCOM-ARCHITECTURE-001, PA-INTERCOM-MATRIX-ROUTING-001, PA-INTERCOM-WIRELESS-ROAMING-001, PA-INTERCOM-CHANNEL-PLAN-001 |
-| CLEARCOM-PARTYLINE-TERMINATION | Partyline Termination | https://www.clearcom.com/News-Events/Events/Details/partyline-termination | PA-INTERCOM-PARTYLINE-WIRING-001 |
+| CLEARCOM-PARTYLINE-TERMINATION | Partyline Termination | https://clearcom.com/News-Events/Webinar-Recording-Library/partyline-termination | PA-INTERCOM-PARTYLINE-WIRING-001 |
 | CLEARCOM-PARTYLINE-COMPONENTS | Partyline Components | https://clearcom.com/News-Events/Details/partyline-components | PA-INTERCOM-PARTYLINE-WIRING-001 |
+| CLEARCOM-ENCORE-INSTALL-GUIDE | Encore Partyline Installation Manual | https://www.clearcom.com/DownloadCenter/manuals/Encore/Encore_Partyline_Installation_Manual.pdf | PA-INTERCOM-PARTYLINE-WIRING-001 |
 | CLEARCOM-ARC-INTERCOM-WORKFLOWS | Arcadia Online Manual — Workflows | https://www.clearcom.com/downloadcenter/manuals/Arcadia_Online_Manual/Content/ArcadiaTopics/Workflows.htm | PA-INTERCOM-ARCHITECTURE-001, PA-INTERCOM-MATRIX-ROUTING-001, PA-INTERCOM-IFB-SIGNAL-PATH-001 |
 | RIEDEL-BOLERO-WIRELESS-INTERCOM | Bolero Wireless Intercom System | https://www.riedel.net/intercom/bolero/ | PA-INTERCOM-WIRELESS-ROAMING-001 |
 | RTS-4000-IFB-SYSTEM | 4000 Series IFB System | https://products.rtsintercoms.com/la/en/4000-series-ifb-system | PA-INTERCOM-IFB-SIGNAL-PATH-001 |
