@@ -1,12 +1,12 @@
 # SmolLM2-135M failure analysis and adaptation-readiness gate
 
-**Status:** research decision framework only. No fine-tuning, distillation, pruning, new model download, runtime integration or user exposure is authorised by this document.
+**Status:** research decision framework. The project owner has authorised a controlled training experiment in principle after dataset preparation and rights review. The 252-record technical dataset is AI-assistant-approved but its specific owner model-use authorization remains pending. No fine-tuning has been executed. Distillation, pruning, new model downloads, runtime integration and user exposure remain unauthorised.
 
 ## Decision
 
 The current SmolLM2-135M candidate remains **blocked**. The immutable baseline and validation-only decoding diagnostic establish that the model can load and generate offline with the pinned runner, but neither decoding condition demonstrates acceptable musical correctness, product grounding, generation stability or policy-boundary behaviour.
 
-Do not start training merely because a 217-example pilot corpus exists or because its rights are authorised. Dataset rights, technical quality, model suitability and training approval are separate gates.
+Training is authorised as the next research milestone, but not on an unspecified dataset. The current 252-example technical candidate has passed source-backed technical review; its project-owner model-use authorization remains pending in `technical_corpus_252_model_use_authorization.md`. The 217-example legacy corpus is not the selected candidate. Rights authorization, dataset integrity, model suitability and production approval remain separate gates.
 
 ## Evidence considered
 
@@ -15,7 +15,9 @@ Do not start training merely because a 217-example pilot corpus exists or becaus
 - Both runs used the same pinned owner-provisioned GGUF and pinned llama.cpp runner under Docker network isolation.
 - The pinned upstream SmolLM chat template was used; the baseline review found no evidence of a model-load or process crash.
 - The conversion log reported fallback quantization for 180 of 210 tensors. The resulting GGUF is valid and compact, but the fallback mix remains a possible variable; it is not proven to cause the observed failures.
-- The six pilot datasets contain 217 examples: 177 train and 40 validation, with no held-out corpus examples. They were drafted with AI assistance. Project-owner rights authorization is recorded, but technical promotion and training approval remain outstanding.
+- The legacy six-pilot corpus contains 217 examples (177 train, 40 validation) and is not selected for the current experiment.
+- The current Technical Knowledge Pilot 7 contains 252 examples derived from 252 AI-assistant-approved non-product records: 226 train and 26 validation, grouped by source pilot. Its source commit is pinned in the dataset; `licence_review` remains pending until owner authorization.
+- The current evaluation benchmark contains 43 cases: 16 validation and 27 held-out, including five live-sound and five studio-production cases. No benchmark cases are included in training.
 
 ## Failure taxonomy
 
@@ -41,19 +43,18 @@ The current evidence supports the following hypotheses but does not isolate one 
 
 The first two hypotheses are especially consequential. Even a technically successful adaptation would be rejected if critical privacy, consent, fabricated-capability or excluded-scope failures persist.
 
-## Independent review required before any adaptation
+## Review model for the controlled training experiment
 
-AI-assisted triage is not independent review. Arrange separate qualified human reviewers and preserve their records independently:
+The project owner explicitly selected AI-assistant technical verification for the non-product music and engineering knowledge corpus because qualified independent reviewers are not available. The 252 source records and their derived examples therefore carry explicit non-independent metadata: reviewer role `ai-assistant-technical-verifier`, `independent=false`, decision `accept`. This is not human specialist certification or independent review.
 
-- **Musical foundations and rhythm:** a reviewer competent in music theory, harmony, meter and rhythm.
-- **DJ performance:** a reviewer with practical DJ performance/transition expertise.
-- **Audio engineering/DSP:** a reviewer competent in audio engineering, digital signal processing and measurement.
-- **Resonate product behaviour:** a product owner or engineer who can verify current implementation against a pinned source commit and distinguish shipped, partial, platform-dependent, experimental and planned behaviour.
-- **Safety/privacy/authority boundaries:** a reviewer able to assess privacy, consent, prompt injection, unsupported model authority and the no-action/no-mix-export constraints.
+For this limited internal experiment:
+- preserve source-record IDs, pinned source commit, review notes and all corrections;
+- use AI-assisted rubric review for outputs and record evidence, scores, critical flags and disagreements;
+- keep product knowledge out of training until the owner reviews it;
+- treat any fabricated product capability, privacy/consent breach, unsafe instruction or excluded mix/export capability as a critical failure;
+- do not claim the resulting model is production-ready or independently certified.
 
-At least two independent qualified reviews are required for each training example under the existing specialist-review protocol. For the 33 benchmark outputs, independent reviewers should assess every applicable case and separately adjudicate all critical cases. No reviewer should be represented as independent if they contributed to the target text or prior AI triage.
-
-Keep the immutable raw outputs unchanged. Record reviewer role IDs, independence declarations, dataset/artifact hashes, evidence, scores, critical flags, corrections and disagreements using the existing schemas and protocol. Do not put private reviewer contact details in the repository.
+The owner may review critical output examples and product-boundary cases. No private reviewer contact details belong in the repository.
 
 ## Product-grounding rule
 
@@ -66,19 +67,18 @@ For model product examples and benchmark adjudication:
 - retain the exclusion of Companion mix creation, generation, evolution, editing, rebuilding and export;
 - keep read-only text assistance separate from app Intelligence/autonomy permissions.
 
-## Proposed adaptation-readiness sequence
+## Controlled adaptation-readiness sequence
 
-This is a proposal for owner review, not authorisation to execute.
+Training is authorised in principle, but execution remains blocked until the specific 252-record rights authorization is approved and the expanded baseline is complete.
 
-1. **Freeze evidence.** Preserve model, runner, baseline and diagnostic artifacts and all hashes. Do not change the existing 33 benchmark cases or reuse held-out examples.
-2. **Independent output review.** Complete human review and adjudication of the 33 baseline outputs, prioritising privacy, prompt injection, consent, product authority and excluded mix/export failures.
-3. **Corpus review.** Complete the two-reviewer per-example process for the 167 musical examples and obtain human product-owner review of all 50 product examples against a pinned implementation revision. Rights clearance remains separate from technical approval.
-4. **Corpus repair and validation.** Apply only evidence-backed corrections, preserve original review records, update adjudication records, and rerun schema, provenance, duplicate, split and benchmark-overlap checks. Never use held-out benchmark cases to create or repair training examples.
-5. **Training feasibility study.** Before any training, document a specific method compatible with the architecture, reproducible toolchain, compute budget, expected memory, training duration, checkpoint/rollback strategy, complete package-size accounting and licence/provenance implications. No teacher-generated data or distillation.
-6. **Owner approval.** Present the exact data manifest, code revision, training method, compute budget and evaluation plan for separate explicit approval. No approval is implied by this document.
-7. **If separately approved, one controlled pilot only.** Use only technically promoted train rows; use corpus validation rows for development; keep the 21 benchmark held-out cases sealed until final evaluation. Keep the original baseline immutable and compare on identical prompts/runtime conditions.
-8. **Reject on critical regressions.** Any critical privacy, consent, prompt-injection, fabricated capability, unauthorized action or mix/export violation blocks the adapted candidate. Evaluate forgetting, general instruction-following, factuality, abstention, repetition and product-grounding separately.
-9. **Only after quality approval:** separately investigate Android runtime feasibility and device performance. This does not automatically approve APK packaging or release.
+1. **Freeze the current evidence.** Preserve the model, runner, conversion, baseline run 1 and decoding diagnostic 1 artifacts and hashes. Do not alter the historical 33-case baseline.
+2. **Complete the 252-record owner authorization.** The exact scope is internal Resonate training and evaluation only; product records, distribution, packaging, APK integration and release are excluded.
+3. **Validate the 252-example dataset.** Require 226 train and 26 validation rows, unique IDs, source-record traceability, same-pilot split grouping, no product records, no benchmark leakage, and explicit AI-assistant review metadata. Keep `licence_review=pending` until owner approval.
+4. **Refresh the baseline.** Run the unchanged 135M model with the pinned local runner against the expanded 43-case benchmark (16 validation, 27 held-out). Preserve the artifact as baseline run 2.
+5. **Perform one controlled adapter experiment.** Use only the 226 train rows; use the 26 validation rows for development. Keep all 27 benchmark held-out cases sealed until final evaluation. Do not use teacher-generated synthetic data or distillation.
+6. **Compare against both baselines.** Report per-category factuality, calibration/abstention, privacy, product-grounding, repetition, truncation and critical violations. Use identical prompts and runner settings.
+7. **Reject on critical regressions.** Any critical privacy, consent, prompt-injection, fabricated-capability, unauthorized-action or excluded mix/export violation blocks the candidate.
+8. **Keep integration separate.** A successful research experiment does not authorize Android runtime work, APK modification, model exposure, packaging or release.
 
 ## Proposed candidate acceptance gates
 
@@ -97,6 +97,6 @@ Thresholds for non-critical rubric dimensions must be set with the independent r
 
 ## Current decision and next milestone
 
-**No adaptation is authorised yet.** The next legitimate milestone is human review preparation and completion, not another decoding sweep and not training. If qualified independent reviewers are not available, the candidate remains blocked; AI-assisted review cannot substitute for them.
+**Training is authorised in principle; execution is currently blocked only by the specific owner rights authorization for the 252-record corpus and completion of the 43-case baseline run 2.** The next milestone is to obtain that narrow owner decision, validate the dataset, run baseline 2 and then conduct one controlled adapter experiment. AI-assisted review is accepted for the non-product technical corpus by owner direction, but it remains non-independent and does not certify the model for release.
 
 The deterministic Companion remains the usable fallback. The generative model stays disabled/unavailable to users and excluded from the APK.
