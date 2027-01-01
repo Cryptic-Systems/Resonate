@@ -1313,3 +1313,23 @@
 | RESONATE-BACKUP-CRYPTO-TEST | Portable backup cryptography tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_backup_crypto_test.dart | Authenticated encryption, wrong passphrase and tamper/context rejection tests. |
 | RESONATE-BACKUP-NATIVE-BRIDGE | Native backup storage and database-restore bridge | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/MainActivity.kt | SAF storage and method-channel entry points for encrypted backup publication and database restore/rollback/finalization. |
 | RESONATE-BACKUP-CONSENT-TEST | Backup consent publication policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/BackupConsentPublicationPolicyTest.kt | Consent revocation, off/on generation changes, destination and passphrase mutation rejection. |
+
+
+## SR-RESONATE-PRIVACY-PILOT-22 — Privacy, Permissions, Diagnostics and Local Operation
+
+**Evidence baseline:** Resonate-True-Apk revision `703395d822219c8b1678e0b26eafcc9c8b69e68a`. Claims are limited to the inspected Android implementation, tests and privacy policy. The policy is a repository document, not an independent privacy audit or legal certification.
+
+- Scope: locally processed library/playback and selected progress data; separation of core media access from optional microphone/notification permissions; bounded local diagnostics and report contents; redaction and binary-audio exclusions; user-directed report export and deletion; and the reviewed app's stated network/service boundaries.
+- Guardrails: do not describe diagnostics as anonymous or perfectly redacted; reports can expose track/queue details and device context. Do not say reports are automatically transmitted. Do not treat optional microphone or notification grants as prerequisites for core media access. Do not generalize the inspected policy to future builds or Android system-backup behaviour.
+
+| Source ID | Source | URL | Pilot 22 use |
+|---|---|---|---|
+| RESONATE-PRIVACY-POLICY | Resonate Android privacy policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/PRIVACY_POLICY.md | Data categories, sharing, network use, retention and system-backup caveats. |
+| RESONATE-ANDROID-PERMISSIONS | Android manifest permission declarations | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/AndroidManifest.xml | Permission declarations, independent capability state, refresh and request tests. |
+| RESONATE-PERMISSION-SERVICE | Android permission capability service | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_permission_service.dart | Permission declarations, independent capability state, refresh and request tests. |
+| RESONATE-PERMISSION-HELPER | Native Android permission helper | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/PermissionHelper.kt | Permission declarations, independent capability state, refresh and request tests. |
+| RESONATE-PERMISSION-TEST | Permission capability service tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_permission_service_test.dart | Permission declarations, independent capability state, refresh and request tests. |
+| RESONATE-DIAGNOSTICS-SERVICE | Local diagnostics recorder and sanitizer | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart | Diagnostic event content, bounded storage, sanitization, export and tests. |
+| RESONATE-DIAGNOSTICS-SCREEN | Diagnostics inspection and export screen | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/screens/diagnostics_screen.dart | Diagnostic event content, bounded storage, sanitization, export and tests. |
+| RESONATE-DIAGNOSTICS-TEST | Diagnostics redaction and payload tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart | Diagnostic event content, bounded storage, sanitization, export and tests. |
+| RESONATE-INTELLIGENCE-SETTINGS | Local Intelligence settings and consent store | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/intelligence_settings_store.dart | Local Intelligence settings and explicit Autopilot consent default. |
