@@ -2946,6 +2946,42 @@
       "title": "Native Media3 queue-load acknowledgement tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicyTest.kt",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P9-MEDIA3-RUNTIME",
+      "title": "Media3 playback runtime",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_playback_runtime.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-9"
+    },
+    {
+      "source_id": "RESONATE-P9-TMEDIA3-RUNTIME",
+      "title": "Media3 playback runtime tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_runtime_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-9"
+    },
+    {
+      "source_id": "RESONATE-P9-PROVIDER-SESSION",
+      "title": "Media3 provider session",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_provider_session.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-9"
+    },
+    {
+      "source_id": "RESONATE-P9-TPROVIDER-SESSION",
+      "title": "Media3 provider session tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_provider_session_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-9"
+    },
+    {
+      "source_id": "RESONATE-P9-STATE-BRIDGE",
+      "title": "Media3 provider state bridge",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_provider_state_bridge.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-9"
+    },
+    {
+      "source_id": "RESONATE-P9-TSTATE-BRIDGE",
+      "title": "Media3 provider state bridge tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_provider_state_bridge_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-9"
     }
   ]
 }
