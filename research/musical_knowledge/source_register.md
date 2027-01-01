@@ -432,7 +432,7 @@
 | QSYS-AMPLIFIER-REDUNDANCY | Amplifier Redundancy | https://help.qsys.com/q-sys_9.3/content/Redundancy/Redundancy_Amplifier.htm | PA-REDUNDANCY-DESIGN-001, PA-FAILOVER-VERIFY-001 |
 | HSE-EVENT-EMERGENCY | Planning for incidents and emergencies | https://www.hse.gov.uk/Event-Safety/incidents-and-emergencies.htm | PA-CONTINGENCY-PLAN-001, PA-SHOWSTOP-EMERGENCY-001 |
 | ESA-CONTINUITY | Organizational Resilience and Business Continuity | https://eventsafetyalliance.org/member-newsletter/2024/9/05/business-continuity | PA-CONTINGENCY-PLAN-001 |
-| ESA-COMMS-ES1-6 | ANSI ES1.6-2025 Event Safety — Communications | https://eventsafetyalliance.org/store/p/ansi-es14-2021-event-safety-event-fire-safety-requirements-rx7s5 | PA-SHOWSTOP-EMERGENCY-001, PA-PRODUCTION-COMMS-001 |
+| ESA-COMMS-ES1-6 | ANSI ES1.6-2025 Event Safety — Communications | https://tsp.esta.org/tsp/documents/published_docs.php | PA-SHOWSTOP-EMERGENCY-001, PA-PRODUCTION-COMMS-001 |
 | PLASA-ICOPER | International Code of Practice for Entertainment Rigging, Version 2.0 | https://www.plasa.org/wp-content/uploads/2022/06/ICOPER-Version-2.0.pdf | PA-PRODUCTION-COMMS-001, PA-CHANGEOVER-HANDOVER-001 |
 | QSC-POWER-SEQUENCING | KS Series User Manual — System Power Sequencing | https://in.qscaudio.com/resource-files/productresources/spk/ks/q_spk_ks_usermanual.pdf | PA-CHANGEOVER-HANDOVER-001 |
 
