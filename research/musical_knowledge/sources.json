@@ -3264,6 +3264,54 @@
       "title": "Playback operation serialization and failure-isolation tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/playback_coordinator_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-17"
+    },
+    {
+      "source_id": "RESONATE-MIX-ARRANGEMENT-POLICY",
+      "title": "Manual mix arrangement lock policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/manual_mix_arrangement_policy.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-TRACK-ADJUSTMENT",
+      "title": "Manual mix track adjustment policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/manual_mix_track_adjustment_policy.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-TRACK-CUE",
+      "title": "Manual mix track cue policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/manual_mix_track_cue_policy.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-PROJECT-BUILDER",
+      "title": "Manual mix project builder",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/manual_mix_project_builder.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-ARRANGEMENT-TEST",
+      "title": "Manual mix arrangement policy tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_arrangement_policy_test.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-TRACK-ADJUSTMENT-TEST",
+      "title": "Manual mix track adjustment policy tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_track_adjustment_policy_test.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-TRACK-CUE-TEST",
+      "title": "Manual mix track cue policy tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_track_cue_policy_test.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
+    },
+    {
+      "source_id": "RESONATE-MIX-EXECUTION-PLAN-TEST",
+      "title": "Mix execution-plan compiler tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/mix_execution_plan_test.dart",
+      "source_register_section": "SR-RESONATE-DJ-WORKSPACE"
     }
   ]
 }

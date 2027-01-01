@@ -1248,3 +1248,24 @@
 | RESONATE-P17-MEDIA3 | Media3 transition preparation and standby failure handling | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider_media3.dart | Preserve outgoing playback after standby preparation failure. |
 | RESONATE-P17-QUEUE | Queue storage and persisted queue restoration primitives | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart | Non-destructive ordinary restore and unresolved queue entries. |
 
+## SR-RESONATE-DJ-WORKSPACE-PILOT-19 — Manual Mix Occurrences, Arrangement Invariants and Execution-Plan Validation
+
+**Evidence baseline:** Resonate-True-Apk revision `703395d822219c8b1678e0b26eafcc9c8b69e68a`. The DJ Workspace PDF is design context; Pilot 19 claims only behaviour verified in source code and tests.
+
+- Scope: distinguish a mix track occurrence from its library song; separate source cue time from mix timeline time; document finite gain/playback-rate bounds; preserve locked track and transition relationships; retain only exact adjacent transition pairs and valid automation owners when rebuilding an arrangement; validate a project through the deterministic execution-plan compiler before render.
+- Guardrails: do not claim occurrence edits modify original library audio; do not conflate source cues with timeline positions; do not infer pitch-preserving time stretch from playbackRate; do not claim undo/redo or unverified timeline controls; do not inherit stale transition settings or SFX onto a new pair; do not equate a valid plan with a completed render or preview parity.
+- Eight source registrations were added for the manual arrangement, adjustment and cue policies, project builder, and their tests.
+- All Pilot 19 records remain draft and unreviewed.
+
+| Source ID | Source | URL | Pilot 19 use |
+|---|---|---|---|
+| RESONATE-MIX-PROJECT-MODEL | MixProject model | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/models/mix_project.dart | Track occurrence identity, source cue fields, transition endpoints, automation targets and project values. |
+| RESONATE-MIX-ARRANGEMENT-POLICY | Manual mix arrangement lock policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/manual_mix_arrangement_policy.dart | Locked track removal/move and locked transition adjacency constraints. |
+| RESONATE-MIX-TRACK-ADJUSTMENT | Manual mix track adjustment policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/manual_mix_track_adjustment_policy.dart | Finite gain and playback-rate bounds. |
+| RESONATE-MIX-TRACK-CUE | Manual mix track cue policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/manual_mix_track_cue_policy.dart | Source cue-window validation and M:SS timecode parsing/formatting. |
+| RESONATE-MIX-PROJECT-BUILDER | Manual mix project builder | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/manual_mix_project_builder.dart | Exact adjacent-pair transition preservation and automation target filtering. |
+| RESONATE-MIX-EXECUTION-PLAN | Mix execution-plan compiler | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_execution_plan.dart | Deterministic timeline compilation, validation issues and fallback semantics. |
+| RESONATE-MIX-ARRANGEMENT-TEST | Manual mix arrangement policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_arrangement_policy_test.dart | Locked occurrence and transition pair invariants. |
+| RESONATE-MIX-TRACK-ADJUSTMENT-TEST | Manual mix track adjustment policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_track_adjustment_policy_test.dart | Accepted bounds and rejected non-finite/out-of-range values. |
+| RESONATE-MIX-TRACK-CUE-TEST | Manual mix track cue policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/manual_mix_track_cue_policy_test.dart | Valid/invalid source windows and timecode parsing. |
+| RESONATE-MIX-EXECUTION-PLAN-TEST | Mix execution-plan compiler tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/mix_execution_plan_test.dart | Excluded-track fallback, stale SFX, cue/rate timing and triple-overlap rejection. |
