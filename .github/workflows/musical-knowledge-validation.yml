@@ -7,6 +7,8 @@ on:
     paths:
       # Validate the entire corpus after any knowledge record, source, schema or documentation change.
       - "research/musical_knowledge/**"
+      - "research/resonate_model_lab/**"
+      - "tools/model_lab/validate_readiness.py"
       - ".github/workflows/musical-knowledge-validation.yml"
   pull_request:
     branches:
@@ -38,3 +40,5 @@ jobs:
           --sources research/musical_knowledge/sources.json
       - name: Run validator unit tests
         run: python -m unittest discover -s research/musical_knowledge/tests -v
+      - name: Validate model lab manifest and benchmark
+        run: python tools/model_lab/validate_readiness.py --root .
