@@ -2,6 +2,8 @@
 
 **Status:** architecture and governance proposal; no knowledge corpus is approved or bundled yet.
 
+- Resonate Product / Intelligence and DSP Pilot 9: records/resonate_product_intelligence_dsp_pilot_9.jsonl (5 draft records covering serialized Media3 reconnects, revision-safe native snapshot reconciliation, disposal invalidation of pending startup/state reads, read-only provider state projection, and active Android audio-session identity changes/loss).
+
 ## Purpose
 
 Build a trustworthy, offline knowledge layer for Resonate Companion. The knowledge layer supplies verified domain information and product-grounded facts to a language model, rather than relying on model parameters alone.
