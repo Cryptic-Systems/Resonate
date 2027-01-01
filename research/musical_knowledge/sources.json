@@ -2886,6 +2886,66 @@
       "title": "Mix project repository tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/mix_project_repository_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-7"
+    },
+    {
+      "source_id": "RESONATE-P8-COMPLETION-RECOVERY",
+      "title": "Completion recovery policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/completion_recovery_policy.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P8-TCOMPLETION-RECOVERY",
+      "title": "Completion recovery policy tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/completion_recovery_policy_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P8-QUEUE-SNAPSHOT-GUARD",
+      "title": "Queue snapshot guard",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_snapshot_guard.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P8-TQUEUE-SNAPSHOT-GUARD",
+      "title": "Queue snapshot guard tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/playback/queue_snapshot_guard_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P8-MEDIA3-RUNTIME",
+      "title": "Media3 playback runtime",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_playback_runtime.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P8-TMEDIA3-RUNTIME",
+      "title": "Media3 playback runtime tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_runtime_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P8-QUEUE-RECONCILIATION",
+      "title": "Native Media3 queue reconciliation policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3QueueReconciliation.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P8-TQUEUE-RECONCILIATION",
+      "title": "Native Media3 queue reconciliation tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/media/Media3QueueReconciliationPolicyTest.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P8-QUEUE-ACK",
+      "title": "Native Media3 queue-load acknowledgement policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicy.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
+    },
+    {
+      "source_id": "RESONATE-P8-TQUEUE-ACK",
+      "title": "Native Media3 queue-load acknowledgement tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicyTest.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-8"
     }
   ]
 }
