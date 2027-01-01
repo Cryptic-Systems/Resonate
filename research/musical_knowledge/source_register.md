@@ -1292,3 +1292,23 @@
 | RESONATE-MIX-EXPORT-TIMELINE | Offline mix export timeline compiler | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_export_timeline.dart | Sample-frame placement, cue reconciliation, fallback windows and overlap checks. |
 | RESONATE-MIX-EXECUTION-PLAN | Mix execution-plan compiler | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/mix_execution_plan.dart | Project-to-execution-plan boundary and issue semantics. |
 | RESONATE-MIX-EXECUTION-PLAN-TEST | Mix execution-plan compiler tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/mix_execution_plan_test.dart | Test evidence for execution-plan/render-plan boundaries, SFX transfer and unsupported settings. |
+
+
+## SR-RESONATE-BACKUP-PILOT-21 — Encrypted Backup, Consent and Restore Integrity
+
+**Evidence baseline:** Resonate-True-Apk revision `703395d822219c8b1678e0b26eafcc9c8b69e68a`. Claims are limited to the inspected source and tests; this is not a security certification or a guarantee against every device/storage failure.
+
+- Scope: portable settings versus separately consented progress; authenticated encrypted payload format; device-local recovery passphrase protection; staged snapshot publication and consent-generation checks; optional SQLite progress capture; and journalled restore/rollback/finalization.
+- Guardrails: do not claim music files or device-specific permissions/URIs are backed up; do not imply progress is included without separate consent; do not call a written/enqueued snapshot a verified restore; do not imply a lost passphrase can be recovered from the backup; and distinguish pre-commit rollback from post-commit startup finalization.
+
+| Source ID | Source | URL | Pilot 21 use |
+|---|---|---|---|
+| RESONATE-BACKUP-SERVICE | Portable backup and restore service | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_backup_service.dart | Backup scope, consent, snapshot creation and restore lifecycle. |
+| RESONATE-BACKUP-CRYPTO | Portable recovery payload encryption | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_backup_crypto.dart | AES-256-GCM JSON envelope, PBKDF2 parameters and path-bound authenticated context. |
+| RESONATE-BACKUP-FILE-CRYPTO | Streaming encrypted database file format | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/ResonateBackupFileCrypto.kt | Streaming file encryption, authenticated decryption and cross-platform JSON envelope. |
+| RESONATE-BACKUP-WEEKLY-WORKER | Weekly encrypted recovery worker | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/ResonateWeeklyBackupWorker.kt | Background snapshot scope, destination access, consent checks, validation and publication. |
+| RESONATE-BACKUP-CONSENT-POLICY | Backup consent publication policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/BackupConsentPublicationPolicy.kt | Last-moment consent-generation, destination and passphrase checks before publication. |
+| RESONATE-BACKUP-VAULT | Recovery passphrase vault | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/BackupPassphraseVault.kt | Android Keystore-backed encryption and local passphrase storage. |
+| RESONATE-BACKUP-SERVICE-TEST | Backup and restore service tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_backup_service_test.dart | Consent revocation, backup publication, restore and import behaviour exercised by service tests. |
+| RESONATE-BACKUP-CRYPTO-TEST | Portable backup cryptography tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/resonate_backup_crypto_test.dart | Authenticated encryption, wrong passphrase and tamper/context rejection tests. |
+| RESONATE-BACKUP-CONSENT-TEST | Backup consent publication policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/BackupConsentPublicationPolicyTest.kt | Consent revocation, off/on generation changes, destination and passphrase mutation rejection. |
