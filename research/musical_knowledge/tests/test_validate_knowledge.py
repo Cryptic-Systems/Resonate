@@ -75,14 +75,38 @@ class KnowledgeValidatorTests(unittest.TestCase):
         errors = self.run_records([json.dumps(record)])
         self.assertTrue(any("draft records must have" in error for error in errors))
 
-    def test_non_product_approval_requires_specialist_or_independent_review(self):
+    def test_non_product_owner_review_alone_does_not_approve(self):
         record = valid_record()
         record["status"] = "approved"
         record["provenance"]["authoring_method"] = "ai_assisted_human_verified"
         record["review"]["review_status"] = "owner_reviewed"
         record["review"]["reviewers"] = [{"role": "owner-product-reviewer", "independent": False}]
         errors = self.run_records([json.dumps(record)])
-        self.assertTrue(any("non-product approved requires specialist or independent review" in error for error in errors))
+        self.assertTrue(any("non-product approved requires specialist, independent or explicit AI-assistant approval" in error for error in errors))
+
+    def test_non_product_accepts_explicit_ai_assistant_approval(self):
+        record = valid_record()
+        record["status"] = "approved"
+        record["provenance"]["authoring_method"] = "ai_assistant_verified"
+        record["review"]["review_status"] = "ai_assistant_approved"
+        record["review"]["reviewers"] = [{
+            "role": "ai-assistant-technical-verifier", "independent": False,
+            "decision": "accept", "notes": "Source-checked technical review; not human specialist certification."
+        }]
+        self.assertEqual(self.run_records([json.dumps(record)]), [])
+
+    def test_product_rejects_ai_assistant_approval(self):
+        record = valid_record()
+        record["domain"] = "resonate_product"
+        record["status"] = "approved"
+        record["provenance"]["authoring_method"] = "ai_assistant_verified"
+        record["review"]["review_status"] = "ai_assistant_approved"
+        record["review"]["reviewers"] = [{
+            "role": "ai-assistant-technical-verifier", "independent": False,
+            "decision": "accept", "notes": "Not owner approval."
+        }]
+        errors = self.run_records([json.dumps(record)])
+        self.assertTrue(any("not permitted for product knowledge" in error for error in errors))
 
     def test_product_approval_accepts_explicit_owner_review(self):
         record = valid_record()
