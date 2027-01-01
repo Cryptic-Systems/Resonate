@@ -3474,6 +3474,12 @@
       "title": "Linkwitz-Riley Crossovers: A Primer",
       "url": "https://www.ranecommercial.com/legacy/note160.html",
       "source_register_section": "SR-AUDIO-DSP-ADV"
+    },
+    {
+      "source_id": "AUDIO-ISO226-EQUALLOUDNESS",
+      "title": "ISO 226:2023 — Acoustics: Normal equal-loudness-level contours",
+      "url": "https://www.iso.org/standard/83117.html",
+      "source_register_section": "SR-AUDIO-DSP-RESTORE"
     }
   ]
 }
