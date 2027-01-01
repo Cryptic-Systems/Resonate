@@ -398,7 +398,7 @@
 - Sources: AVIXA's audiovisual system performance verification guide; Biamp loudspeaker system commissioning guidance; Rational Acoustics measurement and STI/STIPA educational material; and Q-SYS documentation on network audio clocking and fault diagnosis.
 - Scope: commissioning sequence and acceptance records; loudspeaker electrical polarity verification; transfer-function/reference/coherence measurement; STI/STIPA speech-intelligibility verification; network-audio clock synchronisation; and structured no-audio fault isolation.
 - Resonate use: original explanations and technical fact-checking for Live Sound Reinforcement Pilot 5. Measurement interpretation, system configuration and formal acceptance depend on the actual equipment, project specification and applicable standards.
-- Rights: AVIXA, Biamp, Rational Acoustics and Q-SYS materials remain subject to their respective copyright and terms. References only; no source prose, diagrams, screenshots or media are bundled.
+- Rights: AVIXA, Biamp, FLUX and NTi Audio materials remain subject to their respective copyright and terms. References only; no source prose, diagrams, screenshots or media are bundled. The earlier Rational Acoustics references were removed because the cited pages expressly prohibited generative-AI training use.
 - Limitations: Q-SYS clocking examples are platform-specific; other network audio protocols differ. Formal STI/STIPA and performance acceptance must follow applicable standards and calibrated procedures. Electrical and high-power system work must follow manufacturer safety instructions and be performed by competent personnel.
 - Accessed: 2026-12-31.
 
