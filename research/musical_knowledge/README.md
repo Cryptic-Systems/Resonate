@@ -3,6 +3,8 @@
 **Status:** architecture and governance proposal; no knowledge corpus is approved or bundled yet.
 
 - Resonate Product / Intelligence and DSP Pilot 9: records/resonate_product_intelligence_dsp_pilot_9.jsonl (5 draft records covering serialized Media3 reconnects, revision-safe native snapshot reconciliation, disposal invalidation of pending startup/state reads, read-only provider state projection, and active Android audio-session identity changes/loss).
+- Resonate Product / Intelligence and DSP Pilot 10: `records/resonate_product_intelligence_dsp_pilot_10.jsonl` (5 draft records covering playback mismatch diagnostics, guarded terminal recovery, bounded local diagnostics, sanitization boundaries, and playback checkpoint/heartbeat evidence).
+- Resonate Product / Intelligence and DSP Pilot 11: `records/resonate_product_intelligence_dsp_pilot_11.jsonl` (6 draft records covering Media3 player-error snapshot visibility, error-classification limits, exact queue-load acknowledgement, command acceptance versus playback readiness, Dart queue commit boundaries after failure, and standby-error crossfade abort behaviour).
 
 ## Purpose
 

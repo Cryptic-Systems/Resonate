@@ -1102,3 +1102,23 @@
 | RESONATE-P10-DIAGNOSTICS | Resonate diagnostics recorder | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart |
 | RESONATE-P10-PLAYBACK-OBSERVER | Playback diagnostics observer | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_diagnostics_observer.dart |
 | RESONATE-P10-DIAGNOSTICS-TESTS | Resonate diagnostics tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart |
+
+## SR-RESONATE-PRODUCT-PILOT-11 — Media3 playback errors and command outcomes
+
+- Repository: Cryptic-Systems/Resonate, source-of-truth branch `Resonate-True-Apk`.
+- Revision inspected: `703395d822219c8b1678e0b26eafcc9c8b69e68a` (2027-01-01).
+- Scope: native player-error visibility and classification limits; Flutter error-state projection and diagnostic context; exact queue-load acknowledgement; command acceptance versus player readiness; Dart queue commit boundaries after backend failure; standby-error crossfade abort behaviour.
+- Evidence: native Media3 bridge/service, Flutter playback client/runtime, and targeted queue acknowledgement/runtime tests. Unit tests do not establish all physical-device media-source, decoder, permission, route, or audible-output outcomes.
+- Limitations: the exposed playback snapshot carries only an error-presence flag and message, not a structured Media3 error code/cause taxonomy. Queue acknowledgement confirms exact controller item binding, not readiness or audible playback. Dart queue preservation does not prove native rollback. Standby recovery is scoped to the incoming transition and is not a general retry policy.
+- All Pilot 11 records remain draft and unreviewed.
+
+| Source ID | Source | URL | Record use |
+|---|---|---|---|
+| RESONATE-P11-NATIVE-BRIDGE | Native Media3 Flutter bridge | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt | RESONATE-PRODUCT-MEDIA3-PLAYER-ERROR-SNAPSHOT-001; RESONATE-PRODUCT-MEDIA3-ERROR-CLASSIFICATION-BOUNDARY-001; RESONATE-PRODUCT-MEDIA3-QUEUE-LOAD-ACKNOWLEDGEMENT-001; RESONATE-PRODUCT-MEDIA3-COMMAND-ACCEPTANCE-VERSUS-PLAYBACK-001; RESONATE-PRODUCT-MEDIA3-STANDBY-ERROR-TRANSITION-ABORT-001 |
+| RESONATE-P11-NATIVE-SERVICE | Native Media3 playback service | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt | RESONATE-PRODUCT-MEDIA3-ERROR-CLASSIFICATION-BOUNDARY-001; RESONATE-PRODUCT-MEDIA3-STANDBY-ERROR-TRANSITION-ABORT-001 |
+| RESONATE-P11-DART-CLIENT | Flutter Media3 playback client | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_playback_client.dart | RESONATE-PRODUCT-MEDIA3-PLAYER-ERROR-SNAPSHOT-001; RESONATE-PRODUCT-MEDIA3-ERROR-CLASSIFICATION-BOUNDARY-001; RESONATE-PRODUCT-MEDIA3-COMMAND-ACCEPTANCE-VERSUS-PLAYBACK-001 |
+| RESONATE-P11-DART-RUNTIME | Provider-facing Media3 playback runtime | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_playback_runtime.dart | RESONATE-PRODUCT-MEDIA3-QUEUE-FAILURE-COMMIT-BOUNDARY-001 |
+| RESONATE-P11-CLIENT-TESTS | Flutter Media3 playback client tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_client_test.dart | RESONATE-PRODUCT-MEDIA3-PLAYER-ERROR-SNAPSHOT-001; RESONATE-PRODUCT-MEDIA3-COMMAND-ACCEPTANCE-VERSUS-PLAYBACK-001 |
+| RESONATE-P11-RUNTIME-TESTS | Flutter Media3 playback runtime tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_runtime_test.dart | RESONATE-PRODUCT-MEDIA3-QUEUE-FAILURE-COMMIT-BOUNDARY-001 |
+| RESONATE-P11-ACK-POLICY | Native queue-load acknowledgement policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicy.kt | RESONATE-PRODUCT-MEDIA3-QUEUE-LOAD-ACKNOWLEDGEMENT-001 |
+| RESONATE-P11-ACK-TESTS | Native queue-load acknowledgement policy tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicyTest.kt | RESONATE-PRODUCT-MEDIA3-QUEUE-LOAD-ACKNOWLEDGEMENT-001 |

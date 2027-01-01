@@ -3000,6 +3000,54 @@
       "title": "Resonate diagnostics tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-10"
+    },
+    {
+      "source_id": "RESONATE-P11-NATIVE-BRIDGE",
+      "title": "Native Media3 Flutter bridge",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-11"
+    },
+    {
+      "source_id": "RESONATE-P11-NATIVE-SERVICE",
+      "title": "Native Media3 playback service",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-11"
+    },
+    {
+      "source_id": "RESONATE-P11-DART-CLIENT",
+      "title": "Flutter Media3 playback client",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_playback_client.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-11"
+    },
+    {
+      "source_id": "RESONATE-P11-DART-RUNTIME",
+      "title": "Provider-facing Media3 playback runtime",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_playback_runtime.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-11"
+    },
+    {
+      "source_id": "RESONATE-P11-CLIENT-TESTS",
+      "title": "Flutter Media3 playback client tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_client_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-11"
+    },
+    {
+      "source_id": "RESONATE-P11-RUNTIME-TESTS",
+      "title": "Flutter Media3 playback runtime tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_runtime_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-11"
+    },
+    {
+      "source_id": "RESONATE-P11-ACK-POLICY",
+      "title": "Native queue-load acknowledgement policy",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicy.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-11"
+    },
+    {
+      "source_id": "RESONATE-P11-ACK-TESTS",
+      "title": "Native queue-load acknowledgement policy tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/test/kotlin/com/Aetherion/Resonate/media/Media3QueueLoadAcknowledgementPolicyTest.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-11"
     }
   ]
 }
