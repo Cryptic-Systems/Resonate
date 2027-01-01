@@ -3162,6 +3162,42 @@
       "title": "Media3 provider lifecycle, duplicate identity and failure-race tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-14"
+    },
+    {
+      "source_id": "RESONATE-P15-NATIVE-BRIDGE",
+      "title": "Media3 controller state publication and queue acknowledgement",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-15"
+    },
+    {
+      "source_id": "RESONATE-P15-NATIVE-SERVICE",
+      "title": "Native Media3 playback service and audio diagnostics",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-15"
+    },
+    {
+      "source_id": "RESONATE-P15-RUNTIME",
+      "title": "Media3 playback runtime snapshot reconciliation",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_playback_runtime.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-15"
+    },
+    {
+      "source_id": "RESONATE-P15-STATE-BRIDGE",
+      "title": "Media3 provider state projection",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_provider_state_bridge.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-15"
+    },
+    {
+      "source_id": "RESONATE-P15-RUNTIME-TESTS",
+      "title": "Media3 playback runtime ordering and queue tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_playback_runtime_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-15"
+    },
+    {
+      "source_id": "RESONATE-P15-PROVIDER-TESTS",
+      "title": "Media3 provider state and recovery tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-15"
     }
   ]
 }
