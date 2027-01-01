@@ -5,7 +5,7 @@ on:
     branches:
       - research/musical-knowledge-foundation
     paths:
-      # Validate the entire corpus after any knowledge record, source, schema or documentation change.
+      # Validate the knowledge corpus, source registry, model-lab manifest and benchmark after relevant changes.
       - "research/musical_knowledge/**"
       - "research/resonate_model_lab/**"
       - "tools/model_lab/validate_readiness.py"
@@ -15,6 +15,8 @@ on:
       - research/musical-knowledge-foundation
     paths:
       - "research/musical_knowledge/**"
+      - "research/resonate_model_lab/**"
+      - "tools/model_lab/validate_readiness.py"
       - ".github/workflows/musical-knowledge-validation.yml"
 
 permissions:
