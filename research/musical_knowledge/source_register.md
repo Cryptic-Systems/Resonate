@@ -223,6 +223,7 @@
 | AUDIO-AUDACITY-FFT | Plot Spectrum | https://manual.audacityteam.org/man/plot_spectrum.html | AE-FFT-SPECTRAL-001 |
 | AUDIO-AUDACITY-SPECTROGRAM | Spectrogram Settings | https://manual.audacityteam.org/man/spectrogram_settings.html | AE-FFT-SPECTRAL-001 |
 | AUDIO-ABLETON-CROSSOVER | Live Audio Effect Reference — Ableton Live 12 | https://www.ableton.com/en/manual/live-audio-effect-reference/ | AE-CROSSOVER-SLOPE-001 |
+| AUDIO-RANE-CROSSOVER | Linkwitz-Riley Crossovers: A Primer | https://www.ranecommercial.com/legacy/note160.html | AE-CROSSOVER-SLOPE-001 |
 | AUDIO-EBU-R128 | EBU R 128 — Audio loudness normalisation & permitted maximum level | https://tech.ebu.ch/files/live/sites/tech/files/shared/r/r128v5_0.pdf | AE-LOUDNESS-001 |
 | AUDIO-EBU-LOUDNESS | Loudness — EBU Technology & Innovation | https://tech.ebu.ch/loudness | AE-LOUDNESS-001 |
 | AUDIO-GENELEC-SNR | Technical Glossary | https://www.genelec.com/en/technical-glossary | AE-NOISE-SNR-001 |
