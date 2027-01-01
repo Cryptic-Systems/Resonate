@@ -109,9 +109,11 @@ Keep retrieval metrics distinct from answer-quality judgements. Correct retrieva
 
 ## 7. Initial pilot scope
 
-Initial pilots have expanded into a larger draft acquisition programme spanning musical foundations, DJ performance, audio engineering/DSP, live sound reinforcement and studio production/sound design. Future expansion should be driven by a documented coverage-gap audit rather than arbitrary record quotas. Priority gaps include advanced studio production and sound design, advanced and culturally diverse musical practices, acoustics/psychoacoustics, and implementation-grounded Resonate product and DJ Workspace knowledge.
+The existing non-product technical corpus is complete for this milestone: 252 records across Musical Foundations (24), DJ Performance (20), Audio Engineering/DSP (34), Live Sound Reinforcement (90), and Studio Production/Sound Design (84). All 252 records are marked AI-assistant-approved after source-by-source verification, claim-to-source checks, technical consistency review and correction of identified defects. This is an explicit, auditable AI review class, not human specialist certification or independent review.
 
-Each new area must define its own source hierarchy and review rubric. Keep at least one explicit uncertainty/conflict case and negative product-capability records where relevant. Prefer multiple independent authoritative references for important claims where practical; explain when only one authoritative source exists. Correctness and traceability take priority over volume.
+The separate Resonate product corpus contains 129 records: 7 owner-approved records in Pilot 20 and 122 drafts across the other product pilots. Product records remain outside the AI-assistant approval route and must be reviewed by the owner against pinned implementation evidence. No further knowledge acquisition is planned for this milestone unless a documented coverage gap or local-use defect justifies a versioned correction.
+
+The next milestone is training preparation: verify training-use rights and attribution constraints, build a reproducible approved-record dataset, separate training/development/held-out evaluation data, establish a representative benchmark and rerun the baseline. Training is authorised in principle but has not yet been executed. Correctness, traceability and held-out evaluation take priority over adding more topics.
 
 ## 8. Security and privacy
 
@@ -139,7 +141,7 @@ This design does not approve a vector database, embedding model, retrieval libra
 
 ## 11. Studio synthesis acquisition boundary
 
-Studio Production and Sound Design Pilot 2 adds source-backed draft coverage of oscillator waveforms and harmonic content, subtractive synthesis, filter behaviour, ADSR envelopes, LFO modulation, and synthesizer signal routing/voice allocation. These records distinguish general synthesis principles from instrument-specific examples. They remain unreviewed drafts and do not imply that Resonate itself provides a synthesizer, DAW, patch editor, sound generator or production workflow. Later acquisition should separately cover FM, wavetable, additive and granular synthesis, sampling, drum programming, sound design practice and production workflows. Technical claims about a particular synthesizer must be checked against that instrument's own documentation.
+Studio Production and Sound Design Pilot 2 has source-backed, AI-assistant-approved coverage of oscillator waveforms and harmonic content, subtractive synthesis, filter behaviour, ADSR envelopes, LFO modulation, and synthesizer signal routing/voice allocation. These records distinguish general synthesis principles from instrument-specific examples. They remain unreviewed drafts and do not imply that Resonate itself provides a synthesizer, DAW, patch editor, sound generator or production workflow. Later acquisition should separately cover FM, wavetable, additive and granular synthesis, sampling, drum programming, sound design practice and production workflows. Technical claims about a particular synthesizer must be checked against that instrument's own documentation.
 
 
 ## 12. Advanced oscillator interaction acquisition boundary
@@ -149,7 +151,7 @@ Studio Production and Sound Design Pilot 3 adds source-backed draft coverage of 
 
 ## 13. Wavetable, additive, granular and sampling acquisition boundary
 
-Studio Production and Sound Design Pilot 4 adds source-backed draft coverage of wavetable frames and table scanning; additive synthesis and partial control; granular synthesis and grain parameters; sampling-based instruments and multisampling; sample playback regions, loop modes, crossfades and interpolation; and the distinction between creative DAW resampling and technical sample-rate conversion. Ableton and Apple instrument controls are examples rather than universal specifications. Sample-rate conversion is not assumed to be transparent, and interpolation quality does not repair source or loop defects. These records remain unreviewed drafts and do not imply Resonate contains a sampler, synthesizer, DAW or audio-rendering workflow. The CI corpus must include all studio pilots, not only Pilots 1 and 2.
+Studio Production and Sound Design Pilot 4 adds source-backed draft coverage of wavetable frames and table scanning; additive synthesis and partial control; granular synthesis and grain parameters; sampling-based instruments and multisampling; sample playback regions, loop modes, crossfades and interpolation; and the distinction between creative DAW resampling and technical sample-rate conversion. Ableton and Apple instrument controls are examples rather than universal specifications. Sample-rate conversion is not assumed to be transparent, and interpolation quality does not repair source or loop defects. These records have AI-assistant-approved status for their stated technical scope; this is not human specialist certification. They do not imply Resonate contains a sampler, synthesizer, DAW or audio-rendering workflow. The CI corpus must include all studio pilots, not only Pilots 1 and 2.
 
 
 ## 14. Drum programming, groove and sample-based beat acquisition boundary
@@ -165,3 +167,12 @@ Studio Production and Sound Design Pilot 6 adds source-backed draft coverage of 
 ## 16. Arrangement and musical-development acquisition boundary
 
 Studio Production and Sound Design Pilot 7 adds source-backed draft coverage of flexible song-section functions and form; energy, density, intensity and dynamic arcs; transitions, anticipation and arrivals; motif repetition and variation; instrumentation, register and musical roles; and time-based automation. The records explicitly avoid fixed bar-count prescriptions, assuming every composition follows verse/chorus form, or equating loudness with energy and track count with density. Ableton timeline/automation references describe DAW-specific implementations; Yamaha, Berklee and iZotope materials provide educational or specialist production context. These records remain unreviewed drafts and do not imply Resonate includes a DAW, arrangement editor, automation system, song generator or mix-production feature.
+
+
+## 17. Completed studio production and sound-design corpus
+
+Studio Production and Sound Design Pilots 1–14 are complete: 84 records covering DAW/session fundamentals, audio and MIDI, sequencing, recording, editing, arrangement, synthesis (subtractive, FM/PM, wavetable, additive, granular and physical modelling), sampling/resampling, drum programming and sound design, mixing, mastering, vocal production, spectral resynthesis, vocoders, effects-chain design, rhythmic gating and transition effects. All 84 records carry source-backed AI-assistant approval metadata. Manufacturer-specific controls remain explicitly scoped to their documented products; no record implies that Resonate itself implements a DAW, synthesizer, sampler, mastering suite or production editor.
+
+## 18. Training milestone boundary
+
+The approved non-product corpus may be used to prepare the training dataset, subject to source/licensing review and attribution requirements. Keep held-out benchmark examples out of training. Re-run the existing baseline and preserve the failure analysis; an adapter experiment must demonstrate measurable improvement on held-out tasks without factual, privacy, capability-claim or safety regressions. The selected small model candidate is SmolLM2-135M-Instruct; no training has yet occurred. Training success does not authorise Companion runtime integration, APK modification or release.
