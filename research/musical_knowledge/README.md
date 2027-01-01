@@ -85,7 +85,14 @@ This is a research design milestone. It does not add an Android runtime, alter t
 - Studio Production and Sound Design Pilot 2: records/studio_production_sound_design_pilot_2.jsonl (6 draft records covering oscillator waveforms/harmonics, subtractive synthesis/signal flow, filters/cutoff/resonance, ADSR envelopes, LFO modulation, and synthesizer routing/voices/polyphony).
 - Studio Production and Sound Design Pilot 1: records/studio_production_sound_design_pilot_1.jsonl (6 draft records covering DAW project/session organisation, audio versus MIDI, MIDI sequencing, audio recording/input/monitoring, clip-based non-destructive editing, and musical arrangement).
 
-- Studio Production and Sound Design Pilot 4: records/studio_production_sound_design_pilot_4.jsonl (6 draft records covering wavetable synthesis/table scanning, additive synthesis/partial control, granular synthesis/grain parameters, sampling/multisampling, sample looping/interpolation, and resampling/sample-rate conversion).\n\n- Studio Production and Sound Design Pilot 5: records/studio_production_sound_design_pilot_5.jsonl (6 draft records covering drum-pattern roles/layering, step sequencing/subdivision, groove/swing/microtiming, velocity/accents/ghost notes, probability/controlled variation, and sample-based beat construction/chopping/pad mapping).\n\n## Promotion states
+- Studio Production and Sound Design Pilot 4: records/studio_production_sound_design_pilot_4.jsonl (6 draft records covering wavetable synthesis/table scanning, additive synthesis/partial control, granular synthesis/grain parameters, sampling/multisampling, sample looping/interpolation, and resampling/sample-rate conversion).\n\n- Studio Production and Sound Design Pilot 5: records/studio_production_sound_design_pilot_5.jsonl (6 draft records covering drum-pattern roles/layering, step sequencing/subdivision, groove/swing/microtiming, velocity/accents/ghost notes, probability/controlled variation, and sample-based beat construction/chopping/pad mapping).\n\n## Review and approval policy
+
+- Resonate product records can be approved after source-grounded owner review. Record the reviewer as `owner-product-reviewer`, set `independent: false`, and change provenance from `ai_assisted_unreviewed` to `ai_assisted_human_verified` only after the human has checked and corrected the content against its pinned implementation evidence.
+- Music theory, rhythm, DJ performance, audio engineering/DSP, and studio-production technical records require an appropriately qualified specialist or independent review before approval or packaging. Owner review alone is not enough.
+- The validator enforces these domain-specific promotion gates. It checks declared roles and metadata, not a person's actual qualifications; those remain an honest human governance responsibility.
+- Review decisions must be recorded per record with date, reviewer role, independence, decision and concise notes. Never claim independent review when it did not occur.
+
+## Promotion states
 
 draft → source_checked → reviewed → approved → packaged
 
