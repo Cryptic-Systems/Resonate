@@ -2982,6 +2982,24 @@
       "title": "Media3 provider state bridge tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_provider_state_bridge_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-9"
+    },
+    {
+      "source_id": "RESONATE-P10-DIAGNOSTICS",
+      "title": "Resonate diagnostics recorder",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-10"
+    },
+    {
+      "source_id": "RESONATE-P10-PLAYBACK-OBSERVER",
+      "title": "Playback diagnostics observer",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_diagnostics_observer.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-10"
+    },
+    {
+      "source_id": "RESONATE-P10-DIAGNOSTICS-TESTS",
+      "title": "Resonate diagnostics tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-10"
     }
   ]
 }
