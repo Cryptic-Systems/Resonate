@@ -1087,3 +1087,18 @@
 | RESONATE-P9-TPROVIDER-SESSION | Media3 provider session tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_provider_session_test.dart | RESONATE-PRODUCT-MEDIA3-RECONNECT-SERIALIZATION-001; RESONATE-PRODUCT-MEDIA3-SNAPSHOT-REVISION-001; RESONATE-PRODUCT-MEDIA3-DISPOSAL-INVALIDATION-001; RESONATE-PRODUCT-MEDIA3-STATE-BRIDGE-READONLY-001; RESONATE-PRODUCT-AUDIO-SESSION-REBIND-001 |
 | RESONATE-P9-STATE-BRIDGE | Media3 provider state bridge | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/media3_provider_state_bridge.dart | RESONATE-PRODUCT-MEDIA3-RECONNECT-SERIALIZATION-001; RESONATE-PRODUCT-MEDIA3-SNAPSHOT-REVISION-001; RESONATE-PRODUCT-MEDIA3-DISPOSAL-INVALIDATION-001; RESONATE-PRODUCT-MEDIA3-STATE-BRIDGE-READONLY-001; RESONATE-PRODUCT-AUDIO-SESSION-REBIND-001 |
 | RESONATE-P9-TSTATE-BRIDGE | Media3 provider state bridge tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/media3_provider_state_bridge_test.dart | RESONATE-PRODUCT-MEDIA3-RECONNECT-SERIALIZATION-001; RESONATE-PRODUCT-MEDIA3-SNAPSHOT-REVISION-001; RESONATE-PRODUCT-MEDIA3-DISPOSAL-INVALIDATION-001; RESONATE-PRODUCT-MEDIA3-STATE-BRIDGE-READONLY-001; RESONATE-PRODUCT-AUDIO-SESSION-REBIND-001 |
+
+## SR-RESONATE-PRODUCT-PILOT-10 — Playback diagnostics and recovery evidence
+
+- Repository: Cryptic-Systems/Resonate, source-of-truth branch `Resonate-True-Apk`.
+- Revision inspected: `703395d822219c8b1678e0b26eafcc9c8b69e68a` (2027-01-01).
+- Scope: local best-effort diagnostic event recording and bounded retention; playback checkpoint and snapshot fields; mismatch heuristic; guarded terminal-completion recovery; sanitization and privacy boundaries.
+- Evidence includes recorder/observer implementation and diagnostic summary/sanitizer tests. Observer recovery behaviour is implementation evidence; the referenced test suite does not independently exercise its race behaviour.
+- Limitations: storage failures may drop records; sanitization covers defined fields/patterns rather than every possible sensitive value; snapshots are not acoustic measurements; no remote telemetry transport is implemented by the recorder code inspected.
+- All Pilot 10 records remain draft and unreviewed.
+
+| Source ID | Source | URL |
+|---|---|---|
+| RESONATE-P10-DIAGNOSTICS | Resonate diagnostics recorder | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart |
+| RESONATE-P10-PLAYBACK-OBSERVER | Playback diagnostics observer | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_diagnostics_observer.dart |
+| RESONATE-P10-DIAGNOSTICS-TESTS | Resonate diagnostics tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/resonate_diagnostics_test.dart |
