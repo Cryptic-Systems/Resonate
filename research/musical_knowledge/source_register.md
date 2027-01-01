@@ -429,7 +429,7 @@
 | Source ID | Article / section | URL | Initial record use |
 |---|---|---|---|
 | PROSOUNDWEB-REDUNDANCY | Preparing For Failure: Thoughts On Redundancy & System Backup Strategies | https://www.prosoundweb.com/preparing-for-failure-thoughts-on-redundancy-system-backup-strategies/ | PA-REDUNDANCY-DESIGN-001, PA-FAILOVER-VERIFY-001 |
-| QSYS-AMPLIFIER-REDUNDANCY | Amplifier Redundancy | https://help.qsys.com/q-sys_9.3/content/Redundancy/Redundancy_Amplifier.htm | PA-REDUNDANCY-DESIGN-001, PA-FAILOVER-VERIFY-001 |
+| QSYS-AMPLIFIER-REDUNDANCY | Amplifier Redundancy | https://help.qsys.com/q-sys_9.8/Content/Redundancy/Redundancy_Amplifier.htm | PA-REDUNDANCY-DESIGN-001, PA-FAILOVER-VERIFY-001 |
 | HSE-EVENT-EMERGENCY | Planning for incidents and emergencies | https://www.hse.gov.uk/Event-Safety/incidents-and-emergencies.htm | PA-CONTINGENCY-PLAN-001, PA-SHOWSTOP-EMERGENCY-001 |
 | ESA-CONTINUITY | Organizational Resilience and Business Continuity | https://eventsafetyalliance.org/member-newsletter/2024/9/05/business-continuity | PA-CONTINGENCY-PLAN-001 |
 | ESA-COMMS-ES1-6 | ANSI ES1.6-2025 Event Safety — Communications | https://tsp.esta.org/tsp/documents/published_docs.php | PA-SHOWSTOP-EMERGENCY-001, PA-PRODUCTION-COMMS-001 |
