@@ -188,6 +188,7 @@
             "human_original",
             "human_synthesis",
             "ai_assisted_human_verified",
+            "ai_assistant_verified",
             "ai_assisted_unreviewed"
           ]
         },
@@ -222,6 +223,7 @@
             "owner_reviewed",
             "specialist_reviewed",
             "independently_reviewed",
+            "ai_assistant_approved",
             "rejected"
           ]
         },
