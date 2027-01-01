@@ -620,7 +620,7 @@
 ## SR-STUDIO-PRODUCTION — DAW workflow, recording, MIDI and arrangement
 
 - Sources: Berklee Online's Music Production 101 and Music Production Analysis course descriptions and learning outcomes; Ableton's Live 12 Reference Manual sections on Live concepts, MIDI editing, audio recording and clip editing.
-- Scope: DAW project/session organisation; audio versus MIDI representation; MIDI sequencing and note editing; recording audio through interfaces and DAW input/monitoring paths; clip-based and non-destructive editing; and musical arrangement as a time-based creative process.
+- Scope: DAW project/session organisation and external media management; audio versus MIDI representation; MIDI sequencing and note editing; recording audio through interfaces and DAW input/monitoring paths; clip-based and non-destructive editing; and musical arrangement as a time-based creative process.
 - Resonate use: original explanations and evidence mapping for Studio Production and Sound Design Pilot 1. This first pilot establishes production workflow foundations; later pilots will cover synthesis, sampling, drum programming, sound design, recording craft and production mixing.
 - Rights: Berklee and Ableton retain their respective rights. References only; no course materials, manual prose, screenshots, diagrams or media are bundled.
 - Limitations: Ableton's manuals describe Ableton Live 12, not every DAW. Berklee course descriptions state learning outcomes, not a complete technical standard. DAW terminology, project portability, MIDI implementation, recording input and monitoring behaviour vary by software and hardware.
@@ -634,6 +634,7 @@
 | STUDIO-ABLETON-MIDI | Editing MIDI — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/editing-midi/ | STUDIO-MIDI-SEQUENCING-001 |
 | STUDIO-ABLETON-RECORDING | Recording New Clips — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/recording-new-clips/ | STUDIO-AUDIO-RECORDING-001 |
 | STUDIO-ABLETON-CLIPVIEW | Clip View — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/clip-view/ | STUDIO-CLIP-EDITING-001 |
+| STUDIO-ABLETON-MANAGING-FILES | Managing Files and Sets — Ableton Live 12 Reference Manual | https://www.ableton.com/en/live-manual/12/managing-files-and-sets/ | STUDIO-DAW-SESSION-001, STUDIO-CLIP-EDITING-001 |
 
 
 ## SR-STUDIO-SYNTHESIS — Synthesis fundamentals and sound generation
