@@ -3522,6 +3522,18 @@
       "title": "Apple Digital Masters — Mastering for Digital Delivery",
       "url": "https://www.apple.com/apple-music/apple-digital-masters/docs/apple-digital-masters.pdf",
       "source_register_section": "SR-STUDIO-MASTERING"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-WORKING-EFFECTS",
+      "title": "Working with Instruments and Effects — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/manual/working-with-instruments-and-effects/",
+      "source_register_section": "SR-STUDIO-INSTRUMENT-SOUNDDESIGN"
+    },
+    {
+      "source_id": "STUDIO-SOS-EFFECT-CHAIN-ORDER",
+      "title": "Using Plug-ins",
+      "url": "https://www.soundonsound.com/techniques/using-plug-ins",
+      "source_register_section": "SR-STUDIO-INSTRUMENT-SOUNDDESIGN"
     }
   ]
 }
