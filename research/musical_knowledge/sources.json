@@ -908,18 +908,6 @@
       "source_register_section": "SR-LIVE-COMMISSIONING"
     },
     {
-      "source_id": "RATIONAL-SMAART-MEASUREMENT101",
-      "title": "Measurement 101: Types of Measurement",
-      "url": "https://support.rationalacoustics.com/support/solutions/articles/150000190431-measurement-101-types-of-measurement",
-      "source_register_section": "SR-LIVE-COMMISSIONING"
-    },
-    {
-      "source_id": "RATIONAL-STIPA",
-      "title": "STI and STIPA (Speech Transmission Index)",
-      "url": "https://support.rationalacoustics.com/support/solutions/articles/150000188813-sti-stipa-and-smaart",
-      "source_register_section": "SR-LIVE-COMMISSIONING"
-    },
-    {
       "source_id": "QSYS-CLOCKING",
       "title": "Q-SYS Clocking, Audio, Video, & Control",
       "url": "https://help.qsys.com/Content/Networking/Clocking_Audio_Video_Control.htm",
@@ -3492,6 +3480,18 @@
       "title": "QLX-D User Guide",
       "url": "https://www.shure.com/en-US/docs/guide/QLXD",
       "source_register_section": "SR-LIVE-RF"
+    },
+    {
+      "source_id": "FLUX-TRANSFER-FUNCTION",
+      "title": "Transfer Function",
+      "url": "https://doc.flux.audio/mira/Transfer_function.html",
+      "source_register_section": "SR-LIVE-COMMISSIONING"
+    },
+    {
+      "source_id": "NTI-STIPA",
+      "title": "Speech Intelligibility STIPA",
+      "url": "https://www.nti-audio.com/en/applications/evacuation-systems/speech-intelligibility-stipa/",
+      "source_register_section": "SR-LIVE-COMMISSIONING"
     }
   ]
 }
