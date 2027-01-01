@@ -1224,3 +1224,27 @@
 | RESONATE-P17-QUEUE | Queue storage and persisted queue restoration primitives | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart | Queue ownership, index clamping, clear/replace semantics and persisted queue keys. |
 | RESONATE-P17-COMPLETION | Completion watchdog recovery eligibility policy | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/completion_recovery_policy.dart | Completion advancement eligibility based on end state, ability to advance and completion observed during a transition. |
 | RESONATE-P17-COORDINATOR-TESTS | Playback operation serialization and failure-isolation tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/services/playback_coordinator_test.dart | Serialized seek execution and confirmation that a failed seek does not block a later seek. |
+
+ 
+## SR-RESONATE-PRODUCT-PILOT-18 — Playback Recovery Communication, Guided Troubleshooting and Escalation
+
+**Evidence baseline:** Resonate-True-Apk revision `703395d822219c8b1678e0b26eafcc9c8b69e68a`. Pilot 18 reuses source registrations from Pilots 16 and 17; no new source identities are introduced.
+
+- Scope: separate observed facts from interpretations and unknown causes; ask only discriminating troubleshooting questions; keep checks within exposed player, queue and output-route evidence; distinguish command acknowledgement from later state confirmation; escalate when app-visible evidence cannot establish the cause; preserve user intent, privacy and non-destructive recovery.
+- Evidence: playback diagnostics observer and bounded snapshots; native Media3 bridge and service state; provider and focus-interruption recovery ownership; queue restore and standby-preload failure handling.
+- Guardrails: do not infer physical audibility or hardware faults from software state; do not invent settings or support channels; do not present local diagnostics as uploaded; do not override pause/stop intent or recommend destructive queue recovery.
+- Companion conversation patterns in this pilot are proposed research guidance, not evidence that the current APK implements a guided troubleshooting UI or support-escalation service.
+- All Pilot 18 records remain draft and unreviewed.
+
+| Existing source ID | Source | URL | Pilot 18 use |
+|---|---|---|---|
+| RESONATE-P16-OBSERVER | Playback diagnostics observer and mismatch evidence | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_diagnostics_observer.dart | Distinguish native state, app projection, buffering and heartbeat observations. |
+| RESONATE-P16-DIAGNOSTICS | Structured playback diagnostic snapshots and health hints | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/resonate_diagnostics.dart | Identify available local evidence and its limits. |
+| RESONATE-P16-BRIDGE | Native Media3 command, player-state and output-route observations | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt | Exact play rejection, player state, error message and route evidence. |
+| RESONATE-P16-SERVICE | Media3 native service output-route and underrun diagnostics | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt | Selected route and native service diagnostic boundaries. |
+| RESONATE-P16-FOCUS | Transient audio-focus interruption state | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/focus_interruption_runtime.dart | Focus-loss eligibility and focus-event generation. |
+| RESONATE-P16-PROVIDER-TESTS | Media3 provider session and recovery boundary tests | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart | Provider session lifecycle, state continuity and recovery tests. |
+| RESONATE-P17-PROVIDER | Playback provider restore and recovery orchestration | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart | User intent, queue/position restore and guarded recovery. |
+| RESONATE-P17-MEDIA3 | Media3 transition preparation and standby failure handling | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider_media3.dart | Preserve outgoing playback after standby preparation failure. |
+| RESONATE-P17-QUEUE | Queue storage and persisted queue restoration primitives | https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart | Non-destructive ordinary restore and unresolved queue entries. |
+
