@@ -3504,6 +3504,12 @@
       "title": "Encore Partyline Installation Manual",
       "url": "https://www.clearcom.com/DownloadCenter/manuals/Encore/Encore_Partyline_Installation_Manual.pdf",
       "source_register_section": "SR-LIVE-INTERCOM"
+    },
+    {
+      "source_id": "STUDIO-ABLETON-MANAGING-FILES",
+      "title": "Managing Files and Sets — Ableton Live 12 Reference Manual",
+      "url": "https://www.ableton.com/en/live-manual/12/managing-files-and-sets/",
+      "source_register_section": "SR-STUDIO-PRODUCTION"
     }
   ]
 }
