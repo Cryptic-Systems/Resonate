@@ -1558,7 +1558,7 @@
     {
       "source_id": "STUDIO-IZOTOPE-MASTERING",
       "title": "What Is Mastering? Music Mastering Basics",
-      "url": "https://izotope.com/community/blog/what-is-mastering",
+      "url": "https://www.izotope.com/en/learn/what-is-mastering.html",
       "source_register_section": "SR-STUDIO-MASTERING"
     },
     {
@@ -3516,6 +3516,12 @@
       "title": "Techniques: Vocal De-Essing",
       "url": "https://www.soundonsound.com/techniques/techniques-vocal-de-essing",
       "source_register_section": "SR-STUDIO-VOCAL-PRODUCTION"
+    },
+    {
+      "source_id": "STUDIO-APPLE-DIGITAL-MASTERS",
+      "title": "Apple Digital Masters — Mastering for Digital Delivery",
+      "url": "https://www.apple.com/apple-music/apple-digital-masters/docs/apple-digital-masters.pdf",
+      "source_register_section": "SR-STUDIO-MASTERING"
     }
   ]
 }
