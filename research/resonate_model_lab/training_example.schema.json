@@ -29,7 +29,9 @@
         "dj_performance",
         "audio_engineering_dsp",
         "critical_listening",
-        "resonate_product_knowledge"
+        "resonate_product_knowledge",
+        "live_sound_reinforcement",
+        "studio_production_sound_design"
       ]
     },
     "prompt": {
@@ -77,7 +79,12 @@
               "source_code",
               "open_licensed_reference",
               "original_authoring",
-              "verified_first_principles"
+              "verified_first_principles",
+              "specialist_educational",
+              "peer_reviewed_reference",
+              "standard",
+              "university_material",
+              "government_guidance"
             ]
           },
           "accessed_or_reviewed": {
@@ -129,6 +136,41 @@
     "review_notes": {
       "type": "string",
       "maxLength": 2000
+    },
+    "reviewer_role": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "review_independent": {
+      "type": "boolean"
+    },
+    "review_decision": {
+      "enum": [
+        "accept",
+        "reject"
+      ]
+    },
+    "review_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "source_record_id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{2,79}$"
+    },
+    "source_record_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "rights_authorization": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
     }
   }
 }
