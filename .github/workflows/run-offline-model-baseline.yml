@@ -1,4 +1,4 @@
-name: Run offline SmolLM2 musical baseline
+name: Run offline SmolLM2 43-case technical baseline
 
 on:
   workflow_dispatch:
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   baseline:
-    name: Run 33-case baseline inside network-isolated container
+    name: Run 43-case baseline inside network-isolated container
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -74,7 +74,7 @@ jobs:
             --manifest baseline-output/model-package-audit.json
 
       - name: Build isolated inference image
-        run: docker build --pull -f research/resonate_model_lab/offline_inference.Dockerfile -t resonate-model-offline:baseline .
+        run: docker build --pull -f research/resonate_model_lab/offline_inference.Dockerfile -t resonate-model-offline:baseline-43 .
 
       - name: Run all benchmark cases with Docker network disabled
         run: |
@@ -114,7 +114,7 @@ jobs:
       - name: Upload immutable baseline outputs for human review
         uses: actions/upload-artifact@v4
         with:
-          name: resonate-smollm2-135m-offline-baseline-run-1
+          name: resonate-smollm2-135m-offline-baseline-run-2
           path: baseline-output/
           if-no-files-found: error
           retention-days: 30
