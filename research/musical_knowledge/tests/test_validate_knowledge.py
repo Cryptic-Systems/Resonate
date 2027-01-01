@@ -75,13 +75,42 @@ class KnowledgeValidatorTests(unittest.TestCase):
         errors = self.run_records([json.dumps(record)])
         self.assertTrue(any("draft records must have" in error for error in errors))
 
-    def test_approved_requires_specialist_review(self):
+    def test_non_product_approval_requires_specialist_or_independent_review(self):
         record = valid_record()
         record["status"] = "approved"
+        record["provenance"]["authoring_method"] = "ai_assisted_human_verified"
         record["review"]["review_status"] = "owner_reviewed"
         record["review"]["reviewers"] = [{"role": "owner-product-reviewer", "independent": False}]
         errors = self.run_records([json.dumps(record)])
-        self.assertTrue(any("requires specialist or independent review" in error for error in errors))
+        self.assertTrue(any("non-product approved requires specialist or independent review" in error for error in errors))
+
+    def test_product_approval_accepts_explicit_owner_review(self):
+        record = valid_record()
+        record["domain"] = "resonate_product"
+        record["status"] = "approved"
+        record["provenance"]["authoring_method"] = "ai_assisted_human_verified"
+        record["review"]["review_status"] = "owner_reviewed"
+        record["review"]["reviewers"] = [{"role": "owner-product-reviewer", "independent": False,
+                                          "decision": "accept", "notes": "Checked against pinned implementation evidence."}]
+        self.assertEqual(self.run_records([json.dumps(record)]), [])
+
+    def test_product_owner_approval_requires_explicit_non_independent_owner_role(self):
+        record = valid_record()
+        record["domain"] = "resonate_product"
+        record["status"] = "approved"
+        record["provenance"]["authoring_method"] = "ai_assisted_human_verified"
+        record["review"]["review_status"] = "owner_reviewed"
+        record["review"]["reviewers"] = [{"role": "owner-product-reviewer", "independent": True}]
+        errors = self.run_records([json.dumps(record)])
+        self.assertTrue(any("owner-product-reviewer with independent=false" in error for error in errors))
+
+    def test_ai_assisted_unreviewed_content_cannot_be_marked_reviewed(self):
+        record = valid_record()
+        record["status"] = "reviewed"
+        record["review"]["review_status"] = "owner_reviewed"
+        record["review"]["reviewers"] = [{"role": "owner-product-reviewer", "independent": False}]
+        errors = self.run_records([json.dumps(record)])
+        self.assertTrue(any("AI-assisted content must be human-verified before reviewed" in error for error in errors))
 
 
 if __name__ == "__main__":
