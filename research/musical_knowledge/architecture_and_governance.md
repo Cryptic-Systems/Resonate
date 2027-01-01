@@ -107,7 +107,7 @@ Then evaluate the complete answer for technical correctness, evidence faithfulne
 
 Keep retrieval metrics distinct from answer-quality judgements. Correct retrieval does not guarantee a correct answer.
 
-## 7. Initial pilot scope
+## 7. Completed technical corpus and next milestone
 
 The existing non-product technical corpus is complete for this milestone: 252 records across Musical Foundations (24), DJ Performance (20), Audio Engineering/DSP (34), Live Sound Reinforcement (90), and Studio Production/Sound Design (84). All 252 records are marked AI-assistant-approved after source-by-source verification, claim-to-source checks, technical consistency review and correction of identified defects. This is an explicit, auditable AI review class, not human specialist certification or independent review.
 
@@ -136,7 +136,7 @@ The 300,000,000-byte model-package ceiling remains a separate existing requireme
 
 ## 10. Explicit non-approvals
 
-This design does not approve a vector database, embedding model, retrieval library, indexing algorithm, training method, corpus, teacher model, distillation process, Android runtime, model integration, APK packaging, user-facing generative feature, release, or any change to Companion permissions/product boundaries.
+This design does not approve a vector database, embedding model, retrieval library, indexing algorithm, teacher model, distillation process, Android runtime, model integration, APK packaging, user-facing generative feature, release, or any change to Companion permissions/product boundaries. The user has authorised training as the next milestone after dataset/rights/benchmark preparation; no training run has yet occurred. Training preparation and experiments must be documented and evaluated separately from runtime integration.
 
 
 ## 11. Studio synthesis acquisition boundary
