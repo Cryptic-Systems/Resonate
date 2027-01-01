@@ -3090,6 +3090,48 @@
       "title": "Media3 provider session and recovery tests",
       "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
       "source_register_section": "SR-RESONATE-PRODUCT-PILOT-12"
+    },
+    {
+      "source_id": "RESONATE-P13-PROVIDER-CORE",
+      "title": "MusicProvider queue, resume and Media3 handoff lifecycle",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/providers/music_provider.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-13"
+    },
+    {
+      "source_id": "RESONATE-P13-RESUME-STORE",
+      "title": "Per-song and last-session resume checkpoint store",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/resume_position_store.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-13"
+    },
+    {
+      "source_id": "RESONATE-P13-QUEUE-STORE",
+      "title": "Persisted queue identity, index and ordered writes",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/playback/queue_store.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-13"
+    },
+    {
+      "source_id": "RESONATE-P13-SESSION-CONTRACT",
+      "title": "Playback session and optional native snapshot contracts",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/lib/services/playback_engine_session.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-13"
+    },
+    {
+      "source_id": "RESONATE-P13-NATIVE-BRIDGE",
+      "title": "Media3 controller reconnect and canonical deck state bridge",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackBridge.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-13"
+    },
+    {
+      "source_id": "RESONATE-P13-NATIVE-SERVICE",
+      "title": "Native Media3 service lifecycle and MediaSession ownership",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/android/app/src/main/kotlin/com/Aetherion/Resonate/media/Media3PlaybackService.kt",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-13"
+    },
+    {
+      "source_id": "RESONATE-P13-PROVIDER-TESTS",
+      "title": "Media3 provider restoration and continuity tests",
+      "url": "https://github.com/Cryptic-Systems/Resonate/blob/703395d822219c8b1678e0b26eafcc9c8b69e68a/test/providers/music_provider_media3_session_test.dart",
+      "source_register_section": "SR-RESONATE-PRODUCT-PILOT-13"
     }
   ]
 }
