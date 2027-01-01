@@ -9,10 +9,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "research/resonate_model_lab/training_example.schema.json"
 REQUIRED = {"example_id","domain","prompt","target_response","learning_objective","difficulty","sources","licence_review","split","duplicate_group","tags"}
-DOMAINS = {"musical_foundations","rhythm_time","dj_performance","audio_engineering_dsp","critical_listening","resonate_product_knowledge"}
+DOMAINS = {"musical_foundations","rhythm_time","dj_performance","audio_engineering_dsp","critical_listening","resonate_product_knowledge","live_sound_reinforcement","studio_production_sound_design"}
 DIFFICULTIES = {"beginner","intermediate","advanced"}
 SPLITS = {"train","validation","held_out"}
-SOURCE_TYPES = {"official_documentation","source_code","open_licensed_reference","original_authoring","verified_first_principles"}
+SOURCE_TYPES = {"official_documentation","source_code","open_licensed_reference","original_authoring","verified_first_principles","specialist_educational","peer_reviewed_reference","standard","university_material","government_guidance","international_organization_guidance"}
 REVIEW = {"draft","reviewed","approved","rejected"}
 LICENCE = {"pending","approved","rejected"}
 
