@@ -134,7 +134,7 @@ class KnowledgeValidatorTests(unittest.TestCase):
         record["review"]["review_status"] = "owner_reviewed"
         record["review"]["reviewers"] = [{"role": "owner-product-reviewer", "independent": False}]
         errors = self.run_records([json.dumps(record)])
-        self.assertTrue(any("AI-assisted content must be human-verified before reviewed" in error for error in errors))
+        self.assertTrue(any("unreviewed AI-assisted content cannot be promoted to reviewed" in error for error in errors))
 
 
 if __name__ == "__main__":
