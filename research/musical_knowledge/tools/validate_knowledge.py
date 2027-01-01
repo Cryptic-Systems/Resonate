@@ -106,13 +106,26 @@ def validate(schema_path: Path, records_path: Path | list[Path], sources_path: P
             if status == "rejected" and review_status != "rejected":
                 errors.append(f"{prefix}: rejected records must have review_status=rejected")
             if status in ("reviewed", "approved", "packaged"):
-                accepted = ("owner_reviewed", "specialist_reviewed", "independently_reviewed")
+                accepted = ("owner_reviewed", "specialist_reviewed", "independently_reviewed", "ai_assistant_approved")
                 if review_status not in accepted:
                     errors.append(f"{prefix}: {status} requires a completed review status")
                 if not reviewers:
                     errors.append(f"{prefix}: {status} requires at least one reviewer")
             if status in ("reviewed", "approved", "packaged") and authoring == "ai_assisted_unreviewed":
-                errors.append(f"{prefix}: AI-assisted content must be human-verified before {status}")
+                errors.append(f"{prefix}: unreviewed AI-assisted content cannot be promoted to {status}")
+            if review_status == "ai_assistant_approved":
+                ai_reviewers = [
+                    reviewer for reviewer in reviewers
+                    if reviewer.get("role") == "ai-assistant-technical-verifier"
+                    and reviewer.get("independent") is False
+                    and reviewer.get("decision") == "accept"
+                ]
+                if record.get("domain") == "resonate_product":
+                    errors.append(f"{prefix}: AI-assistant approval is not permitted for product knowledge")
+                if authoring != "ai_assistant_verified":
+                    errors.append(f"{prefix}: AI-assistant approval requires ai_assistant_verified provenance")
+                if not ai_reviewers:
+                    errors.append(f"{prefix}: AI-assistant approval requires an explicit non-independent ai-assistant-technical-verifier")
 
             if status in ("approved", "packaged"):
                 if record.get("domain") == "resonate_product":
@@ -129,9 +142,9 @@ def validate(schema_path: Path, records_path: Path | list[Path], sources_path: P
                                 f"{prefix}: product owner approval requires an explicit "
                                 "owner-product-reviewer with independent=false"
                             )
-                elif review_status not in ("specialist_reviewed", "independently_reviewed"):
+                elif review_status not in ("specialist_reviewed", "independently_reviewed", "ai_assistant_approved"):
                     errors.append(
-                        f"{prefix}: non-product {status} requires specialist or independent review"
+                        f"{prefix}: non-product {status} requires specialist, independent or explicit AI-assistant approval"
                     )
 
     return errors
