@@ -1071,8 +1071,8 @@
     },
     {
       "source_id": "AH-SQ-USB-RECORDING",
-      "title": "SQ. Understanding SQ USB recording and playback",
-      "url": "https://support.allen-heath.com/hc/en-gb/articles/4402940155793-SQ-Understanding-SQ-USB-recording-and-playback",
+      "title": "SQ. SQ-Drive and USB-B",
+      "url": "https://support.allen-heath.com/hc/en-gb/articles/45947079593105-SQ-SQ-Drive-and-USB-B",
       "source_register_section": "SR-LIVE-RECORDING"
     },
     {
@@ -3492,6 +3492,12 @@
       "title": "Speech Intelligibility STIPA",
       "url": "https://www.nti-audio.com/en/applications/evacuation-systems/speech-intelligibility-stipa/",
       "source_register_section": "SR-LIVE-COMMISSIONING"
+    },
+    {
+      "source_id": "RADIAL-JS3-MIC-SPLITTER",
+      "title": "JS3 3-Way Microphone Splitter — User Guide",
+      "url": "https://www.radialeng.com/wp-content/uploads/2025/05/JS3-ownersmanual-WEB-05-2025.pdf",
+      "source_register_section": "SR-LIVE-RECORDING"
     }
   ]
 }
