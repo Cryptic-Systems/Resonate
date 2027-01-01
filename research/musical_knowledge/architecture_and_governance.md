@@ -80,22 +80,19 @@ Lifecycle:
 - Rejected / superseded: excluded from retrieval; retained in history for audit.
 
 Review requirements:
-- Music theory and rhythm: qualified musical reviewer for technical correctness.
-- DJ performance: experienced DJ/performance reviewer.
-- Audio engineering and DSP: qualified audio engineering/DSP reviewer.
-- Studio production and sound design: suitably experienced production/sound-design reviewer for technical claims.
-- Product knowledge: implementation evidence at a pinned source commit plus explicit owner review is sufficient for product-record approval. The owner reviewer must be recorded as `owner-product-reviewer` with `independent: false`.
-- Safety, privacy and consent: deterministic policy review; specialist review is additionally required where domain expertise is material.
+- Musical foundations and rhythm, DJ performance, audio engineering/DSP, live sound reinforcement, and studio production/sound design may receive explicit AI-assistant technical approval after source-by-source verification, claim-to-source checking, technical consistency checks, and correction of identified defects. The reviewer role must be recorded as `ai-assistant-technical-verifier`, `independent: false`, with decision `accept`; provenance must be `ai_assistant_verified` and review status `ai_assistant_approved`.
+- AI-assistant approval is an explicit, auditable review class. It is not human specialist certification, independent review, or a claim of infallibility. Records must retain sources, limitations and review notes so defects found during local use can be corrected and versioned.
+- Product knowledge: implementation evidence at a pinned source commit plus explicit owner review is required for product-record approval. The owner reviewer must be recorded as `owner-product-reviewer` with `independent: false`. AI-assistant approval is not permitted for product knowledge.
+- Safety, privacy and consent: deterministic policy review; AI-assistant review must preserve uncertainty and must not replace specialist review where legal or safety-critical expertise is necessary.
 
 Promotion gates enforced by the validator:
-- Any record promoted to reviewed, approved or packaged must no longer be marked `ai_assisted_unreviewed`; its content must be human-verified and provenance updated accordingly.
-- Resonate product records may be approved after explicit owner review, specialist review or independent review.
-- Non-product technical records require specialist or independent review for approval or packaging. Owner review may be recorded as a preliminary review, but it does not satisfy this specialist gate.
-- Owner review must never be labelled independent. Where specialist review remains outstanding, retain the record as draft or reviewed with an explicit specialist-pending decision; do not promote it to approved.
-- A passing structural validator does not verify reviewer credentials or replace substantive review.
+- Content marked `ai_assisted_unreviewed` cannot be promoted.
+- Non-product technical records may be promoted to approved with explicit AI-assistant approval metadata, or with specialist/independent review.
+- Resonate product records may be approved only after explicit owner, specialist or independent review; AI-assistant approval is excluded.
+- Reviewer independence must never be overstated. A passing structural validator checks metadata and consistency, not the truth of claims or the qualifications of a human reviewer.
+- Approval is version-specific. Any substantive correction resets the affected record to draft pending re-verification. Local-use issues should be captured as reproducible cases and used to correct/version the record; they must not silently mutate approved content.
 
-Where only the project owner is available, label the review as owner review and record specialist-pending status. Do not manufacture independent review.
-
+This project deliberately uses AI-assistant approval as a transparent, practical review route for non-product knowledge so that the corpus can reach a testable milestone without pretending that a human specialist reviewed it.
 ## 6. Retrieval evaluation
 
 Evaluate retrieval separately from generation:
